@@ -50,3 +50,12 @@ retain single/batch differences. Six new characterization cases passed before
 extraction (planning failure, cancellation during planning, and partial cancellation
 with queued jobs, each for single and batch). All 35 affected unit tests and 19
 browser printer/SDK checks pass, as do types, lint, build, formatting, and whitespace.
+
+## Phase 3B: cloud transitions
+
+Single and batch calls now share submission persistence, accepted-ID persistence,
+polling, and uncertain/terminal transitions. Request construction, progress
+adapters, and explicit recovery retain their own boundaries. Before extraction,
+added batch uncertain-POST replay and accepted-ID recovery tests; all 7 cloud unit
+tests pass before and after. Both cloud browser tests, type checks, lint, build,
+formatting, and whitespace checks pass.

@@ -112,12 +112,18 @@ describe('cloud print OpenAPI client and route', () => {
     expect(persisted.resumable).toBe(false);
   });
 
-  it('reuses the byte-identical snapshot after an uncertain POST', async () => {
+  it.each(['single', 'batch'])('reuses the byte-identical %s snapshot after an uncertain POST', async (mode) => {
     const bodies: string[] = [];
+    const keys: Array<string | null> = [];
     let attempts = 0;
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init);
+      if (request.url.endsWith('/openapi.json'))
+        return response({
+          components: { schemas: { ValidatedPrintRequest: { properties: { documents: {}, continuous: {} } } } },
+        });
       if (request.method === 'POST') {
+        keys.push(request.headers.get('idempotency-key'));
         bodies.push(await request.text());
         attempts++;
         if (attempts === 1) throw new TypeError('network lost after send');
@@ -131,6 +137,7 @@ describe('cloud print OpenAPI client and route', () => {
       getAccessToken: () => 'token',
       fetch: fetcher,
     });
+    await client.negotiateCapabilities();
     const database = new EditorDatabase();
     const route = new CloudPrintRoute({
       client,
@@ -139,11 +146,16 @@ describe('cloud print OpenAPI client and route', () => {
       controller: new CloudPrintJobController(client, 0),
     });
     const document = defaultDocument();
-    expect((await route.print({ document, printer: definition, copies: 1 })).outcome).toBe('outcome-unknown');
+    const request = { document, documents: [document, defaultDocument()], printer: definition, copies: 2 };
+    expect((await (mode === 'batch' ? route.printBatch(request) : route.print(request))).outcome).toBe(
+      'outcome-unknown',
+    );
     const persisted = (await new JobJournal(database).recover()).find((item) => item.route === 'cloud-api')!;
     document.title = 'changed after the failed response';
     expect((await route.recover(persisted)).outcome).toBe('completed');
     expect(bodies[1]).toBe(bodies[0]);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
     const finished = (await new JobJournal(database).recent('cloud-api')).find((item) => item.id === persisted.id)!;
     expect(isCloudJobDetails(finished.details) && finished.details.submission).toBeUndefined();
   });
@@ -209,4 +221,51 @@ describe('cloud print OpenAPI client and route', () => {
       30_000, 45_000,
     ]);
   });
+});
+
+it('recovers an accepted batch by polling its ID without resubmitting', async () => {
+  let offline = true;
+  let posts = 0;
+  const client = new CloudPrintClient({
+    baseUrl: 'https://print.example.test',
+    tenantId: 'tenant-1',
+    fetch: async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      if (request.url.endsWith('/openapi.json'))
+        return response({
+          components: { schemas: { ValidatedPrintRequest: { properties: { documents: {}, continuous: {} } } } },
+        });
+      if (request.method === 'POST') {
+        posts++;
+        return response(job('queued'), 202);
+      }
+      if (offline) throw new TypeError('polling offline');
+      return response({ ...job('completed'), item: 1, items: 2, copy: 1, copies: 2 });
+    },
+  });
+  await client.negotiateCapabilities();
+  const journal = new JobJournal(new EditorDatabase());
+  const route = new CloudPrintRoute({
+    client,
+    printer: () => printer,
+    journal,
+    controller: new CloudPrintJobController(client, 0),
+  });
+  expect(
+    (await route.printBatch({ documents: [defaultDocument(), defaultDocument()], printer: definition, copies: 2 }))
+      .outcome,
+  ).toBe('outcome-unknown');
+  const pending = (await journal.recent('cloud-api')).find(
+    (item) =>
+      isCloudJobDetails(item.details) &&
+      item.details.remoteJobId === job('queued').id &&
+      item.state === 'status-unknown',
+  )!;
+  expect(pending).toBeDefined();
+  expect(pending.details).toMatchObject({ remoteJobId: job('queued').id });
+  expect(isCloudJobDetails(pending.details) && pending.details.submission).toBeUndefined();
+  offline = false;
+  expect((await route.recover(pending)).outcome).toBe('completed');
+  expect(posts).toBe(1);
+  expect((await journal.recent('cloud-api')).find((item) => item.id === pending.id)?.resumable).toBe(false);
 });

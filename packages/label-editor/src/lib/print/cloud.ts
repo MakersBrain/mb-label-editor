@@ -145,54 +145,27 @@ export class CloudPrintRoute implements PrintRoute {
       },
     };
     const serialized = this.options.client.serializeSubmission(submission);
-    let persisted = await this.begin(request.documents[0], {
-      kind: 'cloud-print',
-      idempotencyKey,
-      printerId: printer.id,
-      model: printer.model,
-      copies: request.copies,
-      submission: serialized,
-    });
-    try {
-      const submitted = await this.options.client.submitSerialized(serialized, idempotencyKey, request.signal);
-      this.controller.publish(submitted);
-      persisted = await this.save(persisted, submitted.state, true, {
-        ...detailsOf(persisted),
-        remoteJobId: submitted.id,
-        submission: undefined,
-        lastJob: submitted,
-      });
-      const terminal = isTerminal(submitted)
-        ? submitted
-        : await this.controller.poll(submitted.id, request.signal, (job) =>
-            request.onProgress?.({
-              item: job.item,
-              items: job.items,
-              copy: job.copy,
-              copies: job.copies,
-              current: progressOf(job),
-            }),
-          );
-      await this.save(persisted, terminal.state, ambiguous(terminal), { ...detailsOf(persisted), lastJob: terminal });
-      return resultOf(terminal);
-    } catch (error) {
-      const details = detailsOf(persisted);
-      const uncertain = !!details.remoteJobId || (error instanceof CloudPrintSubmissionError && error.uncertain);
-      await this.save(
-        persisted,
-        uncertain ? 'status-unknown' : 'failed',
-        uncertain,
-        uncertain ? details : { ...details, submission: undefined },
-      );
-      return uncertain
-        ? {
-            outcome: 'outcome-unknown',
-            lastCompletedAction: details.lastJob?.lastCompletedAction ?? -1,
-            bytesSent: details.lastJob?.bytesSent ?? 0,
-            error: 'The cloud batch may still be queued or printing. Resume its status before printing again.',
-          }
-        : failed(error instanceof Error ? error.message : String(error));
-    }
+    return await this.submitAndWatch(
+      request.documents[0],
+      {
+        kind: 'cloud-print',
+        idempotencyKey,
+        printerId: printer.id,
+        model: printer.model,
+        copies: request.copies,
+        submission: serialized,
+      },
+      request.signal,
+      (job) =>
+        request.onProgress?.({
+          item: job.item,
+          items: job.items,
+          copy: job.copy,
+          copies: job.copies,
+          current: progressOf(job),
+        }),
+      'The cloud batch may still be queued or printing. Resume its status before printing again.',
+    );
   }
 
   private async printOnce(request: PrintRequest): Promise<PrintResult> {
@@ -217,17 +190,33 @@ export class CloudPrintRoute implements PrintRoute {
       },
     };
     const serialized = this.options.client.serializeSubmission(submission);
-    let persisted = await this.begin(request.document, {
-      kind: 'cloud-print',
-      idempotencyKey,
-      printerId: printer.id,
-      model: printer.model,
-      copies: request.copies,
-      density: request.density,
-      submission: serialized,
-    });
+    return await this.submitAndWatch(
+      request.document,
+      {
+        kind: 'cloud-print',
+        idempotencyKey,
+        printerId: printer.id,
+        model: printer.model,
+        copies: request.copies,
+        density: request.density,
+        submission: serialized,
+      },
+      request.signal,
+      (job) => request.onProgress?.(progressOf(job)),
+      'The cloud job may still be queued or printing. Resume its status before printing again.',
+    );
+  }
+
+  private async submitAndWatch(
+    document: LabelDocument,
+    details: CloudJobDetails & { submission: string },
+    signal: AbortSignal | undefined,
+    onProgress: (job: CloudPrintJob) => void,
+    uncertainMessage: string,
+  ): Promise<PrintResult> {
+    let persisted = await this.begin(document, details);
     try {
-      const submitted = await this.options.client.submitSerialized(serialized, idempotencyKey, request.signal);
+      const submitted = await this.options.client.submitSerialized(details.submission, details.idempotencyKey, signal);
       this.controller.publish(submitted);
       persisted = await this.save(persisted, submitted.state, true, {
         ...detailsOf(persisted),
@@ -235,11 +224,7 @@ export class CloudPrintRoute implements PrintRoute {
         submission: undefined,
         lastJob: submitted,
       });
-      const terminal = isTerminal(submitted)
-        ? submitted
-        : await this.controller.poll(submitted.id, request.signal, (job) => {
-            request.onProgress?.(progressOf(job));
-          });
+      const terminal = isTerminal(submitted) ? submitted : await this.controller.poll(submitted.id, signal, onProgress);
       await this.save(persisted, terminal.state, ambiguous(terminal), { ...detailsOf(persisted), lastJob: terminal });
       return resultOf(terminal);
     } catch (error) {
@@ -256,7 +241,7 @@ export class CloudPrintRoute implements PrintRoute {
             outcome: 'outcome-unknown',
             lastCompletedAction: details.lastJob?.lastCompletedAction ?? -1,
             bytesSent: details.lastJob?.bytesSent ?? 0,
-            error: 'The cloud job may still be queued or printing. Resume its status before printing again.',
+            error: uncertainMessage,
           }
         : failed(error instanceof Error ? error.message : String(error));
     }
