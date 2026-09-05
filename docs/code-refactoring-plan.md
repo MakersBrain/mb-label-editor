@@ -1,6 +1,6 @@
 # Code refactoring plan
 
-Status: implementation in progress; phases 0–6 complete. See
+Status: implemented; all phases and available integration checks complete. See
 [validation and checkpoints](code-refactoring-progress.md).
 
 Date: 2026-09-05.
@@ -279,21 +279,21 @@ and selection actions in `LabelEditor.svelte`, `SelectionBar.svelte`, and Inspec
 
 Work:
 
-- [ ] Extract pure resize/coordinate calculations first and characterize their
+- [x] Extract pure resize/coordinate calculations first and characterize their
       existing rounding, snapping, and modifier behavior.
-- [ ] Add a controller for pointer transitions, drag/draw/resize/rotate preview
+- [x] Add a controller for pointer transitions, drag/draw/resize/rotate preview
       state, animation-frame scheduling, and commit/cancel behavior.
-- [ ] Use explicit interaction variants so incompatible gestures cannot own the
+- [x] Use explicit interaction variants so incompatible gestures cannot own the
       same preview state. Keep DOM hit-testing, pointer capture, measurements,
       accessibility, and markup in Canvas.
-- [ ] Keep previews transient and commit through existing immutable commands;
+- [x] Keep previews transient and commit through existing immutable commands;
       do not move document mutation into pointer handlers.
-- [ ] Give shared selection operations typed move/resize/group/ungroup requests
+- [x] Give shared selection operations typed move/resize/group/ungroup requests
       and consistent post-command selection. Preserve the recent group-aware
       Inspector and stale-selection fixes.
-- [ ] Preserve second-finger cancellation, pointer cancellation, group descendants,
+- [x] Preserve second-finger cancellation, pointer cancellation, group descendants,
       locks, zone coordinates, history behavior, and selection after grouping.
-- [ ] Move one interaction at a time, retaining browser tests after each step.
+- [x] Move one interaction at a time, retaining browser tests after each step.
 
 Validation: command/store/group-placement tests, `group-properties.spec.ts`,
 editor pointer/keyboard/draw/resize tests, viewport tests, and `perf.spec.ts`.

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
+  import { executeSelectionRequest } from '../selection-operations.js';
   import { untrack } from 'svelte';
   import type { Snippet } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
@@ -8,15 +9,7 @@
   import type { DocumentMaterializer } from '../materialization.js';
   import type { AssetCatalogClient } from '../asset-catalog/client.js';
   import type { ExternalResourceProvider } from '../external-resources/types.js';
-  import {
-    addElement,
-    groupElements,
-    moveElements,
-    removeElements,
-    resizeElements,
-    rotateElements,
-    ungroup,
-  } from '../commands.js';
+  import { addElement, removeElements } from '../commands.js';
   import { isEffectivelyLocked } from '../model.js';
   import { selectionBounds } from '../zones.js';
   import { copyElements, pasteElements } from '../clipboard.js';
@@ -214,10 +207,7 @@
     }
   }
   function groupSelected() {
-    if (editor.selection.size < 2) return;
-    const command = groupElements(editor.selection);
-    editor.execute(command);
-    editor.select([command.createdId]);
+    executeSelectionRequest(editor, { kind: 'group', ids: editor.selection });
   }
   /** Keyboard resize grows or shrinks the selection's bounding box from its top-left, mirroring the south-east handle. */
   function resizeSelection(dw: number, dh: number) {
@@ -227,19 +217,25 @@
     });
     const bounds = selectionBounds(editor.document, ids);
     if (!bounds) return;
-    editor.execute(
-      resizeElements(ids, {
+    executeSelectionRequest(editor, {
+      kind: 'resize',
+      ids,
+      bounds: {
         ...bounds,
         width: Math.max(0.1, Math.round((bounds.width + dw) * 100) / 100),
         height: Math.max(0.1, Math.round((bounds.height + dh) * 100) / 100),
-      }),
-    );
+      },
+    });
   }
   /** Keyboard rotation applies to a single non-group element, like the rotate handle. */
   function rotateSelection(delta: number) {
     const [only] = editor.selectedElements;
     if (editor.selectedElements.length !== 1 || !only || only.type === 'group') return;
-    editor.execute(rotateElements([only.id], (((only.transform.rotation + delta) % 360) + 360) % 360));
+    executeSelectionRequest(editor, {
+      kind: 'rotate',
+      ids: [only.id],
+      degrees: (((only.transform.rotation + delta) % 360) + 360) % 360,
+    });
   }
   function keys(event: KeyboardEvent) {
     const target = event.target as HTMLElement;
@@ -265,7 +261,11 @@
     } else if (modifier && event.key.toLowerCase() === 'g') {
       event.preventDefault();
       if (event.shiftKey) {
-        for (const item of editor.selectedElements) if (item.type === 'group') editor.execute(ungroup(item.id));
+        executeSelectionRequest(editor, {
+          kind: 'ungroup',
+          ids: editor.selectedElements.filter((item) => item.type === 'group').map((item) => item.id),
+          selection: 'retain-survivors',
+        });
       } else groupSelected();
     } else if (modifier && (event.key === '0' || event.code === 'Digit0')) {
       event.preventDefault();
@@ -321,12 +321,14 @@
     } else if (editor.selection.size && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
       event.preventDefault();
       const step = event.shiftKey ? 1 : 0.1;
-      editor.execute(
-        moveElements(editor.selection, {
+      executeSelectionRequest(editor, {
+        kind: 'move',
+        ids: editor.selection,
+        delta: {
           x: event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0,
           y: event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0,
-        }),
-      );
+        },
+      });
     }
   }
 </script>

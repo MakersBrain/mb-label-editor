@@ -109,3 +109,52 @@ in `canvas-geometry.ts`. All eight handle/preview/commit browser characterizatio
 passed before extraction. Three focused geometry unit tests and 15 affected browser
 tests pass after extraction, including zone snapping and drawing. Type checks,
 lint, build, formatting, and whitespace checks pass. Interaction state is next.
+
+## Phase 7: interaction and selection ownership
+
+`canvas-interaction.svelte.ts` owns a discriminated move/resize/rotate/draw state,
+transient previews, gesture tracking, frame coalescing, and commit/cancel decisions.
+Canvas supplies measurements, hit testing, pointer capture, focus, and markup.
+Shared typed selection requests reuse immutable commands; grouping selects the
+created group, and ungroup callers explicitly retain their previous clear or
+surviving-selection policy. Canvas reuses the existing root-space bounds helper.
+
+The move stage passed five browser checks including performance; resize/rotation
+passed ten; drawing passed three before the next stage. Six controller unit tests
+cover coalescing, second-finger cancellation, disposal, transient transforms, and
+draw commit/cancel. The final suite below verifies the combined implementation.
+
+## Final integration gate
+
+All required command gates pass with the same Node and local Chromium versions
+recorded above. Browser servers were fresh, with one worker. Raw logs are in
+`/tmp/mb-label-refactoring-final/`; the successful build log is also recorded at
+`/tmp/mb-label-phase7-build.log`.
+
+| Check | Result |
+| --- | --- |
+| `npm test` | 225 tests passed across 33 files |
+| `npm run check` | No errors or warnings |
+| `npm run check:runes` | 34 components checked; none legacy |
+| `npm run check:breakpoints` | Passed |
+| `npm run lint` | Passed; 84 warnings, matching the baseline count |
+| `npm run format:check` | Passed |
+| `npm run check:workflows` | Passed |
+| `npm run check:licenses` | Passed |
+| `npm run build` | Passed |
+| `npm run test:package` | Standalone and optional MB UI boundaries passed |
+| `npm run test:pwa-release` | Non-root hosting, cache boundaries, redirects, and offline checks passed |
+| `npm run test:browser -- --workers=1` | 119 passed; 1 deployment-only test skipped |
+| `npm run test:visual -- --workers=1` | 8 passed in pinned Playwright 1.62.1 container; no baselines changed |
+| `git diff --check` | Passed |
+
+The browser gate includes the real sibling CLI process test for pairing,
+preflight, jobs, native batch, restart, and revocation, plus the exact WASM fixture.
+The performance fixture retained one autosave transaction and one SDK render;
+no drag long task was recorded. Its settle long task was 72 ms versus the 150 ms
+budget (baseline: 64 ms). No performance thresholds were changed.
+
+The deployed-nginx acceptance test was skipped because `PLAYWRIGHT_BASE_URL` and
+`ASSET_CATALOG_ACCEPTANCE_TOKEN` were not supplied. Hardware qualification remains
+outside these mock/file-transport checks. No dependency, storage-format, or visual
+baseline changes were made.

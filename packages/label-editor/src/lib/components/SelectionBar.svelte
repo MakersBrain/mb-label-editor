@@ -1,12 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
+  import { executeSelectionRequest } from '../selection-operations.js';
   import {
     alignElementsToBounds,
     duplicateElements,
-    groupElements,
     removeElements,
     reorderElement,
-    ungroup,
     type Alignment,
   } from '../commands.js';
   import type { Bounds, Point } from '../model.js';
@@ -50,14 +49,10 @@
     editor.execute(alignElementsToBounds(editor.selection, alignment, targetBounds()));
   }
   function group() {
-    if (editor.selection.size < 2) return;
-    const command = groupElements(editor.selection);
-    editor.execute(command);
-    editor.select([command.createdId]);
+    executeSelectionRequest(editor, { kind: 'group', ids: editor.selection });
   }
   function ungroupSelected() {
-    for (const id of editor.selection) editor.execute(ungroup(id));
-    editor.clearSelection();
+    executeSelectionRequest(editor, { kind: 'ungroup', ids: editor.selection, selection: 'clear' });
   }
   function remove() {
     editor.execute(removeElements(editor.selection));

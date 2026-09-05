@@ -2,7 +2,8 @@
 <script lang="ts">
   import Panel from './Panel.svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { moveElements, patchElement, resizeElements } from '../commands.js';
+  import { patchElement } from '../commands.js';
+  import { executeSelectionRequest } from '../selection-operations.js';
   import { DEFAULT_QR_QUIET_ZONE, type LabelElement } from '../model.js';
   import { elementRootBounds } from '../zones.js';
   import type { ExternalResourceProvider } from '../external-resources/types.js';
@@ -34,9 +35,17 @@
     if (element.type !== 'group') {
       patch(element.id, { transform: { ...element.transform, [key]: value } });
     } else if (key === 'x' || key === 'y') {
-      editor.execute(moveElements([element.id], { x: 0, y: 0, [key]: value - element.transform[key] }));
+      executeSelectionRequest(editor, {
+        kind: 'move',
+        ids: [element.id],
+        delta: { x: 0, y: 0, [key]: value - element.transform[key] },
+      });
     } else {
-      editor.execute(resizeElements([element.id], { ...elementRootBounds(editor.document, element), [key]: value }));
+      executeSelectionRequest(editor, {
+        kind: 'resize',
+        ids: [element.id],
+        bounds: { ...elementRootBounds(editor.document, element), [key]: value },
+      });
     }
   }
   /** Installed fonts by family once the person has granted access; undefined until then. */

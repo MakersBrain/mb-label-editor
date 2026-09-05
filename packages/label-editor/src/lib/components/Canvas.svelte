@@ -1,33 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import {
-    CANVAS_PX_PER_MM,
-    resizedBounds,
-    pointerDelta,
-    pointerRotation,
-    drawnPlacement,
-    type ResizeHandle,
-  } from '../canvas-geometry.js';
-  import { moveElements, resizeElements, rotateElements, type Command } from '../commands.js';
+  import { createCanvasInteractions } from '../canvas-interaction.svelte.js';
+  import { CANVAS_PX_PER_MM, type ResizeHandle } from '../canvas-geometry.js';
   import { assetDrag } from '../asset-drag.svelte.js';
   import { evaluateTemplate } from '../template/evaluate.js';
-  import {
-    guidesEqual,
-    mediaBounds,
-    snapModeForModifiers,
-    snapTargets,
-    snapWithTargets,
-    type SnapTargets,
-  } from '../snapping.js';
-  import { elementRootBounds, elementRootOffset } from '../zones.js';
+  import { elementRootBounds, elementRootOffset, selectionBounds as rootSelectionBounds } from '../zones.js';
   import { continuousSettings } from '../continuous-media.js';
   import { prepareDocumentForOutput } from '../output-preparation.js';
   import type { DocumentMaterializer } from '../materialization.js';
-  import { GestureTracker } from '../gestures.js';
   import { onDestroy, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { fitToView, labelToScreen, screenToLabel, rulerTicks, PX_PER_MM, RULER_SIZE } from '../view.js';
-  import { insertElement } from '../insert.js';
+  import { fitToView, labelToScreen, rulerTicks, PX_PER_MM, RULER_SIZE } from '../view.js';
   import { fontStack } from '../fonts.js';
   import { currentResolvedRecord } from '../template/derived.js';
   import { patchElement } from '../commands.js';
@@ -51,31 +34,26 @@
   let previewWarning = $state('');
   let previewGeneration = $state(0);
   const resizeHandles: ResizeHandle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
-  let drag:
-    | {
-        kind: 'move' | 'resize' | 'rotate';
-        at: Point;
-        current: Point;
-        ids: string[];
-        element?: LabelElement;
-        bounds?: Bounds;
-        handle?: ResizeHandle;
-        targets?: SnapTargets;
-      }
-    | undefined = $state.raw();
-  /** Pointer moves are coalesced to one layout pass per animation frame. */
-  let pendingMove: PointerEvent | undefined;
-  let moveFrame: number | undefined;
-  let dragPreviewDelta = $state.raw<Point>({ x: 0, y: 0 });
-  /** Document with the in-progress resize or rotation applied, so the canvas shows the result before the pointer is released. */
-  let dragPreview = $state.raw<import('../model.js').LabelDocument | undefined>();
+  const interactions = createCanvasInteractions({
+    get editor() {
+      return editor;
+    },
+    get displayHeight() {
+      return displayHeight;
+    },
+    viewportPoint,
+    mediaOrigin: () => {
+      const rect = mediaElement?.getBoundingClientRect();
+      return rect ? { x: rect.left, y: rect.top } : undefined;
+    },
+  });
+  const drag = $derived(interactions.drag);
+  const dragPreview = $derived(interactions.dragPreview);
+  const dragPreviewDelta = $derived(interactions.dragPreviewDelta);
+  const finishDrag = interactions.finishDrag;
   let mediaElement = $state.raw<HTMLElement | undefined>();
-  /** Rubber band of an armed drawing tool, in viewport pixels. */
-  let draw = $state.raw<{ at: Point; current: Point } | undefined>();
-  /** The click that ends a draw must not clear the selection of the element it just made. */
-  let drewJustNow = false;
+  const draw = $derived(interactions.draw);
   const pxPerMm = CANVAS_PX_PER_MM;
-  const gestures = new GestureTracker();
   /** Groups are not drawn, so a click on a grouped child targets its outermost group unless the user already entered the group. */
   function dragTargetFor(element: LabelElement, deep: boolean): LabelElement {
     if (deep) return element;
@@ -91,7 +69,8 @@
     const current = editor.selection;
     const ids = current.has(target.id) ? [...current] : event.shiftKey ? [...current, target.id] : [target.id];
     editor.select([target.id], event.shiftKey);
-    beginMove(event, ids);
+    interactions.beginMove(event, ids);
+    event.stopPropagation();
   }
   /** Double-clicking a grouped child enters the group and selects that child on its own. */
   function enterElement(event: MouseEvent, element: LabelElement) {
@@ -106,32 +85,7 @@
       .map((item) => item.id);
     if (!ids.length) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    beginMove(event, ids);
-  }
-  function beginMove(event: PointerEvent, ids: string[]) {
-    gestures.start(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (gestures.active >= 2) {
-      drag = undefined;
-      event.stopPropagation();
-      return;
-    }
-    dragPreviewDelta = { x: 0, y: 0 };
-    const targets = editor.view.snapping
-      ? snapTargets(
-          editor.document.elements,
-          new Set(ids),
-          mediaBounds(editor.document),
-          { guides: editor.view.manualGuides, zones: editor.document.media.zones },
-          editor.document,
-        )
-      : undefined;
-    drag = {
-      kind: 'move',
-      at: { x: event.clientX, y: event.clientY },
-      current: { x: event.clientX, y: event.clientY },
-      ids,
-      targets,
-    };
+    interactions.beginMove(event, ids);
     event.stopPropagation();
   }
   function enterUnderPointer(event: MouseEvent) {
@@ -148,121 +102,25 @@
   function startResize(event: PointerEvent, handle: ResizeHandle) {
     if (!selectionBounds) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    drag = {
-      kind: 'resize',
-      at: { x: event.clientX, y: event.clientY },
-      current: { x: event.clientX, y: event.clientY },
-      ids: [...editor.selection],
-      bounds: structuredClone(selectionBounds),
-      handle,
-    };
+    interactions.beginResize(event, selectionBounds, handle);
     event.stopPropagation();
   }
   function startRotate(event: PointerEvent, element: LabelElement) {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    drag = {
-      kind: 'rotate',
-      at: { x: event.clientX, y: event.clientY },
-      current: { x: event.clientX, y: event.clientY },
-      ids: [element.id],
-      element: structuredClone(element),
-    };
+    interactions.beginRotate(event, element);
     event.stopPropagation();
   }
   function gestureStart(event: PointerEvent) {
     if (event.target !== event.currentTarget && !(event.target as HTMLElement).classList.contains('media')) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    if (editor.tool && viewportElement) {
-      const at = viewportPoint(event);
-      draw = { at, current: at };
-      return;
-    }
-    gestures.start(event.pointerId, { x: event.clientX, y: event.clientY });
+    interactions.gestureStart(event, !!viewportElement);
   }
-  function viewportPoint(event: PointerEvent): Point {
+  function viewportPoint(event: Pick<PointerEvent, 'clientX' | 'clientY'>): Point {
     const rect = viewportElement?.getBoundingClientRect();
     return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
   }
-  /** Turns the rubber band into an element; a plain click drops the tool's default size at that point. */
-  function finishDraw() {
-    const band = draw;
-    const tool = editor.tool;
-    draw = undefined;
-    if (!band || !tool) return;
-    const media = { width: editor.document.media.width, height: displayHeight };
-    const a = screenToLabel(band.at, editor.view, media);
-    const b = screenToLabel(band.current, editor.view, media);
-    insertElement(editor, tool, drawnPlacement(a, b));
-    editor.setTool(undefined);
-    drewJustNow = true;
-  }
-  /** The status bar reads the pointer in label millimetres; a tenth of a millimetre is what the rulers resolve. */
-  function trackPointer(event: PointerEvent) {
-    const point = screenToLabel(viewportPoint(event), editor.view, {
-      width: editor.document.media.width,
-      height: displayHeight,
-    });
-    editor.pointer = { x: Math.round(point.x * 10) / 10, y: Math.round(point.y * 10) / 10 };
-  }
-  function moveDrag(event: PointerEvent) {
-    trackPointer(event);
-    if (draw) {
-      draw = { ...draw, current: viewportPoint(event) };
-      return;
-    }
-    if (drag && gestures.active >= 2) {
-      abandonDrag();
-    }
-    if (!drag) {
-      const update = gestures.move(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (update)
-        editor.setView({
-          pan: { x: editor.view.pan.x + update.panDelta.x, y: editor.view.pan.y + update.panDelta.y },
-          zoomMode: 'manual',
-        });
-      if (update && update.zoomFactor !== 1) editor.setZoom(editor.view.zoom * update.zoomFactor);
-      return;
-    }
-    gestures.move(event.pointerId, { x: event.clientX, y: event.clientY });
-    pendingMove = event;
-    drag = { ...drag, current: { x: event.clientX, y: event.clientY } };
-    moveFrame ??= requestAnimationFrame(applyPendingMove);
-  }
-  function applyPendingMove() {
-    moveFrame = undefined;
-    const event = pendingMove;
-    pendingMove = undefined;
-    if (!event || !drag) return;
-    if (drag.kind === 'move') {
-      const result = snappedDelta(event);
-      dragPreviewDelta = result.delta;
-      if (!guidesEqual(result.guides, editor.view.guides)) editor.setView({ guides: result.guides });
-    } else {
-      const command = transformCommand(event);
-      dragPreview = command ? command.apply(editor.document) : undefined;
-    }
-  }
-  function snappedDelta(event: PointerEvent) {
-    const raw = dragDelta(event);
-    return drag?.targets ? snapWithTargets(drag.targets, raw, snapOptions(event)) : { delta: raw, guides: [] };
-  }
-  function cancelPendingMove() {
-    if (moveFrame !== undefined) cancelAnimationFrame(moveFrame);
-    moveFrame = undefined;
-    pendingMove = undefined;
-  }
-  /** A second finger turns a single-pointer drag into a pan or pinch gesture. */
-  function abandonDrag() {
-    cancelPendingMove();
-    if (drag?.kind === 'move' && editor.view.guides.length) editor.setView({ guides: [] });
-    drag = undefined;
-    dragPreviewDelta = { x: 0, y: 0 };
-    dragPreview = undefined;
-  }
-  function gestureEnd(event: PointerEvent) {
-    if (draw) finishDraw();
-    gestures.end(event.pointerId);
-  }
+  const moveDrag = interactions.move;
+  const gestureEnd = interactions.gestureEnd;
   /** Assets dragged from the browser drop at the pointer's label position. */
   function assetDragOver(event: DragEvent) {
     if (!assetDrag.current) return;
@@ -280,15 +138,10 @@
     void pending.place(at);
   }
   function cancelInteraction(event: PointerEvent) {
-    draw = undefined;
-    gestures.end(event.pointerId);
-    abandonDrag();
+    interactions.cancel(event);
   }
   function clearSelection(event: MouseEvent) {
-    if (drewJustNow) {
-      drewJustNow = false;
-      return;
-    }
+    if (interactions.consumeDrawClick()) return;
     // Clicks on canvas chrome (the selection bar and zoom control) are not clicks on empty label space.
     if (!(event.target as Element).closest('.element,.selection-box,.selection-bar,.zoom-control'))
       editor.clearSelection();
@@ -348,49 +201,6 @@
         editor.setView(next);
     });
   });
-  function finishDrag(event: PointerEvent) {
-    gestures.end(event.pointerId);
-    if (!drag) return;
-    cancelPendingMove();
-    if (drag.kind === 'move') {
-      const snapped = snappedDelta(event);
-      if (snapped.delta.x || snapped.delta.y) editor.execute(moveElements(drag.ids, snapped.delta));
-      if (editor.view.guides.length) editor.setView({ guides: [] });
-    } else {
-      const command = transformCommand(event);
-      if (command) editor.execute(command);
-    }
-    drag = undefined;
-    dragPreviewDelta = { x: 0, y: 0 };
-    dragPreview = undefined;
-  }
-  /** Resize or rotation command for the current pointer position, shared by the live preview and the final commit. */
-  function transformCommand(event: PointerEvent): Command | undefined {
-    if (!drag) return;
-    const raw = dragDelta(event);
-    if (drag.kind === 'resize' && drag.bounds && drag.handle) {
-      const selected = editor.document.elements.filter((item) => drag?.ids.includes(item.id));
-      const constrained = selected.some((item) => item.constraints?.some((value) => value.kind === 'aspect'));
-      const preserve = event.shiftKey ? !constrained : constrained;
-      return resizeElements(drag.ids, resizedBounds(drag.bounds, raw, preserve, drag.handle));
-    }
-    if (drag.kind === 'rotate' && drag.element && mediaElement) {
-      const root = elementRootBounds(editor.document, drag.element);
-      const center = { x: root.x + root.width / 2, y: root.y + root.height / 2 };
-      const page = mediaElement.getBoundingClientRect();
-      return rotateElements(
-        [drag.element.id],
-        pointerRotation(
-          { x: event.clientX, y: event.clientY },
-          { x: page.left, y: page.top },
-          center,
-          editor.view.zoom,
-          event.shiftKey,
-        ),
-      );
-    }
-    return;
-  }
   function movesWithDrag(element: LabelElement): boolean {
     return !!movedIds && elementAncestry(editor.document, element).some((item) => movedIds!.has(item.id));
   }
@@ -403,23 +213,6 @@
     const delta = preview ?? { x: 0, y: 0 };
     return `left:${(bounds.x + delta.x) * pxPerMm}px;top:${(bounds.y + delta.y) * pxPerMm}px;width:${bounds.width * pxPerMm}px;height:${bounds.height * pxPerMm}px`;
   };
-  const dragDelta = (event: Pick<PointerEvent, 'clientX' | 'clientY'>): Point =>
-    pointerDelta(drag!.at, { x: event.clientX, y: event.clientY }, editor.view.zoom);
-  const snapOptions = (event: PointerEvent) => ({
-    grid: editor.view.gridSize,
-    gridEnabled: editor.view.showGrid,
-    threshold: 1.25 / editor.view.zoom,
-    mode: snapModeForModifiers(event),
-  });
-  function boundsOf(elements: LabelElement[], document = editor.document): Bounds | undefined {
-    if (!elements.length) return;
-    const roots = elements.map((item) => elementRootBounds(document, item));
-    const x = Math.min(...roots.map((item) => item.x));
-    const y = Math.min(...roots.map((item) => item.y));
-    const right = Math.max(...roots.map((item) => item.x + item.width));
-    const bottom = Math.max(...roots.map((item) => item.y + item.height));
-    return { x, y, width: right - x, height: bottom - y };
-  }
   const displayDocument = $derived(dragPreview ?? editor.document);
   const resourcesById = $derived(new Map(editor.document.resources.map((item) => [item.id, item])));
   /** Data URLs are built once per resource object; rebuilding a base64 string per render made every element re-render pay for embedded images. */
@@ -515,11 +308,11 @@
     untrack(() => registerFonts(fonts)).catch(() => {});
   });
   const selectionBounds = $derived(
-    boundsOf(
-      displayDocument.elements.filter(
-        (item) => editor.selection.has(item.id) && !isEffectivelyLocked(displayDocument, item),
-      ),
+    rootSelectionBounds(
       displayDocument,
+      displayDocument.elements
+        .filter((item) => editor.selection.has(item.id) && !isEffectivelyLocked(displayDocument, item))
+        .map((item) => item.id),
     ),
   );
   const rotateElement = $derived(
@@ -554,7 +347,7 @@
   }
   onDestroy(() => {
     if (previewTimer) clearTimeout(previewTimer);
-    cancelPendingMove();
+    interactions.dispose();
   });
   const displayHeight = $derived(previewDocument?.media.height ?? editor.document.media.height);
   /** Ruler ticks follow the pan and zoom so the scale stays honest; the label origin is where the media's top-left lands on screen. */
