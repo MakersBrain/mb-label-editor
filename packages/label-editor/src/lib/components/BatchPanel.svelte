@@ -15,6 +15,7 @@
     resolveContinuousDocument,
     type DocumentMeasurement,
   } from '../continuous-media.js';
+  import { continuousLimitsForPrinter } from '../continuous-media.js';
   interface Props {
     /** Heading text; pass undefined when the host names the region (a dialog title). */
     title?: string;
@@ -122,14 +123,7 @@
     );
     signal?.throwIfAborted();
     if (generation !== lengthGeneration) throw new DOMException('Stale batch length calculation.', 'AbortError');
-    const limits = printer
-      ? {
-          minimumLengthMm: printer.continuousMedia?.minimumLengthMm ?? printer.media.minHeight,
-          maximumLengthMm: printer.continuousMedia?.maximumLengthMm ?? printer.media.maxHeight,
-          source: 'printer' as const,
-          printerModel: printer.id,
-        }
-      : { minimumLengthMm: 0.1, maximumLengthMm: 1000, source: 'generic-export' as const };
+    const limits = continuousLimitsForPrinter(printer);
     const preliminary = docs.map((doc, index) => {
       try {
         const result = resolveContinuousDocument(doc, measurements[index], limits, index);

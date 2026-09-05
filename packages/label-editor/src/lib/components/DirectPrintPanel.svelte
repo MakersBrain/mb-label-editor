@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
+  import { continuousLimitsForPrinter } from '../continuous-media.js';
   import { DirectPrintRoute } from '../print/direct.js';
   import { WebBluetoothTransport, WebSerialTransport, WebUsbTransport } from '../print/browser-transports.js';
   import { JobJournal } from '../jobs.js';
@@ -246,12 +247,7 @@
           measurer: sdk.measure ? (sdk as import('../continuous-media.js').DocumentMeasurer) : undefined,
         },
         {
-          limits: {
-            minimumLengthMm: printer.continuousMedia?.minimumLengthMm ?? printer.media.minHeight,
-            maximumLengthMm: printer.continuousMedia?.maximumLengthMm ?? printer.media.maxHeight,
-            source: 'printer',
-            printerModel: printer.id,
-          },
+          limits: continuousLimitsForPrinter(printer),
         },
       );
       const result = await selected.print({

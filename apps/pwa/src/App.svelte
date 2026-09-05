@@ -34,7 +34,7 @@
     updateDocument,
     validateContinuousMedia,
     type CloudPrinter,
-    type ContinuousMediaLimits,
+    continuousLimitsForPrinter,
     type LabelDocument,
     type ContinuousPrintOptions,
     type ExternalResourceConnection,
@@ -355,25 +355,15 @@
     return await prepareDocumentForOutput(
       document,
       { materializer: loaded, measurer: loaded },
-      { limits: outputLimits(printer), preserveTemplateSource },
+      { limits: continuousLimitsForPrinter(printer), preserveTemplateSource },
     );
-  }
-  function outputLimits(printer: PrinterDefinition | undefined): ContinuousMediaLimits {
-    return printer
-      ? {
-          minimumLengthMm: printer.continuousMedia?.minimumLengthMm ?? printer.media.minHeight,
-          maximumLengthMm: printer.continuousMedia?.maximumLengthMm ?? printer.media.maxHeight,
-          source: 'printer',
-          printerModel: printer.id,
-        }
-      : { minimumLengthMm: 0.1, maximumLengthMm: 1000, source: 'generic-export' };
   }
   function continuousSettingsError(
     document: import('@makersbrain/label-editor').LabelDocument,
     printer: PrinterDefinition | undefined,
   ) {
     try {
-      validateContinuousMedia(document, outputLimits(printer));
+      validateContinuousMedia(document, continuousLimitsForPrinter(printer));
       return '';
     } catch (error) {
       return message(error);

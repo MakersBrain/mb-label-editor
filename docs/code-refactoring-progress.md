@@ -29,3 +29,14 @@ UTF-8 document bytes, private collection JSON, and SDK PDF bytes; all three pass
 before and after migration. Existing CSV derived-field/non-ASCII and file-handle
 checks also pass (9 affected browser tests total). Browser-file unit tests (6),
 type checks, lint, formatting, and whitespace checks pass.
+
+## Phase 2: printer output policy
+
+`continuousLimitsForPrinter` owns the four repeated policies and reuses the
+existing generic limits. It is exported through the existing continuous-media
+exports because the PWA consumes the package boundary. Capability validation
+remains separate. The 19 affected unit tests, type checks, lint, build, package
+checks, formatting, and whitespace checks pass. After rebuilding the package,
+23 affected browser tests pass, including the Phase 1 checks against built callers.
+Browser checks must follow a package build: the PWA consumes `dist`, and a stale
+build initially prevented the new helper from loading.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { PrinterDefinition } from './print/types.js';
 import { cloneDocument, type Bounds, type ContinuousMediaSettingsV1, type LabelDocument, type Media } from './model.js';
 
 export const RESOLVED_LABEL_DOCUMENT: unique symbol = Symbol('makersbrain.resolved-label-document');
@@ -8,6 +9,18 @@ export const GENERIC_CONTINUOUS_LIMITS: ContinuousMediaLimits = Object.freeze({
   maximumLengthMm: 1_000,
   source: 'generic-export',
 });
+
+/** Output length policy shared by editor previews, exports, and print preparation. */
+export function continuousLimitsForPrinter(printer?: PrinterDefinition): ContinuousMediaLimits {
+  return printer
+    ? {
+        minimumLengthMm: printer.continuousMedia?.minimumLengthMm ?? printer.media.minHeight,
+        maximumLengthMm: printer.continuousMedia?.maximumLengthMm ?? printer.media.maxHeight,
+        source: 'printer',
+        printerModel: printer.id,
+      }
+    : GENERIC_CONTINUOUS_LIMITS;
+}
 
 export interface ResolutionStamp {
   sourceFingerprint: string;

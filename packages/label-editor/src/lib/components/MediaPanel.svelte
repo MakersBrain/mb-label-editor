@@ -9,6 +9,7 @@
     defaultContinuousSettings,
     printableBoundsForResizedMedia,
   } from '../continuous-media.js';
+  import { continuousLimitsForPrinter } from '../continuous-media.js';
   import { prepareDocumentForOutput } from '../output-preparation.js';
   import type { DocumentMaterializer } from '../materialization.js';
   import { uuid, type Media } from '../model.js';
@@ -90,14 +91,7 @@
       return;
     }
     const settings = continuousSettings(document);
-    const limits = printer
-      ? {
-          minimumLengthMm: printer.continuousMedia?.minimumLengthMm ?? printer.media.minHeight,
-          maximumLengthMm: printer.continuousMedia?.maximumLengthMm ?? printer.media.maxHeight,
-          source: 'printer' as const,
-          printerModel: printer.id,
-        }
-      : undefined;
+    const limits = continuousLimitsForPrinter(printer);
     try {
       const result = await prepareDocumentForOutput(
         document,
