@@ -71,3 +71,13 @@ services in tests without unsafe casts. Fourteen persistence/controller unit tes
 types, lint, formatting, and whitespace checks pass. Twelve affected browser checks
 pass, including library reopen and all file-ownership regressions. The performance
 fixture retains one autosave transaction and stays within unchanged timing budgets.
+
+## Phase 5 prerequisite: asset-query correctness
+
+Six deterministic component regressions failed before the fix and pass afterward:
+stale facet success/failure, kind/provider changes during the debounce window,
+deactivation with a scheduled search, and response consumption after disposal.
+The component now invalidates requests at scope changes, captures response routing,
+and cancels inactive timers. Seven existing asset/font/retry browser tests pass;
+types, lint, build, formatting, and whitespace checks pass. This checkpoint is the
+corrected baseline for the extraction, not a behavior change hidden inside it.

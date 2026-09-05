@@ -60,7 +60,8 @@
   let imageProfile = $state<'photo' | 'logo' | 'line-art'>('photo');
   let mounted = $state(false);
   let timer = $state.raw<ReturnType<typeof setTimeout> | undefined>();
-  let requestSequence = $state(0);
+  let requestSequence = 0;
+  let facetSequence = 0;
   let providerFilter = $state('');
   let facetCategories: { value: string; count: number }[] = $state.raw([]);
   let facetProviders: { value: string; count: number }[] = $state.raw([]);
@@ -112,11 +113,15 @@
   $effect(() => {
     const inputs = `${query}\u0000${category}\u0000${remoteKind}\u0000${providerFilter}`;
     if (mounted && active && source === 'service' && resourceProvider && inputs) untrack(scheduleRemoteSearch);
+    return () => untrack(cancelRemoteSearch);
   });
   $effect(() => {
     const inputs = `${query}\u0000${remoteKind}`;
     if (mounted && active && source === 'service' && resourceProvider && inputs)
       untrack(() => loadFacets()).catch(() => {});
+    return () => {
+      facetSequence += 1;
+    };
   });
   const localCategories = $derived.by(() => {
     const counts: Record<string, number> = {};
@@ -140,8 +145,8 @@
     void restoreLocalAssets();
     return () => {
       mounted = false;
-      if (timer) clearTimeout(timer);
-      requestSequence += 1;
+      cancelRemoteSearch();
+      facetSequence += 1;
     };
   });
 
@@ -164,23 +169,27 @@
   }
 
   async function loadFacets() {
-    if (!resourceProvider) {
+    const provider = resourceProvider;
+    const sequence = ++facetSequence;
+    if (!provider) {
       facetCategories = [];
       facetProviders = [];
       return;
     }
-    const loader = remoteKind === 'assets' ? resourceProvider.assetFacets : resourceProvider.fontFacets;
+    const loader = remoteKind === 'assets' ? provider.assetFacets : provider.fontFacets;
     if (!loader) {
       facetCategories = [];
       facetProviders = [];
       return;
     }
     try {
-      const facets = await loader.call(resourceProvider, query);
+      const facets = await loader.call(provider, query);
+      if (sequence !== facetSequence) return;
       facetCategories = facets.categories.slice(0, 16);
       facetProviders = facets.providers;
       if (providerFilter && !facetProviders.some((item) => item.value === providerFilter)) providerFilter = '';
     } catch {
+      if (sequence !== facetSequence) return;
       facetCategories = [];
       facetProviders = [];
     }
@@ -199,6 +208,12 @@
   /** Font previews are rendered by the catalogue; the family name set in its own face reads like a type specimen. */
   const fontSample = (item: ExternalFont, text = item.family, size = 40) =>
     `${item.previewUrl}?text=${encodeURIComponent(text)}&size=${size}`;
+  function cancelRemoteSearch() {
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    requestSequence += 1;
+    remoteLoading = false;
+  }
   function scheduleRemoteSearch() {
     status = '';
     if (timer) clearTimeout(timer);
@@ -206,7 +221,9 @@
   }
 
   async function searchRemote(nextPage: number) {
-    if (!resourceProvider) return;
+    if (!mounted || !active || source !== 'service' || !resourceProvider) return;
+    const provider = resourceProvider;
+    const kind = remoteKind;
     const sequence = ++requestSequence;
     remoteLoading = true;
     try {
@@ -217,22 +234,19 @@
         page: nextPage,
         pageSize,
       };
-      const result =
-        remoteKind === 'assets'
-          ? await resourceProvider.searchAssets(common)
-          : await resourceProvider.searchFonts(common);
+      const result = kind === 'assets' ? await provider.searchAssets(common) : await provider.searchFonts(common);
       if (sequence !== requestSequence) return;
       remotePage = result.page;
       remotePages = result.pages;
       remoteTotal = result.total;
-      if (remoteKind === 'assets') {
+      if (kind === 'assets') {
         remoteAssets = result.items as ExternalAsset[];
         remoteFonts = [];
       } else {
         remoteFonts = result.items as ExternalFont[];
         remoteAssets = [];
       }
-      searchStatus = `${result.total} ${remoteKind} from ${resourceProvider.displayName}.`;
+      searchStatus = `${result.total} ${kind} from ${provider.displayName}.`;
       searchError = '';
     } catch (error) {
       if (sequence === requestSequence) {
