@@ -2,7 +2,7 @@
 import { SvelteSet } from 'svelte/reactivity';
 import type { Command } from './commands.js';
 import { DocumentHistory, type HistoryState } from './history.js';
-import type { Id, LabelDocument, LabelElement, Point } from './model.js';
+import { indexDocument, type Id, type LabelDocument, type LabelElement, type Point } from './model.js';
 import { clampZoom, type ViewportSize } from './view.js';
 import type { InsertType } from './insert.js';
 
@@ -41,6 +41,11 @@ const defaultView = (): ViewState => ({
  * as raw state without a deep proxy.
  */
 export class EditorStore {
+  /** Changes when another document is opened, including another copy with the same ID. */
+  #documentSession = 0;
+  get documentSession(): number {
+    return this.#documentSession;
+  }
   document: LabelDocument = $state.raw(undefined as unknown as LabelDocument);
   readonly selection = new SvelteSet<Id>();
   view: ViewState = $state(defaultView());
@@ -74,6 +79,7 @@ export class EditorStore {
     this.#sync(this.#history.redo());
   }
   replace(next: LabelDocument): void {
+    this.#documentSession += 1;
     this.#sync(this.#history.replace(next));
     this.selection.clear();
     this.view.zoomMode = 'fit';
@@ -108,6 +114,8 @@ export class EditorStore {
 
   #sync(state: HistoryState): void {
     if (state.document !== this.document) this.document = state.document;
+    const existing = indexDocument(state.document).byId;
+    for (const id of this.selection) if (!existing.has(id)) this.selection.delete(id);
     this.canUndo = state.canUndo;
     this.canRedo = state.canRedo;
     this.undoLabel = state.undoLabel;

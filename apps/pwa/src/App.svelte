@@ -105,6 +105,7 @@
   let cloudRoute = $state.raw<CloudPrintRoute | undefined>();
   let directRoute = $state.raw<PrintRoute | undefined>();
   let handle = $state.raw<unknown>();
+  let handleSession = -1;
   let online = $state.raw(navigator.onLine);
   let theme = $state<'system' | 'light' | 'dark'>('system');
   let defaultRoute = $state('local-api');
@@ -298,17 +299,25 @@
       editor.replace(opened.document);
       rememberRecent(opened.document.id);
       handle = opened.handle;
+      handleSession = editor.documentSession;
       status = `Opened ${opened.document.title}`;
     } catch (error) {
       status = message(error);
     }
   }
   async function save() {
+    const document = editor.document;
+    const session = editor.documentSession;
+    const existing = handleSession === session ? handle : undefined;
     try {
-      const prepared = await prepareCurrent(true);
-      handle = await saveDocument(prepared.document, undefined, handle as never);
-      await database.saveDocument(editor.document);
-      status = 'Saved';
+      const prepared = await prepareCurrent(true, selectedPrinterDefinition, document);
+      const savedHandle = await saveDocument(prepared.document, undefined, existing as never);
+      await database.saveDocument(document);
+      if (editor.documentSession === session) {
+        handle = savedHandle;
+        handleSession = session;
+        status = 'Saved';
+      }
     } catch (error) {
       status = message(error);
     }
@@ -337,10 +346,14 @@
     }
     return sdk;
   }
-  async function prepareCurrent(preserveTemplateSource = false, printer = selectedPrinterDefinition) {
+  async function prepareCurrent(
+    preserveTemplateSource = false,
+    printer = selectedPrinterDefinition,
+    document = editor.document,
+  ) {
     const loaded = await ensureSdk();
     return await prepareDocumentForOutput(
-      editor.document,
+      document,
       { materializer: loaded, measurer: loaded },
       { limits: outputLimits(printer), preserveTemplateSource },
     );

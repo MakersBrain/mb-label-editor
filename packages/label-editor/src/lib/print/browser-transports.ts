@@ -47,6 +47,7 @@ interface BleCharacteristic {
   writeValueWithoutResponse?(data: BufferSource): Promise<void>;
   writeValue?(data: BufferSource): Promise<void>;
   addEventListener(type: string, listener: (event: Event) => void): void;
+  removeEventListener?(type: string, listener: (event: Event) => void): void;
 }
 interface BleServer {
   getPrimaryService(id: string): Promise<{ getCharacteristic(id: string): Promise<BleCharacteristic> }>;
@@ -77,6 +78,8 @@ export class WebBluetoothTransport implements DirectTransport {
   private server?: BleServer;
   private writer?: BleCharacteristic;
   private notifier?: BleCharacteristic;
+  private notificationSubscription?: Promise<void>;
+  private notificationListener?: (event: Event) => void;
   private replies: Uint8Array[] = [];
   private waiters: ((value: Uint8Array) => void)[] = [];
   private fragment: number;
@@ -108,14 +111,30 @@ export class WebBluetoothTransport implements DirectTransport {
   async subscribe(_channel: string) {
     if (!this.notifier)
       throw new DeviceError('notification-unavailable', 'This printer definition has no notification characteristic.');
-    await this.notifier.startNotifications();
-    this.notifier.addEventListener('characteristicvaluechanged', (event) => {
+    if (this.notificationSubscription) return await this.notificationSubscription;
+    const notifier = this.notifier;
+    const listener = (event: Event) => {
+      if (this.notificationListener !== listener) return;
       const view = (event.target as EventTarget & { value?: DataView }).value;
       if (!view) return;
       const data = new Uint8Array(view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength));
       const waiter = this.waiters.shift();
       waiter ? waiter(data) : this.replies.push(data);
-    });
+    };
+    this.notificationListener = listener;
+    notifier.addEventListener('characteristicvaluechanged', listener);
+    const subscription = notifier.startNotifications().then(() => {});
+    this.notificationSubscription = subscription;
+    try {
+      await subscription;
+    } catch (error) {
+      notifier.removeEventListener?.('characteristicvaluechanged', listener);
+      if (this.notificationSubscription === subscription) {
+        this.notificationSubscription = undefined;
+        this.notificationListener = undefined;
+      }
+      throw error;
+    }
   }
   async write(data: Uint8Array) {
     if (!this.writer) throw new DeviceError('device-disconnected', 'Bluetooth printer is not connected.');
@@ -177,6 +196,11 @@ export class WebBluetoothTransport implements DirectTransport {
     });
   }
   async disconnect() {
+    if (this.notificationListener)
+      this.notifier?.removeEventListener?.('characteristicvaluechanged', this.notificationListener);
+    this.notificationListener = undefined;
+    this.notificationSubscription = undefined;
+    this.replies = [];
     this.device?.gatt?.disconnect();
     this.device = undefined;
     this.writer = undefined;
@@ -410,6 +434,7 @@ export class WebUsbTransport implements DirectTransport {
   private device?: UsbDevice;
   private outEndpoint?: number;
   private inEndpoint?: number;
+  private pendingRead?: Promise<{ status?: string; data?: DataView }>;
   constructor(
     private options: UsbOptions,
     private usb: UsbApi | undefined = (navigator as Navigator & { usb?: UsbApi }).usb,
@@ -465,14 +490,23 @@ export class WebUsbTransport implements DirectTransport {
     while (performance.now() < deadline) {
       if (signal?.aborted) throw new DOMException('Print cancelled.', 'AbortError');
       const remaining = Math.max(1, deadline - performance.now());
-      const result = await cancellableUsbRead(
-        this.device,
-        this.inEndpoint,
-        this.physicalWriteLimit,
-        remaining,
-        timeoutMs,
-        signal,
-      );
+      // WebUSB cannot cancel one transferIn. Keep ownership of a timed-out
+      // transfer so the next waiter receives its result instead of starting a
+      // competing read and silently losing the next printer response.
+      const pending = (this.pendingRead ??= this.device.transferIn(this.inEndpoint, this.physicalWriteLimit));
+      let result: { status?: string; data?: DataView };
+      try {
+        result = await cancellableUsbRead(pending, remaining, timeoutMs, signal);
+      } catch (error) {
+        if (
+          !(error instanceof DeviceError && error.code === 'response-timeout') &&
+          !(error instanceof DOMException && error.name === 'AbortError') &&
+          this.pendingRead === pending
+        )
+          this.pendingRead = undefined;
+        throw error;
+      }
+      if (this.pendingRead === pending) this.pendingRead = undefined;
       if (result.status && result.status !== 'ok')
         throw new DeviceError('transport-failure', `USB read failed with ${result.status}.`);
       if (result.data?.byteLength) {
@@ -493,8 +527,12 @@ export class WebUsbTransport implements DirectTransport {
     throw new DeviceError('response-timeout', `Printer response timed out after ${timeoutMs} ms.`);
   }
   async disconnect() {
-    if (this.device?.opened) await this.device.close();
+    const device = this.device;
     this.device = undefined;
+    this.pendingRead = undefined;
+    this.outEndpoint = undefined;
+    this.inEndpoint = undefined;
+    if (device?.opened) await device.close();
   }
 }
 function phomemoFrame(bytes: number[]): Uint8Array | undefined {
@@ -502,9 +540,7 @@ function phomemoFrame(bytes: number[]): Uint8Array | undefined {
   return start >= 0 && bytes.length - start >= 3 ? Uint8Array.from(bytes.slice(start)) : undefined;
 }
 function cancellableUsbRead(
-  device: UsbDevice,
-  endpoint: number,
-  length: number,
+  pending: Promise<{ status?: string; data?: DataView }>,
   remaining: number,
   timeoutMs: number,
   signal?: AbortSignal,
@@ -525,7 +561,7 @@ function cancellableUsbRead(
       remaining,
     );
     signal?.addEventListener('abort', abort, { once: true });
-    device.transferIn(endpoint, length).then(
+    pending.then(
       (value) => finish(() => resolve(value)),
       (error) => finish(() => reject(classify(error, 'USB read'))),
     );

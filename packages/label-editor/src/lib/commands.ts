@@ -128,11 +128,13 @@ export const removeElements = (ids: Iterable<Id>): Command => {
     label: 'Delete elements',
     apply: (doc) =>
       changed(doc, (copy) => {
+        const placements = rootPlacements(copy);
         copy.elements = copy.elements.filter((element) => !selected.has(element.id));
         copy.elements.forEach((element) => {
           if (element.groupId && selected.has(element.groupId)) delete element.groupId;
           if (element.type === 'group') element.childIds = element.childIds.filter((id) => !selected.has(id));
         });
+        restoreRootPlacements(copy, placements);
         assertGroupInvariants(copy);
       }),
   };
@@ -429,6 +431,20 @@ const isInside = (document: LabelDocument, id: Id, ancestorId: Id): boolean => {
   }
   return false;
 };
+/** Group changes can change inherited zone origins for an entire subtree. */
+function rootPlacements(document: LabelDocument): Map<Id, Point> {
+  return new Map(document.elements.map((element) => [element.id, elementRootBounds(document, element)]));
+}
+function restoreRootPlacements(document: LabelDocument, placements: Map<Id, Point>): void {
+  invalidateDocumentIndex(document);
+  for (const element of document.elements) {
+    const previous = placements.get(element.id);
+    if (!previous) continue;
+    const offset = elementRootOffset(document, element);
+    element.transform.x = previous.x - offset.x;
+    element.transform.y = previous.y - offset.y;
+  }
+}
 /** Adds an empty group so elements can be dropped into it from the layer list. */
 export const createGroup = (name = 'Group'): CreatedElementCommand => {
   const createdId = uuid();
@@ -459,6 +475,7 @@ export const moveToGroup = (ids: Iterable<Id>, groupId: Id | undefined): Command
     label: groupId ? 'Move into group' : 'Move out of group',
     apply: (doc) =>
       changed(doc, (copy) => {
+        const placements = rootPlacements(copy);
         const target = groupId ? elementById(copy, groupId) : undefined;
         if (target && target.type !== 'group') throw new Error(`Target ${target.id} is not a group`);
         for (const id of moved) {
@@ -475,6 +492,7 @@ export const moveToGroup = (ids: Iterable<Id>, groupId: Id | undefined): Command
             item.groupId = target.id;
           } else delete item.groupId;
         }
+        restoreRootPlacements(copy, placements);
         assertGroupInvariants(copy);
       }),
   };
@@ -485,6 +503,7 @@ export const ungroup = (groupId: Id): Command => ({
     changed(doc, (copy) => {
       const group = elementById(copy, groupId);
       if (group.type !== 'group') return;
+      const placements = rootPlacements(copy);
       const parent = group.groupId ? elementById(copy, group.groupId) : undefined;
       if (parent && parent.type !== 'group') throw new Error(`Parent ${parent.id} is not a group`);
       copy.elements.forEach((item) => {
@@ -495,6 +514,7 @@ export const ungroup = (groupId: Id): Command => ({
       });
       if (parent) parent.childIds = parent.childIds.flatMap((id) => (id === groupId ? group.childIds : [id]));
       copy.elements = copy.elements.filter((item) => item.id !== groupId);
+      restoreRootPlacements(copy, placements);
       assertGroupInvariants(copy);
     }),
 });

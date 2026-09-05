@@ -32,6 +32,7 @@ export class DirectPrintRoute implements PrintRoute {
   readonly label: string;
   private retryProhibited = false;
   private transport?: DirectTransport;
+  private operationTail: Promise<void> = Promise.resolve();
   constructor(
     private sdk: PrinterSdk,
     private transportFactory: () => Promise<DirectTransport>,
@@ -48,7 +49,21 @@ export class DirectPrintRoute implements PrintRoute {
   isSupported() {
     return globalThis.isSecureContext === true && this.supported();
   }
-  async connect(options?: { signal?: AbortSignal }) {
+  /** Keep complete SDK plans and connection changes exclusive on the shared transport. */
+  private exclusive<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.operationTail.then(operation);
+    // A failed operation must not prevent subsequent explicit operations.
+    this.operationTail = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  }
+  connect(options?: { signal?: AbortSignal }): Promise<void> {
+    return this.exclusive(() => this.connectExclusive(options));
+  }
+  private async connectExclusive(options?: { signal?: AbortSignal }) {
+    if (options?.signal?.aborted) throw abortError();
     if (this.transport) return;
     const candidate = await this.transportFactory();
     try {
@@ -63,12 +78,19 @@ export class DirectPrintRoute implements PrintRoute {
       throw error;
     }
   }
-  async disconnect() {
+  disconnect(): Promise<void> {
+    return this.exclusive(() => this.disconnectExclusive());
+  }
+  private async disconnectExclusive() {
     const transport = this.transport;
     this.transport = undefined;
     if (transport) await transport.disconnect();
   }
-  async print(request: PrintRequest): Promise<PrintResult> {
+  print(request: PrintRequest): Promise<PrintResult> {
+    return this.exclusive(() => this.printExclusive(request));
+  }
+  private async printExclusive(request: PrintRequest): Promise<PrintResult> {
+    if (request.signal?.aborted) return { outcome: 'cancelled-before-send', bytesSent: 0, lastCompletedAction: -1 };
     assertDocumentReadyForOutput(request.document);
     validateContinuousPrintOptions(request.document, request.printer, request.continuous);
     if (this.retryProhibited)
@@ -176,7 +198,13 @@ export class DirectPrintRoute implements PrintRoute {
         }
     }
   }
-  async printBatch(request: Parameters<NonNullable<PrintRoute['printBatch']>>[0]): Promise<PrintResult> {
+  printBatch(request: Parameters<NonNullable<PrintRoute['printBatch']>>[0]): Promise<PrintResult> {
+    return this.exclusive(() => this.printBatchExclusive(request));
+  }
+  private async printBatchExclusive(
+    request: Parameters<NonNullable<PrintRoute['printBatch']>>[0],
+  ): Promise<PrintResult> {
+    if (request.signal?.aborted) return { outcome: 'cancelled-before-send', bytesSent: 0, lastCompletedAction: -1 };
     if (!request.documents.length)
       return {
         outcome: 'failed',
@@ -300,7 +328,14 @@ export class DirectPrintRoute implements PrintRoute {
     }
   }
   /** Runs the SDK's status-only plan and decodes the reply. Brother printers report media width, type, and errors. */
-  async queryStatus(printer: PrinterDefinition, options?: { signal?: AbortSignal }): Promise<PrinterStatus> {
+  queryStatus(printer: PrinterDefinition, options?: { signal?: AbortSignal }): Promise<PrinterStatus> {
+    return this.exclusive(() => this.queryStatusExclusive(printer, options));
+  }
+  private async queryStatusExclusive(
+    printer: PrinterDefinition,
+    options?: { signal?: AbortSignal },
+  ): Promise<PrinterStatus> {
+    if (options?.signal?.aborted) throw abortError();
     if (!this.sdk.statusPlan || !this.sdk.parseStatus)
       throw new Error('The installed printer SDK cannot query printer status.');
     if (!this.sdk.executePlan) throw new Error('The installed printer SDK cannot execute browser status plans.');

@@ -135,3 +135,30 @@ it('carries a QR quiet zone only when it is set', () => {
   expect(back.elements[0]).not.toHaveProperty('quietZone');
   expect(back.elements[1]).toMatchObject({ type: 'qr', quietZone: 1 });
 });
+
+it('restores child visibility and locks independently of their parent group', () => {
+  const document = defaultDocument();
+  const base = { transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 }, zIndex: 0 };
+  document.elements = [
+    { ...base, id: 'group', name: 'Group', type: 'group', childIds: ['child'], visible: false, locked: true },
+    {
+      ...base,
+      id: 'child',
+      name: 'Child',
+      type: 'rectangle',
+      groupId: 'group',
+      visible: true,
+      locked: false,
+      strokeWidth: 0.2,
+      filled: false,
+    },
+  ];
+  const encoded = toSdkDocument(document);
+  expect(encoded.elements[1]).toMatchObject({ visible: false, locked: true });
+  const restored = fromSdkDocument(encoded);
+  expect(restored.elements[0]).toMatchObject({ visible: false, locked: true });
+  expect(restored.elements[1]).toMatchObject({ visible: true, locked: false });
+  restored.elements[0].visible = true;
+  restored.elements[0].locked = false;
+  expect(toSdkDocument(restored).elements[1]).toMatchObject({ visible: true, locked: false });
+});

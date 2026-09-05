@@ -2,8 +2,9 @@
 <script lang="ts">
   import Panel from './Panel.svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { patchElement } from '../commands.js';
-  import { DEFAULT_QR_QUIET_ZONE } from '../model.js';
+  import { moveElements, patchElement, resizeElements } from '../commands.js';
+  import { DEFAULT_QR_QUIET_ZONE, type LabelElement } from '../model.js';
+  import { elementRootBounds } from '../zones.js';
   import type { ExternalResourceProvider } from '../external-resources/types.js';
   import {
     FONT_GROUPS,
@@ -28,6 +29,16 @@
   }: { editor: EditorStore; title?: string; resourceProvider?: ExternalResourceProvider } = $props();
   const number = (value: string) => (Number.isFinite(Number(value)) ? Number(value) : 0);
   const patch = (id: string, value: Record<string, unknown>) => editor.execute(patchElement(id, value));
+  function editGeometry(element: LabelElement, key: 'x' | 'y' | 'width' | 'height', value: number) {
+    if (key === 'width' || key === 'height') value = Math.max(0.1, value);
+    if (element.type !== 'group') {
+      patch(element.id, { transform: { ...element.transform, [key]: value } });
+    } else if (key === 'x' || key === 'y') {
+      editor.execute(moveElements([element.id], { x: 0, y: 0, [key]: value - element.transform[key] }));
+    } else {
+      editor.execute(resizeElements([element.id], { ...elementRootBounds(editor.document, element), [key]: value }));
+    }
+  }
   /** Installed fonts by family once the person has granted access; undefined until then. */
   let localFonts = $state.raw<Map<string, LocalFontData[]> | undefined>(undefined);
   let fontStatus = $state('');
@@ -172,8 +183,7 @@
             type="number"
             step=".1"
             value={element.transform.x}
-            onchange={(e) =>
-              patch(element.id, { transform: { ...element.transform, x: number(e.currentTarget.value) } })}
+            onchange={(e) => editGeometry(element, 'x', number(e.currentTarget.value))}
           /></label
         >
         <label
@@ -181,8 +191,7 @@
             type="number"
             step=".1"
             value={element.transform.y}
-            onchange={(e) =>
-              patch(element.id, { transform: { ...element.transform, y: number(e.currentTarget.value) } })}
+            onchange={(e) => editGeometry(element, 'y', number(e.currentTarget.value))}
           /></label
         >
         <label
@@ -191,8 +200,7 @@
             min=".1"
             step=".1"
             value={element.transform.width}
-            onchange={(e) =>
-              patch(element.id, { transform: { ...element.transform, width: number(e.currentTarget.value) } })}
+            onchange={(e) => editGeometry(element, 'width', number(e.currentTarget.value))}
           /></label
         >
         <label
@@ -201,8 +209,7 @@
             min=".1"
             step=".1"
             value={element.transform.height}
-            onchange={(e) =>
-              patch(element.id, { transform: { ...element.transform, height: number(e.currentTarget.value) } })}
+            onchange={(e) => editGeometry(element, 'height', number(e.currentTarget.value))}
           /></label
         >
         <label

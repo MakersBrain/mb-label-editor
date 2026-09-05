@@ -2381,3 +2381,87 @@ test('calibrates physical 100% and restores the scale after reload', async ({ pa
   await page.getByRole('button', { name: 'Reset calibration' }).click();
   await expect(page.getByLabel('Zoom level')).toHaveValue('1');
 });
+
+for (const [pending, reopen] of [
+  [false, false],
+  [true, false],
+  [false, true],
+]) {
+  test(`file saves retain their document ownership${pending ? ' while a write is pending' : reopen ? ' when reopening the same document from the library' : ''}`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      ({ pending }) => {
+        const state = window as unknown as {
+          writes: string[][];
+          releaseWrite?: () => void;
+        };
+        state.writes = [];
+        Object.defineProperty(window, 'showSaveFilePicker', {
+          configurable: true,
+          value: async () => {
+            const writes: string[] = [];
+            state.writes.push(writes);
+            return {
+              createWritable: async () => ({
+                write: async (contents: string) => {
+                  writes.push(contents);
+                  if (pending && state.writes.length === 1)
+                    await new Promise<void>((resolve) => {
+                      state.releaseWrite = resolve;
+                    });
+                },
+                close: async () => {},
+              }),
+            };
+          },
+        });
+      },
+      { pending },
+    );
+    await page.goto('/');
+    await page.getByLabel('Document title', { exact: true }).fill('Original file');
+    await page.getByLabel('Document title', { exact: true }).press('Enter');
+    const save = async () => {
+      await openMenu(page, 'File');
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+    };
+    const writes = () => page.evaluate(() => (window as unknown as { writes: string[][] }).writes);
+    await save();
+    await expect.poll(async () => (await writes())[0]?.length).toBe(1);
+    if (!pending) await expect(page.locator('footer')).toContainText('Saved');
+    await openDialog(page, 'Label', 'Library…');
+    await page.getByRole('button', { name: reopen ? 'Original file' : 'New label', exact: true }).click();
+    await page.getByRole('button', { name: 'Close Library', exact: true }).click();
+    if (pending) {
+      await page.evaluate(() => (window as unknown as { releaseWrite: () => void }).releaseWrite());
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              new Promise<string[]>((resolve, reject) => {
+                const request = indexedDB.open('makersbrain-label-editor', 1);
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                  const db = request.result;
+                  const query = db.transaction('documents').objectStore('documents').getAll();
+                  query.onsuccess = () => {
+                    resolve(query.result.map((item: { title: string }) => item.title));
+                    db.close();
+                  };
+                  query.onerror = () => reject(query.error);
+                };
+              }),
+          ),
+        )
+        .toContain('Original file');
+    }
+    await save();
+    await expect.poll(async () => (await writes()).length).toBe(2);
+    await expect.poll(async () => (await writes())[1]?.length).toBe(1);
+    const contents = await writes();
+    expect(contents[0]).toHaveLength(1);
+    expect(JSON.parse(contents[0][0]).name).toBe('Original file');
+    expect(JSON.parse(contents[1][0]).name).toBe(reopen ? 'Original file' : 'Untitled label');
+  });
+}

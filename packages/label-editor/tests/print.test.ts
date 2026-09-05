@@ -662,3 +662,125 @@ it('direct native batch reports document and copy coordinates with action bytes'
   );
   expect(progress.at(-1)?.current.bytesSent).toBe(8);
 });
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => (resolve = done));
+  return { promise, resolve };
+}
+
+function queuedRoute() {
+  const started = deferred();
+  const release = deferred();
+  const writes: number[] = [];
+  const plan = (...values: number[]): ProtocolPlan => ({
+    protocol: 'brother',
+    totalBytes: values.length,
+    actions: values.map((value) => ({
+      type: 'write',
+      data: Uint8Array.of(value),
+      chunkable: false,
+      atomic: true,
+      logicalChunkSize: 1,
+      delayAfterMs: 0,
+    })),
+  });
+  const transport: DirectTransport = {
+    kind: 'usb',
+    physicalWriteLimit: 64,
+    connect: vi.fn(async () => {}),
+    disconnect: vi.fn(async () => {}),
+    subscribe: async () => {},
+    waitResponse: async () => Uint8Array.of(9),
+    write: async (bytes) => {
+      writes.push(bytes[0]);
+      if (writes.length === 1) {
+        started.resolve();
+        await release.promise;
+      }
+    },
+  };
+  const fake = sdk(plan(1, 2));
+  fake.planBatch = vi.fn(async () => plan(3, 4));
+  fake.statusPlan = vi.fn(async (): Promise<ProtocolPlan> => ({
+    ...plan(5),
+    actions: [
+      ...plan(5).actions,
+      { type: 'wait-response', channel: 'printer', timeoutMs: 100, validate: 'any-notification' },
+    ],
+  }));
+  fake.parseStatus = async (_printer, raw) => ({ protocol: 'brother', errors: [], raw });
+  const route = new DirectPrintRoute(fake, async () => transport, 'usb');
+  return { route, fake, transport, writes, started, release };
+}
+
+it('keeps single print, batch, status, and disconnect operations exclusive', async () => {
+  const { route, transport, writes, started, release } = queuedRoute();
+  await route.connect();
+  const first = route.print({ document: defaultDocument(), printer, copies: 1 });
+  await started.promise;
+  const batch = route.printBatch({ documents: [defaultDocument()], printer, copies: 1 });
+  const status = route.queryStatus(printer);
+  const disconnect = route.disconnect();
+  await Promise.resolve();
+  expect(writes).toEqual([1]);
+  expect(transport.disconnect).not.toHaveBeenCalled();
+  release.resolve();
+  expect((await first).outcome).toBe('completed');
+  expect((await batch).outcome).toBe('completed');
+  expect((await status).raw).toEqual([Uint8Array.of(9)]);
+  await disconnect;
+  expect(writes).toEqual([1, 2, 3, 4, 5]);
+  expect(transport.connect).toHaveBeenCalledOnce();
+  expect(transport.disconnect).toHaveBeenCalledOnce();
+});
+
+it('skips cancelled jobs and status queries waiting behind a print', async () => {
+  const { route, fake, writes, started, release } = queuedRoute();
+  const first = route.print({ document: defaultDocument(), printer, copies: 1 });
+  await started.promise;
+  const controller = new AbortController();
+  const request = { printer, copies: 1, signal: controller.signal };
+  const single = route.print({ ...request, document: defaultDocument() });
+  const batch = route.printBatch({ ...request, documents: [defaultDocument()] });
+  const status = expect(route.queryStatus(printer, request)).rejects.toMatchObject({ name: 'AbortError' });
+  controller.abort();
+  release.resolve();
+  await first;
+  expect(await single).toMatchObject({ outcome: 'cancelled-before-send', bytesSent: 0 });
+  expect(await batch).toMatchObject({ outcome: 'cancelled-before-send', bytesSent: 0 });
+  await status;
+  expect(writes).toEqual([1, 2]);
+  expect(fake.planBatch).not.toHaveBeenCalled();
+  expect(fake.statusPlan).not.toHaveBeenCalled();
+});
+
+it('releases exclusivity after a rejected status query', async () => {
+  const { route, fake, started, release } = queuedRoute();
+  fake.statusPlan = async () => {
+    throw new Error('status unavailable');
+  };
+  const status = expect(route.queryStatus(printer)).rejects.toThrow('status unavailable');
+  const printing = route.print({ document: defaultDocument(), printer, copies: 1 });
+  await status;
+  await started.promise;
+  release.resolve();
+  expect((await printing).outcome).toBe('completed');
+});
+
+it('does not send queued jobs after an ambiguous print outcome', async () => {
+  const { route, fake } = queuedRoute();
+  fake.executePlan = vi.fn(async () => ({
+    status: 'outcome-unknown' as const,
+    bytesWritten: 1,
+    lastCompletedAction: 0,
+    potentiallyAcceptedWrite: true,
+  }));
+  const first = route.print({ document: defaultDocument(), printer, copies: 1 });
+  const second = route.print({ document: defaultDocument(), printer, copies: 1 });
+  const batch = route.printBatch({ documents: [defaultDocument()], printer, copies: 1 });
+  expect((await first).outcome).toBe('outcome-unknown');
+  expect(await second).toMatchObject({ outcome: 'failed', bytesSent: 0 });
+  expect(await batch).toMatchObject({ outcome: 'failed', bytesSent: 0 });
+  expect(fake.executePlan).toHaveBeenCalledOnce();
+});

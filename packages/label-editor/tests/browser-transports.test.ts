@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebBluetoothTransport, WebUsbTransport } from '../src/lib/print/browser-transports.js';
+
+beforeEach(() => vi.stubGlobal('isSecureContext', true));
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function bluetooth() {
+  const listeners = new Set<(event: Event) => void>();
+  const characteristic = {
+    startNotifications: vi.fn(async () => characteristic),
+    addEventListener: (_: string, listener: (event: Event) => void) => listeners.add(listener),
+    removeEventListener: (_: string, listener: (event: Event) => void) => listeners.delete(listener),
+  };
+  const server = {
+    getPrimaryService: async () => ({ getCharacteristic: async () => characteristic }),
+    disconnect: vi.fn(),
+  };
+  const transport = new WebBluetoothTransport(
+    { service: 'service', writeCharacteristic: 'write', notifyCharacteristic: 'notify' },
+    { requestDevice: async () => ({ gatt: { connected: true, connect: async () => server, disconnect: vi.fn() } }) },
+  );
+  return {
+    transport,
+    characteristic,
+    listeners,
+    emit: (value: number) => {
+      for (const listener of listeners)
+        listener({ target: { value: new DataView(Uint8Array.of(value).buffer) } } as unknown as Event);
+    },
+  };
+}
+
+function usb() {
+  const reads: ((value: { data: DataView }) => void)[] = [];
+  const device = {
+    opened: true,
+    configuration: {
+      interfaces: [
+        {
+          interfaceNumber: 0,
+          alternates: [
+            {
+              alternateSetting: 0,
+              endpoints: [
+                { direction: 'out' as const, type: 'bulk', endpointNumber: 1, packetSize: 64 },
+                { direction: 'in' as const, type: 'bulk', endpointNumber: 2, packetSize: 64 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    open: vi.fn(async () => {}),
+    selectConfiguration: vi.fn(async () => {}),
+    claimInterface: vi.fn(async () => {}),
+    selectAlternateInterface: vi.fn(async () => {}),
+    transferOut: vi.fn(async () => ({ status: 'ok' })),
+    transferIn: vi.fn(() => new Promise<{ data: DataView }>((resolve) => reads.push(resolve))),
+    close: vi.fn(async () => {}),
+  };
+  return {
+    transport: new WebUsbTransport({ filters: [] }, { requestDevice: async () => device }),
+    device,
+    reply: (index: number, value: number) => reads[index]({ data: new DataView(Uint8Array.of(value).buffer) }),
+  };
+}
+
+describe('Bluetooth notification lifecycle', () => {
+  it('does not duplicate replies after repeated or concurrent subscriptions', async () => {
+    const { transport, characteristic, emit } = bluetooth();
+    await transport.connect();
+    await Promise.all([transport.subscribe('printer'), transport.subscribe('printer')]);
+    emit(1);
+    expect([...(await transport.waitResponse('printer', 100))]).toEqual([1]);
+    await transport.subscribe('printer');
+    emit(2);
+    expect([...(await transport.waitResponse('printer', 100))]).toEqual([2]);
+    expect(characteristic.startNotifications).toHaveBeenCalledTimes(1);
+    await transport.disconnect();
+  });
+
+  it('removes listeners and queued replies before reconnecting', async () => {
+    const { transport, listeners, emit } = bluetooth();
+    await transport.connect();
+    await transport.subscribe('printer');
+    emit(1);
+    await transport.disconnect();
+    expect(listeners.size).toBe(0);
+    await transport.connect();
+    await transport.subscribe('printer');
+    emit(2);
+    expect([...(await transport.waitResponse('printer', 100))]).toEqual([2]);
+    await transport.disconnect();
+  });
+
+  it('allows retrying a failed notification subscription', async () => {
+    const { transport, characteristic, listeners } = bluetooth();
+    characteristic.startNotifications.mockRejectedValueOnce(new Error('Unavailable'));
+    await transport.connect();
+    await expect(transport.subscribe('printer')).rejects.toThrow('Unavailable');
+    expect(listeners.size).toBe(0);
+    await transport.subscribe('printer');
+    expect(listeners.size).toBe(1);
+    await transport.disconnect();
+  });
+});
+
+describe('USB pending reads', () => {
+  it('reuses the pending transfer after timeout so the next response is not lost', async () => {
+    vi.useFakeTimers();
+    const { transport, device, reply } = usb();
+    await transport.connect();
+    const first = expect(transport.waitResponse('printer', 20)).rejects.toMatchObject({ code: 'response-timeout' });
+    await vi.advanceTimersByTimeAsync(20);
+    await first;
+    const next = transport.waitResponse('printer', 100);
+    expect(device.transferIn).toHaveBeenCalledTimes(1);
+    reply(0, 2);
+    expect([...(await next)]).toEqual([2]);
+    await transport.disconnect();
+  });
+
+  it('preserves a reply arriving between cancellation and the next waiter', async () => {
+    const { transport, device, reply } = usb();
+    await transport.connect();
+    const controller = new AbortController();
+    const first = expect(transport.waitResponse('printer', 100, undefined, controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    controller.abort();
+    await first;
+    reply(0, 3);
+    await Promise.resolve();
+    expect([...(await transport.waitResponse('printer', 100))]).toEqual([3]);
+    expect(device.transferIn).toHaveBeenCalledTimes(1);
+    await transport.disconnect();
+  });
+
+  it('does not reuse a previous connection pending read after reconnecting', async () => {
+    const { transport, device, reply } = usb();
+    await transport.connect();
+    const controller = new AbortController();
+    const first = expect(transport.waitResponse('printer', 100, undefined, controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    controller.abort();
+    await first;
+    await transport.disconnect();
+    await transport.connect();
+    const next = transport.waitResponse('printer', 100);
+    expect(device.transferIn).toHaveBeenCalledTimes(2);
+    reply(0, 1);
+    reply(1, 2);
+    expect([...(await next)]).toEqual([2]);
+    expect(device.close).toHaveBeenCalledTimes(1);
+    await transport.disconnect();
+  });
+});

@@ -59,6 +59,8 @@ interface EditorMetadata {
     string,
     {
       name: string;
+      visible?: boolean;
+      locked?: boolean;
       fontFamily?: string;
       fontWeight?: number;
       fit?: string;
@@ -143,6 +145,8 @@ export function toSdkDocument(document: LabelDocument): SdkDocument {
         element.id,
         {
           name: element.name,
+          visible: element.visible,
+          locked: element.locked,
           ...(element.type === 'text' ? { fontFamily: element.fontFamily, fontWeight: element.fontWeight } : {}),
           ...(element.type === 'image' ? { fit: element.fit, dither: element.dither, invert: element.invert } : {}),
           constraints: element.constraints,
@@ -260,8 +264,8 @@ const sdkCommon = (raw: Record<string, unknown>, metadata: EditorMetadata): Omit
     name: saved.name,
     transform: { ...fromBounds(transform), rotation: fromMm(transform.rotationMillidegrees ?? 0) },
     zIndex: Number(raw.zOrder),
-    visible: raw.visible !== false,
-    locked: raw.locked === true,
+    visible: saved.visible ?? raw.visible !== false,
+    locked: saved.locked ?? raw.locked === true,
     ...(raw.groupId ? { groupId: String(raw.groupId) } : {}),
     ...(constraints ? { constraints: constraints as never } : {}),
   } as Omit<LabelElement, 'type'>;
@@ -556,6 +560,8 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
     const constraints = editorConstraints(item.constraints);
     result[id] = {
       name: typeof item.name === 'string' ? item.name : id,
+      ...(typeof item.visible === 'boolean' ? { visible: item.visible } : {}),
+      ...(typeof item.locked === 'boolean' ? { locked: item.locked } : {}),
       ...(typeof item.fontFamily === 'string' ? { fontFamily: item.fontFamily } : {}),
       ...(Number.isFinite(item.fontWeight) ? { fontWeight: Number(item.fontWeight) } : {}),
       ...(['contain', 'cover', 'stretch'].includes(String(item.fit)) ? { fit: String(item.fit) } : {}),

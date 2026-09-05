@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { addElement, defaultDocument, EditorStore, moveElements, type LabelElement } from '../src/index.js';
+import {
+  addElement,
+  defaultDocument,
+  EditorStore,
+  groupElements,
+  moveElements,
+  ungroup,
+  type LabelElement,
+} from '../src/index.js';
 
 const shape = (id: string, x: number): LabelElement => ({
   id,
@@ -15,6 +23,25 @@ const shape = (id: string, x: number): LabelElement => ({
 });
 
 describe('runes editor store', () => {
+  it('prunes removed selections after undo, redo and ungroup while retaining surviving selections', () => {
+    const editor = new EditorStore(defaultDocument());
+    editor.execute(addElement(shape('a', 2)));
+    editor.execute(addElement(shape('b', 9)));
+    editor.select(['a', 'b']);
+    editor.undo();
+    expect([...editor.selection]).toEqual(['a']);
+    expect(() => editor.execute(moveElements(editor.selection, { x: 1, y: 0 }))).not.toThrow();
+    editor.execute(addElement(shape('b', 9)));
+    const group = groupElements(['a', 'b']);
+    editor.execute(group);
+    editor.select([group.createdId]);
+    editor.execute(ungroup(group.createdId));
+    expect(editor.selection.size).toBe(0);
+    editor.undo();
+    editor.select([group.createdId, 'a']);
+    editor.redo();
+    expect([...editor.selection]).toEqual(['a']);
+  });
   it('replaces the document identity on commands and derives the selection', () => {
     const editor = new EditorStore(defaultDocument('2026-01-01T00:00:00Z'));
     const original = editor.document;
