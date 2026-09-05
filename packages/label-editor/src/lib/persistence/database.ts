@@ -148,7 +148,7 @@ export interface Autosaver {
  * Documents are treated as immutable; `put()` clones what it stores.
  */
 export function createAutosaver(
-  database: EditorDatabase,
+  database: Pick<EditorDatabase, 'autosave'>,
   intervalMs = 1500,
   onError: (error: unknown) => void = () => {},
   maxWaitMs = 5000,

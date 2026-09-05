@@ -59,3 +59,15 @@ adapters, and explicit recovery retain their own boundaries. Before extraction,
 added batch uncertain-POST replay and accepted-ID recovery tests; all 7 cloud unit
 tests pass before and after. Both cloud browser tests, type checks, lint, build,
 formatting, and whitespace checks pass.
+
+## Phase 4: PWA persistence ownership
+
+The internal document-session controller owns handles, session matching, open/save,
+autosave, template persistence, recent documents, saved state, and cleanup.
+A typed file service wraps the browser API; preference persistence has a separate
+controller. App composes these services and applies interface preferences.
+The autosaver accepts only the database operation it uses, allowing controllable
+services in tests without unsafe casts. Fourteen persistence/controller unit tests,
+types, lint, formatting, and whitespace checks pass. Twelve affected browser checks
+pass, including library reopen and all file-ownership regressions. The performance
+fixture retains one autosave transaction and stays within unchanged timing budgets.

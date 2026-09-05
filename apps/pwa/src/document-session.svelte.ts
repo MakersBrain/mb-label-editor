@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { untrack } from 'svelte';
+import { SvelteDate } from 'svelte/reactivity';
+import { createAutosaver, type EditorDatabase, type EditorStore, type LabelDocument } from '@makersbrain/label-editor';
+import type { DocumentFileHandle, DocumentFileService } from './document-files.js';
+import { debounced } from './persistence-timer.js';
+
+export interface DocumentSessionDependencies {
+  editor: EditorStore;
+  database: Pick<EditorDatabase, 'autosave' | 'latestAutosave' | 'saveRecent' | 'saveDocument' | 'saveTemplate'>;
+  files: DocumentFileService;
+  prepare(document: LabelDocument): Promise<{ document: LabelDocument }>;
+  status(message: string): void;
+}
+
+/** Owns one editor's persistence lifecycle; create inside a Svelte effect scope. */
+export function createDocumentSession({ editor, database, files, prepare, status }: DocumentSessionDependencies) {
+  let handle: DocumentFileHandle | undefined;
+  let handleSession = -1;
+  let savedDocument = $state.raw<LabelDocument | undefined>();
+  let armed = $state(false);
+  let lastTemplate: LabelDocument['template'];
+  const report = (label: string) => (error: unknown) => status(`${label}: ${message(error)}`);
+  const autosave = createAutosaver(database, 1500, report('Autosave unavailable'), 5000, (document) => {
+    savedDocument = document;
+  });
+  const templateSaver = debounced(1500, (id: string, template: NonNullable<LabelDocument['template']>) =>
+    database.saveTemplate(id, template).catch(report('Records not saved')),
+  );
+  $effect(() => {
+    if (!armed) return;
+    const document = editor.document;
+    untrack(() => autosave(document));
+  });
+  $effect(() => {
+    if (!armed) return;
+    const id = editor.document.id;
+    const template = editor.document.template;
+    if (template && template !== lastTemplate) {
+      lastTemplate = template;
+      untrack(() => templateSaver(id, template));
+    }
+  });
+  function rememberRecent(id: string) {
+    database
+      .saveRecent({ id, kind: 'document', openedAt: new SvelteDate().toISOString() })
+      .catch(report('Recent list not updated'));
+  }
+  return {
+    get ready() {
+      return armed;
+    },
+    get saveState() {
+      return !armed ? '' : editor.document === savedDocument ? 'Saved' : 'Unsaved changes';
+    },
+    async start() {
+      try {
+        const recovered = await database.latestAutosave();
+        if (recovered) {
+          editor.replace(recovered.document);
+          rememberRecent(recovered.document.id);
+          status(`Recovered autosave from ${new SvelteDate(recovered.savedAt).toLocaleTimeString()}`);
+        }
+      } catch (error) {
+        report('Autosave recovery unavailable')(error);
+      }
+      armed = true;
+    },
+    async open(file?: File) {
+      try {
+        const opened = await files.open(file);
+        editor.replace(opened.document);
+        rememberRecent(opened.document.id);
+        handle = opened.handle;
+        handleSession = editor.documentSession;
+        status(`Opened ${opened.document.title}`);
+      } catch (error) {
+        status(message(error));
+      }
+    },
+    async save() {
+      const document = editor.document;
+      const session = editor.documentSession;
+      const existing = handleSession === session ? handle : undefined;
+      try {
+        const prepared = await prepare(document);
+        const savedHandle = await files.save(prepared.document, existing);
+        await database.saveDocument(document);
+        if (editor.documentSession === session) {
+          handle = savedHandle;
+          handleSession = session;
+          status('Saved');
+        }
+      } catch (error) {
+        status(message(error));
+      }
+    },
+    async dispose() {
+      templateSaver.cancel();
+      await autosave.dispose();
+    },
+  };
+}
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));

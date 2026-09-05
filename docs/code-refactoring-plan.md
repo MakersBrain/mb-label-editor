@@ -1,6 +1,7 @@
 # Code refactoring plan
 
-Status: proposed; implementation has not started.
+Status: implementation in progress; phases 0–4 complete. See
+[validation and checkpoints](code-refactoring-progress.md).
 
 Date: 2026-09-05.
 
@@ -49,14 +50,14 @@ validation. Suggested module names below are internal implementation choices.
 
 ## Phase 0: establish the baseline
 
-- [ ] Preserve the existing correctness fixes and tests in a reviewable checkpoint
+- [x] Preserve the existing correctness fixes and tests in a reviewable checkpoint
       before beginning refactoring; do not mix their diffs into extraction reviews.
-- [ ] Record the source revision, SDK pin, Node/browser versions, and validation
+- [x] Record the source revision, SDK pin, Node/browser versions, and validation
       results used for comparison.
-- [ ] Run unit tests, type checks, lint, formatting, build, and package checks.
-- [ ] Establish editor, external-resource, cloud-print, viewport, and performance
+- [x] Run unit tests, type checks, lint, formatting, build, and package checks.
+- [x] Establish editor, external-resource, cloud-print, viewport, and performance
       browser baselines using a fresh server and the same browser configuration.
-- [ ] Add missing behavior tests immediately before each extraction, so they pass
+- [x] Add missing behavior tests immediately before each extraction, so they pass
       against the pre-extraction implementation first. If a test exposes an
       existing bug, reproduce and fix it in a separate correctness change before
       establishing that extraction's baseline.
@@ -78,11 +79,11 @@ Sources:
 
 Work:
 
-- [ ] Replace direct anchor/object-URL creation with `downloadBytes`.
-- [ ] Keep serialization, file-picker selection, existing file-handle writes,
+- [x] Replace direct anchor/object-URL creation with `downloadBytes`.
+- [x] Keep serialization, file-picker selection, existing file-handle writes,
       filenames, and MIME types in their existing callers.
-- [ ] Remove obsolete download-only helpers and imports after migration.
-- [ ] Preserve UTF-8 encoding, CSV quoting and trailing newline, JSON formatting,
+- [x] Remove obsolete download-only helpers and imports after migration.
+- [x] Preserve UTF-8 encoding, CSV quoting and trailing newline, JSON formatting,
       and PDF bytes. Let the existing helper own delayed URL cleanup.
 
 Validation: retain `browser-files.test.ts`; verify document download fallback,
@@ -100,15 +101,15 @@ and `MediaPanel.svelte`.
 
 Work:
 
-- [ ] Add a pure helper such as `continuousLimitsForPrinter` in the reusable
+- [x] Add a pure helper such as `continuousLimitsForPrinter` in the reusable
       package, close to continuous-media validation.
-- [ ] Preserve minimum/maximum fallback to `printer.media`, the printer model and
+- [x] Preserve minimum/maximum fallback to `printer.media`, the printer model and
       source fields, and generic export limits when no printer is selected.
-- [ ] Replace the four repeated constructions with this helper.
-- [ ] Keep printer capability validation and route-specific native-batch checks
+- [x] Replace the four repeated constructions with this helper.
+- [x] Keep printer capability validation and route-specific native-batch checks
       at their current boundaries. A limit helper must not silently enable a
       printer or route capability.
-- [ ] Reuse `prepareDocumentForOutput`; do not introduce a second preparation
+- [x] Reuse `prepareDocumentForOutput`; do not introduce a second preparation
       pipeline or alter selected-record/template-source behavior.
 
 Validation: table-driven tests for qualified continuous printers, definitions
@@ -123,19 +124,19 @@ Source: `packages/label-editor/src/lib/print/direct.ts`.
 
 Work:
 
-- [ ] Extract a private execution method shared by single-label and native-batch
+- [x] Extract a private execution method shared by single-label and native-batch
       printing. It owns transport acquisition, preflight, transient connection
       cleanup, execution bookkeeping, outcome classification, journal completion,
       and ambiguous-outcome retry prohibition.
-- [ ] Supply a plan factory, journal details, abort signal, and progress adapter;
+- [x] Supply a plan factory, journal details, abort signal, and progress adapter;
       keep request validation and single/batch SDK options in the callers.
-- [ ] Preserve distinct single-label and batch progress payloads and document/copy
+- [x] Preserve distinct single-label and batch progress payloads and document/copy
       coordinates.
-- [ ] Keep exclusivity at public operation entry points. The private helper must
+- [x] Keep exclusivity at public operation entry points. The private helper must
       not enqueue itself and deadlock behind its caller.
-- [ ] Preserve queued cancellation, persistent connection reuse, and the rule
+- [x] Preserve queued cancellation, persistent connection reuse, and the rule
       that an ambiguous result prevents queued jobs from sending more bytes.
-- [ ] Keep the BLE subscription and USB pending-read fixes intact.
+- [x] Keep the BLE subscription and USB pending-read fixes intact.
 
 Validation: `print.test.ts`, `browser-transports.test.ts`, and relevant acceptance
 tests. Cover chunk sizes, atomic commands, pacing, rejected first writes,
@@ -151,13 +152,13 @@ Source: `packages/label-editor/src/lib/print/cloud.ts`.
 
 Work:
 
-- [ ] Extract a private submission/watch helper shared by single and batch jobs.
-- [ ] Give it ownership of serialized submission persistence, submission,
+- [x] Extract a private submission/watch helper shared by single and batch jobs.
+- [x] Give it ownership of serialized submission persistence, submission,
       persistence of the remote job ID, polling, and terminal/uncertain states.
-- [ ] Keep single/batch request construction and progress adapters separate.
-- [ ] Preserve idempotency keys and byte-identical saved submissions. Only remove
+- [x] Keep single/batch request construction and progress adapters separate.
+- [x] Preserve idempotency keys and byte-identical saved submissions. Only remove
       replayable submission bytes at the existing authoritative transition.
-- [ ] Preserve cancellation polling, offline single-job behavior, batch capability
+- [x] Preserve cancellation polling, offline single-job behavior, batch capability
       gates, and explicit recovery behavior.
 
 Validation: extend `cloud-print.test.ts` with batch uncertainty/recovery cases
@@ -174,20 +175,20 @@ Sources: `apps/pwa/src/App.svelte`, `store.svelte.ts`, `files.ts`, and
 
 Work:
 
-- [ ] Introduce an internal PWA module such as `document-session.svelte.ts` with
+- [x] Introduce an internal PWA module such as `document-session.svelte.ts` with
       explicit editor, database, file-service, and output-preparation dependencies.
-- [ ] Move file-handle/session ownership, open/save coordination, autosave startup,
+- [x] Move file-handle/session ownership, open/save coordination, autosave startup,
       recent-document recording, saved-state tracking, and disposal into it.
-- [ ] Keep preference persistence in a small separate module; do not combine
+- [x] Keep preference persistence in a small separate module; do not combine
       printer connections, cloud credentials, or resource configuration with the
       document session.
-- [ ] Preserve restore-before-autosave ordering, debounce timing, and cleanup.
-- [ ] Capture document/session snapshots before asynchronous preparation or writes.
+- [x] Preserve restore-before-autosave ordering, debounce timing, and cleanup.
+- [x] Capture document/session snapshots before asynchronous preparation or writes.
       Attach a returned handle only to the matching active session, including
       when a browser copy has the same document ID.
-- [ ] Replace `unknown` handle state and `as never` at this boundary with a narrow
+- [x] Replace `unknown` handle state and `as never` at this boundary with a narrow
       file-service type; keep browser API details behind that service.
-- [ ] Leave App responsible for composing services, rendering, menus, and routing
+- [x] Leave App responsible for composing services, rendering, menus, and routing
       status messages to the interface.
 
 Validation: retain all three file-ownership browser regressions, browser-library

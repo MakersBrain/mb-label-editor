@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** Mount a controller's effects without requiring component markup or a DOM. */
+export function effectScope<T>(create: () => T) {
+  let value!: T;
+  const dispose = $effect.root(() => {
+    value = create();
+  });
+  return { value, dispose };
+}

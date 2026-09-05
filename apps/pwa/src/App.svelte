@@ -22,11 +22,8 @@
     defaultDocument,
     downloadBytes,
     EditorDatabase,
-    createAutosaver,
-    openDocument,
     prepareDocumentForOutput,
     printableBoundsForResizedMedia,
-    saveDocument,
     serializeDocument,
     LocalApiPrintRoute,
     Modal,
@@ -35,7 +32,7 @@
     validateContinuousMedia,
     type CloudPrinter,
     continuousLimitsForPrinter,
-    type LabelDocument,
+    type EditorPreferences,
     type ContinuousPrintOptions,
     type ExternalResourceConnection,
     type ExternalResourceProvider,
@@ -47,6 +44,9 @@
     type SheetLayoutPreset,
     type SheetPreferencesV1,
   } from '@makersbrain/label-editor';
+  import { createDocumentFileService } from './document-files.js';
+  import { createDocumentSession } from './document-session.svelte.js';
+  import { createPreferencePersistence } from './preference-persistence.svelte.js';
   import { loadPrinterSdk, sdkBuildLabel } from './sdk.js';
   const resourceConnectionsKey = 'mb-external-resource-connections-v1';
   const selectedResourceKey = 'mb-external-resource-selected-v1';
@@ -80,14 +80,6 @@
   const editor = createEditorStore(defaultDocument());
   const database = new EditorDatabase();
   let status = $state('Ready');
-  let savedDocument = $state.raw<LabelDocument | undefined>();
-  const autosave = createAutosaver(
-    database,
-    1500,
-    (error) => (status = `Autosave unavailable: ${message(error)}`),
-    5000,
-    (document) => (savedDocument = document),
-  );
   let sdk = $state.raw<Awaited<ReturnType<typeof loadPrinterSdk>> | undefined>();
   let printers = $state.raw<PrinterDefinition[]>([]);
   let printerId = $state('');
@@ -104,8 +96,6 @@
   let cloudClient = $state.raw<CloudPrintClient | undefined>();
   let cloudRoute = $state.raw<CloudPrintRoute | undefined>();
   let directRoute = $state.raw<PrintRoute | undefined>();
-  let handle = $state.raw<unknown>();
-  let handleSession = -1;
   let online = $state.raw(navigator.onLine);
   let theme = $state<'system' | 'light' | 'dark'>('system');
   let defaultRoute = $state('local-api');
@@ -144,60 +134,51 @@
   const primaryPrintLabel = $derived(
     selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? 'Queue print' : 'Print',
   );
+  const session = createDocumentSession({
+    editor,
+    database,
+    files: createDocumentFileService(ensureSdk),
+    prepare: (document) => prepareCurrent(true, selectedPrinterDefinition, document),
+    status: (value) => (status = value),
+  });
+  const preferencePersistence = createPreferencePersistence({
+    database,
+    read: preferences,
+    apply: applyPreferences,
+    ready: () => session.ready,
+    view: () => [editor.view.gridSize, editor.view.showGrid, editor.view.showRulers, editor.view.snapping],
+    status: (value) => (status = value),
+  });
   onMount(() => {
-    let unsubscribe: (() => void) | undefined;
     let disposed = false;
     const update = () => (updateAvailable = true);
     window.addEventListener('mb-pwa-update', update);
-    void start().then((value) => {
-      if (disposed) value();
-      else unsubscribe = value;
+    void start().then(() => {
+      if (disposed) preferencePersistence.dispose();
     });
     return () => {
       disposed = true;
-      unsubscribe?.();
+      preferencePersistence.dispose();
       window.removeEventListener('mb-pwa-update', update);
-      void autosave.dispose();
+      void session.dispose();
     };
   });
   let dialog = $state('');
-  async function restoreAutosave() {
-    try {
-      const recovered = await database.latestAutosave();
-      if (recovered) {
-        editor.replace(recovered.document);
-        rememberRecent(recovered.document.id);
-        status = `Recovered autosave from ${new Date(recovered.savedAt).toLocaleTimeString()}`;
-      }
-    } catch (error) {
-      status = `Autosave recovery unavailable: ${message(error)}`;
-    }
-  }
-  async function restorePreferences() {
-    try {
-      const preferences = await database.getPreferences();
-      if (preferences) {
-        editor.setView({
-          gridSize: preferences.gridSize,
-          showGrid: preferences.showGrid,
-          showRulers: preferences.showRulers,
-          snapping: preferences.snapping,
-        });
-        printerId = preferences.defaultPrinterId ?? printerId;
-        theme = preferences.theme;
-        defaultRoute = preferences.defaultRoute ?? defaultRoute;
-        sheet = preferences.sheet?.version === 1 ? preferences.sheet : undefined;
-        continuousPrintByPrinter = continuousPrintPreferences(
-          preferences.continuousPrint,
-          preferences.defaultPrinterId,
-        );
-        continuousPrintPrinterId = '';
-        syncContinuousPrintPrinter(printerId);
-        applyTheme();
-      }
-    } catch (error) {
-      status = `Preferences unavailable: ${message(error)}`;
-    }
+  function applyPreferences(preferences: EditorPreferences) {
+    editor.setView({
+      gridSize: preferences.gridSize,
+      showGrid: preferences.showGrid,
+      showRulers: preferences.showRulers,
+      snapping: preferences.snapping,
+    });
+    printerId = preferences.defaultPrinterId ?? printerId;
+    theme = preferences.theme;
+    defaultRoute = preferences.defaultRoute ?? defaultRoute;
+    sheet = preferences.sheet?.version === 1 ? preferences.sheet : undefined;
+    continuousPrintByPrinter = continuousPrintPreferences(preferences.continuousPrint, preferences.defaultPrinterId);
+    continuousPrintPrinterId = '';
+    syncContinuousPrintPrinter(printerId);
+    applyTheme();
   }
   function preferences() {
     return {
@@ -217,110 +198,19 @@
     else document.documentElement.dataset.theme = theme;
   }
   function persistPreferences() {
-    database.savePreferences(preferences()).catch(report('Preferences not saved'));
+    void preferencePersistence.save();
   }
-  const report = (label: string) => (error: unknown) => {
-    status = `${label}: ${message(error)}`;
-  };
-  function debounced<A extends unknown[]>(ms: number, run: (...args: A) => unknown) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const call = (...args: A) => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = undefined;
-        run(...args);
-      }, ms);
-    };
-    call.cancel = () => {
-      if (timer) clearTimeout(timer);
-      timer = undefined;
-    };
-    return call;
-  }
-  function rememberRecent(id: string) {
-    database
-      .saveRecent({ id, kind: 'document', openedAt: new Date().toISOString() })
-      .catch(report('Recent list not updated'));
-  }
-  // Persistence follows the editor's fine-grained state once preferences and the autosave are restored; each concern tracks only what it writes.
-  let persistenceArmed = $state(false);
-  const saveState = $derived(!persistenceArmed ? '' : editor.document === savedDocument ? 'Saved' : 'Unsaved changes');
-  let lastView = '';
-  let lastTemplate: LabelDocument['template'];
-  const preferencesSaver = debounced(1000, () =>
-    database.savePreferences(preferences()).catch(report('Preferences not saved')),
-  );
-  const templateSaver = debounced(1500, (id: string, template: NonNullable<LabelDocument['template']>) =>
-    database.saveTemplate(id, template).catch(report('Records not saved')),
-  );
-  $effect(() => {
-    if (!persistenceArmed) return;
-    const document = editor.document;
-    untrack(() => autosave(document));
-  });
-  $effect(() => {
-    if (!persistenceArmed) return;
-    const id = editor.document.id;
-    const template = editor.document.template;
-    if (template && template !== lastTemplate) {
-      lastTemplate = template;
-      untrack(() => templateSaver(id, template));
-    }
-  });
-  $effect(() => {
-    if (!persistenceArmed) return;
-    const view = JSON.stringify([
-      editor.view.gridSize,
-      editor.view.showGrid,
-      editor.view.showRulers,
-      editor.view.snapping,
-    ]);
-    if (view !== lastView) {
-      const initial = !lastView;
-      lastView = view;
-      if (!initial) untrack(preferencesSaver);
-    }
-  });
+  const saveState = $derived(session.saveState);
   async function start() {
-    await restorePreferences();
-    await restoreAutosave();
-    persistenceArmed = true;
+    await preferencePersistence.restore();
+    await session.start();
     void ensureSdk().catch((error) => (status = message(error)));
-    return () => {
-      preferencesSaver.cancel();
-      templateSaver.cancel();
-    };
   }
   async function open(event?: Event) {
-    try {
-      const file = (event?.currentTarget as HTMLInputElement)?.files?.[0];
-      const loaded = await ensureSdk();
-      const opened = await openDocument(file, loaded);
-      editor.replace(opened.document);
-      rememberRecent(opened.document.id);
-      handle = opened.handle;
-      handleSession = editor.documentSession;
-      status = `Opened ${opened.document.title}`;
-    } catch (error) {
-      status = message(error);
-    }
+    await session.open((event?.currentTarget as HTMLInputElement)?.files?.[0]);
   }
   async function save() {
-    const document = editor.document;
-    const session = editor.documentSession;
-    const existing = handleSession === session ? handle : undefined;
-    try {
-      const prepared = await prepareCurrent(true, selectedPrinterDefinition, document);
-      const savedHandle = await saveDocument(prepared.document, undefined, existing as never);
-      await database.saveDocument(document);
-      if (editor.documentSession === session) {
-        handle = savedHandle;
-        handleSession = session;
-        status = 'Saved';
-      }
-    } catch (error) {
-      status = message(error);
-    }
+    await session.save();
   }
   async function exportJson() {
     try {
