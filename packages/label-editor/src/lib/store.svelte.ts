@@ -44,6 +44,8 @@ export class EditorStore {
   document: LabelDocument = $state.raw(undefined as unknown as LabelDocument);
   readonly selection = new SvelteSet<Id>();
   view: ViewState = $state(defaultView());
+  /** Monitor calibration: render scale corresponding to physical 100%. */
+  screenScale = $state(1);
   /** An armed drawing tool: the next drag on the label draws that element instead of panning. */
   tool: InsertType | undefined = $state(undefined);
   /** Pointer position over the label in millimetres, for the status bar; undefined when the pointer is elsewhere. */

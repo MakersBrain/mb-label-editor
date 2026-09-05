@@ -158,7 +158,7 @@
   <button onclick={() => editor.setZoom(editor.view.zoom * ZOOM_STEP)}>Zoom in</button>
   <button onclick={() => editor.setZoom(editor.view.zoom / ZOOM_STEP)}>Zoom out</button>
   <button onclick={() => editor.setView({ zoomMode: 'fit' })}>Fit to window</button>
-  <button onclick={() => editor.setZoom(1)}>Actual size</button>
+  <button onclick={() => editor.setZoom(editor.screenScale)}>Actual size</button>
 </Menu>
 <Menu label="Help">
   <button onclick={() => onOpen('shortcuts')}>Keyboard shortcuts…<kbd>?</kbd></button>

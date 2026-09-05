@@ -269,7 +269,7 @@
       } else groupSelected();
     } else if (modifier && (event.key === '0' || event.code === 'Digit0')) {
       event.preventDefault();
-      editor.setZoom(1);
+      editor.setZoom(editor.screenScale);
     } else if (modifier && (event.key === '=' || event.key === '+')) {
       event.preventDefault();
       editor.setZoom(editor.view.zoom * ZOOM_STEP);

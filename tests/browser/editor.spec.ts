@@ -2355,3 +2355,29 @@ test('the font menu offers common families and embeds one from the catalogue whe
   await expect(font).toHaveValue('family:Georgia');
   await expect(page.locator('.element.text .text-body')).toHaveCSS('font-family', /Georgia.*serif/);
 });
+
+test('calibrates physical 100% and restores the scale after reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Zoom presets').click();
+  await page.getByRole('button', { name: /100%.*Ctrl\+0/ }).click();
+  const media = page.locator('.media');
+  const before = await media.boundingBox();
+  await page.getByLabel('Zoom presets').click();
+  await page.getByRole('button', { name: 'Calibrate screen…' }).click();
+  await page.getByLabel('Measured length (mm)').fill('40');
+  await page.getByRole('button', { name: 'Save calibration' }).click();
+  await expect(page.getByLabel('Zoom presets')).toContainText('100%');
+  await expect(page.getByLabel('Zoom level')).toHaveValue('1.25');
+  const after = await media.boundingBox();
+  expect(after!.width / before!.width).toBeCloseTo(1.25, 2);
+  await page.reload();
+  await page.getByLabel('Zoom presets').click();
+  await page.getByRole('button', { name: /100%.*Ctrl\+0/ }).click();
+  await expect(page.getByLabel('Zoom level')).toHaveValue('1.25');
+  await page.getByLabel('Zoom presets').click();
+  await page.getByRole('button', { name: 'Calibrate screen…' }).click();
+  await page.getByLabel('Measured length (mm)').fill('0');
+  await expect(page.getByRole('button', { name: 'Save calibration' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Reset calibration' }).click();
+  await expect(page.getByLabel('Zoom level')).toHaveValue('1');
+});
