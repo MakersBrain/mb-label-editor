@@ -1,5 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
+  import {
+    CANVAS_PX_PER_MM,
+    resizedBounds,
+    pointerDelta,
+    pointerRotation,
+    drawnPlacement,
+    type ResizeHandle,
+  } from '../canvas-geometry.js';
   import { moveElements, resizeElements, rotateElements, type Command } from '../commands.js';
   import { assetDrag } from '../asset-drag.svelte.js';
   import { evaluateTemplate } from '../template/evaluate.js';
@@ -42,7 +50,6 @@
   let previewError = $state('');
   let previewWarning = $state('');
   let previewGeneration = $state(0);
-  type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
   const resizeHandles: ResizeHandle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
   let drag:
     | {
@@ -67,7 +74,7 @@
   let draw = $state.raw<{ at: Point; current: Point } | undefined>();
   /** The click that ends a draw must not clear the selection of the element it just made. */
   let drewJustNow = false;
-  const pxPerMm = 3.7795275591;
+  const pxPerMm = CANVAS_PX_PER_MM;
   const gestures = new GestureTracker();
   /** Groups are not drawn, so a click on a grouped child targets its outermost group unless the user already entered the group. */
   function dragTargetFor(element: LabelElement, deep: boolean): LabelElement {
@@ -185,14 +192,7 @@
     const media = { width: editor.document.media.width, height: displayHeight };
     const a = screenToLabel(band.at, editor.view, media);
     const b = screenToLabel(band.current, editor.view, media);
-    const round = (value: number) => Math.round(value * 10) / 10;
-    const width = round(Math.abs(b.x - a.x));
-    const height = round(Math.abs(b.y - a.y));
-    const dragged = width >= 0.5 || height >= 0.5;
-    insertElement(editor, tool, {
-      at: { x: round(Math.min(a.x, b.x)), y: round(Math.min(a.y, b.y)) },
-      ...(dragged ? { size: { width: Math.max(width, 0.5), height: Math.max(height, 0.5) } } : {}),
-    });
+    insertElement(editor, tool, drawnPlacement(a, b));
     editor.setTool(undefined);
     drewJustNow = true;
   }
@@ -378,15 +378,16 @@
       const root = elementRootBounds(editor.document, drag.element);
       const center = { x: root.x + root.width / 2, y: root.y + root.height / 2 };
       const page = mediaElement.getBoundingClientRect();
-      const degrees =
-        (Math.atan2(
-          event.clientY - page.top - center.y * pxPerMm * editor.view.zoom,
-          event.clientX - page.left - center.x * pxPerMm * editor.view.zoom,
-        ) *
-          180) /
-          Math.PI +
-        90;
-      return rotateElements([drag.element.id], event.shiftKey ? Math.round(degrees / 15) * 15 : degrees);
+      return rotateElements(
+        [drag.element.id],
+        pointerRotation(
+          { x: event.clientX, y: event.clientY },
+          { x: page.left, y: page.top },
+          center,
+          editor.view.zoom,
+          event.shiftKey,
+        ),
+      );
     }
     return;
   }
@@ -402,36 +403,14 @@
     const delta = preview ?? { x: 0, y: 0 };
     return `left:${(bounds.x + delta.x) * pxPerMm}px;top:${(bounds.y + delta.y) * pxPerMm}px;width:${bounds.width * pxPerMm}px;height:${bounds.height * pxPerMm}px`;
   };
-  const dragDelta = (event: Pick<PointerEvent, 'clientX' | 'clientY'>): Point => ({
-    x: (event.clientX - drag!.at.x) / pxPerMm / editor.view.zoom,
-    y: (event.clientY - drag!.at.y) / pxPerMm / editor.view.zoom,
-  });
+  const dragDelta = (event: Pick<PointerEvent, 'clientX' | 'clientY'>): Point =>
+    pointerDelta(drag!.at, { x: event.clientX, y: event.clientY }, editor.view.zoom);
   const snapOptions = (event: PointerEvent) => ({
     grid: editor.view.gridSize,
     gridEnabled: editor.view.showGrid,
     threshold: 1.25 / editor.view.zoom,
     mode: snapModeForModifiers(event),
   });
-  function resizedBounds(bounds: Bounds, delta: Point, preserve: boolean, handle: ResizeHandle): Bounds {
-    const west = handle.includes('w'),
-      east = handle.includes('e'),
-      north = handle.includes('n'),
-      south = handle.includes('s');
-    let width = Math.max(0.1, bounds.width + (east ? delta.x : west ? -delta.x : 0));
-    let height = Math.max(0.1, bounds.height + (south ? delta.y : north ? -delta.y : 0));
-    if (preserve) {
-      const ratio = bounds.width / bounds.height;
-      if ((east || west) && (north || south)) {
-        if (Math.abs((width - bounds.width) / bounds.width) >= Math.abs((height - bounds.height) / bounds.height))
-          height = width / ratio;
-        else width = height * ratio;
-      } else if (east || west) height = width / ratio;
-      else if (north || south) width = height * ratio;
-    }
-    const x = west ? bounds.x + bounds.width - width : east ? bounds.x : bounds.x + (bounds.width - width) / 2;
-    const y = north ? bounds.y + bounds.height - height : south ? bounds.y : bounds.y + (bounds.height - height) / 2;
-    return { x, y, width, height };
-  }
   function boundsOf(elements: LabelElement[], document = editor.document): Bounds | undefined {
     if (!elements.length) return;
     const roots = elements.map((item) => elementRootBounds(document, item));

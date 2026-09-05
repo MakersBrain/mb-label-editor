@@ -101,3 +101,11 @@ Twenty-six schema/continuous/derived unit tests and 14 affected browser checks p
 Representative SDK and product-label fixtures export byte-identically before and
 after extraction (generated identity/time fields normalized identically for the
 comparison). Types, lint, build, formatting, and whitespace checks pass.
+
+## Phase 7, geometry checkpoint
+
+Pure resize, rotation, pointer-delta, and drawing-placement calculations are now
+in `canvas-geometry.ts`. All eight handle/preview/commit browser characterizations
+passed before extraction. Three focused geometry unit tests and 15 affected browser
+tests pass after extraction, including zone snapping and drawing. Type checks,
+lint, build, formatting, and whitespace checks pass. Interaction state is next.
