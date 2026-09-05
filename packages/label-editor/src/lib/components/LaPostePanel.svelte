@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
+  import { downloadBytes } from '../browser-files.js';
   import Panel from './Panel.svelte';
   import {
     exportLaPostePdf,
@@ -56,10 +57,7 @@
   async function save() {
     if (!inspection) return;
     const data = await exportLaPostePdf(sdk, inspection);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([data.slice().buffer], { type: 'application/pdf' }));
-    a.download = 'la-poste-labels.pdf';
-    a.click();
+    downloadBytes(data, { filename: 'la-poste-labels.pdf', mimeType: 'application/pdf' });
   }
   async function print() {
     if (inspection && route && printRequest) {

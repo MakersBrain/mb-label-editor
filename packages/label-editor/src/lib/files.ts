@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { downloadBytes } from './browser-files.js';
 import type { LabelDocument } from './model.js';
 import { fromSdkDocument, toSdkDocument } from './sdk-document.js';
 import { ContinuousMediaError, continuousSettings, isResolvedLabelDocument } from './continuous-media.js';
@@ -68,17 +69,9 @@ export async function saveDocument(
     await writable.close();
     return handle;
   }
-  const anchor = documentRoot().createElement('a');
-  anchor.href = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
-  anchor.download = suggestedName;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(anchor.href), 0);
+  downloadBytes(new TextEncoder().encode(contents), { filename: suggestedName, mimeType: 'application/json' });
   return undefined;
 }
-const documentRoot = () => {
-  if (typeof document === 'undefined') throw new Error('Downloads require a browser');
-  return document;
-};
 export async function sha256(data: ArrayBuffer) {
   const digest = await crypto.subtle.digest('SHA-256', data);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');

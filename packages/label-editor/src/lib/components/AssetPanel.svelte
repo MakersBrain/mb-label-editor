@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
+  import { downloadBytes } from '../browser-files.js';
   import { onMount, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
   import type { PrinterSdk } from '../print/types.js';
@@ -433,13 +434,10 @@
     }
   }
   function exportCollection() {
-    const anchor = document.createElement('a');
-    anchor.href = URL.createObjectURL(
-      new Blob([JSON.stringify({ version: 1, assets: privateAssets }, null, 2)], { type: 'application/json' }),
-    );
-    anchor.download = 'private-assets.mb-assets';
-    anchor.click();
-    URL.revokeObjectURL(anchor.href);
+    downloadBytes(new TextEncoder().encode(JSON.stringify({ version: 1, assets: privateAssets }, null, 2)), {
+      filename: 'private-assets.mb-assets',
+      mimeType: 'application/json',
+    });
   }
   async function asset(event: Event) {
     const file = (event.currentTarget as HTMLInputElement).files?.[0];

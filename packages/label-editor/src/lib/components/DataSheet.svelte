@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
+  import { downloadBytes } from '../browser-files.js';
   import type { EditorStore } from '../store.svelte.js';
   import { updateDocument } from '../commands.js';
   import type { DerivedField, TemplateData } from '../model.js';
@@ -112,11 +113,10 @@
       columns.map(quote).join(','),
       ...rows.map((record) => columns.map((field) => quote(record[field] ?? '')).join(',')),
     ];
-    const anchor = document.createElement('a');
-    anchor.href = URL.createObjectURL(new Blob([`${lines.join('\n')}\n`], { type: 'text/csv' }));
-    anchor.download = `${editor.document.title || 'records'}.csv`;
-    anchor.click();
-    URL.revokeObjectURL(anchor.href);
+    downloadBytes(new TextEncoder().encode(`${lines.join('\n')}\n`), {
+      filename: `${editor.document.title || 'records'}.csv`,
+      mimeType: 'text/csv',
+    });
   }
 </script>
 
