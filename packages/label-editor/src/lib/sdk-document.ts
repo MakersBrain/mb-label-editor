@@ -2,19 +2,24 @@
 import {
   assertV4Document,
   defaultDocument,
-  uuid,
   type Bounds,
-  type Constraint,
-  type ContinuousMediaSettingsV1,
   type DitherSettings,
-  type FontResource,
   type LabelDocument,
   type LabelElement,
   type Resource,
   isEffectivelyLocked,
   isEffectivelyVisible,
 } from './model.js';
-import { allFieldNames, resolvedRecords } from './template/derived.js';
+import { allFieldNames } from './template/derived.js';
+import {
+  encodeEditorMetadata,
+  decodeEditorMetadata,
+  completeEditorMetadata,
+  restoreElementMetadata,
+  restoreTemplate,
+  ditherSetting,
+  isRecord,
+} from './editor-metadata.js';
 export interface SdkBounds {
   x: number;
   y: number;
@@ -46,29 +51,6 @@ export interface SdkDocument {
   resources: SdkResource[];
   fields: { key: string; label: string }[];
   extensions: Record<string, unknown>;
-}
-interface EditorMetadata {
-  id: string;
-  createdAt: string;
-  modifiedAt: string;
-  template?: LabelDocument['template'];
-  continuousSettings?: ContinuousMediaSettingsV1;
-  fonts: LabelDocument['fonts'];
-  resourceNames: Record<string, string>;
-  elements: Record<
-    string,
-    {
-      name: string;
-      visible?: boolean;
-      locked?: boolean;
-      fontFamily?: string;
-      fontWeight?: number;
-      fit?: string;
-      dither?: DitherSettings;
-      invert?: boolean;
-      constraints?: unknown;
-    }
-  >;
 }
 const mm = (value: number) => Math.sign(value) * Math.floor(Math.abs(value) * 1000 + 0.5);
 const fromMm = (value: number) => value / 1000;
@@ -106,54 +88,13 @@ const common = (element: LabelElement, document: LabelDocument) => {
 /** The canvas always letterboxes SVGs and contain-fit images, so the printer must keep the same ratio instead of stretching artwork to the element box. */
 const rendersContained = (element: LabelElement): boolean =>
   element.type === 'svg' || (element.type === 'image' && element.fit === 'contain');
-/**
- * The SDK materialises records itself, so it receives derived columns as plain
- * values; the definitions ride along so the editor can restore them on read.
- */
-function flattenTemplate(template: LabelDocument['template']): LabelDocument['template'] {
-  if (!template?.derived?.length) return template;
-  return { ...template, fields: allFieldNames(template), records: resolvedRecords(template, { lenient: true }) };
-}
-function restoreTemplate<T extends NonNullable<LabelDocument['template']>>(template: T): T {
-  const derived = template.derived ?? [];
-  if (!derived.length) return template;
-  const names = new Set(derived.map((item) => item.name));
-  return {
-    ...template,
-    fields: template.fields.filter((field) => !names.has(field)),
-    records: template.records.map((record) =>
-      Object.fromEntries(Object.entries(record).filter(([key]) => !names.has(key))),
-    ),
-  };
-}
 export function toSdkDocument(document: LabelDocument): SdkDocument {
   assertV4Document(document);
   const allResources = [
     ...document.resources,
     ...document.fonts.filter((font) => !document.resources.some((resource) => resource.id === font.id)),
   ];
-  const metadata: EditorMetadata = {
-    id: document.id,
-    createdAt: document.createdAt,
-    modifiedAt: document.modifiedAt,
-    template: flattenTemplate(document.template),
-    continuousSettings: document.media.continuousSettings,
-    fonts: document.fonts,
-    resourceNames: Object.fromEntries(allResources.map((resource) => [resource.id, resource.name])),
-    elements: Object.fromEntries(
-      document.elements.map((element) => [
-        element.id,
-        {
-          name: element.name,
-          visible: element.visible,
-          locked: element.locked,
-          ...(element.type === 'text' ? { fontFamily: element.fontFamily, fontWeight: element.fontWeight } : {}),
-          ...(element.type === 'image' ? { fit: element.fit, dither: element.dither, invert: element.invert } : {}),
-          constraints: element.constraints,
-        },
-      ]),
-    ),
-  };
+  const metadata = encodeEditorMetadata(document, allResources);
   const images = document.elements.filter((element) => element.type === 'image');
   const preservedDither = document.extensions?.['makersbrain.render:dither'];
   const preferred =
@@ -255,19 +196,21 @@ export function toSdkDocument(document: LabelDocument): SdkDocument {
     },
   };
 }
-const sdkCommon = (raw: Record<string, unknown>, metadata: EditorMetadata): Omit<LabelElement, 'type'> => {
+const sdkCommon = (
+  raw: Record<string, unknown>,
+  saved: ReturnType<typeof restoreElementMetadata>,
+): Omit<LabelElement, 'type'> => {
   const transform = raw.transform as SdkBounds & { rotationMillidegrees?: number };
-  const saved = metadata.elements[String(raw.id)] ?? { name: String(raw.type) };
-  const constraints = saved.constraints ?? canonicalConstraints(raw.constraints);
+  const constraints = saved.constraints;
   return {
     id: String(raw.id),
     name: saved.name,
     transform: { ...fromBounds(transform), rotation: fromMm(transform.rotationMillidegrees ?? 0) },
     zIndex: Number(raw.zOrder),
-    visible: saved.visible ?? raw.visible !== false,
-    locked: saved.locked ?? raw.locked === true,
+    visible: saved.visible,
+    locked: saved.locked,
     ...(raw.groupId ? { groupId: String(raw.groupId) } : {}),
-    ...(constraints ? { constraints: constraints as never } : {}),
+    ...(constraints ? { constraints } : {}),
   } as Omit<LabelElement, 'type'>;
 };
 export function fromSdkDocument(value: unknown): LabelDocument {
@@ -282,18 +225,9 @@ export function fromSdkDocument(value: unknown): LabelDocument {
     !Array.isArray(sdk.resources)
   )
     throw new Error('Invalid canonical v4 document');
-  const metadata = editorMetadata(sdk.extensions?.['makersbrain.editor:state']);
+  const metadata = decodeEditorMetadata(sdk.extensions?.['makersbrain.editor:state']);
   const seed = defaultDocument();
-  const complete: EditorMetadata = {
-    id: metadata.id ?? uuid(),
-    createdAt: metadata.createdAt ?? new Date().toISOString(),
-    modifiedAt: metadata.modifiedAt ?? new Date().toISOString(),
-    template: metadata.template,
-    continuousSettings: metadata.continuousSettings,
-    fonts: metadata.fonts ?? [],
-    resourceNames: metadata.resourceNames ?? {},
-    elements: metadata.elements ?? {},
-  };
+  const complete = completeEditorMetadata(metadata);
   const resources: Resource[] = sdk.resources.map((resource) => ({
     id: resource.id,
     name: complete.resourceNames[resource.id] ?? resource.id,
@@ -304,31 +238,39 @@ export function fromSdkDocument(value: unknown): LabelDocument {
   const globalDither = ditherSetting(sdk.extensions?.['makersbrain.render:dither']);
   const imageRendering = renderImages(sdk.extensions?.['makersbrain.render:images']);
   const elements = sdk.elements.map((raw) => {
-    const base = sdkCommon(raw, complete);
+    const saved = restoreElementMetadata(complete, {
+      id: String(raw.id),
+      name: String(raw.type),
+      visible: raw.visible !== false,
+      locked: raw.locked === true,
+      constraints: canonicalConstraints(raw.constraints),
+      dither: globalDither,
+      invert: imageInvert(imageRendering[String(raw.id)]),
+    });
+    const base = sdkCommon(raw, saved);
     const type = String(raw.type);
     if (type === 'text')
       return {
         ...base,
         type: 'text',
         text: String(raw.text ?? ''),
-        fontFamily: complete.elements[String(raw.id)]?.fontFamily ?? 'sans-serif',
+        fontFamily: saved.fontFamily,
         fontResourceId: typeof raw.fontResource === 'string' ? raw.fontResource : undefined,
         fontSize: fromMm(Number(raw.fontSize)),
-        fontWeight: complete.elements[String(raw.id)]?.fontWeight ?? 400,
+        fontWeight: saved.fontWeight,
         horizontalAlign: raw.horizontalAlign,
         verticalAlign: raw.verticalAlign,
         overflow: raw.overflow,
       };
     if (type === 'image') {
-      const saved = complete.elements[String(raw.id)];
       return {
         ...base,
         type: 'image',
         resourceId: String(raw.resource),
-        fit: saved?.fit ?? 'contain',
+        fit: saved.fit,
         ...(raw.crop ? { crop: fromBounds(raw.crop as SdkBounds) } : {}),
-        dither: saved?.dither ?? globalDither,
-        invert: saved?.invert === true || imageInvert(imageRendering[String(raw.id)]),
+        dither: saved.dither,
+        invert: saved.invert,
       };
     }
     if (type === 'svg') return { ...base, type: 'svg', resourceId: String(raw.resource) };
@@ -446,141 +388,4 @@ function canonicalConstraints(value: unknown): LabelElement['constraints'] | und
   if (value.preserveAspect === true) constraints.push({ kind: 'aspect' });
   if (typeof value.zone === 'string' && value.zone) constraints.push({ kind: 'zone', value: value.zone });
   return constraints;
-}
-function ditherSetting(value: unknown): DitherSettings | undefined {
-  if (!value || typeof value !== 'object') return undefined;
-  const setting = value as { algorithm?: unknown; threshold?: unknown };
-  if (
-    !['auto', 'threshold', 'bayer', 'floyd-steinberg', 'atkinson'].includes(String(setting.algorithm)) ||
-    !Number.isInteger(setting.threshold) ||
-    Number(setting.threshold) < 0 ||
-    Number(setting.threshold) > 255
-  )
-    return undefined;
-  return { algorithm: setting.algorithm as DitherSettings['algorithm'], threshold: Number(setting.threshold) };
-}
-function editorMetadata(value: unknown): Partial<EditorMetadata> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const raw = value as Partial<EditorMetadata>;
-  const continuousSettings = continuousMediaSettings(raw.continuousSettings);
-  return {
-    ...(typeof raw.id === 'string' ? { id: raw.id } : {}),
-    ...(typeof raw.createdAt === 'string' ? { createdAt: raw.createdAt } : {}),
-    ...(typeof raw.modifiedAt === 'string' ? { modifiedAt: raw.modifiedAt } : {}),
-    ...(isTemplate(raw.template) ? { template: structuredClone(raw.template) } : {}),
-    ...(continuousSettings ? { continuousSettings } : {}),
-    ...(Array.isArray(raw.fonts) ? { fonts: fontResources(raw.fonts) } : {}),
-    ...(isRecord(raw.resourceNames) ? { resourceNames: stringRecord(raw.resourceNames) } : {}),
-    ...(isRecord(raw.elements) ? { elements: elementMetadata(raw.elements) } : {}),
-  };
-}
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-function isTemplate(value: unknown): value is LabelDocument['template'] {
-  if (
-    !isRecord(value) ||
-    !Array.isArray(value.fields) ||
-    !value.fields.every((field) => typeof field === 'string') ||
-    !Array.isArray(value.records) ||
-    !Number.isSafeInteger(value.currentRecord)
-  )
-    return false;
-  if (
-    value.derived !== undefined &&
-    (!Array.isArray(value.derived) ||
-      !value.derived.every(
-        (item) => isRecord(item) && typeof item.name === 'string' && typeof item.expression === 'string',
-      ))
-  )
-    return false;
-  if (
-    value.fieldLabels !== undefined &&
-    (!isRecord(value.fieldLabels) || !Object.values(value.fieldLabels).every((label) => typeof label === 'string'))
-  )
-    return false;
-  return value.records.every(
-    (record) => isRecord(record) && Object.values(record).every((field) => typeof field === 'string'),
-  );
-}
-function continuousMediaSettings(value: unknown): ContinuousMediaSettingsV1 | undefined {
-  if (
-    !isRecord(value) ||
-    value.version !== 1 ||
-    !['fixed', 'fit-content'].includes(String(value.lengthMode)) ||
-    !['per-record', 'uniform-longest'].includes(String(value.batchLengthMode))
-  )
-    return undefined;
-  const numbers = ['fixedLengthMm', 'leadingMarginMm', 'trailingMarginMm'] as const;
-  if (!numbers.every((key) => Number.isFinite(value[key]) && Number(value[key]) >= 0)) return undefined;
-  for (const key of ['preferredMinimumLengthMm', 'preferredMaximumLengthMm'] as const)
-    if (value[key] !== undefined && (!Number.isFinite(value[key]) || Number(value[key]) <= 0)) return undefined;
-  return {
-    version: 1,
-    lengthMode: value.lengthMode as ContinuousMediaSettingsV1['lengthMode'],
-    fixedLengthMm: Number(value.fixedLengthMm),
-    leadingMarginMm: Number(value.leadingMarginMm),
-    trailingMarginMm: Number(value.trailingMarginMm),
-    ...(value.preferredMinimumLengthMm === undefined
-      ? {}
-      : { preferredMinimumLengthMm: Number(value.preferredMinimumLengthMm) }),
-    ...(value.preferredMaximumLengthMm === undefined
-      ? {}
-      : { preferredMaximumLengthMm: Number(value.preferredMaximumLengthMm) }),
-    batchLengthMode: value.batchLengthMode as ContinuousMediaSettingsV1['batchLengthMode'],
-  };
-}
-function stringRecord(value: unknown): Record<string, string> {
-  if (!isRecord(value)) return {};
-  return Object.fromEntries(
-    Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
-  );
-}
-function fontResources(value: unknown): FontResource[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter(
-    (font): font is FontResource =>
-      isRecord(font) &&
-      typeof font.id === 'string' &&
-      typeof font.name === 'string' &&
-      typeof font.mimeType === 'string' &&
-      typeof font.sha256 === 'string' &&
-      typeof font.data === 'string' &&
-      typeof font.family === 'string' &&
-      Number.isFinite(font.weight) &&
-      (font.style === 'normal' || font.style === 'italic'),
-  );
-}
-function elementMetadata(value: unknown): EditorMetadata['elements'] {
-  if (!isRecord(value)) return {};
-  const result: EditorMetadata['elements'] = {};
-  for (const [id, item] of Object.entries(value)) {
-    if (!isRecord(item)) continue;
-    const dither = ditherSetting(item.dither);
-    const constraints = editorConstraints(item.constraints);
-    result[id] = {
-      name: typeof item.name === 'string' ? item.name : id,
-      ...(typeof item.visible === 'boolean' ? { visible: item.visible } : {}),
-      ...(typeof item.locked === 'boolean' ? { locked: item.locked } : {}),
-      ...(typeof item.fontFamily === 'string' ? { fontFamily: item.fontFamily } : {}),
-      ...(Number.isFinite(item.fontWeight) ? { fontWeight: Number(item.fontWeight) } : {}),
-      ...(['contain', 'cover', 'stretch'].includes(String(item.fit)) ? { fit: String(item.fit) } : {}),
-      ...(dither ? { dither } : {}),
-      ...(typeof item.invert === 'boolean' ? { invert: item.invert } : {}),
-      ...(constraints ? { constraints } : {}),
-    };
-  }
-  return result;
-}
-function editorConstraints(value: unknown): Constraint[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const result: Constraint[] = [];
-  for (const item of value) {
-    if (!isRecord(item) || !['inside-media', 'aspect', 'min-size', 'zone'].includes(String(item.kind))) continue;
-    result.push({
-      kind: item.kind as Constraint['kind'],
-      ...(typeof item.value === 'number' || typeof item.value === 'string' ? { value: item.value } : {}),
-    });
-  }
-  return result;
 }

@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  uuid,
+  type Constraint,
+  type ContinuousMediaSettingsV1,
+  type DitherSettings,
+  type FontResource,
+  type LabelDocument,
+  type Resource,
+} from './model.js';
+import { allFieldNames, resolvedRecords } from './template/derived.js';
+
+export interface EditorMetadata {
+  id: string;
+  createdAt: string;
+  modifiedAt: string;
+  template?: LabelDocument['template'];
+  continuousSettings?: ContinuousMediaSettingsV1;
+  fonts: LabelDocument['fonts'];
+  resourceNames: Record<string, string>;
+  elements: Record<
+    string,
+    {
+      name: string;
+      visible?: boolean;
+      locked?: boolean;
+      fontFamily?: string;
+      fontWeight?: number;
+      fit?: string;
+      dither?: DitherSettings;
+      invert?: boolean;
+      constraints?: Constraint[];
+    }
+  >;
+}
+/**
+ * The SDK materialises records itself, so it receives derived columns as plain
+ * values; the definitions ride along so the editor can restore them on read.
+ */
+function flattenTemplate(template: LabelDocument['template']): LabelDocument['template'] {
+  if (!template?.derived?.length) return template;
+  return { ...template, fields: allFieldNames(template), records: resolvedRecords(template, { lenient: true }) };
+}
+export function restoreTemplate<T extends NonNullable<LabelDocument['template']>>(template: T): T {
+  const derived = template.derived ?? [];
+  if (!derived.length) return template;
+  const names = new Set(derived.map((item) => item.name));
+  return {
+    ...template,
+    fields: template.fields.filter((field) => !names.has(field)),
+    records: template.records.map((record) =>
+      Object.fromEntries(Object.entries(record).filter(([key]) => !names.has(key))),
+    ),
+  };
+}
+export function encodeEditorMetadata(document: LabelDocument, allResources: Resource[]): EditorMetadata {
+  return {
+    id: document.id,
+    createdAt: document.createdAt,
+    modifiedAt: document.modifiedAt,
+    template: flattenTemplate(document.template),
+    continuousSettings: document.media.continuousSettings,
+    fonts: document.fonts,
+    resourceNames: Object.fromEntries(allResources.map((resource) => [resource.id, resource.name])),
+    elements: Object.fromEntries(
+      document.elements.map((element) => [
+        element.id,
+        {
+          name: element.name,
+          visible: element.visible,
+          locked: element.locked,
+          ...(element.type === 'text' ? { fontFamily: element.fontFamily, fontWeight: element.fontWeight } : {}),
+          ...(element.type === 'image' ? { fit: element.fit, dither: element.dither, invert: element.invert } : {}),
+          constraints: element.constraints,
+        },
+      ]),
+    ),
+  };
+}
+export function completeEditorMetadata(metadata: Partial<EditorMetadata>): EditorMetadata {
+  return {
+    id: metadata.id ?? uuid(),
+    createdAt: metadata.createdAt ?? new Date().toISOString(),
+    modifiedAt: metadata.modifiedAt ?? new Date().toISOString(),
+    template: metadata.template,
+    continuousSettings: metadata.continuousSettings,
+    fonts: metadata.fonts ?? [],
+    resourceNames: metadata.resourceNames ?? {},
+    elements: metadata.elements ?? {},
+  };
+}
+
+/** Canonical output carries effective group state; private metadata restores intrinsic state. */
+export function restoreElementMetadata(
+  metadata: EditorMetadata,
+  fallback: {
+    id: string;
+    name: string;
+    visible: boolean;
+    locked: boolean;
+    constraints?: Constraint[];
+    dither?: DitherSettings;
+    invert: boolean;
+  },
+) {
+  const saved = metadata.elements[fallback.id] ?? { name: fallback.name };
+  return {
+    name: saved.name,
+    visible: saved.visible ?? fallback.visible,
+    locked: saved.locked ?? fallback.locked,
+    constraints: saved.constraints ?? fallback.constraints,
+    fontFamily: saved.fontFamily ?? 'sans-serif',
+    fontWeight: saved.fontWeight ?? 400,
+    fit: saved.fit ?? 'contain',
+    dither: saved.dither ?? fallback.dither,
+    invert: saved.invert === true || fallback.invert,
+  };
+}
+
+export function ditherSetting(value: unknown): DitherSettings | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const setting = value as { algorithm?: unknown; threshold?: unknown };
+  if (
+    !['auto', 'threshold', 'bayer', 'floyd-steinberg', 'atkinson'].includes(String(setting.algorithm)) ||
+    !Number.isInteger(setting.threshold) ||
+    Number(setting.threshold) < 0 ||
+    Number(setting.threshold) > 255
+  )
+    return undefined;
+  return { algorithm: setting.algorithm as DitherSettings['algorithm'], threshold: Number(setting.threshold) };
+}
+export function decodeEditorMetadata(value: unknown): Partial<EditorMetadata> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const raw = value as Partial<EditorMetadata>;
+  const continuousSettings = continuousMediaSettings(raw.continuousSettings);
+  return {
+    ...(typeof raw.id === 'string' ? { id: raw.id } : {}),
+    ...(typeof raw.createdAt === 'string' ? { createdAt: raw.createdAt } : {}),
+    ...(typeof raw.modifiedAt === 'string' ? { modifiedAt: raw.modifiedAt } : {}),
+    ...(isTemplate(raw.template) ? { template: structuredClone(raw.template) } : {}),
+    ...(continuousSettings ? { continuousSettings } : {}),
+    ...(Array.isArray(raw.fonts) ? { fonts: fontResources(raw.fonts) } : {}),
+    ...(isRecord(raw.resourceNames) ? { resourceNames: stringRecord(raw.resourceNames) } : {}),
+    ...(isRecord(raw.elements) ? { elements: elementMetadata(raw.elements) } : {}),
+  };
+}
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+function isTemplate(value: unknown): value is LabelDocument['template'] {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.fields) ||
+    !value.fields.every((field) => typeof field === 'string') ||
+    !Array.isArray(value.records) ||
+    !Number.isSafeInteger(value.currentRecord)
+  )
+    return false;
+  if (
+    value.derived !== undefined &&
+    (!Array.isArray(value.derived) ||
+      !value.derived.every(
+        (item) => isRecord(item) && typeof item.name === 'string' && typeof item.expression === 'string',
+      ))
+  )
+    return false;
+  if (
+    value.fieldLabels !== undefined &&
+    (!isRecord(value.fieldLabels) || !Object.values(value.fieldLabels).every((label) => typeof label === 'string'))
+  )
+    return false;
+  return value.records.every(
+    (record) => isRecord(record) && Object.values(record).every((field) => typeof field === 'string'),
+  );
+}
+function continuousMediaSettings(value: unknown): ContinuousMediaSettingsV1 | undefined {
+  if (
+    !isRecord(value) ||
+    value.version !== 1 ||
+    !['fixed', 'fit-content'].includes(String(value.lengthMode)) ||
+    !['per-record', 'uniform-longest'].includes(String(value.batchLengthMode))
+  )
+    return undefined;
+  const numbers = ['fixedLengthMm', 'leadingMarginMm', 'trailingMarginMm'] as const;
+  if (!numbers.every((key) => Number.isFinite(value[key]) && Number(value[key]) >= 0)) return undefined;
+  for (const key of ['preferredMinimumLengthMm', 'preferredMaximumLengthMm'] as const)
+    if (value[key] !== undefined && (!Number.isFinite(value[key]) || Number(value[key]) <= 0)) return undefined;
+  return {
+    version: 1,
+    lengthMode: value.lengthMode as ContinuousMediaSettingsV1['lengthMode'],
+    fixedLengthMm: Number(value.fixedLengthMm),
+    leadingMarginMm: Number(value.leadingMarginMm),
+    trailingMarginMm: Number(value.trailingMarginMm),
+    ...(value.preferredMinimumLengthMm === undefined
+      ? {}
+      : { preferredMinimumLengthMm: Number(value.preferredMinimumLengthMm) }),
+    ...(value.preferredMaximumLengthMm === undefined
+      ? {}
+      : { preferredMaximumLengthMm: Number(value.preferredMaximumLengthMm) }),
+    batchLengthMode: value.batchLengthMode as ContinuousMediaSettingsV1['batchLengthMode'],
+  };
+}
+function stringRecord(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+  );
+}
+function fontResources(value: unknown): FontResource[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (font): font is FontResource =>
+      isRecord(font) &&
+      typeof font.id === 'string' &&
+      typeof font.name === 'string' &&
+      typeof font.mimeType === 'string' &&
+      typeof font.sha256 === 'string' &&
+      typeof font.data === 'string' &&
+      typeof font.family === 'string' &&
+      Number.isFinite(font.weight) &&
+      (font.style === 'normal' || font.style === 'italic'),
+  );
+}
+function elementMetadata(value: unknown): EditorMetadata['elements'] {
+  if (!isRecord(value)) return {};
+  const result: EditorMetadata['elements'] = {};
+  for (const [id, item] of Object.entries(value)) {
+    if (!isRecord(item)) continue;
+    const dither = ditherSetting(item.dither);
+    const constraints = editorConstraints(item.constraints);
+    result[id] = {
+      name: typeof item.name === 'string' ? item.name : id,
+      ...(typeof item.visible === 'boolean' ? { visible: item.visible } : {}),
+      ...(typeof item.locked === 'boolean' ? { locked: item.locked } : {}),
+      ...(typeof item.fontFamily === 'string' ? { fontFamily: item.fontFamily } : {}),
+      ...(Number.isFinite(item.fontWeight) ? { fontWeight: Number(item.fontWeight) } : {}),
+      ...(['contain', 'cover', 'stretch'].includes(String(item.fit)) ? { fit: String(item.fit) } : {}),
+      ...(dither ? { dither } : {}),
+      ...(typeof item.invert === 'boolean' ? { invert: item.invert } : {}),
+      ...(constraints ? { constraints } : {}),
+    };
+  }
+  return result;
+}
+function editorConstraints(value: unknown): Constraint[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const result: Constraint[] = [];
+  for (const item of value) {
+    if (!isRecord(item) || !['inside-media', 'aspect', 'min-size', 'zone'].includes(String(item.kind))) continue;
+    result.push({
+      kind: item.kind as Constraint['kind'],
+      ...(typeof item.value === 'number' || typeof item.value === 'string' ? { value: item.value } : {}),
+    });
+  }
+  return result;
+}

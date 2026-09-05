@@ -91,3 +91,13 @@ The panel retains filter controls, selection, drag setup, and presentation.
 All 7 focused unit tests and 15 affected browser tests pass, including all six
 race regressions and collection export. Type checks, lint (83 warnings), build,
 package-boundary checks, formatting, and whitespace checks pass.
+
+## Phase 6: editor metadata codec
+
+The internal codec owns metadata encoding, validation, default completion, derived
+field restoration, and intrinsic element-state precedence. Canonical mapping,
+resources, units, and extension preservation remain in `sdk-document.ts`.
+Twenty-six schema/continuous/derived unit tests and 14 affected browser checks pass.
+Representative SDK and product-label fixtures export byte-identically before and
+after extraction (generated identity/time fields normalized identically for the
+comparison). Types, lint, build, formatting, and whitespace checks pass.

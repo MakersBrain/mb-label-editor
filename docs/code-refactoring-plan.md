@@ -1,6 +1,6 @@
 # Code refactoring plan
 
-Status: implementation in progress; phases 0–5 complete. See
+Status: implementation in progress; phases 0–6 complete. See
 [validation and checkpoints](code-refactoring-progress.md).
 
 Date: 2026-09-05.
@@ -253,15 +253,15 @@ Source: `packages/label-editor/src/lib/sdk-document.ts`.
 
 Work:
 
-- [ ] Create an internal `editor-metadata.ts` owning metadata types, encoding,
+- [x] Create an internal `editor-metadata.ts` owning metadata types, encoding,
       validation, and element restoration precedence.
-- [ ] Keep canonical SDK types, geometry/unit conversion, resources, and canonical
+- [x] Keep canonical SDK types, geometry/unit conversion, resources, and canonical
       element mapping in `sdk-document.ts`.
-- [ ] Make intrinsic visibility/lock restoration explicit while retaining
+- [x] Make intrinsic visibility/lock restoration explicit while retaining
       effective values in canonical output.
-- [ ] Preserve unknown canonical extensions and the existing fallback for absent
+- [x] Preserve unknown canonical extensions and the existing fallback for absent
       or malformed editor metadata; keep derived columns and continuous settings.
-- [ ] Avoid circular imports: the codec should depend on domain types rather than
+- [x] Avoid circular imports: the codec should depend on domain types rather than
       importing the complete SDK conversion module.
 
 Validation: schema compatibility and round-trip tests for metadata-free documents,
