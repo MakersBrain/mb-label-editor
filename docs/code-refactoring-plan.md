@@ -1,6 +1,6 @@
 # Code refactoring plan
 
-Status: implementation in progress; phases 0–4 complete. See
+Status: implementation in progress; phases 0–5 complete. See
 [validation and checkpoints](code-refactoring-progress.md).
 
 Date: 2026-09-05.
@@ -210,32 +210,32 @@ has no request or disposal guard, pending debounce timers survive deactivation,
 and search responses read the current `remoteKind` after awaiting. These are
 existing bugs to fix before extraction, not behavior already preserved today.
 
-- [ ] Add regression tests against the existing component using controllable
+- [x] Add regression tests against the existing component using controllable
       provider responses. Demonstrate failures for out-of-order facets, a kind
       or provider change during a pending search (including the debounce window),
       deactivation with a scheduled search, and responses arriving after disposal.
-- [ ] Fix request invalidation and snapshot ownership in the component: invalidate
+- [x] Fix request invalidation and snapshot ownership in the component: invalidate
       obsolete work as query inputs or scope change, guard facet success and
       failure updates, cancel scheduled searches on deactivation, and prevent
       stale responses from changing results, filters, loading, or feedback.
-- [ ] Confirm the regressions pass and active-panel search, pagination, and retry
+- [x] Confirm the regressions pass and active-panel search, pagination, and retry
       still work. Record this fix and its checks in a separate reviewable
       checkpoint before extracting the controller.
 
 Work:
 
-- [ ] Extract a query controller that owns debouncing, request identity, provider
+- [x] Extract a query controller that owns debouncing, request identity, provider
       and filter snapshots, pagination, facets, loading/errors, and disposal.
-- [ ] Preserve suppression of requests while the panel is inactive and prevent
+- [x] Preserve suppression of requests while the panel is inactive and prevent
       obsolete requests from updating the current query state, using the
       correctness checkpoint above as the baseline.
-- [ ] Extract asset/font import-and-placement operations with explicit editor,
+- [x] Extract asset/font import-and-placement operations with explicit editor,
       SDK, provider, and persistence dependencies.
-- [ ] Keep favorites/recents persistence behind a small asset-library interface;
+- [x] Keep favorites/recents persistence behind a small asset-library interface;
       preserve existing storage keys and saved records.
-- [ ] Keep tile selection, pointer drag setup, and presentation in the component.
+- [x] Keep tile selection, pointer drag setup, and presentation in the component.
       Separate search feedback from import/placement feedback.
-- [ ] Preserve hashing, font metadata, image profiles, resource reuse, insertion
+- [x] Preserve hashing, font metadata, image profiles, resource reuse, insertion
       dimensions, and explicit drop coordinates.
 
 Validation: `external-resources.test.ts`, `external-resources.spec.ts`, and

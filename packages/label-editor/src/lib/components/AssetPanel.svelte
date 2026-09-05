@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
+  import { createAssetPlacement } from '../asset-placement.js';
+  import { createAssetLibrary } from '../asset-library.svelte.js';
+  import { createAssetQueryController } from '../asset-query.svelte.js';
   import { downloadBytes } from '../browser-files.js';
   import { onMount, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
   import type { PrinterSdk } from '../print/types.js';
-  import { addElement, addFont, addResource } from '../commands.js';
-  import { fontMimeType, importAsset, importFont } from '../imports.js';
-  import { uuid, type Resource, type FontResource } from '../model.js';
   import { AssetCatalogue, type CatalogueAsset } from '../catalogue.js';
   import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from '../external-resources/types.js';
   import { EditorDatabase } from '../persistence/database.js';
@@ -14,12 +14,7 @@
   import { assetDrag, ASSET_DRAG_TYPE } from '../asset-drag.svelte.js';
   import type { Point } from '../model.js';
   import manifest from '../../../assets/public-catalogue.json';
-  import {
-    bundledFonts,
-    bundledFontName as bundledName,
-    embedBundledFont,
-    type BundledFont,
-  } from '../bundled-fonts.js';
+  import { bundledFonts, bundledFontName as bundledName } from '../bundled-fonts.js';
 
   interface Props {
     editor: EditorStore;
@@ -29,42 +24,22 @@
   }
   let { editor, sdk, resourceProvider, active = true }: Props = $props();
 
-  const database = new EditorDatabase();
+  const library = createAssetLibrary(new EditorDatabase());
+  const { favorite, isRemoteFavorite, favoriteRemote } = library;
   const pageSize = 24;
   let query = $state('');
   let category = $state('');
   let status = $state('');
-  /** Search summaries live apart from action feedback so a late search result cannot overwrite an import message. */
-  let searchStatus = $state('');
-  /** A failed catalogue search is shown as an alert with a retry, instead of vanishing into the status line. */
-  let searchError = $state('');
   let source = $state<'service' | 'browser'>(untrack(() => resourceProvider) ? 'service' : 'browser');
   let remoteKind = $state<'assets' | 'fonts'>('assets');
-  let privateAssets = $state.raw<CatalogueAsset[]>([]);
-  let savedResources = $state.raw<Resource[]>([]);
-  let favorites = $state.raw(new Set<string>());
+  const privateAssets = $derived(library.privateAssets);
+  const favorites = $derived(library.favorites);
   /** Catalogue favourites keep the whole record so they can be shown without a search. */
-  let remoteFavorites: { assets: Record<string, ExternalAsset>; fonts: Record<string, ExternalFont> } = {
-    assets: {},
-    fonts: {},
-  };
   let onlyFavorites = $state(false);
-  let recents = $state.raw<string[]>([]);
+  const recents = $derived(library.recents);
   let page = $state(0);
-  let remotePage = $state(1);
-  let remotePages = $state(1);
-  let remoteTotal = $state(0);
-  let remoteAssets = $state.raw<ExternalAsset[]>([]);
-  let remoteFonts = $state.raw<ExternalFont[]>([]);
-  let remoteLoading = $state(false);
   let imageProfile = $state<'photo' | 'logo' | 'line-art'>('photo');
-  let mounted = $state(false);
-  let timer = $state.raw<ReturnType<typeof setTimeout> | undefined>();
-  let requestSequence = 0;
-  let facetSequence = 0;
   let providerFilter = $state('');
-  let facetCategories: { value: string; count: number }[] = $state.raw([]);
-  let facetProviders: { value: string; count: number }[] = $state.raw([]);
   /** Tile the user clicked; placing happens from the detail strip or by double-click. */
   let selected:
     | { kind: 'local'; item: CatalogueAsset }
@@ -72,6 +47,43 @@
     | { kind: 'font'; item: ExternalFont }
     | undefined = $state.raw();
   let importOpen = $state(false);
+
+  const queries = createAssetQueryController({
+    query: () => query,
+    category: () => category,
+    kind: () => remoteKind,
+    providerFilter: () => providerFilter,
+    provider: () => resourceProvider,
+    enabled: () => active && source === 'service',
+    onSchedule: () => {
+      status = '';
+    },
+    clearProviderFilter: () => {
+      providerFilter = '';
+    },
+    pageSize,
+  });
+
+  const placement = createAssetPlacement({
+    get editor() {
+      return editor;
+    },
+    get sdk() {
+      return sdk;
+    },
+    get provider() {
+      return resourceProvider;
+    },
+    get profile() {
+      return imageProfile;
+    },
+    library,
+    status: (value) => {
+      status = value;
+    },
+    refresh: () => queries.searchRemote(queries.remotePage),
+  });
+  const { use, useRemoteAsset, useRemoteFont, useBundledFont } = placement;
 
   const catalogue = $derived(
     new AssetCatalogue([
@@ -87,42 +99,28 @@
   );
   const matchesQuery = (text: string) => !query.trim() || text.toLowerCase().includes(query.trim().toLowerCase());
   const favoriteAssets = $derived(
-    Object.values(remoteFavorites.assets).filter(
+    Object.values(library.remoteFavorites.assets).filter(
       (item) =>
         matchesQuery(`${item.title} ${item.category} ${item.provider}`) && (!category || item.category === category),
     ),
   );
   const favoriteFonts = $derived(
-    Object.values(remoteFavorites.fonts).filter(
+    Object.values(library.remoteFavorites.fonts).filter(
       (item) =>
         matchesQuery(`${item.family} ${item.category} ${item.provider}`) && (!category || item.category === category),
     ),
   );
-  const shownAssets = $derived(onlyFavorites ? favoriteAssets : remoteAssets);
-  const shownFonts = $derived(onlyFavorites ? favoriteFonts : remoteFonts);
+  const shownAssets = $derived(onlyFavorites ? favoriteAssets : queries.remoteAssets);
+  const shownFonts = $derived(onlyFavorites ? favoriteFonts : queries.remoteFonts);
   const favoriteCount = $derived(
     source === 'service'
       ? remoteKind === 'assets'
-        ? Object.keys(remoteFavorites.assets).length
-        : Object.keys(remoteFavorites.fonts).length
+        ? Object.keys(library.remoteFavorites.assets).length
+        : Object.keys(library.remoteFavorites.fonts).length
       : favorites.size,
   );
   const results = $derived(all.slice(page * pageSize, (page + 1) * pageSize));
   const pages = $derived(Math.max(1, Math.ceil(all.length / pageSize)));
-  // Remote search and facets follow the query inputs; the work itself runs untracked so it cannot re-trigger the effect.
-  $effect(() => {
-    const inputs = `${query}\u0000${category}\u0000${remoteKind}\u0000${providerFilter}`;
-    if (mounted && active && source === 'service' && resourceProvider && inputs) untrack(scheduleRemoteSearch);
-    return () => untrack(cancelRemoteSearch);
-  });
-  $effect(() => {
-    const inputs = `${query}\u0000${remoteKind}`;
-    if (mounted && active && source === 'service' && resourceProvider && inputs)
-      untrack(() => loadFacets()).catch(() => {});
-    return () => {
-      facetSequence += 1;
-    };
-  });
   const localCategories = $derived.by(() => {
     const counts: Record<string, number> = {};
     for (const asset of catalogue.search({ query })) counts[asset.category] = (counts[asset.category] ?? 0) + 1;
@@ -130,7 +128,7 @@
       .sort()
       .map((value) => ({ value, count: counts[value] }));
   });
-  const chips = $derived(source === 'service' ? facetCategories : localCategories);
+  const chips = $derived(source === 'service' ? queries.facetCategories : localCategories);
   /** Switching source or kind drops the detail strip, which belongs to the previous list. */
   $effect(() => {
     const scope = `${source}:${remoteKind}`;
@@ -141,59 +139,13 @@
   });
 
   onMount(() => {
-    mounted = true;
-    void restoreLocalAssets();
+    queries.start();
+    void library.restore();
     return () => {
-      mounted = false;
-      cancelRemoteSearch();
-      facetSequence += 1;
+      queries.dispose();
     };
   });
 
-  async function restoreLocalAssets() {
-    const stored = await database.entries<unknown>('assets');
-    privateAssets = stored
-      .map((item) => item.value)
-      .filter(
-        (item): item is CatalogueAsset =>
-          !!item && typeof item === 'object' && 'visibility' in item && item.visibility === 'private',
-      );
-    savedResources = stored
-      .map((item) => item.value)
-      .filter((item): item is Resource => !!item && typeof item === 'object' && 'mimeType' in item && 'data' in item);
-    favorites = new Set((await database.get<string[]>('preferences', 'asset-favorites')) ?? []);
-    const savedFavorites = await database.get<typeof remoteFavorites>('preferences', 'asset-remote-favorites');
-    if (savedFavorites && typeof savedFavorites === 'object')
-      remoteFavorites = { assets: savedFavorites.assets ?? {}, fonts: savedFavorites.fonts ?? {} };
-    recents = (await database.get<string[]>('preferences', 'asset-recents')) ?? [];
-  }
-
-  async function loadFacets() {
-    const provider = resourceProvider;
-    const sequence = ++facetSequence;
-    if (!provider) {
-      facetCategories = [];
-      facetProviders = [];
-      return;
-    }
-    const loader = remoteKind === 'assets' ? provider.assetFacets : provider.fontFacets;
-    if (!loader) {
-      facetCategories = [];
-      facetProviders = [];
-      return;
-    }
-    try {
-      const facets = await loader.call(provider, query);
-      if (sequence !== facetSequence) return;
-      facetCategories = facets.categories.slice(0, 16);
-      facetProviders = facets.providers;
-      if (providerFilter && !facetProviders.some((item) => item.value === providerFilter)) providerFilter = '';
-    } catch {
-      if (sequence !== facetSequence) return;
-      facetCategories = [];
-      facetProviders = [];
-    }
-  }
   function toggleCategory(value: string) {
     category = category === value ? '' : value;
     page = 0;
@@ -208,78 +160,6 @@
   /** Font previews are rendered by the catalogue; the family name set in its own face reads like a type specimen. */
   const fontSample = (item: ExternalFont, text = item.family, size = 40) =>
     `${item.previewUrl}?text=${encodeURIComponent(text)}&size=${size}`;
-  function cancelRemoteSearch() {
-    if (timer) clearTimeout(timer);
-    timer = undefined;
-    requestSequence += 1;
-    remoteLoading = false;
-  }
-  function scheduleRemoteSearch() {
-    status = '';
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void searchRemote(1), 250);
-  }
-
-  async function searchRemote(nextPage: number) {
-    if (!mounted || !active || source !== 'service' || !resourceProvider) return;
-    const provider = resourceProvider;
-    const kind = remoteKind;
-    const sequence = ++requestSequence;
-    remoteLoading = true;
-    try {
-      const common = {
-        query,
-        categories: category ? [category] : undefined,
-        providers: providerFilter ? [providerFilter] : undefined,
-        page: nextPage,
-        pageSize,
-      };
-      const result = kind === 'assets' ? await provider.searchAssets(common) : await provider.searchFonts(common);
-      if (sequence !== requestSequence) return;
-      remotePage = result.page;
-      remotePages = result.pages;
-      remoteTotal = result.total;
-      if (kind === 'assets') {
-        remoteAssets = result.items as ExternalAsset[];
-        remoteFonts = [];
-      } else {
-        remoteFonts = result.items as ExternalFont[];
-        remoteAssets = [];
-      }
-      searchStatus = `${result.total} ${kind} from ${provider.displayName}.`;
-      searchError = '';
-    } catch (error) {
-      if (sequence === requestSequence) {
-        searchStatus = '';
-        searchError = message(error);
-      }
-    } finally {
-      if (sequence === requestSequence) remoteLoading = false;
-    }
-  }
-
-  async function remember(id: string) {
-    recents = [id, ...recents.filter((item) => item !== id)].slice(0, 24);
-    await database.put('preferences', 'asset-recents', recents);
-    await database.saveRecent({ id, kind: 'asset', openedAt: new Date().toISOString() });
-  }
-  async function favorite(id: string) {
-    favorites = new Set(favorites);
-    favorites.has(id) ? favorites.delete(id) : favorites.add(id);
-    await database.put('preferences', 'asset-favorites', [...favorites]);
-  }
-  const isRemoteFavorite = (kind: 'asset' | 'font', id: string) =>
-    kind === 'asset' ? id in remoteFavorites.assets : id in remoteFavorites.fonts;
-  async function favoriteRemote(kind: 'asset' | 'font', item: ExternalAsset | ExternalFont) {
-    const bucket = kind === 'asset' ? { ...remoteFavorites.assets } : { ...remoteFavorites.fonts };
-    if (item.id in bucket) delete bucket[item.id];
-    else bucket[item.id] = structuredClone(item) as never;
-    remoteFavorites =
-      kind === 'asset'
-        ? { ...remoteFavorites, assets: bucket as Record<string, ExternalAsset> }
-        : { ...remoteFavorites, fonts: bucket as Record<string, ExternalFont> };
-    await database.put('preferences', 'asset-remote-favorites', remoteFavorites);
-  }
   function toggleFavoriteFor(entry: NonNullable<typeof selected>) {
     if (entry.kind === 'local') void favorite(entry.item.id);
     else void favoriteRemote(entry.kind, entry.item);
@@ -296,152 +176,12 @@
   const endDrag = () => {
     assetDrag.current = undefined;
   };
-  function place(resource: Resource, width = 20, height = 20, at?: Point) {
-    if (resource.mimeType.startsWith('font/')) {
-      editor.execute(addFont(resource as FontResource));
-      return;
-    }
-    editor.execute(addResource(resource));
-    const origin = at ? { x: Math.max(0, at.x - width / 2), y: Math.max(0, at.y - height / 2) } : { x: 2, y: 2 };
-    const base = {
-      id: uuid(),
-      name: resource.name,
-      resourceId: resource.id,
-      transform: { ...origin, width, height, rotation: 0 },
-      zIndex: editor.document.elements.length,
-      visible: true,
-      locked: false,
-    };
-    const dither =
-      imageProfile === 'photo'
-        ? { algorithm: 'floyd-steinberg' as const, threshold: 128 }
-        : imageProfile === 'logo'
-          ? { algorithm: 'bayer' as const, threshold: 128 }
-          : { algorithm: 'threshold' as const, threshold: 150 };
-    editor.execute(
-      addElement(
-        resource.mimeType === 'image/svg+xml'
-          ? { ...base, type: 'svg' }
-          : { ...base, type: 'image', fit: 'contain', dither },
-      ),
-    );
-  }
-  async function verifiedBytes(item: CatalogueAsset) {
-    const bytes = Uint8Array.from(atob(item.dataBase64 ?? ''), (character) => character.charCodeAt(0));
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    const hash = [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, '0')).join('');
-    if (hash !== item.sha256) throw new Error(`Catalogue hash mismatch for ${item.name}`);
-    return bytes;
-  }
-  async function use(item: CatalogueAsset, at?: Point) {
-    if (!item.dataBase64) return;
-    const data = await verifiedBytes(item);
-    const font = item.kind === 'font' ? fontMimeType(data, item.name, item.mediaType) : undefined;
-    if (font) {
-      const imported = await importFont(new File([data as BlobPart], item.name, { type: font }));
-      editor.execute(addFont(imported));
-      await saveResource(imported);
-      await remember(item.id);
-      status = `Added ${item.name}`;
-      return;
-    }
-    const resource = {
-      id: uuid(),
-      name: item.name,
-      mimeType: item.mediaType,
-      sha256: item.sha256,
-      data: item.dataBase64,
-    };
-    place(resource, 20, 20, at);
-    await saveResource(resource);
-    await remember(item.id);
-    status = `Added ${item.name}`;
-  }
-  async function useRemoteAsset(item: ExternalAsset, at?: Point) {
-    if (!resourceProvider) return;
-    try {
-      status = `Downloading ${item.title}…`;
-      const blob = await resourceProvider.fetchBlob(item.contentUrl);
-      const file = new File([blob], item.title, { type: blob.type });
-      // A catalogue may serve a face as application/octet-stream, so trust the item's own kind and the file's signature too.
-      const font =
-        item.kinds.includes('font') || blob.type.startsWith('font/')
-          ? fontMimeType(new Uint8Array(await blob.slice(0, 4).arrayBuffer()), item.title, blob.type)
-          : undefined;
-      if (font) {
-        const imported = await importFont(new File([blob], item.title, { type: font }));
-        editor.execute(addFont(imported));
-        await saveResource(imported);
-      } else {
-        const imported = await importAsset(file, sdk, editor.document.media.dpi);
-        place(imported.resource, imported.widthMm ?? 20, imported.heightMm ?? 20, at);
-        await saveResource(imported.resource);
-      }
-      await remember(`remote:${item.id}`);
-      status = `Added ${item.title}`;
-    } catch (error) {
-      status = message(error);
-    }
-  }
-  async function useRemoteFont(item: ExternalFont) {
-    if (!resourceProvider) return;
-    try {
-      status = `${item.availability === 'remote' ? 'Caching' : 'Downloading'} ${item.family}…`;
-      let family = item;
-      if (!family.faces.length || family.availability === 'remote') {
-        const preferred = family.variants.includes('regular') ? ['regular'] : family.variants.slice(0, 1);
-        if (!resourceProvider.cacheFont) throw new Error(`${resourceProvider.displayName} cannot cache remote fonts.`);
-        family = await resourceProvider.cacheFont(family.id, preferred);
-      }
-      const face = family.faces.find((candidate) => candidate.variant === 'regular') ?? family.faces[0];
-      if (!face) throw new Error(`${family.family} has no downloadable font face.`);
-      const blob = await resourceProvider.fetchBlob(face.fileUrl);
-      const extension = face.format === 'opentype' ? 'otf' : face.format === 'collection' ? 'ttc' : 'ttf';
-      const mimeType = blob.type || (extension === 'ttc' ? 'font/collection' : `font/${extension}`);
-      const imported = await importFont(new File([blob], `${family.family}.${extension}`, { type: mimeType }), {
-        family: face.familyName || family.family,
-        weight: face.weight,
-        style: face.style === 'italic' ? 'italic' : 'normal',
-      });
-      editor.execute(addFont(imported));
-      await saveResource(imported);
-      await remember(`remote-font:${family.id}`);
-      status = `Added ${family.family}`;
-      await searchRemote(remotePage);
-    } catch (error) {
-      status = message(error);
-    }
-  }
-  async function useBundledFont(item: BundledFont) {
-    try {
-      status = `Adding ${bundledName(item)}…`;
-      if (editor.document.fonts.some((font) => font.sha256 === item.sha256)) {
-        status = `${bundledName(item)} is already in this label.`;
-        return;
-      }
-      const imported = await embedBundledFont(editor, item);
-      await saveResource(imported);
-      status = `Added ${bundledName(item)}`;
-    } catch (error) {
-      status = message(error);
-    }
-  }
-  async function saveResource(resource: Resource) {
-    await database.saveAsset(resource);
-    savedResources = [resource, ...savedResources.filter((value) => value.sha256 !== resource.sha256)];
-  }
   async function collection(event: Event) {
     try {
       const file = (event.currentTarget as HTMLInputElement).files?.[0];
       if (!file) return;
       const value = JSON.parse(await file.text()) as CatalogueAsset[] | { assets: CatalogueAsset[] };
-      const imported = (Array.isArray(value) ? value : value.assets).map((item) => ({
-        ...item,
-        visibility: 'private' as const,
-        redistributionStatus: 'private-only' as const,
-      }));
-      for (const item of imported) await database.put('assets', `catalogue:${item.id}`, item);
-      privateAssets = [...privateAssets, ...imported];
+      const imported = await library.importCollection(value);
       status = `Persisted ${imported.length} private assets locally.`;
     } catch (error) {
       status = message(error);
@@ -455,23 +195,11 @@
   }
   async function asset(event: Event) {
     const file = (event.currentTarget as HTMLInputElement).files?.[0];
-    if (!file) return;
-    try {
-      const imported = await importAsset(file, sdk, editor.document.media.dpi);
-      place(imported.resource, imported.widthMm ?? 20, imported.heightMm ?? 20);
-      await saveResource(imported.resource);
-      status = `Imported and placed ${file.name}`;
-    } catch (error) {
-      status = message(error);
-    }
+    if (file) await placement.asset(file);
   }
   async function font(event: Event) {
     const file = (event.currentTarget as HTMLInputElement).files?.[0];
-    if (file) {
-      const imported = await importFont(file);
-      editor.execute(addFont(imported));
-      await saveResource(imported);
-    }
+    if (file) await placement.font(file);
   }
   const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 </script>
@@ -541,9 +269,9 @@
         }}>★<span class="count">{favoriteCount}</span></button
       >
     </div>
-    {#if source === 'service' && facetProviders.length > 1}
+    {#if source === 'service' && queries.facetProviders.length > 1}
       <select bind:value={providerFilter} aria-label="Provider"
-        ><option value="">All providers</option>{#each facetProviders as item}<option value={item.value}
+        ><option value="">All providers</option>{#each queries.facetProviders as item}<option value={item.value}
             >{item.value} ({item.count})</option
           >{/each}</select
       >
@@ -572,10 +300,10 @@
   {/if}
   <p class="status" aria-live="polite">
     {status ||
-      (remoteLoading
+      (queries.remoteLoading
         ? `Searching ${resourceProvider?.displayName ?? 'external resources'}…`
         : source === 'service'
-          ? searchStatus
+          ? queries.searchStatus
           : '')}
   </p>
 
@@ -660,14 +388,14 @@
     </div>
   </div>
   {#if source === 'service' && resourceProvider}
-    {#if searchError}<p class="search-error" role="alert">
-        <span>{searchError}</span>
-        <button type="button" onclick={() => void searchRemote(remotePage)}>Retry</button>
+    {#if queries.searchError}<p class="search-error" role="alert">
+        <span>{queries.searchError}</span>
+        <button type="button" onclick={() => void queries.searchRemote(queries.remotePage)}>Retry</button>
       </p>{/if}
     <div
       class="grid"
       class:font-list={remoteKind === 'fonts'}
-      class:busy={remoteLoading}
+      class:busy={queries.remoteLoading}
       role="group"
       aria-label="Catalogue results"
     >
@@ -743,16 +471,22 @@
     {#if onlyFavorites && !shownAssets.length && !shownFonts.length}<p class="mb-empty">
         No favourite {remoteKind} yet. Star a tile to keep it here.
       </p>
-    {:else if !onlyFavorites && !remoteLoading && remoteTotal === 0}<p class="mb-empty">
+    {:else if !onlyFavorites && !queries.remoteLoading && queries.remoteTotal === 0}<p class="mb-empty">
         No matching {remoteKind}.
       </p>{/if}
     {#if !onlyFavorites}<nav class="pager">
-        <button type="button" onclick={() => searchRemote(remotePage - 1)} disabled={remoteLoading || remotePage <= 1}
-          >Previous</button
-        ><span>Page {remotePage} of {remotePages}{remoteTotal ? ` · ${remoteTotal} ${remoteKind}` : ''}</span><button
+        <button
           type="button"
-          onclick={() => searchRemote(remotePage + 1)}
-          disabled={remoteLoading || remotePage >= remotePages}>Next</button
+          onclick={() => queries.searchRemote(queries.remotePage - 1)}
+          disabled={queries.remoteLoading || queries.remotePage <= 1}>Previous</button
+        ><span
+          >Page {queries.remotePage} of {queries.remotePages}{queries.remoteTotal
+            ? ` · ${queries.remoteTotal} ${remoteKind}`
+            : ''}</span
+        ><button
+          type="button"
+          onclick={() => queries.searchRemote(queries.remotePage + 1)}
+          disabled={queries.remoteLoading || queries.remotePage >= queries.remotePages}>Next</button
         >
       </nav>{/if}
   {:else}

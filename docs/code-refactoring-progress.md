@@ -81,3 +81,13 @@ The component now invalidates requests at scope changes, captures response routi
 and cancels inactive timers. Seven existing asset/font/retry browser tests pass;
 types, lint, build, formatting, and whitespace checks pass. This checkpoint is the
 corrected baseline for the extraction, not a behavior change hidden inside it.
+
+## Phase 5: asset query, library, and placement boundaries
+
+`asset-query.svelte.ts` owns the corrected asynchronous query lifecycle;
+`asset-library.svelte.ts` owns browser-library state and persistence;
+`asset-placement.ts` owns import and placement with explicit service dependencies.
+The panel retains filter controls, selection, drag setup, and presentation.
+All 7 focused unit tests and 15 affected browser tests pass, including all six
+race regressions and collection export. Type checks, lint (83 warnings), build,
+package-boundary checks, formatting, and whitespace checks pass.

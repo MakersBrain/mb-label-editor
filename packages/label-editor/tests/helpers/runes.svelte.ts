@@ -7,3 +7,8 @@ export function effectScope<T>(create: () => T) {
   });
   return { value, dispose };
 }
+
+export function reactiveValue<T extends object>(value: T): T {
+  const state = $state(value);
+  return state;
+}
