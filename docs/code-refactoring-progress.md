@@ -40,3 +40,13 @@ checks, formatting, and whitespace checks pass. After rebuilding the package,
 23 affected browser tests pass, including the Phase 1 checks against built callers.
 Browser checks must follow a package build: the PWA consumes `dist`, and a stale
 build initially prevented the new helper from loading.
+
+## Phase 3A: direct execution
+
+One private execution method owns acquisition, preflight, execution bookkeeping,
+journal completion, ambiguous-outcome prohibition, and transient cleanup. Public
+operations retain exclusivity and validation; plan factories and progress adapters
+retain single/batch differences. Six new characterization cases passed before
+extraction (planning failure, cancellation during planning, and partial cancellation
+with queued jobs, each for single and batch). All 35 affected unit tests and 19
+browser printer/SDK checks pass, as do types, lint, build, formatting, and whitespace.

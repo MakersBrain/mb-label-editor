@@ -784,3 +784,75 @@ it('does not send queued jobs after an ambiguous print outcome', async () => {
   expect(await batch).toMatchObject({ outcome: 'failed', bytesSent: 0 });
   expect(fake.executePlan).toHaveBeenCalledOnce();
 });
+
+for (const batch of [false, true]) {
+  const mode = batch ? 'batch' : 'single';
+  it(`${mode} planning failure releases the operation without acquiring a transport`, async () => {
+    const { fake, transport } = queuedRoute();
+    const failure = vi.fn(async (): Promise<ProtocolPlan> => {
+      throw new Error('planning failed');
+    });
+    fake.plan = failure;
+    fake.planBatch = failure;
+    const acquire = vi.fn(async () => transport);
+    const route = new DirectPrintRoute(fake, acquire, 'usb');
+    const request = { document: defaultDocument(), documents: [defaultDocument()], printer, copies: 1 };
+    const print = () => (batch ? route.printBatch(request) : route.print(request));
+    expect(await print()).toMatchObject({ outcome: 'failed', bytesSent: 0, error: 'planning failed' });
+    expect(await print()).toMatchObject({ outcome: 'failed', bytesSent: 0 });
+    expect(failure).toHaveBeenCalledTimes(2);
+    expect(acquire).not.toHaveBeenCalled();
+  });
+
+  it(`${mode} cancellation after a write cleans up and prohibits queued sends`, async () => {
+    const { fake, transport } = queuedRoute();
+    const abort = new AbortController();
+    transport.write = vi.fn(async () => {
+      abort.abort();
+    });
+    const route = new DirectPrintRoute(fake, async () => transport, 'usb');
+    const request = {
+      document: defaultDocument(),
+      documents: [defaultDocument()],
+      printer,
+      copies: 1,
+      signal: abort.signal,
+    };
+    const first = batch ? route.printBatch(request) : route.print(request);
+    const queued = route.print({ document: defaultDocument(), printer, copies: 1 });
+    expect(await first).toMatchObject({ outcome: 'cancelled-partial', bytesSent: 1 });
+    expect(await queued).toMatchObject({
+      outcome: 'failed',
+      bytesSent: 0,
+      error: expect.stringContaining('retry is prohibited'),
+    });
+    expect(transport.write).toHaveBeenCalledOnce();
+    expect(transport.disconnect).toHaveBeenCalledOnce();
+  });
+
+  it(`${mode} cancellation during planning sends nothing and cleans up the acquired transport`, async () => {
+    const { fake, transport } = queuedRoute();
+    const abort = new AbortController();
+    const plan = await fake.plan(defaultDocument(), printer, { copies: 1 });
+    const cancelPlan = async () => {
+      abort.abort();
+      return plan;
+    };
+    fake.plan = cancelPlan;
+    fake.planBatch = cancelPlan;
+    const route = new DirectPrintRoute(fake, async () => transport, 'usb');
+    const request = {
+      document: defaultDocument(),
+      documents: [defaultDocument()],
+      printer,
+      copies: 1,
+      signal: abort.signal,
+    };
+    expect(await (batch ? route.printBatch(request) : route.print(request))).toMatchObject({
+      outcome: 'cancelled-before-send',
+      bytesSent: 0,
+    });
+    expect(transport.connect).not.toHaveBeenCalled();
+    expect(transport.disconnect).toHaveBeenCalledOnce();
+  });
+}

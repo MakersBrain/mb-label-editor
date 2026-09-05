@@ -5,12 +5,14 @@ import {
   type PrinterSdk,
   type PrinterStatus,
   type PrintRequest,
+  type PrintProgress,
   type PrintResult,
   type PrintRoute,
   type ProtocolExecutionProgress,
   type ProtocolExecutionTransport,
   type ProtocolPlan,
 } from './types.js';
+import type { LabelDocument } from '../model.js';
 import type { JobJournal } from '../jobs.js';
 import { assertDocumentReadyForOutput } from '../continuous-media.js';
 import { toSdkDocument } from '../sdk-document.js';
@@ -93,111 +95,33 @@ export class DirectPrintRoute implements PrintRoute {
     if (request.signal?.aborted) return { outcome: 'cancelled-before-send', bytesSent: 0, lastCompletedAction: -1 };
     assertDocumentReadyForOutput(request.document);
     validateContinuousPrintOptions(request.document, request.printer, request.continuous);
-    if (this.retryProhibited)
-      return {
-        outcome: 'failed',
-        bytesSent: 0,
-        lastCompletedAction: -1,
-        error:
-          'Automatic retry is prohibited after an ambiguous direct-print outcome. Inspect the printer and start a new explicit job.',
-      };
-    const persisted = await this.journal?.begin(request.document, this.id, undefined, {
-      kind: 'direct-print',
-      request: {
-        document: toSdkDocument(request.document),
-        printerId: request.printer.id,
-        copies: request.copies,
-        density: request.density,
-        continuous: request.continuous,
-      },
-    });
-    let transport: DirectTransport | undefined;
-    let transient = false;
-    let bytesSent = 0;
-    let lastCompletedAction = -1;
-    let potentiallyAccepted = false;
-    const finish = async (result: PrintResult) => {
-      if (persisted) await this.journal?.finish(persisted, result);
-      if (result.outcome === 'outcome-unknown' || result.outcome === 'cancelled-partial') this.retryProhibited = true;
-      return result;
-    };
-    try {
-      // Only GATT needs reference pacing; a serial port or a bulk endpoint
-      // streams the job the way the vendor drivers do.
-      const plan = await this.sdk.plan(request.document, request.printer, {
-        copies: request.copies,
-        density: request.density,
-        record: request.record,
-        streaming: this.kind !== 'bluetooth',
-        lzo: request.compressRaster,
-        continuous: request.continuous,
-      });
-      if (!this.sdk.executePlan) throw new Error('The installed printer SDK cannot execute browser print plans.');
-      transport = this.transport;
-      if (!transport) {
-        transport = await this.transportFactory();
-        transient = true;
-      }
-      preflightPlan(plan, transport);
-      if (request.signal?.aborted)
-        return await finish({ outcome: 'cancelled-before-send', bytesSent, lastCompletedAction });
-      if (transient) await abortable(transport.connect(), request.signal);
-      const executionTransport = adaptTransport(transport, plan);
-      const report = (state: ProtocolExecutionProgress) => {
-        bytesSent = state.bytesWritten;
-        lastCompletedAction = state.lastCompletedAction;
-        potentiallyAccepted = state.potentiallyAcceptedWrite;
-        const action = plan.actions[state.lastCompletedAction];
-        const progress = {
-          action: state.lastCompletedAction + 1,
-          actions: plan.actions.length,
-          bytesSent,
-          totalBytes: plan.totalBytes,
-          phase: action?.type ?? 'unknown',
-        };
-        request.onProgress?.(progress);
-        if (persisted) void this.journal?.progress(persisted, progress);
-      };
-      const execution = await this.sdk.executePlan(plan, executionTransport, report, request.signal);
-      bytesSent = execution.bytesWritten;
-      lastCompletedAction = execution.lastCompletedAction;
-      potentiallyAccepted = execution.potentiallyAcceptedWrite;
-      const outcome =
-        execution.status === 'outcome-unknown' && request.signal?.aborted
-          ? 'cancelled-partial'
-          : execution.status === 'cancelled-before-send' && execution.error && !request.signal?.aborted
-            ? 'failed'
-            : execution.status;
-      return await finish({
-        outcome,
-        bytesSent,
-        lastCompletedAction,
-        ...(execution.error ? { error: execution.error } : {}),
-      });
-    } catch (error) {
-      const aborted = request.signal?.aborted;
-      const result: PrintResult = {
-        outcome: potentiallyAccepted
-          ? aborted
-            ? 'cancelled-partial'
-            : 'outcome-unknown'
-          : aborted
-            ? 'cancelled-before-send'
-            : 'failed',
-        bytesSent,
-        lastCompletedAction,
-        error: error instanceof Error ? error.message : String(error),
-      };
-      return await finish(result);
-    } finally {
-      if (transient)
-        try {
-          await transport?.disconnect();
-        } catch {
-          /* connection may already be gone */
-        }
-    }
+    return await this.executePrint(
+      request.document,
+      () => ({
+        kind: 'direct-print',
+        request: {
+          document: toSdkDocument(request.document),
+          printerId: request.printer.id,
+          copies: request.copies,
+          density: request.density,
+          continuous: request.continuous,
+        },
+      }),
+      // Only GATT needs reference pacing; serial and bulk endpoints stream.
+      () =>
+        this.sdk.plan(request.document, request.printer, {
+          copies: request.copies,
+          density: request.density,
+          record: request.record,
+          streaming: this.kind !== 'bluetooth',
+          lzo: request.compressRaster,
+          continuous: request.continuous,
+        }),
+      request.signal,
+      (progress) => request.onProgress?.(progress),
+    );
   }
+
   printBatch(request: Parameters<NonNullable<PrintRoute['printBatch']>>[0]): Promise<PrintResult> {
     return this.exclusive(() => this.printBatchExclusive(request));
   }
@@ -223,6 +147,44 @@ export class DirectPrintRoute implements PrintRoute {
         lastCompletedAction: -1,
         error: 'The installed printer SDK does not support native batch jobs.',
       };
+    return await this.executePrint(
+      request.documents[0],
+      () => ({
+        kind: 'direct-print-batch',
+        request: {
+          documents: request.documents.map(toSdkDocument),
+          printerId: request.printer.id,
+          copies: request.copies,
+          continuous: request.continuous,
+        },
+      }),
+      () =>
+        this.sdk.planBatch!(request.documents, request.printer, {
+          copies: request.copies,
+          streaming: this.kind !== 'bluetooth',
+          continuous: request.continuous,
+        }),
+      request.signal,
+      (current, plan, state) => {
+        const startedPages = (plan.sdkActions ?? [])
+          .slice(0, state.lastCompletedAction + 1)
+          .filter((item) => item.action === 'command-write' && item.name === 'ESC i z print information').length;
+        const page = Math.max(0, startedPages - 1);
+        const copies = Math.max(1, request.copies);
+        const item = Math.min(request.documents.length - 1, Math.floor(page / copies));
+        const copy = page % copies;
+        request.onProgress?.({ item, items: request.documents.length, copy, copies: request.copies, current });
+      },
+    );
+  }
+  /** Called only inside an exclusive public operation; never enqueue from here. */
+  private async executePrint(
+    document: LabelDocument,
+    details: () => unknown,
+    planFactory: () => Promise<ProtocolPlan>,
+    signal?: AbortSignal,
+    onProgress?: (progress: PrintProgress, plan: ProtocolPlan, state: ProtocolExecutionProgress) => void,
+  ): Promise<PrintResult> {
     if (this.retryProhibited)
       return {
         outcome: 'failed',
@@ -231,15 +193,7 @@ export class DirectPrintRoute implements PrintRoute {
         error:
           'Automatic retry is prohibited after an ambiguous direct-print outcome. Inspect the printer and start a new explicit job.',
       };
-    const persisted = await this.journal?.begin(request.documents[0], this.id, undefined, {
-      kind: 'direct-print-batch',
-      request: {
-        documents: request.documents.map(toSdkDocument),
-        printerId: request.printer.id,
-        copies: request.copies,
-        continuous: request.continuous,
-      },
-    });
+    const persisted = await this.journal?.begin(document, this.id, undefined, details());
     let transport: DirectTransport | undefined;
     let transient = false;
     let bytesSent = 0;
@@ -251,11 +205,7 @@ export class DirectPrintRoute implements PrintRoute {
       return result;
     };
     try {
-      const plan = await this.sdk.planBatch(request.documents, request.printer, {
-        copies: request.copies,
-        streaming: this.kind !== 'bluetooth',
-        continuous: request.continuous,
-      });
+      const plan = await planFactory();
       if (!this.sdk.executePlan) throw new Error('The installed printer SDK cannot execute browser print plans.');
       transport = this.transport;
       if (!transport) {
@@ -263,39 +213,32 @@ export class DirectPrintRoute implements PrintRoute {
         transient = true;
       }
       preflightPlan(plan, transport);
-      if (request.signal?.aborted)
-        return await finish({ outcome: 'cancelled-before-send', bytesSent, lastCompletedAction });
-      if (transient) await abortable(transport.connect(), request.signal);
+      if (signal?.aborted) return await finish({ outcome: 'cancelled-before-send', bytesSent, lastCompletedAction });
+      if (transient) await abortable(transport.connect(), signal);
+      const executionTransport = adaptTransport(transport, plan);
       const report = (state: ProtocolExecutionProgress) => {
         bytesSent = state.bytesWritten;
         lastCompletedAction = state.lastCompletedAction;
         potentiallyAccepted = state.potentiallyAcceptedWrite;
         const action = plan.actions[state.lastCompletedAction];
-        const current = {
+        const progress = {
           action: state.lastCompletedAction + 1,
           actions: plan.actions.length,
           bytesSent,
           totalBytes: plan.totalBytes,
           phase: action?.type ?? 'unknown',
         };
-        const startedPages = (plan.sdkActions ?? [])
-          .slice(0, state.lastCompletedAction + 1)
-          .filter((item) => item.action === 'command-write' && item.name === 'ESC i z print information').length;
-        const page = Math.max(0, startedPages - 1);
-        const copies = Math.max(1, request.copies);
-        const item = Math.min(request.documents.length - 1, Math.floor(page / copies));
-        const copy = page % copies;
-        request.onProgress?.({ item, items: request.documents.length, copy, copies: request.copies, current });
-        if (persisted) void this.journal?.progress(persisted, current);
+        onProgress?.(progress, plan, state);
+        if (persisted) void this.journal?.progress(persisted, progress);
       };
-      const execution = await this.sdk.executePlan(plan, adaptTransport(transport, plan), report, request.signal);
+      const execution = await this.sdk.executePlan(plan, executionTransport, report, signal);
       bytesSent = execution.bytesWritten;
       lastCompletedAction = execution.lastCompletedAction;
       potentiallyAccepted = execution.potentiallyAcceptedWrite;
       const outcome =
-        execution.status === 'outcome-unknown' && request.signal?.aborted
+        execution.status === 'outcome-unknown' && signal?.aborted
           ? 'cancelled-partial'
-          : execution.status === 'cancelled-before-send' && execution.error && !request.signal?.aborted
+          : execution.status === 'cancelled-before-send' && execution.error && !signal?.aborted
             ? 'failed'
             : execution.status;
       return await finish({
@@ -305,8 +248,8 @@ export class DirectPrintRoute implements PrintRoute {
         ...(execution.error ? { error: execution.error } : {}),
       });
     } catch (error) {
-      const aborted = request.signal?.aborted;
-      return await finish({
+      const aborted = signal?.aborted;
+      const result: PrintResult = {
         outcome: potentiallyAccepted
           ? aborted
             ? 'cancelled-partial'
@@ -317,7 +260,8 @@ export class DirectPrintRoute implements PrintRoute {
         bytesSent,
         lastCompletedAction,
         error: error instanceof Error ? error.message : String(error),
-      });
+      };
+      return await finish(result);
     } finally {
       if (transient)
         try {
