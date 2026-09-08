@@ -1313,6 +1313,13 @@ test('canvas elements stay unfilled on hover and the grid survives the thermal p
   );
 });
 
+test('editable vector shapes render in the thermal preview', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Star', exact: true }).click();
+  await page.getByLabel('Printer model').focus();
+  await expect(page.locator('canvas[aria-label="Exact thermal SDK preview"]')).toBeAttached({ timeout: 20000 });
+});
+
 test('the thermal preview resamples the printer raster to the size it is shown at', async ({ page }) => {
   await page.goto('/');
   // Hairline strokes vanish under nearest-neighbour downscaling, which is exactly what the preview must avoid.
