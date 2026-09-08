@@ -62,3 +62,30 @@ it('rejects a mismatched catalogue hash before mutating or persisting', async ()
   expect(editor.document.elements).toEqual([]);
   expect(library.saveResource).not.toHaveBeenCalled();
 });
+
+it('places a recoverable SVG path as an editable path element', async () => {
+  const editor = createEditorStore(defaultDocument());
+  const placement = createAssetPlacement({
+    editor,
+    sdk: undefined,
+    provider: undefined,
+    profile: 'logo',
+    library: { saveResource: vi.fn(), remember: vi.fn() },
+    status: vi.fn(),
+    refresh: vi.fn(),
+  });
+
+  await placement.asset(new File(['<svg><path d="M0 0 L10 0 L10 10 Z"/></svg>'], 'mark.svg', { type: 'image/svg+xml' }));
+
+  expect(editor.document.resources).toHaveLength(1);
+  expect(editor.document.elements[0]).toMatchObject({
+    type: 'path',
+    resourceId: editor.document.resources[0].id,
+    commands: [
+      { kind: 'M', values: [0, 0] },
+      { kind: 'L', values: [1, 0] },
+      { kind: 'L', values: [1, 1] },
+      { kind: 'Z', values: [] },
+    ],
+  });
+});
