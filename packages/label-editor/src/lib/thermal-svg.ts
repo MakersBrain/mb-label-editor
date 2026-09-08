@@ -5,7 +5,7 @@ export type ThermalElement = (ShapeElement & { type: 'polygon' | 'star' }) | Pat
 
 export function thermalSvgResource(element: ThermalElement): Resource {
   const { width, height } = element.transform;
-  const fill = element.filled ? (element.fillGradient && element.fillGradient.stops.length >= 2 ? `url(#gradient-${element.id})` : escapeXml(element.fillColor ?? 'black')) : 'none';
+  const fill = element.filled ? (element.fillPattern ? `url(#pattern-${element.id})` : element.fillGradient && element.fillGradient.stops.length >= 2 ? `url(#gradient-${element.id})` : escapeXml(element.fillColor ?? 'black')) : 'none';
   const stroke = escapeXml(element.strokeColor ?? 'black');
   const strokeWidth = Math.max(0, element.strokeWidth);
   const style = `fill="${fill}" stroke="${stroke}" stroke-width="${n(strokeWidth)}" stroke-dasharray="${dash(element.strokeDash)}" stroke-linecap="${element.strokeCap ?? 'butt'}" stroke-linejoin="${element.strokeJoin ?? 'miter'}" opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}"`;
@@ -13,11 +13,13 @@ export function thermalSvgResource(element: ThermalElement): Resource {
     element.type === 'path'
       ? `<path d="${pathData(element.commands, width, height)}" fill-rule="${element.fillRule ?? 'nonzero'}" ${style}/>`
       : `<polygon points="${polygonPoints(element)}" ${style}/>`;
-  const defs = element.fillGradient && element.fillGradient.stops.length >= 2
+  const gradient = element.fillGradient && element.fillGradient.stops.length >= 2
     ? element.fillGradient.type === 'radial'
       ? `<radialGradient id="gradient-${element.id}" cx="50%" cy="50%" r="50%">${gradientStops(element.fillGradient.stops)}</radialGradient>`
       : `<linearGradient id="gradient-${element.id}" x1="0%" y1="0%" x2="100%" y2="0%" gradientTransform="rotate(${n(element.fillGradient.angle)} .5 .5)">${gradientStops(element.fillGradient.stops)}</linearGradient>`
     : '';
+  const pattern = element.fillPattern ? thermalPattern(element) : '';
+  const defs = `${gradient}${pattern}`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(width)} ${n(height)}" width="${n(width)}mm" height="${n(height)}mm"><defs>${defs}</defs>${content}</svg>`;
   const bytes = new TextEncoder().encode(svg);
   return {
@@ -52,6 +54,18 @@ function escapeXml(value: string): string { return value.replace(/[&<>"']/g, (ch
 function dash(value: ThermalElement['strokeDash']): string { return value === 'dashed' ? '3 2' : value === 'dotted' ? '0.6 1.4' : 'none'; }
 function gradientStops(stops: NonNullable<PathElement['fillGradient']>['stops']): string {
   return stops.map((stop) => `<stop offset="${n(Math.max(0, Math.min(1, stop.offset)) * 100)}%" stop-color="${escapeXml(stop.color)}" stop-opacity="${n(Math.max(0, Math.min(1, stop.opacity ?? 1)))}"/>`).join('');
+}
+function thermalPattern(element: ThermalElement): string {
+  const pattern = element.fillPattern!;
+  const scale = Math.max(0.5, Math.min(20, pattern.scale));
+  const foreground = escapeXml(pattern.foreground);
+  const background = escapeXml(pattern.background);
+  const content = pattern.type === 'dots'
+    ? `<rect width="${n(scale)}" height="${n(scale)}" fill="${background}"/><circle cx="${n(scale / 2)}" cy="${n(scale / 2)}" r="${n(scale * 0.12)}" fill="${foreground}"/>`
+    : pattern.type === 'diagonal'
+      ? `<rect width="${n(scale)}" height="${n(scale)}" fill="${background}"/><path d="M0 ${n(scale)}L${n(scale)} 0" stroke="${foreground}" stroke-width="${n(scale * 0.2)}"/>`
+      : `<rect width="${n(scale)}" height="${n(scale)}" fill="${background}"/><path d="M0 0H${n(scale)}M0 0V${n(scale)}" stroke="${foreground}" stroke-width="${n(scale * 0.1)}"/>`;
+  return `<pattern id="pattern-${element.id}" patternUnits="userSpaceOnUse" width="${n(scale)}" height="${n(scale)}">${content}</pattern>`;
 }
 function base64(bytes: Uint8Array): string {
   let binary = '';

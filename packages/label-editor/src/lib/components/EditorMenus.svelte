@@ -62,14 +62,14 @@
   const selectedPath = $derived(
     editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined,
   );
-  function pathAction(kind: 'simplify' | 'offset' | 'inset' | 'reverse' | 'join' | 'break') {
+  function pathAction(kind: 'simplify' | 'offset' | 'inset' | 'reverse' | 'join' | 'break' | 'corner' | 'smooth') {
     if (!selectedPath) return;
     if (kind === 'reverse' || kind === 'join') {
       editor.execute(pathOperation(selectedPath.id, { kind }));
       return;
     }
-    if (kind === 'break') {
-      const index = Number(globalThis.prompt('Break after command index', '1'));
+    if (kind === 'break' || kind === 'corner' || kind === 'smooth') {
+      const index = Number(globalThis.prompt(kind === 'break' ? 'Break after command index' : `${kind[0].toUpperCase()}${kind.slice(1)} node command index`, '1'));
       if (Number.isInteger(index) && index > 0) editor.execute(pathOperation(selectedPath.id, { kind, commandIndex: index }));
       return;
     }
@@ -145,6 +145,8 @@
   <button onclick={() => pathAction('reverse')} disabled={!selectedPath}>Reverse selected path</button>
   <button onclick={() => pathAction('join')} disabled={!selectedPath}>Join selected path subpaths</button>
   <button onclick={() => pathAction('break')} disabled={!selectedPath}>Break selected path…</button>
+  <button onclick={() => pathAction('corner')} disabled={!selectedPath}>Make path node corner…</button>
+  <button onclick={() => pathAction('smooth')} disabled={!selectedPath}>Make path node smooth…</button>
 </Menu>
 <Menu label="View">
   <label class="check"

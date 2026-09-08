@@ -266,6 +266,7 @@ export function fromSdkDocument(value: unknown): LabelDocument {
     });
     const base = sdkCommon(raw, saved);
     const gradient = saved.fillGradient ? { fillGradient: saved.fillGradient } : {};
+    const pattern = saved.fillPattern ? { fillPattern: saved.fillPattern } : {};
     if (saved.fallback && raw.type === 'svg') return { ...saved.fallback, ...base };
     const type = String(raw.type);
     if (type === 'text')
@@ -314,7 +315,7 @@ export function fromSdkDocument(value: unknown): LabelDocument {
         ...(typeof raw.quietZone === 'number' ? { quietZone: raw.quietZone } : {}),
       };
     if (type === 'group') return { ...base, type: 'group', childIds: raw.children };
-    return { ...base, ...gradient, type, strokeWidth: fromMm(Number(raw.strokeWidth ?? 0)), filled: raw.fill === true };
+    return { ...base, ...gradient, ...pattern, type, strokeWidth: fromMm(Number(raw.strokeWidth ?? 0)), filled: raw.fill === true };
   }) as LabelElement[];
   const editorFonts = complete.fonts.map((font) =>
     resources.find((resource) => resource.id === font.id) ? font : { ...font },
@@ -363,6 +364,7 @@ export function fromSdkDocument(value: unknown): LabelDocument {
       ...(complete.mediaLayout?.bleedMm !== undefined ? { bleedMm: complete.mediaLayout.bleedMm } : {}),
       ...(complete.mediaLayout?.safeArea ? { safeArea: complete.mediaLayout.safeArea } : {}),
       ...(complete.mediaLayout?.showCutLine !== undefined ? { showCutLine: complete.mediaLayout.showCutLine } : {}),
+      ...(complete.mediaLayout?.registrationMarks !== undefined ? { registrationMarks: complete.mediaLayout.registrationMarks } : {}),
       ...(zones?.length ? { zones } : {}),
       ...(complete.continuousSettings ? { continuousSettings: complete.continuousSettings } : {}),
     },

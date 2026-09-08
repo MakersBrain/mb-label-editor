@@ -61,3 +61,32 @@ it('restores gradients on native shape elements through SDK metadata', () => {
     fillGradient: { type: 'radial', stops: [{ offset: 0, color: 'black' }, { offset: 1, color: 'white' }] },
   });
 });
+
+it('round-trips bleed, safe area, and trim-line preferences through SDK metadata', () => {
+  const document = defaultDocument();
+  document.media.bleedMm = 2;
+  document.media.safeArea = { x: 3, y: 4, width: 44, height: 22 };
+  document.media.showCutLine = true;
+  const restored = fromSdkDocument(toSdkDocument(document));
+  expect(restored.media).toMatchObject({
+    bleedMm: 2,
+    safeArea: { x: 3, y: 4, width: 44, height: 22 },
+    showCutLine: true,
+  });
+});
+
+it('keeps built-in patterns in thermal SVG fallbacks', () => {
+  const document = defaultDocument();
+  document.elements = [{
+    id: 'path-pattern', name: 'Pattern path', type: 'path',
+    transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 }, zIndex: 0, visible: true, locked: false,
+    strokeWidth: 0.2, filled: true,
+    fillPattern: { type: 'dots', foreground: 'black', background: 'white', scale: 2 },
+    commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [1, 0] }, { kind: 'L', values: [1, 1] }, { kind: 'Z', values: [] }],
+  }];
+  const sdk = toSdkDocument(document);
+  const resource = sdk.resources.find((item) => item.id === 'thermal-svg-path-pattern');
+  expect(resource).toBeDefined();
+  expect(atob(resource!.dataBase64)).toContain('<pattern');
+  expect(atob(resource!.dataBase64)).toContain('url(#pattern-path-pattern)');
+});

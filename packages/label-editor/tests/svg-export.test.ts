@@ -56,6 +56,28 @@ describe('SVG export', () => {
     expect(svg).toContain('fill="url(#mb-gradient-linear)"');
   });
 
+  it('exports deterministic built-in pattern fills', () => {
+    const document = defaultDocument();
+    document.elements = [{
+      id: 'pattern', name: 'Pattern', type: 'rectangle',
+      transform: { x: 1, y: 1, width: 10, height: 5, rotation: 0 }, zIndex: 0, visible: true, locked: false,
+      strokeWidth: 0.2, filled: true,
+      fillPattern: { type: 'grid', foreground: 'black', background: 'white', scale: 2 },
+    }];
+    const svg = new TextDecoder().decode(exportSvg(document));
+    expect(svg).toContain('<pattern id="mb-pattern-pattern"');
+    expect(svg).toContain('fill="url(#mb-pattern-pattern)"');
+    expect(svg).toContain('patternUnits="userSpaceOnUse"');
+  });
+
+  it('exports optional registration marks outside the editable element list', () => {
+    const document = defaultDocument();
+    document.media.registrationMarks = true;
+    const svg = new TextDecoder().decode(exportSvg(document));
+    expect(svg).toContain('data-mb="registration-marks"');
+    expect(svg).toContain('M0 1.2V0H1.2');
+  });
+
   it('exports text assigned to an editable path with a textPath reference', () => {
     const document = defaultDocument();
     document.elements = [

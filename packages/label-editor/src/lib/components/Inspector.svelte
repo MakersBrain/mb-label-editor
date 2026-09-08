@@ -614,7 +614,7 @@ import { parseSvgPathData } from '../imports.js';
               ><input
                 type="checkbox"
                 checked={!!element.fillGradient}
-                onchange={(e) => patch(element.id, { fillGradient: e.currentTarget.checked ? { type: 'linear', angle: 0, stops: [{ offset: 0, color: element.fillColor ?? 'black' }, { offset: 1, color: 'white' }] } : undefined })}
+                onchange={(e) => patch(element.id, { fillGradient: e.currentTarget.checked ? { type: 'linear', angle: 0, stops: [{ offset: 0, color: element.fillColor ?? 'black' }, { offset: 1, color: 'white' }] } : undefined, fillPattern: undefined })}
               /> Gradient</label
             >{#if element.fillGradient}<label
                 >Gradient type<select
@@ -636,6 +636,40 @@ import { parseSvgPathData } from '../imports.js';
                       onchange={(e) => updateGradientStop(element, index, e.currentTarget.value)}
                     /></label
                   >{/each}</div
+              >{/if}<label class="check"
+              ><input
+                type="checkbox"
+                checked={!!element.fillPattern}
+                onchange={(e) => patch(element.id, { fillPattern: e.currentTarget.checked ? { type: 'dots', foreground: element.fillColor ?? 'black', background: 'white', scale: 2 } : undefined, fillGradient: undefined })}
+              /> Pattern</label
+            >{#if element.fillPattern}<label
+                >Pattern type<select
+                  value={element.fillPattern.type}
+                  onchange={(e) => patch(element.id, { fillPattern: { ...element.fillPattern!, type: e.currentTarget.value } })}
+                  ><option value="dots">Dots</option><option value="diagonal">Diagonal</option><option value="grid">Grid</option></select
+                ></label
+              ><label
+                >Pattern scale (mm)<input
+                  type="number"
+                  min=".5"
+                  max="20"
+                  step=".5"
+                  value={element.fillPattern.scale}
+                  onchange={(e) => patch(element.id, { fillPattern: { ...element.fillPattern!, scale: Math.max(.5, Math.min(20, number(e.currentTarget.value))) } })}
+                /></label
+              ><div class="gradient-stops"><label
+                    >Pattern foreground<input
+                      type="color"
+                      value={element.fillPattern.foreground}
+                      onchange={(e) => patch(element.id, { fillPattern: { ...element.fillPattern!, foreground: e.currentTarget.value } })}
+                    /></label
+                  ><label
+                    >Pattern background<input
+                      type="color"
+                      value={element.fillPattern.background}
+                      onchange={(e) => patch(element.id, { fillPattern: { ...element.fillPattern!, background: e.currentTarget.value } })}
+                    /></label
+                  ></div
               >{/if}
             >{#if element.type === 'rectangle'}<label
                 >Corner radius (mm)<input

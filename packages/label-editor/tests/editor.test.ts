@@ -174,6 +174,18 @@ describe('editor commands and history', () => {
     const broken = pathOperation('path', { kind: 'break', commandIndex: 1 }).apply(joined);
     expect(broken.elements[0].type === 'path' && broken.elements[0].commands.filter((item) => item.kind === 'M')).toHaveLength(2);
   });
+  it('converts line nodes to smooth curves and back to corners', () => {
+    const document = defaultDocument();
+    document.elements = [{
+      id: 'path', name: 'path', type: 'path', transform: { x: 1, y: 2, width: 10, height: 8, rotation: 0 },
+      zIndex: 0, visible: true, locked: false, filled: true, strokeWidth: 0.2,
+      commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [0.5, 0.5] }, { kind: 'L', values: [1, 0] }, { kind: 'Z', values: [] }],
+    }];
+    const smooth = pathOperation('path', { kind: 'smooth', commandIndex: 1 }).apply(document);
+    expect(smooth.elements[0].type === 'path' && smooth.elements[0].commands[1].kind).toBe('C');
+    const corner = pathOperation('path', { kind: 'corner', commandIndex: 1 }).apply(smooth);
+    expect(corner.elements[0].type === 'path' && corner.elements[0].commands[1]).toEqual({ kind: 'L', values: [0.5, 0.5] });
+  });
   it('allocates a stable group identity before applying the command', () => {
     const original = defaultDocument();
     original.elements = [shape('a', 0), shape('b', 10)];

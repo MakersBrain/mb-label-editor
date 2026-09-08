@@ -46,6 +46,8 @@ export interface Media {
   safeArea?: Bounds;
   /** Whether the trim boundary should be shown as a canvas overlay. */
   showCutLine?: boolean;
+  /** Whether exported artwork includes corner registration marks. */
+  registrationMarks?: boolean;
   zones?: Zone[];
   continuousSettings?: ContinuousMediaSettingsV1;
 }
@@ -75,6 +77,12 @@ export interface FillGradient {
   type: 'linear' | 'radial';
   angle: number;
   stops: GradientStop[];
+}
+export interface FillPattern {
+  type: 'dots' | 'diagonal' | 'grid';
+  foreground: string;
+  background: string;
+  scale: number;
 }
 export interface ElementBase {
   id: Id;
@@ -133,6 +141,7 @@ export interface ShapeElement extends ElementBase {
   sides?: number;
   innerRadius?: number;
   fillGradient?: FillGradient;
+  fillPattern?: FillPattern;
 }
 export type PathCommand =
   | { kind: 'M' | 'L'; values: [number, number] }
@@ -153,6 +162,7 @@ export interface PathElement extends ElementBase {
   sourceText?: string;
   sourceFontResourceId?: Id;
   fillGradient?: FillGradient;
+  fillPattern?: FillPattern;
 }
 export interface BarcodeElement extends ElementBase {
   type: 'barcode';

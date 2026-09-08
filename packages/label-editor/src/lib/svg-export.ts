@@ -10,11 +10,11 @@ export function exportSvg(document: LabelDocument, options: { templateSource?: L
   const visible = document.elements
     .filter((element): element is Exclude<LabelElement, { type: 'group' }> => element.type !== 'group' && isEffectivelyVisible(document, element))
     .sort((a, b) => a.zIndex - b.zIndex);
-  const body = visible.map((element) => renderElement(document, element, resources, sourceById.get(element.id))).join('');
+  const body = `${visible.map((element) => renderElement(document, element, resources, sourceById.get(element.id))).join('')}${document.media.registrationMarks ? registrationMarks(document.media.width, document.media.height) : ''}`;
   const clip = document.media.shape === 'round' ? ' clip-path="url(#media-clip)"' : '';
   const defs = `${document.media.shape === 'round'
     ? `<clipPath id="media-clip"><rect width="${n(document.media.width)}" height="${n(document.media.height)}" rx="${n(Math.min(document.media.width, document.media.height) / 2)}"/></clipPath>`
-    : ''}${visible.flatMap((element) => gradientDefinition(element)).join('')}${visible.flatMap((element) => textPathDefinition(document, element)).join('')}`;
+    : ''}${visible.flatMap((element) => gradientDefinition(element)).join('')}${visible.flatMap((element) => patternDefinition(element)).join('')}${visible.flatMap((element) => textPathDefinition(document, element)).join('')}`;
   const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${n(document.media.width)}mm" height="${n(document.media.height)}mm" viewBox="0 0 ${n(document.media.width)} ${n(document.media.height)}">${defs}<g${clip}>${body}</g></svg>\n`;
   return new TextEncoder().encode(svg);
 }
@@ -86,6 +86,11 @@ function renderElement(document: LabelDocument, element: Exclude<LabelElement, {
 }
 
 function n(value: number): string { return Number.isFinite(value) ? String(Math.round(value * 1000) / 1000) : '0'; }
+function registrationMarks(width: number, height: number): string {
+  const size = Math.min(width, height) * 0.04;
+  const stroke = Math.max(0.1, size / 12);
+  return `<g data-mb="registration-marks" fill="none" stroke="black" stroke-width="${n(stroke)}"><path d="M0 ${n(size)}V0H${n(size)}M${n(width - size)} 0H${n(width)}V${n(size)}M0 ${n(height - size)}V${n(height)}H${n(size)}M${n(width - size)} ${n(height)}H${n(width)}V${n(height - size)}"/></g>`;
+}
 function escapeXml(value: string): string { return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character]!); }
 function templateAttribute(source: LabelElement | undefined, key: 'value' | 'text'): string {
   const value = source && (source.type === 'text' ? source.text : source.type === 'barcode' || source.type === 'qr' ? source.value : '');
@@ -95,6 +100,7 @@ function dashArray(dash: 'solid' | 'dashed' | 'dotted' | undefined): string {
   return dash === 'dashed' ? '3 2' : dash === 'dotted' ? '0.6 1.4' : 'none';
 }
 function gradientId(element: LabelElement): string { return `mb-gradient-${element.id.replace(/[^A-Za-z0-9_-]/g, '-')}`; }
+function patternId(element: LabelElement): string { return `mb-pattern-${element.id.replace(/[^A-Za-z0-9_-]/g, '-')}`; }
 function textPathDefinition(document: LabelDocument, element: LabelElement): string {
   if (element.type !== 'text' || !element.textPathId) return '';
   const path = document.elements.find((item) => item.id === element.textPathId && item.type === 'path');
@@ -110,7 +116,21 @@ function gradientDefinition(element: LabelElement): string {
     ? `<radialGradient id="${gradientId(element)}" cx="50%" cy="50%" r="50%">${stops}</radialGradient>`
     : `<linearGradient id="${gradientId(element)}" x1="0%" y1="0%" x2="100%" y2="0%" gradientTransform="rotate(${n(gradient.angle)} .5 .5)">${stops}</linearGradient>`;
 }
+function patternDefinition(element: LabelElement): string {
+  if (!('fillPattern' in element) || !element.fillPattern) return '';
+  const pattern = element.fillPattern;
+  const scale = Math.max(0.5, Math.min(20, pattern.scale));
+  const foreground = escapeXml(pattern.foreground);
+  const background = escapeXml(pattern.background);
+  const content = pattern.type === 'dots'
+    ? `<rect width="${n(scale)}" height="${n(scale)}" fill="${background}"/><circle cx="${n(scale / 2)}" cy="${n(scale / 2)}" r="${n(scale * 0.12)}" fill="${foreground}"/>`
+    : pattern.type === 'diagonal'
+      ? `<rect width="${n(scale)}" height="${n(scale)}" fill="${background}"/><path d="M-${n(scale * 0.25)} ${n(scale * 0.25)}L${n(scale * 0.25)} -${n(scale * 0.25)}M0 ${n(scale)}L${n(scale)} 0M${n(scale * 0.75)} ${n(scale * 1.25)}L${n(scale * 1.25)} ${n(scale * 0.75)}" stroke="${foreground}" stroke-width="${n(scale * 0.2)}"/>`
+      : `<rect width="${n(scale)}" height="${n(scale)}" fill="${background}"/><path d="M0 0H${n(scale)}M0 0V${n(scale)}" stroke="${foreground}" stroke-width="${n(scale * 0.1)}"/>`;
+  return `<pattern id="${patternId(element)}" patternUnits="userSpaceOnUse" width="${n(scale)}" height="${n(scale)}">${content}</pattern>`;
+}
 function fillPaint(element: LabelElement): string {
+  if ('fillPattern' in element && element.fillPattern) return `url(#${patternId(element)})`;
   if (!('fillGradient' in element) || !element.fillGradient || element.fillGradient.stops.length < 2) return escapeXml('fillColor' in element ? element.fillColor ?? 'black' : 'black');
   return `url(#${gradientId(element)})`;
 }

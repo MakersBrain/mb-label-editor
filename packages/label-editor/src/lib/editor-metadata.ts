@@ -6,6 +6,7 @@ import {
   type ContinuousMediaSettingsV1,
   type DitherSettings,
   type FillGradient,
+  type FillPattern,
   type FontResource,
   type LabelDocument,
   type LabelElement,
@@ -23,7 +24,7 @@ export interface EditorMetadata {
   modifiedAt: string;
   template?: LabelDocument['template'];
   continuousSettings?: ContinuousMediaSettingsV1;
-  mediaLayout?: { bleedMm?: number; safeArea?: Bounds; showCutLine?: boolean };
+  mediaLayout?: { bleedMm?: number; safeArea?: Bounds; showCutLine?: boolean; registrationMarks?: boolean };
   fonts: LabelDocument['fonts'];
   resourceNames: Record<string, string>;
   elements: Record<
@@ -42,6 +43,7 @@ export interface EditorMetadata {
       dither?: DitherSettings;
       invert?: boolean;
       fillGradient?: FillGradient;
+      fillPattern?: FillPattern;
       constraints?: Constraint[];
       fallback?: EditableFallback;
     }
@@ -78,6 +80,7 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
       ...(Number.isFinite(document.media.bleedMm) ? { bleedMm: Math.max(0, document.media.bleedMm!) } : {}),
       ...(document.media.safeArea ? { safeArea: structuredClone(document.media.safeArea) } : {}),
       ...(document.media.showCutLine !== undefined ? { showCutLine: document.media.showCutLine } : {}),
+      ...(document.media.registrationMarks !== undefined ? { registrationMarks: document.media.registrationMarks } : {}),
     },
     fonts: document.fonts,
     resourceNames: Object.fromEntries(allResources.map((resource) => [resource.id, resource.name])),
@@ -91,6 +94,7 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
           ...(element.type === 'text' ? { fontFamily: element.fontFamily, fontWeight: element.fontWeight, letterSpacing: element.letterSpacing, lineHeight: element.lineHeight, textPathId: element.textPathId, textPathOffset: element.textPathOffset } : {}),
           ...(element.type === 'image' ? { fit: element.fit, dither: element.dither, invert: element.invert } : {}),
           ...('fillGradient' in element && element.fillGradient ? { fillGradient: structuredClone(element.fillGradient) } : {}),
+          ...('fillPattern' in element && element.fillPattern ? { fillPattern: structuredClone(element.fillPattern) } : {}),
           ...(['polygon', 'star', 'path'].includes(element.type) ? { fallback: structuredClone(element) as unknown as EditableFallback } : {}),
           constraints: element.constraints,
         },
@@ -141,6 +145,7 @@ export function restoreElementMetadata(
     dither: saved.dither ?? fallback.dither,
     invert: saved.invert === true || fallback.invert,
     fillGradient: saved.fillGradient,
+    fillPattern: saved.fillPattern,
     fallback: saved.fallback,
   };
 }
@@ -176,16 +181,17 @@ export function decodeEditorMetadata(value: unknown): Partial<EditorMetadata> {
 }
 function mediaLayoutSettings(value: unknown): EditorMetadata['mediaLayout'] | undefined {
   if (!isRecord(value)) return undefined;
-  const raw = value as { bleedMm?: unknown; safeArea?: unknown; showCutLine?: unknown };
+  const raw = value as { bleedMm?: unknown; safeArea?: unknown; showCutLine?: unknown; registrationMarks?: unknown };
   const safeArea = raw.safeArea;
   const validSafeArea = isRecord(safeArea) && ['x', 'y', 'width', 'height'].every((key) => Number.isFinite(safeArea[key])) && Number(safeArea.width) > 0 && Number(safeArea.height) > 0
     ? { x: Number(safeArea.x), y: Number(safeArea.y), width: Number(safeArea.width), height: Number(safeArea.height) }
     : undefined;
-  if (!Number.isFinite(raw.bleedMm) && !validSafeArea && typeof raw.showCutLine !== 'boolean') return undefined;
+  if (!Number.isFinite(raw.bleedMm) && !validSafeArea && typeof raw.showCutLine !== 'boolean' && typeof raw.registrationMarks !== 'boolean') return undefined;
   return {
     ...(Number.isFinite(raw.bleedMm) ? { bleedMm: Math.max(0, Number(raw.bleedMm)) } : {}),
     ...(validSafeArea ? { safeArea: validSafeArea } : {}),
     ...(typeof raw.showCutLine === 'boolean' ? { showCutLine: raw.showCutLine } : {}),
+    ...(typeof raw.registrationMarks === 'boolean' ? { registrationMarks: raw.registrationMarks } : {}),
   };
 }
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -274,6 +280,7 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
     const constraints = editorConstraints(item.constraints);
     const fallback = fallbackElement(item.fallback);
     const fillGradient = gradientSetting(item.fillGradient);
+    const fillPattern = patternSetting(item.fillPattern);
     result[id] = {
       name: typeof item.name === 'string' ? item.name : id,
       ...(typeof item.visible === 'boolean' ? { visible: item.visible } : {}),
@@ -288,6 +295,7 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
       ...(dither ? { dither } : {}),
       ...(typeof item.invert === 'boolean' ? { invert: item.invert } : {}),
       ...(fillGradient ? { fillGradient } : {}),
+      ...(fillPattern ? { fillPattern } : {}),
       ...(constraints ? { constraints } : {}),
       ...(fallback ? { fallback } : {}),
     };
@@ -307,6 +315,15 @@ function gradientSetting(value: unknown): FillGradient | undefined {
   return stops.length >= 2
     ? { type: value.type as FillGradient['type'], angle: Number.isFinite(value.angle) ? Number(value.angle) : 0, stops }
     : undefined;
+}
+function patternSetting(value: unknown): FillPattern | undefined {
+  if (!isRecord(value) || !['dots', 'diagonal', 'grid'].includes(String(value.type)) || typeof value.foreground !== 'string' || typeof value.background !== 'string' || !Number.isFinite(value.scale)) return undefined;
+  return {
+    type: value.type as FillPattern['type'],
+    foreground: value.foreground,
+    background: value.background,
+    scale: Math.max(0.5, Math.min(20, Number(value.scale))),
+  };
 }
 function fallbackElement(value: unknown): EditableFallback | undefined {
   if (!isRecord(value) || !['polygon', 'star', 'path'].includes(String(value.type))) return undefined;

@@ -2,7 +2,7 @@
 import type { Bounds, ElementBase, Id, LabelDocument, LabelElement, Point, Transform } from './model.js';
 import { documentsEqual, indexDocument, invalidateDocumentIndex, isEffectivelyLocked, uuid } from './model.js';
 import { elementRootBounds, elementRootOffset } from './zones.js';
-import { breakPathAt, joinPathSubpaths, offsetPath, reversePath, simplifyPath } from './path-operations.js';
+import { breakPathAt, joinPathSubpaths, offsetPath, reversePath, setPathNodeKind, simplifyPath } from './path-operations.js';
 
 export interface Command {
   readonly label: string;
@@ -156,9 +156,10 @@ export const pathOperation = (
     | { kind: 'simplify'; toleranceMm: number }
     | { kind: 'offset' | 'inset'; distanceMm: number }
     | { kind: 'reverse' | 'join' }
+    | { kind: 'corner' | 'smooth'; commandIndex: number }
     | { kind: 'break'; commandIndex: number },
 ): Command => ({
-  label: operation.kind === 'simplify' ? 'Simplify path' : operation.kind === 'offset' ? 'Offset path' : operation.kind === 'inset' ? 'Inset path' : operation.kind === 'reverse' ? 'Reverse path' : operation.kind === 'join' ? 'Join path subpaths' : 'Break path',
+  label: operation.kind === 'simplify' ? 'Simplify path' : operation.kind === 'offset' ? 'Offset path' : operation.kind === 'inset' ? 'Inset path' : operation.kind === 'reverse' ? 'Reverse path' : operation.kind === 'join' ? 'Join path subpaths' : operation.kind === 'break' ? 'Break path' : `${operation.kind[0].toUpperCase()}${operation.kind.slice(1)} path node`,
   apply: (doc) =>
     changed(doc, (copy) => {
       const element = elementById(copy, id);
@@ -170,6 +171,8 @@ export const pathOperation = (
           ? { commands: joinPathSubpaths(element.commands) }
           : operation.kind === 'break'
             ? { commands: breakPathAt(element.commands, operation.commandIndex) }
+            : operation.kind === 'corner' || operation.kind === 'smooth'
+              ? { commands: setPathNodeKind(element.commands, operation.commandIndex, operation.kind) }
         : operation.kind === 'simplify'
         ? simplifyPath(element.commands, element.transform.width, element.transform.height, operation.toleranceMm)
         : offsetPath(element.commands, element.transform, (operation.kind === 'inset' ? -1 : 1) * ('distanceMm' in operation ? operation.distanceMm : 0));

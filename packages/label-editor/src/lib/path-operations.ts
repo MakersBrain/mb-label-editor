@@ -80,6 +80,63 @@ export function breakPathAt(commands: PathCommand[], commandIndex: number): Path
   return result;
 }
 
+export function setPathNodeKind(commands: PathCommand[], commandIndex: number, kind: 'corner' | 'smooth'): PathCommand[] {
+  const index = Math.round(commandIndex);
+  const command = commands[index];
+  if (!command || command.kind === 'M' || command.kind === 'Z') throw new Error('Node conversion requires an anchor node.');
+  const endpoint: [number, number] = command.kind === 'L' ? [command.values[0]!, command.values[1]!] : command.kind === 'C' ? [command.values[4]!, command.values[5]!] : [command.values[2]!, command.values[3]!];
+  const previous = previousAnchor(commands, index);
+  const next = nextAnchor(commands, index);
+  const result = structuredClone(commands);
+  if (kind === 'corner') {
+    result[index] = { kind: 'L', values: endpoint as [number, number] };
+    const outgoing = result[index + 1];
+    if (outgoing && outgoing.kind === 'C') {
+      outgoing.values[0] = endpoint[0];
+      outgoing.values[1] = endpoint[1];
+    }
+    if (outgoing && outgoing.kind === 'Q') {
+      outgoing.values[0] = endpoint[0];
+      outgoing.values[1] = endpoint[1];
+    }
+    return result;
+  }
+  const incoming = command.kind === 'C'
+    ? command.values
+    : command.kind === 'Q'
+      ? [previous[0] + (command.values[0] - previous[0]) * 2 / 3, previous[1] + (command.values[1] - previous[1]) * 2 / 3, endpoint[0] + (command.values[0] - endpoint[0]) * 2 / 3, endpoint[1] + (command.values[1] - endpoint[1]) * 2 / 3, endpoint[0], endpoint[1]]
+      : [previous[0] + (endpoint[0] - previous[0]) / 3, previous[1] + (endpoint[1] - previous[1]) / 3, endpoint[0] - (next[0] - endpoint[0]) / 3, endpoint[1] - (next[1] - endpoint[1]) / 3, endpoint[0], endpoint[1]];
+  result[index] = { kind: 'C', values: incoming as [number, number, number, number, number, number] };
+  const outgoing = result[index + 1];
+  if (outgoing && outgoing.kind === 'C') {
+    outgoing.values[0] = endpoint[0] + (next[0] - endpoint[0]) / 3;
+    outgoing.values[1] = endpoint[1] + (next[1] - endpoint[1]) / 3;
+  } else if (outgoing && outgoing.kind === 'Q') {
+    outgoing.values[0] = endpoint[0] + (next[0] - endpoint[0]) / 3;
+    outgoing.values[1] = endpoint[1] + (next[1] - endpoint[1]) / 3;
+  }
+  return result;
+}
+
+function previousAnchor(commands: PathCommand[], index: number): [number, number] {
+  for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+    const command = commands[cursor];
+    if (command.kind === 'M' || command.kind === 'L') return [command.values[0], command.values[1]];
+    if (command.kind === 'C') return [command.values[4], command.values[5]];
+    if (command.kind === 'Q') return [command.values[2], command.values[3]];
+  }
+  return [0, 0];
+}
+function nextAnchor(commands: PathCommand[], index: number): [number, number] {
+  for (let cursor = index + 1; cursor < commands.length; cursor += 1) {
+    const command = commands[cursor];
+    if (command.kind === 'M' || command.kind === 'L') return [command.values[0], command.values[1]];
+    if (command.kind === 'C') return [command.values[4], command.values[5]];
+    if (command.kind === 'Q') return [command.values[2], command.values[3]];
+  }
+  return previousAnchor(commands, index);
+}
+
 /** Reduces a path to line segments while retaining its subpaths and closure. */
 export function simplifyPath(commands: PathCommand[], width: number, height: number, toleranceMm: number): PathGeometry {
   const contours = flattenContours(commands, width, height);
