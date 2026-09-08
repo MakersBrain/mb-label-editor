@@ -21,6 +21,7 @@
     createEditorStore,
     defaultDocument,
     downloadBytes,
+    exportSvg,
     EditorDatabase,
     prepareDocumentForOutput,
     printableBoundsForResizedMedia,
@@ -320,6 +321,16 @@
       status = message(error);
     }
   }
+  async function exportSvgFile() {
+    try {
+      const prepared = await prepareCurrent();
+      const data = exportSvg(prepared.document, { templateSource: editor.document });
+      downloadBytes(data, { filename: 'label.svg', mimeType: 'image/svg+xml' });
+      status = 'Exported SVG.';
+    } catch (error) {
+      status = message(error);
+    }
+  }
   async function print() {
     if (printing) return;
     printing = true;
@@ -528,6 +539,7 @@
           disabled={!!outputSettingsError}
           title={outputSettingsError || undefined}>Export PDF</button
         >
+        <button onclick={exportSvgFile}>Export SVG</button>
         <hr />
         <label
           >Theme<select

@@ -67,6 +67,8 @@ export interface ElementBase {
   zIndex: number;
   visible: boolean;
   locked: boolean;
+  /** Visual opacity for vector-capable elements; absent means fully opaque. */
+  opacity?: number;
   groupId?: Id;
   constraints?: Constraint[];
 }
@@ -98,6 +100,12 @@ export interface ShapeElement extends ElementBase {
   type: 'line' | 'rectangle' | 'ellipse' | 'triangle';
   strokeWidth: number;
   filled: boolean;
+  fillColor?: string;
+  strokeColor?: string;
+  strokeDash?: 'solid' | 'dashed' | 'dotted';
+  strokeCap?: 'butt' | 'round' | 'square';
+  strokeJoin?: 'miter' | 'round' | 'bevel';
+  cornerRadius?: number;
 }
 export interface BarcodeElement extends ElementBase {
   type: 'barcode';

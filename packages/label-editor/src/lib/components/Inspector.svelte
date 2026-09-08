@@ -29,8 +29,10 @@
     resourceProvider,
   }: { editor: EditorStore; title?: string; resourceProvider?: ExternalResourceProvider } = $props();
   const number = (value: string) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+  const millimetres = (value: number) => Math.round(value * 100) / 100;
   const patch = (id: string, value: Record<string, unknown>) => editor.execute(patchElement(id, value));
   function editGeometry(element: LabelElement, key: 'x' | 'y' | 'width' | 'height', value: number) {
+    value = millimetres(value);
     if (key === 'width' || key === 'height') value = Math.max(0.1, value);
     if (element.type !== 'group') {
       patch(element.id, { transform: { ...element.transform, [key]: value } });
@@ -190,16 +192,16 @@
         <label
           >X (mm)<input
             type="number"
-            step=".1"
-            value={element.transform.x}
+            step=".01"
+            value={millimetres(element.transform.x)}
             onchange={(e) => editGeometry(element, 'x', number(e.currentTarget.value))}
           /></label
         >
         <label
           >Y (mm)<input
             type="number"
-            step=".1"
-            value={element.transform.y}
+            step=".01"
+            value={millimetres(element.transform.y)}
             onchange={(e) => editGeometry(element, 'y', number(e.currentTarget.value))}
           /></label
         >
@@ -207,8 +209,8 @@
           >Width<input
             type="number"
             min=".1"
-            step=".1"
-            value={element.transform.width}
+            step=".01"
+            value={millimetres(element.transform.width)}
             onchange={(e) => editGeometry(element, 'width', number(e.currentTarget.value))}
           /></label
         >
@@ -216,8 +218,8 @@
           >Height<input
             type="number"
             min=".1"
-            step=".1"
-            value={element.transform.height}
+            step=".01"
+            value={millimetres(element.transform.height)}
             onchange={(e) => editGeometry(element, 'height', number(e.currentTarget.value))}
           /></label
         >
@@ -443,10 +445,10 @@
             step="1"
             value={element.quietZone ?? DEFAULT_QR_QUIET_ZONE}
             title="Blank modules around the code. The standard asks for 4; below 2 many scanners fail."
-            onchange={(e) =>
-              patch(element.id, {
-                quietZone: Math.max(0, Math.min(16, Math.round(number(e.currentTarget.value)))),
-              })}
+              oninput={(e) =>
+                patch(element.id, {
+                  quietZone: Math.max(0, Math.min(16, Math.round(number(e.currentTarget.value)))),
+                })}
           /></label
         >
         {#if (element.quietZone ?? DEFAULT_QR_QUIET_ZONE) < 2}<p class="mb-notice warn">
@@ -456,20 +458,69 @@
           class="grid"
         >
           <label
+            >Opacity<input
+              type="number"
+              min="0"
+              max="1"
+              step=".05"
+              value={element.opacity ?? 1}
+              onchange={(e) => patch(element.id, { opacity: Math.max(0, Math.min(1, number(e.currentTarget.value))) })}
+            /></label
+          >
+          <label
+            >Stroke color<input
+              type="color"
+              value={element.strokeColor ?? '#000000'}
+              onchange={(e) => patch(element.id, { strokeColor: e.currentTarget.value })}
+            /></label
+          >
+          <label
             >Stroke (mm)<input
               type="number"
               min="0"
-              step=".1"
-              value={element.strokeWidth}
-              onchange={(e) => patch(element.id, { strokeWidth: number(e.currentTarget.value) })}
+              step=".01"
+              value={millimetres(element.strokeWidth)}
+              onchange={(e) => patch(element.id, { strokeWidth: millimetres(number(e.currentTarget.value)) })}
             /></label
-          >{#if element.type !== 'line'}<label class="check"
+          ><label
+            >Stroke style<select
+              value={element.strokeDash ?? 'solid'}
+              onchange={(e) => patch(element.id, { strokeDash: e.currentTarget.value })}
+              ><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select
+            ></label
+          ><label
+            >Line cap<select
+              value={element.strokeCap ?? 'butt'}
+              onchange={(e) => patch(element.id, { strokeCap: e.currentTarget.value })}
+              ><option value="butt">Butt</option><option value="round">Round</option><option value="square">Square</option></select
+            ></label
+          ><label
+            >Line join<select
+              value={element.strokeJoin ?? 'miter'}
+              onchange={(e) => patch(element.id, { strokeJoin: e.currentTarget.value })}
+              ><option value="miter">Miter</option><option value="round">Round</option><option value="bevel">Bevel</option></select
+            ></label
+          >{#if element.type !== 'line'}<label
+              >Fill color<input
+                type="color"
+                value={element.fillColor ?? '#000000'}
+                onchange={(e) => patch(element.id, { fillColor: e.currentTarget.value })}
+              /></label
+            ><label class="check"
               ><input
                 type="checkbox"
                 checked={element.filled}
                 onchange={(e) => patch(element.id, { filled: e.currentTarget.checked })}
               /> Filled</label
-            >{/if}
+            >{#if element.type === 'rectangle'}<label
+                >Corner radius (mm)<input
+                  type="number"
+                  min="0"
+                  step=".1"
+                  value={element.cornerRadius ?? 0}
+                  onchange={(e) => patch(element.id, { cornerRadius: Math.max(0, number(e.currentTarget.value)) })}
+                /></label
+              >{/if}{/if}
         </div>
       {:else if element.type === 'group'}<p>{element.childIds.length} child elements</p>{/if}
       <label

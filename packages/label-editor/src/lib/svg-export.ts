@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { DEFAULT_QR_QUIET_ZONE, isEffectivelyVisible, type LabelDocument, type LabelElement, type Resource } from './model.js';
+import { encodeBarcode, encodeQr } from './encoders.js';
+import { elementRootBounds } from './zones.js';
+
+/** Builds a self-contained, physical-size SVG from an editor document. */
+export function exportSvg(document: LabelDocument, options: { templateSource?: LabelDocument } = {}): Uint8Array {
+  const resources = new Map(document.resources.map((resource) => [resource.id, resource]));
+  const sourceById = new Map((options.templateSource?.elements ?? []).map((element) => [element.id, element]));
+  const visible = document.elements
+    .filter((element): element is Exclude<LabelElement, { type: 'group' }> => element.type !== 'group' && isEffectivelyVisible(document, element))
+    .sort((a, b) => a.zIndex - b.zIndex);
+  const body = visible.map((element) => renderElement(document, element, resources, sourceById.get(element.id))).join('');
+  const clip = document.media.shape === 'round' ? ' clip-path="url(#media-clip)"' : '';
+  const defs = document.media.shape === 'round'
+    ? `<clipPath id="media-clip"><rect width="${n(document.media.width)}" height="${n(document.media.height)}" rx="${n(Math.min(document.media.width, document.media.height) / 2)}"/></clipPath>`
+    : '';
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${n(document.media.width)}mm" height="${n(document.media.height)}mm" viewBox="0 0 ${n(document.media.width)} ${n(document.media.height)}">${defs}<g${clip}>${body}</g></svg>\n`;
+  return new TextEncoder().encode(svg);
+}
+
+function renderElement(document: LabelDocument, element: Exclude<LabelElement, { type: 'group' }>, resources: Map<string, Resource>, source?: LabelElement): string {
+  const { x, y, width, height } = elementRootBounds(document, element);
+  const transform = `transform="rotate(${n(element.transform.rotation)} ${n(x + width / 2)} ${n(y + height / 2)})" opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}"`;
+  const stroke = element.type === 'line' || 'strokeWidth' in element ? `stroke="${escapeXml(element.strokeColor ?? 'black')}" stroke-width="${n(element.strokeWidth)}" stroke-dasharray="${dashArray(element.strokeDash)}" stroke-linecap="${element.strokeCap ?? 'butt'}" stroke-linejoin="${element.strokeJoin ?? 'miter'}"` : '';
+  const fill = 'filled' in element && element.filled ? escapeXml(element.fillColor ?? 'black') : 'none';
+  const shape = (content: string, extra = '') => `<g ${transform} ${extra}>${content}</g>`;
+  if (element.type === 'rectangle') return shape(`<rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" rx="${n(Math.max(0, Math.min(Math.min(width, height) / 2, element.cornerRadius ?? 0)))}" fill="${fill}" ${stroke}/>`);
+  if (element.type === 'ellipse') return shape(`<ellipse cx="${n(x + width / 2)}" cy="${n(y + height / 2)}" rx="${n(width / 2)}" ry="${n(height / 2)}" fill="${fill}" ${stroke}/>`);
+  if (element.type === 'line') return shape(`<line x1="${n(x)}" y1="${n(y + height / 2)}" x2="${n(x + width)}" y2="${n(y + height / 2)}" fill="none" ${stroke}/>`);
+  if (element.type === 'triangle') return shape(`<polygon points="${n(x + width / 2)},${n(y)} ${n(x + width)},${n(y + height)} ${n(x)},${n(y + height)}" fill="${fill}" ${stroke}/>`);
+  if (element.type === 'text') {
+    const anchor = element.horizontalAlign === 'center' ? 'middle' : element.horizontalAlign === 'right' ? 'end' : 'start';
+    const tx = element.horizontalAlign === 'center' ? x + width / 2 : element.horizontalAlign === 'right' ? x + width : x;
+    const lines = element.text.split('\n');
+    const lineHeight = element.fontSize * 1.2;
+    const startY = element.verticalAlign === 'bottom' ? y + height - (lines.length - 1) * lineHeight : element.verticalAlign === 'middle' ? y + height / 2 - ((lines.length - 1) * lineHeight) / 2 : y + element.fontSize;
+    const tspans = lines.map((line, index) => `<tspan x="${n(tx)}" dy="${index ? n(lineHeight) : '0'}">${escapeXml(line)}</tspan>`).join('');
+    return `<text ${transform} x="${n(tx)}" y="${n(startY)}" text-anchor="${anchor}" font-family="${escapeXml(element.fontFamily)}" font-size="${n(element.fontSize)}" font-weight="${n(element.fontWeight)}" fill="black">${tspans}</text>`;
+  }
+  if (element.type === 'image' || element.type === 'svg') {
+    const resource = resources.get(element.resourceId);
+    if (!resource) return '';
+    return `<image ${transform} x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" preserveAspectRatio="${element.type === 'image' && element.fit === 'stretch' ? 'none' : element.type === 'image' && element.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}" href="data:${resource.mimeType};base64,${resource.data}" xlink:href="data:${resource.mimeType};base64,${resource.data}"/>`;
+  }
+  if (element.type === 'qr') {
+    const matrix = encodeQr(element.value, element.errorCorrection);
+    const quiet = Math.max(0, Math.round(element.quietZone ?? DEFAULT_QR_QUIET_ZONE));
+    const side = matrix.size + quiet * 2;
+    const module = Math.min(width, height) / side;
+    const ox = x + (width - module * side) / 2 + quiet * module;
+    const oy = y + (height - module * side) / 2 + quiet * module;
+    const path = matrix.data.map((dark, index) => dark ? `M${n(ox + (index % matrix.size) * module)} ${n(oy + Math.floor(index / matrix.size) * module)}h${n(module)}v${n(module)}h-${n(module)}z` : '').join('');
+    return `<g ${transform} data-mb="qr" data-mb-data="${escapeXml(element.value)}"${templateAttribute(source, 'value')} data-mb-error-correction="${element.errorCorrection}" data-mb-quiet-zone="${quiet}"><path d="${path}" fill="black"/></g>`;
+  }
+  if (element.type === 'barcode') {
+    const encoded = encodeBarcode(element.value, element.symbology);
+    const textHeight = element.showText ? Math.min(height * 0.25, 4) : 0;
+    const barHeight = height - textHeight;
+    const unit = width / encoded.pattern.length;
+    let path = '';
+    let cursor = x;
+    for (let index = 0; index < encoded.pattern.length; index += 1) {
+      const barWidth = Number(encoded.pattern[index]) * unit;
+      if (index % 2 === 0) path += `M${n(cursor)} ${n(y)}h${n(barWidth)}v${n(barHeight)}h-${n(barWidth)}z`;
+      cursor += barWidth;
+    }
+    const label = element.showText ? `<text x="${n(x + width / 2)}" y="${n(y + height - 0.4)}" text-anchor="middle" font-family="sans-serif" font-size="${n(Math.max(1, textHeight * 0.7))}" fill="black">${escapeXml(encoded.text)}</text>` : '';
+    return `<g ${transform} data-mb="barcode" data-mb-data="${escapeXml(element.value)}"${templateAttribute(source, 'value')} data-mb-symbology="${element.symbology}" data-mb-human-readable="${element.showText}"><path d="${path}" fill="black"/>${label}</g>`;
+  }
+  return '';
+}
+
+function n(value: number): string { return Number.isFinite(value) ? String(Math.round(value * 1000) / 1000) : '0'; }
+function escapeXml(value: string): string { return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character]!); }
+function templateAttribute(source: LabelElement | undefined, key: 'value' | 'text'): string {
+  const value = source && (source.type === 'text' ? source.text : source.type === 'barcode' || source.type === 'qr' ? source.value : '');
+  return value?.includes('{{') ? ` data-mb-template="${escapeXml(value)}"` : '';
+}
+function dashArray(dash: 'solid' | 'dashed' | 'dotted' | undefined): string {
+  return dash === 'dashed' ? '3 2' : dash === 'dotted' ? '0.6 1.4' : 'none';
+}

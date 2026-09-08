@@ -20,6 +20,8 @@ export * from './lib/gestures.js';
 export * from './lib/jobs.js';
 export * from './lib/imports.js';
 export * from './lib/browser-files.js';
+export * from './lib/svg-export.js';
+export * from './lib/encoders.js';
 export * from './lib/materialization.js';
 export * from './lib/sdk-document.js';
 export * from './lib/clipboard.js';
