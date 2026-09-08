@@ -1076,6 +1076,7 @@ test.describe('local printer pairing', () => {
 });
 
 test('touch gestures, rulers, local SVG import, and autosave recovery work', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/');
   await expect(page.locator('.ruler.horizontal')).toBeVisible();
   await expect(page.locator('.ruler.vertical')).toBeVisible();
@@ -1093,6 +1094,9 @@ test('touch gestures, rulers, local SVG import, and autosave recovery work', asy
     .setInputFiles({ name: 'local.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
   await expect(page.locator('aside ol > li').filter({ hasText: 'local.svg' })).toHaveCount(1);
   await expect(page.locator('.element.path')).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Printer' }).click();
+  await page.locator('.element.path').click();
+  await expect(page.locator('.element.path')).toHaveClass(/selected/);
   const pathData = page.getByLabel('Path data');
   await expect(pathData).toBeVisible();
   await pathData.fill('M0 0 L1 0 L1 1 L0 1 Z');
