@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { sha256 } from './files.js';
-import { uuid, type FontResource, type PathCommand, type Resource } from './model.js';
+import { uuid, type BarcodeElement, type FontResource, type PathCommand, type QrElement, type Resource } from './model.js';
 import type { PrinterSdk } from './print/types.js';
 const base64 = (bytes: Uint8Array) => {
   let binary = '';
@@ -10,6 +10,10 @@ const base64 = (bytes: Uint8Array) => {
 };
 const bytes = (buffer: ArrayBuffer) => new Uint8Array(buffer.slice(0));
 const nativeImageTypes = ['image/png', 'image/jpeg', 'image/svg+xml'];
+export type ImportedSvgElement =
+  | Pick<QrElement, 'type' | 'value' | 'errorCorrection' | 'quietZone'>
+  | Pick<BarcodeElement, 'type' | 'value' | 'symbology' | 'showText'>
+  | { type: 'path'; commands: PathCommand[] };
 /** Decodes any format the browser understands and re-encodes it as PNG, optionally as a 1-bit halftone. */
 async function toPng(data: Uint8Array, mimeType: string, halftone: boolean): Promise<Uint8Array> {
   if (typeof createImageBitmap !== 'function') throw new Error(`Unsupported asset type: ${mimeType}`);
@@ -67,13 +71,20 @@ export async function importAsset(
   sdk?: PrinterSdk,
   dpi = 300,
   options?: { halftone?: boolean },
-): Promise<{ resource: Resource; widthMm?: number; heightMm?: number; editablePath?: PathCommand[] }> {
+): Promise<{
+  resource: Resource;
+  widthMm?: number;
+  heightMm?: number;
+  editablePath?: PathCommand[];
+  editableElement?: ImportedSvgElement;
+}> {
   let data: Uint8Array = bytes(await file.arrayBuffer());
   let mimeType = file.type || mimeFromName(file.name);
   let name = file.name;
   let widthMm: number | undefined;
   let heightMm: number | undefined;
   let editablePath: PathCommand[] | undefined;
+  let editableElement: ImportedSvgElement | undefined;
   if (mimeType === 'application/pdf') {
     if (!sdk) throw new Error('Offline PDF import requires the installed printer SDK.');
     const page = await sdk.importFirstPdfPage(data, dpi);
@@ -86,7 +97,8 @@ export async function importAsset(
     const source = new TextDecoder().decode(data);
     if (/(?:href|src)\s*=\s*["'](?:https?:|\/\/)/i.test(source) || /<script\b/i.test(source))
       throw new Error('SVG must not contain scripts or external resources.');
-    editablePath = editablePathFromSvg(source);
+    editableElement = importedSvgElementFromSvg(source);
+    if (editableElement?.type === 'path') editablePath = editableElement.commands;
   }
   if (!mimeType.startsWith('image/')) throw new Error(`Unsupported asset type: ${mimeType}`);
   const halftone = !!options?.halftone && mimeType !== 'image/svg+xml';
@@ -96,7 +108,13 @@ export async function importAsset(
   }
   if (mimeType === 'image/png') name = name.replace(/\.[^.]+$/, '.png');
   const digest = await sha256(new Uint8Array(data).buffer);
-  return { resource: { id: uuid(), name, mimeType, sha256: digest, data: base64(data) }, widthMm, heightMm, ...(editablePath ? { editablePath } : {}) };
+  return {
+    resource: { id: uuid(), name, mimeType, sha256: digest, data: base64(data) },
+    widthMm,
+    heightMm,
+    ...(editablePath ? { editablePath } : {}),
+    ...(editableElement ? { editableElement } : {}),
+  };
 }
 
 /** Parses the editable subset of SVG paths into normalized document-local commands. */
@@ -170,6 +188,30 @@ export function editablePathFromSvg(source: string): PathCommand[] | undefined {
   const d = source.match(/<path\b[^>]*\bd\s*=\s*["']([^"']+)["'][^>]*>/i)?.[1];
   if (!d) return undefined;
   try { return parseSvgPathData(d); } catch { return undefined; }
+}
+
+/** Recovers semantic elements from SVGs produced by the editor before falling back to a path. */
+export function importedSvgElementFromSvg(source: string): ImportedSvgElement | undefined {
+  const tag = (type: 'qr' | 'barcode') => source.match(new RegExp(`<g\\b[^>]*data-mb=["']${type}["'][^>]*>`, 'i'))?.[0];
+  const attribute = (value: string, name: string) => value.match(new RegExp(`\\b${name}=["']([^"']*)["']`, 'i'))?.[1];
+  const qr = tag('qr');
+  if (qr) {
+    const value = attribute(qr, 'data-mb-data');
+    const errorCorrection = attribute(qr, 'data-mb-error-correction');
+    if (value && (errorCorrection === 'L' || errorCorrection === 'M' || errorCorrection === 'Q' || errorCorrection === 'H')) {
+      const quietZone = Number(attribute(qr, 'data-mb-quiet-zone'));
+      return { type: 'qr', value, errorCorrection, ...(Number.isFinite(quietZone) ? { quietZone } : {}) };
+    }
+  }
+  const barcode = tag('barcode');
+  if (barcode) {
+    const value = attribute(barcode, 'data-mb-data');
+    const symbology = attribute(barcode, 'data-mb-symbology');
+    if (value && (symbology === 'code128' || symbology === 'ean13' || symbology === 'upca' || symbology === 'code39'))
+      return { type: 'barcode', value, symbology, showText: attribute(barcode, 'data-mb-human-readable') === 'true' };
+  }
+  const commands = editablePathFromSvg(source);
+  return commands ? { type: 'path', commands } : undefined;
 }
 const fontTypes = ['font/woff', 'font/woff2', 'font/ttf', 'font/otf', 'font/collection', 'application/font-sfnt'];
 /** Catalogues commonly serve font files as `application/octet-stream`, so fall back to the name and then to the sfnt signature. */

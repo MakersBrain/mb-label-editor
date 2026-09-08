@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { addElement, addFont, addResource } from './commands.js';
-import { fontMimeType, importAsset, importFont } from './imports.js';
+import { fontMimeType, importAsset, importFont, type ImportedSvgElement } from './imports.js';
 import { uuid, type Resource, type FontResource, type Point, type PathCommand } from './model.js';
 import type { CatalogueAsset } from './catalogue.js';
 import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from './external-resources/types.js';
@@ -19,7 +19,7 @@ export function createAssetPlacement(options: {
   refresh(): Promise<void>;
 }) {
   const { remember, saveResource } = options.library;
-  function place(resource: Resource, width = 20, height = 20, at?: Point, editablePath?: PathCommand[]) {
+  function place(resource: Resource, width = 20, height = 20, at?: Point, editableElement?: ImportedSvgElement) {
     if (resource.mimeType.startsWith('font/')) {
       options.editor.execute(addFont(resource as FontResource));
       return;
@@ -43,18 +43,22 @@ export function createAssetPlacement(options: {
           : { algorithm: 'threshold' as const, threshold: 150 };
     options.editor.execute(
       addElement(
-        editablePath?.length
+        editableElement?.type === 'path'
           ? {
               ...base,
               type: 'path',
-              commands: editablePath,
+              commands: editableElement.commands,
               strokeWidth: 0,
               filled: true,
               fillColor: '#000000',
               strokeColor: '#000000',
               fillRule: 'nonzero',
             }
-          : resource.mimeType === 'image/svg+xml'
+          : editableElement?.type === 'qr'
+            ? { ...base, type: 'qr', value: editableElement.value, errorCorrection: editableElement.errorCorrection, quietZone: editableElement.quietZone }
+            : editableElement?.type === 'barcode'
+              ? { ...base, type: 'barcode', value: editableElement.value, symbology: editableElement.symbology, showText: editableElement.showText }
+              : resource.mimeType === 'image/svg+xml'
             ? { ...base, type: 'svg' }
             : { ...base, type: 'image', fit: 'contain', dither },
       ),
@@ -108,7 +112,7 @@ export function createAssetPlacement(options: {
         await saveResource(imported);
       } else {
         const imported = await importAsset(file, options.sdk, options.editor.document.media.dpi);
-        place(imported.resource, imported.widthMm ?? 20, imported.heightMm ?? 20, at, imported.editablePath);
+        place(imported.resource, imported.widthMm ?? 20, imported.heightMm ?? 20, at, imported.editableElement);
         await saveResource(imported.resource);
       }
       await remember(`remote:${item.id}`);
@@ -163,7 +167,7 @@ export function createAssetPlacement(options: {
   async function asset(file: File) {
     try {
       const imported = await importAsset(file, options.sdk, options.editor.document.media.dpi);
-      place(imported.resource, imported.widthMm ?? 20, imported.heightMm ?? 20, undefined, imported.editablePath);
+      place(imported.resource, imported.widthMm ?? 20, imported.heightMm ?? 20, undefined, imported.editableElement);
       await saveResource(imported.resource);
       options.status(`Imported and placed ${file.name}`);
     } catch (error) {

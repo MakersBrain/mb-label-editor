@@ -89,3 +89,31 @@ it('places a recoverable SVG path as an editable path element', async () => {
     ],
   });
 });
+
+it('restores editor-generated QR metadata instead of flattening it to a path', async () => {
+  const editor = createEditorStore(defaultDocument());
+  const placement = createAssetPlacement({
+    editor,
+    sdk: undefined,
+    provider: undefined,
+    profile: 'logo',
+    library: { saveResource: vi.fn(), remember: vi.fn() },
+    status: vi.fn(),
+    refresh: vi.fn(),
+  });
+
+  await placement.asset(
+    new File(
+      ['<svg><g data-mb="qr" data-mb-data="https://example.test" data-mb-error-correction="H" data-mb-quiet-zone="4"><path d="M0 0 L1 0 L1 1 Z"/></g></svg>'],
+      'qr.svg',
+      { type: 'image/svg+xml' },
+    ),
+  );
+
+  expect(editor.document.elements[0]).toMatchObject({
+    type: 'qr',
+    value: 'https://example.test',
+    errorCorrection: 'H',
+    quietZone: 4,
+  });
+});
