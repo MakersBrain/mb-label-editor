@@ -1355,6 +1355,22 @@ test('boolean toolbar unions two selected vector shapes', async ({ page }) => {
   await expect(page.locator('.element.rectangle')).toHaveCount(0);
 });
 
+test('File menu exports generated QR and barcode vectors as SVG', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto('/');
+  await page.locator('button.tool[aria-label="QR"]').click();
+  await page.locator('button.tool[aria-label="Barcode"]').click();
+  const download = page.waitForEvent('download');
+  await page.getByText('File', { exact: true }).click();
+  await page.getByRole('button', { name: 'Export SVG', exact: true }).click();
+  const path = await (await download).path();
+  const svg = await readFile(path!, 'utf8');
+  expect(svg).toContain('data-mb="qr"');
+  expect(svg).toContain('data-mb="barcode"');
+  expect(svg).toContain('data-mb-symbology="code128"');
+  expect(svg).toContain('<path');
+});
+
 test('the thermal preview resamples the printer raster to the size it is shown at', async ({ page }) => {
   await page.goto('/');
   // Hairline strokes vanish under nearest-neighbour downscaling, which is exactly what the preview must avoid.
