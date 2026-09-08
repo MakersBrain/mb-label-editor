@@ -752,6 +752,7 @@
               onpointermove={movePathNode}
               onpointerup={finishPathNode}
               onpointercancel={finishPathNode}
+              onclick={(event) => event.stopPropagation()}
             />{/each}
         </svg>
       </div>{/if}
