@@ -42,13 +42,15 @@ describe('boolean shape operations', () => {
     expect((result.elements[0] as Extract<LabelElement, { type: 'path' }>).commands.length).toBeGreaterThan(8);
   });
 
-  it('rejects curved paths clearly', () => {
+  it('flattens curved paths into editable boolean contours', () => {
     const document = defaultDocument();
     document.elements = [rectangle('a', 1, 1, 10, 10), {
       id: 'b', name: 'b', type: 'path', transform: { x: 2, y: 2, width: 3, height: 3, rotation: 0 }, zIndex: 1,
       visible: true, locked: false, commands: [{ kind: 'M', values: [0, 0] }, { kind: 'C', values: [0, 0, 1, 1, 1, 1] }, { kind: 'Z', values: [] }],
       strokeWidth: 0.3, filled: true,
     }];
-    expect(() => booleanElements(['a', 'b'], 'intersect').apply(document)).toThrow('line segments only');
+    const result = booleanElements(['a', 'b'], 'union').apply(document);
+    expect(result.elements[0]).toMatchObject({ type: 'path', fillRule: 'nonzero' });
+    expect((result.elements[0] as Extract<LabelElement, { type: 'path' }>).commands.length).toBeGreaterThan(8);
   });
 });

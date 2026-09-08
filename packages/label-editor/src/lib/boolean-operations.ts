@@ -90,10 +90,35 @@ function contourOf(element: BooleanShape): Contour {
 
 function pathContour(commands: PathCommand[], width: number, height: number): Point[] {
   const points: Point[] = [];
+  let current: Point | undefined;
+  let start: Point | undefined;
   for (const command of commands) {
-    if (command.kind === 'Z') continue;
-    if (command.kind === 'M' || command.kind === 'L') points.push({ x: command.values[0] * width, y: command.values[1] * height });
-    else throw new Error('Boolean operations support paths made from line segments only.');
+    if (command.kind === 'Z') {
+      if (start) current = start;
+      continue;
+    }
+    if (command.kind === 'M' || command.kind === 'L') {
+      current = { x: command.values[0] * width, y: command.values[1] * height };
+      if (command.kind === 'M') start = current;
+      points.push(current);
+    } else if (command.kind === 'C' && current) {
+      const [x1, y1, x2, y2, x, y] = command.values.map((value, index) => value * (index % 2 ? height : width));
+      for (let step = 1; step <= 8; step++) {
+        const t = step / 8, inverse = 1 - t;
+        points.push({
+          x: inverse ** 3 * current.x + 3 * inverse ** 2 * t * x1 + 3 * inverse * t ** 2 * x2 + t ** 3 * x,
+          y: inverse ** 3 * current.y + 3 * inverse ** 2 * t * y1 + 3 * inverse * t ** 2 * y2 + t ** 3 * y,
+        });
+      }
+      current = { x, y };
+    } else if (command.kind === 'Q' && current) {
+      const [cx, cy, x, y] = command.values.map((value, index) => value * (index % 2 ? height : width));
+      for (let step = 1; step <= 8; step++) {
+        const t = step / 8, inverse = 1 - t;
+        points.push({ x: inverse ** 2 * current.x + 2 * inverse * t * cx + t ** 2 * x, y: inverse ** 2 * current.y + 2 * inverse * t * cy + t ** 2 * y });
+      }
+      current = { x, y };
+    }
   }
   if (points.length < 3) throw new Error('Boolean paths must contain at least three points.');
   return points;
