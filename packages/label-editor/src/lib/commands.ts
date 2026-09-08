@@ -2,6 +2,7 @@
 import type { Bounds, ElementBase, Id, LabelDocument, LabelElement, Point, Transform } from './model.js';
 import { documentsEqual, indexDocument, invalidateDocumentIndex, isEffectivelyLocked, uuid } from './model.js';
 import { elementRootBounds, elementRootOffset } from './zones.js';
+import { breakPathAt, joinPathSubpaths, offsetPath, reversePath, simplifyPath } from './path-operations.js';
 
 export interface Command {
   readonly label: string;
@@ -147,6 +148,59 @@ export const patchElement = (id: Id, patch: Partial<LabelElement>): Command => (
       if (['id', 'type', 'groupId', 'childIds'].some((key) => Object.hasOwn(patch, key)))
         throw new Error('Element identity and group links require a dedicated command');
       Object.assign(elementById(copy, id), structuredClone(patch));
+    }),
+});
+export const pathOperation = (
+  id: Id,
+  operation:
+    | { kind: 'simplify'; toleranceMm: number }
+    | { kind: 'offset' | 'inset'; distanceMm: number }
+    | { kind: 'reverse' | 'join' }
+    | { kind: 'break'; commandIndex: number },
+): Command => ({
+  label: operation.kind === 'simplify' ? 'Simplify path' : operation.kind === 'offset' ? 'Offset path' : operation.kind === 'inset' ? 'Inset path' : operation.kind === 'reverse' ? 'Reverse path' : operation.kind === 'join' ? 'Join path subpaths' : 'Break path',
+  apply: (doc) =>
+    changed(doc, (copy) => {
+      const element = elementById(copy, id);
+      if (element.type !== 'path') throw new Error('Path operations require a path element.');
+      if (isEffectivelyLocked(copy, element)) return;
+      const result = operation.kind === 'reverse'
+        ? { commands: reversePath(element.commands) }
+        : operation.kind === 'join'
+          ? { commands: joinPathSubpaths(element.commands) }
+          : operation.kind === 'break'
+            ? { commands: breakPathAt(element.commands, operation.commandIndex) }
+        : operation.kind === 'simplify'
+        ? simplifyPath(element.commands, element.transform.width, element.transform.height, operation.toleranceMm)
+        : offsetPath(element.commands, element.transform, (operation.kind === 'inset' ? -1 : 1) * ('distanceMm' in operation ? operation.distanceMm : 0));
+      element.commands = result.commands;
+      if (result.bounds) element.transform = { ...element.transform, ...result.bounds };
+    }),
+});
+export const insertPathNode = (id: Id, afterCommandIndex: number, point: Point): Command => ({
+  label: 'Add path node',
+  apply: (doc) =>
+    changed(doc, (copy) => {
+      const element = elementById(copy, id);
+      if (element.type !== 'path') throw new Error('Path nodes require a path element.');
+      if (isEffectivelyLocked(copy, element)) return;
+      const index = Math.max(0, Math.min(element.commands.length - 1, Math.round(afterCommandIndex)));
+      const command = element.commands[index];
+      if (!command || (command.kind !== 'M' && command.kind !== 'L')) throw new Error('Add nodes is supported on line segments.');
+      element.commands.splice(index + 1, 0, { kind: 'L', values: [Math.max(0, Math.min(1, point.x)), Math.max(0, Math.min(1, point.y))] });
+    }),
+});
+export const deletePathNode = (id: Id, commandIndex: number): Command => ({
+  label: 'Delete path node',
+  apply: (doc) =>
+    changed(doc, (copy) => {
+      const element = elementById(copy, id);
+      if (element.type !== 'path') throw new Error('Path nodes require a path element.');
+      if (isEffectivelyLocked(copy, element)) return;
+      const index = Math.round(commandIndex);
+      const command = element.commands[index];
+      if (!command || command.kind === 'M' || command.kind === 'Z') throw new Error('The start of a subpath cannot be deleted.');
+      element.commands.splice(index, 1);
     }),
 });
 export const replaceElement = (id: Id, replacement: LabelElement): Command => ({

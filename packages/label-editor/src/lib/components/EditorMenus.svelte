@@ -6,13 +6,14 @@
     groupElements,
     removeElements,
     reorderElement,
+    pathOperation,
     ungroup,
     addElement,
     type Alignment,
   } from '../commands.js';
   import { copyElements, pasteElements } from '../clipboard.js';
   import type { EditorStore } from '../store.svelte.js';
-  import { insertElement, insertLabels, insertTypes } from '../insert.js';
+  import { drawOnlyTypes, insertElement, insertLabels, insertTypes } from '../insert.js';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   import { shortcutLabel } from '../shortcuts.js';
@@ -58,6 +59,24 @@
     for (const item of items) editor.execute(addElement(item));
     editor.select(items.map((item) => item.id));
   }
+  const selectedPath = $derived(
+    editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined,
+  );
+  function pathAction(kind: 'simplify' | 'offset' | 'inset' | 'reverse' | 'join' | 'break') {
+    if (!selectedPath) return;
+    if (kind === 'reverse' || kind === 'join') {
+      editor.execute(pathOperation(selectedPath.id, { kind }));
+      return;
+    }
+    if (kind === 'break') {
+      const index = Number(globalThis.prompt('Break after command index', '1'));
+      if (Number.isInteger(index) && index > 0) editor.execute(pathOperation(selectedPath.id, { kind, commandIndex: index }));
+      return;
+    }
+    const value = Number(globalThis.prompt(kind === 'simplify' ? 'Simplify tolerance in mm' : `${kind === 'offset' ? 'Offset' : 'Inset'} distance in mm`, kind === 'simplify' ? '0.05' : '0.5'));
+    if (!Number.isFinite(value) || value <= 0) return;
+    editor.execute(pathOperation(selectedPath.id, kind === 'simplify' ? { kind, toleranceMm: value } : { kind, distanceMm: value }));
+  }
 </script>
 
 <Menu label="Edit">
@@ -91,7 +110,7 @@
   >
 </Menu>
 <Menu label="Insert">
-  {#each insertTypes as type}<button onclick={() => insertElement(editor, type)}
+  {#each insertTypes as type}<button onclick={() => drawOnlyTypes.includes(type) ? editor.setTool(editor.tool === type ? undefined : type) : insertElement(editor, type)}
       ><Icon name={type} />{insertLabels[type]}</button
     >{/each}
 </Menu>
@@ -119,6 +138,13 @@
   {#each orders as [value, text]}<button onclick={() => reorder(value)} disabled={editor.selection.size !== 1}
       >{text}</button
     >{/each}
+  <p class="group-label">Path</p>
+  <button onclick={() => pathAction('simplify')} disabled={!selectedPath}>Simplify selected path…</button>
+  <button onclick={() => pathAction('offset')} disabled={!selectedPath}>Offset selected path…</button>
+  <button onclick={() => pathAction('inset')} disabled={!selectedPath}>Inset selected path…</button>
+  <button onclick={() => pathAction('reverse')} disabled={!selectedPath}>Reverse selected path</button>
+  <button onclick={() => pathAction('join')} disabled={!selectedPath}>Join selected path subpaths</button>
+  <button onclick={() => pathAction('break')} disabled={!selectedPath}>Break selected path…</button>
 </Menu>
 <Menu label="View">
   <label class="check"

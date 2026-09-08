@@ -71,3 +71,47 @@ export function drawnPlacement(a: Point, b: Point) {
     ...(dragged ? { size: { width: Math.max(width, 0.5), height: Math.max(height, 0.5) } } : {}),
   };
 }
+
+/** Places a line from the first pointer position to the second one. */
+export function drawnLinePlacement(a: Point, b: Point) {
+  const round = (value: number) => Math.round(value * 10) / 10;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = Math.max(0.5, Math.hypot(dx, dy));
+  return {
+    at: { x: round(a.x), y: round(a.y) },
+    size: { width: round(length), height: 0.5 },
+    rotation: (Math.atan2(dy, dx) * 180) / Math.PI,
+  };
+}
+
+/** Uses the first pointer as the centre and the second as a point on the ellipse. */
+export function drawnEllipsePlacement(center: Point, edge: Point) {
+  const round = (value: number) => Math.round(value * 10) / 10;
+  const radiusX = Math.max(0.25, Math.abs(edge.x - center.x));
+  const radiusY = Math.max(0.25, Math.abs(edge.y - center.y));
+  return {
+    at: { x: round(center.x - radiusX), y: round(center.y - radiusY) },
+    size: { width: round(radiusX * 2), height: round(radiusY * 2) },
+  };
+}
+
+/** Gives a dragged Bézier path a real bounding box even when the drag is mostly horizontal or vertical. */
+export function drawnPathPlacement(a: Point, b: Point) {
+  const round = (value: number) => Math.round(value * 10) / 10;
+  return {
+    at: { x: round(Math.min(a.x, b.x)), y: round(Math.min(a.y, b.y)) },
+    size: { width: round(Math.max(0.5, Math.abs(b.x - a.x))), height: round(Math.max(0.5, Math.abs(b.y - a.y))) },
+  };
+}
+
+/** Uses the first pointer as a radial shape's centre and the second as its radius/angle. */
+export function drawnRadialPlacement(center: Point, edge: Point) {
+  const round = (value: number) => Math.round(value * 10) / 10;
+  const radius = Math.max(0.25, Math.hypot(edge.x - center.x, edge.y - center.y));
+  return {
+    at: { x: round(center.x - radius), y: round(center.y - radius) },
+    size: { width: round(radius * 2), height: round(radius * 2) },
+    rotation: (Math.atan2(edge.y - center.y, edge.x - center.x) * 180) / Math.PI + 90,
+  };
+}

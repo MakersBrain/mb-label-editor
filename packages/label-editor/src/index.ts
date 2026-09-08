@@ -2,6 +2,7 @@
 export * from './lib/model.js';
 export * from './lib/commands.js';
 export * from './lib/boolean-operations.js';
+export * from './lib/path-operations.js';
 export * from './lib/text-outline.js';
 export * from './lib/history.js';
 export * from './lib/view.js';
@@ -24,6 +25,7 @@ export * from './lib/imports.js';
 export * from './lib/browser-files.js';
 export * from './lib/svg-export.js';
 export * from './lib/encoders.js';
+export * from './lib/machine-readable.js';
 export * from './lib/materialization.js';
 export * from './lib/sdk-document.js';
 export * from './lib/clipboard.js';

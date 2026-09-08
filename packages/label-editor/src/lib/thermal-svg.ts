@@ -5,7 +5,7 @@ export type ThermalElement = (ShapeElement & { type: 'polygon' | 'star' }) | Pat
 
 export function thermalSvgResource(element: ThermalElement): Resource {
   const { width, height } = element.transform;
-  const fill = element.filled ? escapeXml(element.fillColor ?? 'black') : 'none';
+  const fill = element.filled ? (element.fillGradient && element.fillGradient.stops.length >= 2 ? `url(#gradient-${element.id})` : escapeXml(element.fillColor ?? 'black')) : 'none';
   const stroke = escapeXml(element.strokeColor ?? 'black');
   const strokeWidth = Math.max(0, element.strokeWidth);
   const style = `fill="${fill}" stroke="${stroke}" stroke-width="${n(strokeWidth)}" stroke-dasharray="${dash(element.strokeDash)}" stroke-linecap="${element.strokeCap ?? 'butt'}" stroke-linejoin="${element.strokeJoin ?? 'miter'}" opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}"`;
@@ -13,7 +13,12 @@ export function thermalSvgResource(element: ThermalElement): Resource {
     element.type === 'path'
       ? `<path d="${pathData(element.commands, width, height)}" fill-rule="${element.fillRule ?? 'nonzero'}" ${style}/>`
       : `<polygon points="${polygonPoints(element)}" ${style}/>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(width)} ${n(height)}" width="${n(width)}mm" height="${n(height)}mm">${content}</svg>`;
+  const defs = element.fillGradient && element.fillGradient.stops.length >= 2
+    ? element.fillGradient.type === 'radial'
+      ? `<radialGradient id="gradient-${element.id}" cx="50%" cy="50%" r="50%">${gradientStops(element.fillGradient.stops)}</radialGradient>`
+      : `<linearGradient id="gradient-${element.id}" x1="0%" y1="0%" x2="100%" y2="0%" gradientTransform="rotate(${n(element.fillGradient.angle)} .5 .5)">${gradientStops(element.fillGradient.stops)}</linearGradient>`
+    : '';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(width)} ${n(height)}" width="${n(width)}mm" height="${n(height)}mm"><defs>${defs}</defs>${content}</svg>`;
   const bytes = new TextEncoder().encode(svg);
   return {
     id: `thermal-svg-${element.id}`,
@@ -45,6 +50,9 @@ function pathData(commands: PathCommand[], width: number, height: number): strin
 function n(value: number): string { return Number.isFinite(value) ? String(Math.round(value * 1000) / 1000) : '0'; }
 function escapeXml(value: string): string { return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character]!); }
 function dash(value: ThermalElement['strokeDash']): string { return value === 'dashed' ? '3 2' : value === 'dotted' ? '0.6 1.4' : 'none'; }
+function gradientStops(stops: NonNullable<PathElement['fillGradient']>['stops']): string {
+  return stops.map((stop) => `<stop offset="${n(Math.max(0, Math.min(1, stop.offset)) * 100)}%" stop-color="${escapeXml(stop.color)}" stop-opacity="${n(Math.max(0, Math.min(1, stop.opacity ?? 1)))}"/>`).join('');
+}
 function base64(bytes: Uint8Array): string {
   let binary = '';
   for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));

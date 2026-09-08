@@ -46,6 +46,16 @@
       error = reason instanceof Error ? reason.message : String(reason);
     }
   }
+  async function clearData() {
+    try {
+      editor.execute(updateDocument({ template: undefined }));
+      await database.delete('templates', editor.document.id);
+      await refresh();
+      error = '';
+    } catch (reason) {
+      error = reason instanceof Error ? reason.message : String(reason);
+    }
+  }
   async function load(event: Event) {
     try {
       const file = (event.currentTarget as HTMLInputElement).files?.[0];
@@ -121,6 +131,7 @@
     {@const template = editor.document.template}
     <div class="sheet-tools">
       <button type="button" onclick={onDock}>{docked ? 'Collapse sheet' : 'Expand sheet'}</button>
+      <button type="button" onclick={clearData}>Clear data</button>
       {#if docked}<span class="muted">The sheet is open beside the label.</span>{/if}
     </div>
     {#if !docked}<DataSheet {editor} onChange={persist} />{/if}

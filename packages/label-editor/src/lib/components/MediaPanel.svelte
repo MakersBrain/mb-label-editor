@@ -60,6 +60,8 @@
     )?.id ?? '',
   );
   const rollSettings = $derived(continuousSettings(editor.document));
+  const safeArea = $derived(editor.document.media.safeArea ?? editor.document.media.printableBounds);
+  const safeInset = $derived(Math.max(0, Math.min(safeArea.x, safeArea.y)));
   const selectedPrinter = $derived(printers.find((item) => item.id === printerId));
   const hardMinimum = $derived(
     selectedPrinter?.continuousMedia?.minimumLengthMm ?? selectedPrinter?.media.minHeight ?? 0.1,
@@ -124,8 +126,10 @@
     const next = { ...editor.document.media, ...patch };
     if (patch.shape === 'continuous' && !next.continuousSettings)
       next.continuousSettings = defaultContinuousSettings({ ...editor.document, media: next });
-    if (patch.width !== undefined || patch.height !== undefined)
+    if (patch.width !== undefined || patch.height !== undefined) {
       next.printableBounds = printableBoundsForResizedMedia(editor.document.media, next.width, next.height);
+      if (patch.safeArea === undefined) next.safeArea = next.printableBounds;
+    }
     editor.execute(updateDocument({ media: next }));
   }
   function roll(patch: Partial<typeof rollSettings>) {
@@ -135,6 +139,10 @@
   function optionalLength(value: string) {
     const parsed = Number(value);
     return value.trim() && Number.isFinite(parsed) ? parsed : undefined;
+  }
+  function setSafeInset(value: number) {
+    const inset = Math.max(0, Math.min(value, Math.min(editor.document.media.width, editor.document.media.height) / 2));
+    media({ safeArea: { x: inset, y: inset, width: editor.document.media.width - inset * 2, height: editor.document.media.height - inset * 2 } });
   }
   function preset(index: string) {
     const value = presets[+index];

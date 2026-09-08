@@ -40,6 +40,12 @@ export interface Media {
   orientation: Orientation;
   printableBounds: Bounds;
   shape: LabelShape;
+  /** Extra artwork allowance outside the trim edge, in millimetres. */
+  bleedMm?: number;
+  /** Designer-visible safe area; defaults to printable bounds when absent. */
+  safeArea?: Bounds;
+  /** Whether the trim boundary should be shown as a canvas overlay. */
+  showCutLine?: boolean;
   zones?: Zone[];
   continuousSettings?: ContinuousMediaSettingsV1;
 }
@@ -59,6 +65,16 @@ export interface FontResource extends Resource {
 export interface Constraint {
   kind: 'inside-media' | 'aspect' | 'min-size' | 'zone';
   value?: number | string;
+}
+export interface GradientStop {
+  offset: number;
+  color: string;
+  opacity?: number;
+}
+export interface FillGradient {
+  type: 'linear' | 'radial';
+  angle: number;
+  stops: GradientStop[];
 }
 export interface ElementBase {
   id: Id;
@@ -83,6 +99,14 @@ export interface TextElement extends ElementBase {
   horizontalAlign: 'left' | 'center' | 'right';
   verticalAlign: 'top' | 'middle' | 'bottom';
   overflow: OverflowMode;
+  /** Additional spacing between glyphs in millimetres. */
+  letterSpacing?: number;
+  /** Multiplier applied between text baselines. */
+  lineHeight?: number;
+  /** Optional editable path that carries this text in SVG export. */
+  textPathId?: Id;
+  /** Start position along the assigned path as a percentage. */
+  textPathOffset?: number;
 }
 export interface ImageElement extends ElementBase {
   type: 'image';
@@ -108,6 +132,7 @@ export interface ShapeElement extends ElementBase {
   cornerRadius?: number;
   sides?: number;
   innerRadius?: number;
+  fillGradient?: FillGradient;
 }
 export type PathCommand =
   | { kind: 'M' | 'L'; values: [number, number] }
@@ -127,6 +152,7 @@ export interface PathElement extends ElementBase {
   fillRule?: 'nonzero' | 'evenodd';
   sourceText?: string;
   sourceFontResourceId?: Id;
+  fillGradient?: FillGradient;
 }
 export interface BarcodeElement extends ElementBase {
   type: 'barcode';
@@ -195,6 +221,8 @@ export function defaultDocument(now = new Date().toISOString()): LabelDocument {
       orientation: 'landscape',
       shape: 'rectangle',
       printableBounds: { x: 0, y: 0, width: 50, height: 30 },
+      safeArea: { x: 0, y: 0, width: 50, height: 30 },
+      showCutLine: false,
     },
     coordinateSystem: { origin: 'top-left', x: 'right', y: 'down', rounding: 'half-away-from-zero', precision: 1000 },
     elements: [],

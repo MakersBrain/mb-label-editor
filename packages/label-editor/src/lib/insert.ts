@@ -22,6 +22,8 @@ export const insertLabels: Record<InsertType, string> = {
   barcode: 'Barcode',
   qr: 'QR',
 };
+/** Tools whose geometry is defined by a canvas gesture rather than a default-size insert. */
+export const drawOnlyTypes: InsertType[] = ['ellipse', 'path', 'line'];
 
 export interface InsertSize {
   width: number;
@@ -73,7 +75,7 @@ const defaultSize = (type: InsertType): InsertSize => ({
 export function insertElement(
   editor: EditorStore,
   type: InsertType,
-  options: { at?: Point; size?: InsertSize } = {},
+  options: { at?: Point; size?: InsertSize; rotation?: number } = {},
 ): LabelElement {
   const size = options.size ?? defaultSize(type);
   const at =
@@ -88,7 +90,7 @@ export function insertElement(
   const base = {
     id: uuid(),
     name: insertLabels[type],
-    transform: { x: at.x, y: at.y, width: size.width, height: size.height, rotation: 0 },
+    transform: { x: at.x, y: at.y, width: size.width, height: size.height, rotation: options.rotation ?? 0 },
     zIndex: editor.document.elements.length,
     visible: true,
     locked: false,

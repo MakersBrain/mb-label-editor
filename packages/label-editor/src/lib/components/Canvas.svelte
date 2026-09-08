@@ -13,7 +13,7 @@
   import { fitToView, labelToScreen, rulerTicks, PX_PER_MM, RULER_SIZE } from '../view.js';
   import { fontStack } from '../fonts.js';
   import { currentResolvedRecord } from '../template/derived.js';
-  import { patchElement } from '../commands.js';
+  import { deletePathNode, insertPathNode, patchElement } from '../commands.js';
   import ZoomControl from './ZoomControl.svelte';
   import SelectionBar from './SelectionBar.svelte';
   import type { PrinterDefinition, PrinterSdk } from '../print/types.js';
@@ -213,10 +213,18 @@
     const delta = preview ?? { x: 0, y: 0 };
     const shape = element.type === 'line' || element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'triangle' || element.type === 'polygon' || element.type === 'star' || element.type === 'path' ? element : undefined;
     const visual = shape
-      ? `--mb-fill:${shape.filled ? shape.fillColor ?? 'black' : 'transparent'};--mb-stroke:${shape.strokeColor ?? 'black'};--mb-stroke-width:${shape.strokeWidth}px;--mb-stroke-style:${shape.strokeDash === 'dashed' ? 'dashed' : shape.strokeDash === 'dotted' ? 'dotted' : 'solid'};--mb-stroke-cap:${shape.strokeCap ?? 'butt'};--mb-stroke-join:${shape.strokeJoin ?? 'miter'};--mb-radius:${Math.max(0, ('cornerRadius' in shape ? shape.cornerRadius : 0) ?? 0) * pxPerMm}px;--mb-polygon:${polygonClip(shape)};`
+      ? `--mb-fill:${shape.filled ? fillPaint(shape) : 'transparent'};--mb-stroke:${shape.strokeColor ?? 'black'};--mb-stroke-width:${shape.strokeWidth}px;--mb-stroke-style:${shape.strokeDash === 'dashed' ? 'dashed' : shape.strokeDash === 'dotted' ? 'dotted' : 'solid'};--mb-stroke-cap:${shape.strokeCap ?? 'butt'};--mb-stroke-join:${shape.strokeJoin ?? 'miter'};--mb-radius:${Math.max(0, ('cornerRadius' in shape ? shape.cornerRadius : 0) ?? 0) * pxPerMm}px;--mb-polygon:${polygonClip(shape)};`
       : '';
-    return `${visual}left:${(element.transform.x + offset.x + delta.x) * pxPerMm}px;top:${(element.transform.y + offset.y + delta.y) * pxPerMm}px;width:${element.transform.width * pxPerMm}px;height:${element.transform.height * pxPerMm}px;transform:rotate(${element.transform.rotation}deg);opacity:${element.opacity ?? 1};z-index:${rank}${element.type === 'line' ? ';height:1px' : ''}`;
+    return `${visual}left:${(element.transform.x + offset.x + delta.x) * pxPerMm}px;top:${(element.transform.y + offset.y + delta.y) * pxPerMm}px;width:${element.transform.width * pxPerMm}px;height:${element.transform.height * pxPerMm}px;transform:rotate(${element.transform.rotation}deg);opacity:${element.opacity ?? 1};z-index:${rank}${element.type === 'line' ? ';height:1px;transform-origin:0 50%' : ''}`;
   };
+  function fillPaint(element: Extract<LabelElement, { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }>): string {
+    const gradient = element.fillGradient;
+    if (!gradient || gradient.stops.length < 2) return element.fillColor ?? 'black';
+    const stops = gradient.stops
+      .map((stop) => `${stop.color} ${Math.max(0, Math.min(100, stop.offset * 100))}%`)
+      .join(',');
+    return gradient.type === 'radial' ? `radial-gradient(circle,${stops})` : `linear-gradient(${gradient.angle}deg,${stops})`;
+  }
   function polygonClip(element: Extract<LabelElement, { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }>): string {
     if (element.type === 'triangle') return 'polygon(50% 0%, 100% 100%, 0% 100%)';
     if (element.type !== 'polygon' && element.type !== 'star') return 'none';
@@ -230,6 +238,19 @@
   }
   function pathD(element: Extract<LabelElement, { type: 'path' }>): string {
     return element.commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');
+  }
+  function textPathFor(element: LabelElement): Extract<LabelElement, { type: 'path' }> | undefined {
+    if (element.type !== 'text' || !element.textPathId) return undefined;
+    const path = displayDocument.elements.find((item) => item.id === element.textPathId);
+    return path?.type === 'path' ? path : undefined;
+  }
+  function rootPathD(element: Extract<LabelElement, { type: 'path' }>): string {
+    const bounds = elementRootBounds(displayDocument, element);
+    return element.commands.map((command) => {
+      if (command.kind === 'Z') return 'Z';
+      const values = command.values.map((value, index) => String((index % 2 ? bounds.y : bounds.x) + value * (index % 2 ? bounds.height : bounds.width)));
+      return `${command.kind}${values.join(' ')}`;
+    }).join(' ');
   }
   type PathNode = { key: string; commandIndex: number; valueOffset: number; x: number; y: number; control: boolean };
   type PathHandle = { key: string; x1: number; y1: number; x2: number; y2: number };
@@ -293,11 +314,46 @@
       y: Math.max(0, Math.min(1, (-Math.sin(angle) * dx + Math.cos(angle) * dy + element.transform.height / 2) / element.transform.height)),
     };
   }
+  function pointLineDistance(point: Point, start: Point, end: Point): number {
+    const dx = end.x - start.x, dy = end.y - start.y;
+    if (!dx && !dy) return Math.hypot(point.x - start.x, point.y - start.y);
+    const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(point.x - start.x - t * dx, point.y - start.y - t * dy);
+  }
+  function insertPathNodeAt(event: MouseEvent, element: Extract<LabelElement, { type: 'path' }>) {
+    event.stopPropagation();
+    const point = pathPoint(event as unknown as PointerEvent, element);
+    let previous: Point | undefined;
+    let previousIndex = -1;
+    let nearest = Number.POSITIVE_INFINITY;
+    let segment = -1;
+    for (let index = 0; index < element.commands.length; index += 1) {
+      const command = element.commands[index];
+      if (command.kind === 'M') {
+        previous = { x: command.values[0], y: command.values[1] };
+        previousIndex = index;
+      } else if (command.kind === 'L' && previous) {
+        const next = { x: command.values[0], y: command.values[1] };
+        const distance = pointLineDistance(point, previous, next);
+        if (distance < nearest) {
+          nearest = distance;
+          segment = previousIndex;
+        }
+        previous = next;
+        previousIndex = index;
+      }
+    }
+    if (segment >= 0 && nearest < 0.08) editor.execute(insertPathNode(element.id, segment, point));
+  }
   let pathDrag: { elementId: string; commandIndex: number; valueOffset: number; pointerId: number } | undefined;
   function beginPathNode(event: PointerEvent, node: PathNode) {
     if (!activePath || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
+    if (event.altKey && !node.control) {
+      editor.execute(deletePathNode(activePath.id, node.commandIndex));
+      return;
+    }
     (event.currentTarget as Element).setPointerCapture(event.pointerId);
     pathDrag = { elementId: activePath.id, commandIndex: node.commandIndex, valueOffset: node.valueOffset, pointerId: event.pointerId };
   }
@@ -389,7 +445,7 @@
     // The printer truncates a long line from its tail, so an overflowing line is pinned to the start rather than centred.
     const align =
       !wraps && lineWidth(element, text, size) > element.transform.width * pxPerMm ? 'left' : element.horizontalAlign;
-    return `font-family:${fontStack(element.fontFamily)};font-weight:${element.fontWeight};font-size:${size * pxPerMm}px;text-align:${align};white-space:${wraps ? 'pre-wrap' : 'pre'};overflow-wrap:${wraps ? 'anywhere' : 'normal'}`;
+    return `font-family:${fontStack(element.fontFamily)};font-weight:${element.fontWeight};font-size:${size * pxPerMm}px;letter-spacing:${(element.letterSpacing ?? 0) * pxPerMm}px;line-height:${element.lineHeight ?? 1.2};text-align:${align};white-space:${wraps ? 'pre-wrap' : 'pre'};overflow-wrap:${wraps ? 'anywhere' : 'normal'}`;
   }
   const registeredFonts = new Set<string>();
   /** An embedded face is only a byte array until it is registered, so the canvas would otherwise preview every label in the fallback font. */
@@ -678,7 +734,7 @@
               ondblclick={(event) => activateElement(event, element)}
               aria-label={element.name}
             >
-              {#if element.type === 'text'}<span style={textBoxStyle(element)}
+              {#if element.type === 'text' && !textPathFor(element)}<span style={textBoxStyle(element)}
                   ><span class="text-body" style={textStyle(element, fontGeneration)}>{merged(element.text)}</span
                   ></span
                 >
@@ -690,7 +746,7 @@
               {:else if element.type === 'polygon'}<span class="shape-preview polygon-preview"></span>
               {:else if element.type === 'star'}<span class="shape-preview star-preview"></span>
               {:else if element.type === 'line'}<span class="shape-preview line-preview"></span>
-              {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"><path d={pathD(element)} fill={element.filled ? element.fillColor ?? 'black' : 'none'} fill-rule={element.fillRule ?? 'nonzero'} stroke={element.strokeColor ?? 'black'} stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)} stroke-linecap={element.strokeCap ?? 'butt'} stroke-linejoin={element.strokeJoin ?? 'miter'} /></svg>
+              {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"><defs>{#if element.fillGradient}<linearGradient id={`gradient-${element.id}`} x1="0" y1="0" x2="1" y2="0" gradientTransform={`rotate(${element.fillGradient.angle} .5 .5)`}>{#each element.fillGradient.stops as stop}<stop offset={stop.offset} stop-color={stop.color} stop-opacity={stop.opacity ?? 1} />{/each}</linearGradient>{/if}</defs><path d={pathD(element)} fill={element.filled ? element.fillGradient ? `url(#gradient-${element.id})` : element.fillColor ?? 'black' : 'none'} fill-rule={element.fillRule ?? 'nonzero'} stroke={element.strokeColor ?? 'black'} stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)} stroke-linecap={element.strokeCap ?? 'butt'} stroke-linejoin={element.strokeJoin ?? 'miter'} ondblclick={(event) => insertPathNodeAt(event, element)} /></svg>
               {:else if element.type === 'image' || element.type === 'svg'}
                 {@const resource = resourcesById.get(element.resourceId)}
                 {#if resource}<img
@@ -704,6 +760,10 @@
           {/if}
         {/each}
       </div>
+      <svg class="text-path-layer" viewBox={`0 0 ${editor.document.media.width} ${displayHeight}`} aria-hidden="true">
+        <defs>{#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text'}{@const path = textPathFor(pathOwner)}{#if path}<path id={`canvas-text-path-${path.id}`} d={rootPathD(path)} fill="none" transform={`rotate(${path.transform.rotation} ${elementRootBounds(displayDocument, path).x + elementRootBounds(displayDocument, path).width / 2} ${elementRootBounds(displayDocument, path).y + elementRootBounds(displayDocument, path).height / 2})`} />{/if}{/if}{/each}</defs>
+        {#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text' && isEffectivelyVisible(displayDocument, pathOwner)}{@const path = textPathFor(pathOwner)}{#if path}<text font-family={fontStack(pathOwner.fontFamily)} font-size={pathOwner.fontSize} font-weight={pathOwner.fontWeight} letter-spacing={pathOwner.letterSpacing ?? 0} fill="black" opacity={pathOwner.opacity ?? 1}><textPath href={`#canvas-text-path-${path.id}`} startOffset={`${pathOwner.textPathOffset ?? 0}%`}>{merged(pathOwner.text)}</textPath></text>{/if}{/if}{/each}
+      </svg>
       {#if selectionBounds}<div
           class="selection-box"
           style={`${boundsStyle(selectionBounds, drag?.kind === 'move' ? dragPreviewDelta : undefined)};--inverse-zoom:${1 / editor.view.zoom}`}
@@ -924,6 +984,7 @@
     border: 0;
   }
   .path-preview { display: block; width: 100%; height: 100%; overflow: visible; }
+  .text-path-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
   .selection-box {
     position: absolute;
     box-sizing: border-box;

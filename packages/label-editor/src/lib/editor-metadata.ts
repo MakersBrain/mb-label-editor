@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   uuid,
+  type Bounds,
   type Constraint,
   type ContinuousMediaSettingsV1,
   type DitherSettings,
+  type FillGradient,
   type FontResource,
   type LabelDocument,
   type LabelElement,
@@ -21,6 +23,7 @@ export interface EditorMetadata {
   modifiedAt: string;
   template?: LabelDocument['template'];
   continuousSettings?: ContinuousMediaSettingsV1;
+  mediaLayout?: { bleedMm?: number; safeArea?: Bounds; showCutLine?: boolean };
   fonts: LabelDocument['fonts'];
   resourceNames: Record<string, string>;
   elements: Record<
@@ -31,9 +34,14 @@ export interface EditorMetadata {
       locked?: boolean;
       fontFamily?: string;
       fontWeight?: number;
+      letterSpacing?: number;
+      lineHeight?: number;
+      textPathId?: string;
+      textPathOffset?: number;
       fit?: string;
       dither?: DitherSettings;
       invert?: boolean;
+      fillGradient?: FillGradient;
       constraints?: Constraint[];
       fallback?: EditableFallback;
     }
@@ -66,6 +74,11 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
     modifiedAt: document.modifiedAt,
     template: flattenTemplate(document.template),
     continuousSettings: document.media.continuousSettings,
+    mediaLayout: {
+      ...(Number.isFinite(document.media.bleedMm) ? { bleedMm: Math.max(0, document.media.bleedMm!) } : {}),
+      ...(document.media.safeArea ? { safeArea: structuredClone(document.media.safeArea) } : {}),
+      ...(document.media.showCutLine !== undefined ? { showCutLine: document.media.showCutLine } : {}),
+    },
     fonts: document.fonts,
     resourceNames: Object.fromEntries(allResources.map((resource) => [resource.id, resource.name])),
     elements: Object.fromEntries(
@@ -75,8 +88,9 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
           name: element.name,
           visible: element.visible,
           locked: element.locked,
-          ...(element.type === 'text' ? { fontFamily: element.fontFamily, fontWeight: element.fontWeight } : {}),
+          ...(element.type === 'text' ? { fontFamily: element.fontFamily, fontWeight: element.fontWeight, letterSpacing: element.letterSpacing, lineHeight: element.lineHeight, textPathId: element.textPathId, textPathOffset: element.textPathOffset } : {}),
           ...(element.type === 'image' ? { fit: element.fit, dither: element.dither, invert: element.invert } : {}),
+          ...('fillGradient' in element && element.fillGradient ? { fillGradient: structuredClone(element.fillGradient) } : {}),
           ...(['polygon', 'star', 'path'].includes(element.type) ? { fallback: structuredClone(element) as unknown as EditableFallback } : {}),
           constraints: element.constraints,
         },
@@ -91,6 +105,7 @@ export function completeEditorMetadata(metadata: Partial<EditorMetadata>): Edito
     modifiedAt: metadata.modifiedAt ?? new Date().toISOString(),
     template: metadata.template,
     continuousSettings: metadata.continuousSettings,
+    mediaLayout: metadata.mediaLayout,
     fonts: metadata.fonts ?? [],
     resourceNames: metadata.resourceNames ?? {},
     elements: metadata.elements ?? {},
@@ -118,9 +133,14 @@ export function restoreElementMetadata(
     constraints: saved.constraints ?? fallback.constraints,
     fontFamily: saved.fontFamily ?? 'sans-serif',
     fontWeight: saved.fontWeight ?? 400,
+    letterSpacing: saved.letterSpacing,
+    lineHeight: saved.lineHeight,
+    textPathId: saved.textPathId,
+    textPathOffset: saved.textPathOffset,
     fit: saved.fit ?? 'contain',
     dither: saved.dither ?? fallback.dither,
     invert: saved.invert === true || fallback.invert,
+    fillGradient: saved.fillGradient,
     fallback: saved.fallback,
   };
 }
@@ -141,15 +161,31 @@ export function decodeEditorMetadata(value: unknown): Partial<EditorMetadata> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const raw = value as Partial<EditorMetadata>;
   const continuousSettings = continuousMediaSettings(raw.continuousSettings);
+  const mediaLayout = mediaLayoutSettings(raw.mediaLayout);
   return {
     ...(typeof raw.id === 'string' ? { id: raw.id } : {}),
     ...(typeof raw.createdAt === 'string' ? { createdAt: raw.createdAt } : {}),
     ...(typeof raw.modifiedAt === 'string' ? { modifiedAt: raw.modifiedAt } : {}),
     ...(isTemplate(raw.template) ? { template: structuredClone(raw.template) } : {}),
     ...(continuousSettings ? { continuousSettings } : {}),
+    ...(mediaLayout ? { mediaLayout } : {}),
     ...(Array.isArray(raw.fonts) ? { fonts: fontResources(raw.fonts) } : {}),
     ...(isRecord(raw.resourceNames) ? { resourceNames: stringRecord(raw.resourceNames) } : {}),
     ...(isRecord(raw.elements) ? { elements: elementMetadata(raw.elements) } : {}),
+  };
+}
+function mediaLayoutSettings(value: unknown): EditorMetadata['mediaLayout'] | undefined {
+  if (!isRecord(value)) return undefined;
+  const raw = value as { bleedMm?: unknown; safeArea?: unknown; showCutLine?: unknown };
+  const safeArea = raw.safeArea;
+  const validSafeArea = isRecord(safeArea) && ['x', 'y', 'width', 'height'].every((key) => Number.isFinite(safeArea[key])) && Number(safeArea.width) > 0 && Number(safeArea.height) > 0
+    ? { x: Number(safeArea.x), y: Number(safeArea.y), width: Number(safeArea.width), height: Number(safeArea.height) }
+    : undefined;
+  if (!Number.isFinite(raw.bleedMm) && !validSafeArea && typeof raw.showCutLine !== 'boolean') return undefined;
+  return {
+    ...(Number.isFinite(raw.bleedMm) ? { bleedMm: Math.max(0, Number(raw.bleedMm)) } : {}),
+    ...(validSafeArea ? { safeArea: validSafeArea } : {}),
+    ...(typeof raw.showCutLine === 'boolean' ? { showCutLine: raw.showCutLine } : {}),
   };
 }
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -237,20 +273,40 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
     const dither = ditherSetting(item.dither);
     const constraints = editorConstraints(item.constraints);
     const fallback = fallbackElement(item.fallback);
+    const fillGradient = gradientSetting(item.fillGradient);
     result[id] = {
       name: typeof item.name === 'string' ? item.name : id,
       ...(typeof item.visible === 'boolean' ? { visible: item.visible } : {}),
       ...(typeof item.locked === 'boolean' ? { locked: item.locked } : {}),
       ...(typeof item.fontFamily === 'string' ? { fontFamily: item.fontFamily } : {}),
       ...(Number.isFinite(item.fontWeight) ? { fontWeight: Number(item.fontWeight) } : {}),
+      ...(Number.isFinite(item.letterSpacing) ? { letterSpacing: Number(item.letterSpacing) } : {}),
+      ...(Number.isFinite(item.lineHeight) && Number(item.lineHeight) > 0 ? { lineHeight: Number(item.lineHeight) } : {}),
+      ...(typeof item.textPathId === 'string' ? { textPathId: item.textPathId } : {}),
+      ...(Number.isFinite(item.textPathOffset) ? { textPathOffset: Math.max(0, Math.min(100, Number(item.textPathOffset))) } : {}),
       ...(['contain', 'cover', 'stretch'].includes(String(item.fit)) ? { fit: String(item.fit) } : {}),
       ...(dither ? { dither } : {}),
       ...(typeof item.invert === 'boolean' ? { invert: item.invert } : {}),
+      ...(fillGradient ? { fillGradient } : {}),
       ...(constraints ? { constraints } : {}),
       ...(fallback ? { fallback } : {}),
     };
   }
   return result;
+}
+function gradientSetting(value: unknown): FillGradient | undefined {
+  if (!isRecord(value) || !['linear', 'radial'].includes(String(value.type)) || !Array.isArray(value.stops)) return undefined;
+  const stops = value.stops.flatMap((stop) => {
+    if (!isRecord(stop) || !Number.isFinite(stop.offset) || typeof stop.color !== 'string') return [];
+    return [{
+      offset: Math.max(0, Math.min(1, Number(stop.offset))),
+      color: stop.color,
+      ...(Number.isFinite(stop.opacity) ? { opacity: Math.max(0, Math.min(1, Number(stop.opacity))) } : {}),
+    }];
+  });
+  return stops.length >= 2
+    ? { type: value.type as FillGradient['type'], angle: Number.isFinite(value.angle) ? Number(value.angle) : 0, stops }
+    : undefined;
 }
 function fallbackElement(value: unknown): EditableFallback | undefined {
   if (!isRecord(value) || !['polygon', 'star', 'path'].includes(String(value.type))) return undefined;

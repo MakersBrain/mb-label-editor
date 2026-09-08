@@ -31,3 +31,33 @@ it('lowers editable star shapes to hashed SVG resources and restores them', () =
 
   expect(fromSdkDocument(sdk).elements[0]).toMatchObject({ type: 'star', sides: 7, innerRadius: 0.35 });
 });
+
+it('keeps editable gradients in thermal SVG fallbacks', () => {
+  const document = defaultDocument();
+  document.elements = [{
+    id: 'path', name: 'Gradient path', type: 'path',
+    transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 }, zIndex: 0, visible: true, locked: false,
+    strokeWidth: 0.2, filled: true,
+    fillGradient: { type: 'linear', angle: 90, stops: [{ offset: 0, color: '#111111' }, { offset: 1, color: '#eeeeee' }] },
+    commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [1, 0] }, { kind: 'L', values: [1, 1] }, { kind: 'Z', values: [] }],
+  }];
+  const sdk = toSdkDocument(document);
+  const resource = sdk.resources.find((item) => item.id === 'thermal-svg-path');
+  expect(resource).toBeDefined();
+  expect(atob(resource!.dataBase64)).toContain('<linearGradient');
+  expect(atob(resource!.dataBase64)).toContain('url(#gradient-path)');
+});
+
+it('restores gradients on native shape elements through SDK metadata', () => {
+  const document = defaultDocument();
+  document.elements = [{
+    id: 'rectangle', name: 'Gradient rectangle', type: 'rectangle',
+    transform: { x: 1, y: 2, width: 12, height: 6, rotation: 0 }, zIndex: 0, visible: true, locked: false,
+    strokeWidth: 0.2, filled: true,
+    fillGradient: { type: 'radial', angle: 0, stops: [{ offset: 0, color: 'black' }, { offset: 1, color: 'white' }] },
+  }];
+  const restored = fromSdkDocument(toSdkDocument(document));
+  expect(restored.elements[0]).toMatchObject({
+    fillGradient: { type: 'radial', stops: [{ offset: 0, color: 'black' }, { offset: 1, color: 'white' }] },
+  });
+});

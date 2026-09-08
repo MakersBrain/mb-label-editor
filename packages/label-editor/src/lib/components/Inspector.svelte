@@ -23,7 +23,8 @@
   } from '../fonts.js';
   import { bundledFace, embedBundledFont } from '../bundled-fonts.js';
   import { outlineTextElement } from '../text-outline.js';
-  import { parseSvgPathData } from '../imports.js';
+import { parseSvgPathData } from '../imports.js';
+  import { machineReadableWarnings } from '../machine-readable.js';
   /** `title` is the panel heading; pass undefined when the host already names the panel. */
   let {
     editor,
@@ -33,6 +34,15 @@
   const number = (value: string) => (Number.isFinite(Number(value)) ? Number(value) : 0);
   const millimetres = (value: number) => Math.round(value * 100) / 100;
   const patch = (id: string, value: Record<string, unknown>) => editor.execute(patchElement(id, value));
+  function updateGradientStop(element: Extract<LabelElement, { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }>, index: number, color: string) {
+    if (!element.fillGradient) return;
+    patch(element.id, {
+      fillGradient: {
+        ...element.fillGradient,
+        stops: element.fillGradient.stops.map((stop, stopIndex) => stopIndex === index ? { ...stop, color } : stop),
+      },
+    });
+  }
   async function convertToOutline(element: TextElement) {
     const font = element.fontResourceId ? editor.document.fonts.find((item) => item.id === element.fontResourceId) : undefined;
     if (!font) {
@@ -307,6 +317,37 @@
               title={`${element.fontSize} mm on the label`}
               onchange={(e) => patch(element.id, { fontSize: fromPoints(number(e.currentTarget.value)) })}
             /></label
+          ><label
+            >Letter spacing (mm)<input
+              type="number"
+              step=".01"
+              value={element.letterSpacing ?? 0}
+              onchange={(e) => patch(element.id, { letterSpacing: number(e.currentTarget.value) })}
+            /></label
+          ><label
+            >Line height<input
+              type="number"
+              min="0.5"
+              step=".05"
+              value={element.lineHeight ?? 1.2}
+              onchange={(e) => patch(element.id, { lineHeight: Math.max(0.5, number(e.currentTarget.value)) })}
+            /></label
+          ><label
+            >Text on path<select
+              value={element.textPathId ?? ''}
+              onchange={(e) => patch(element.id, { textPathId: e.currentTarget.value || undefined })}
+              ><option value="">None</option>{#each editor.document.elements.filter((item) => item.type === 'path' && item.id !== element.id) as path}<option value={path.id}>{path.name}</option>{/each}</select
+            ></label
+          >{#if element.textPathId}<label
+              >Path offset (%)<input
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                value={element.textPathOffset ?? 0}
+                onchange={(e) => patch(element.id, { textPathOffset: Math.max(0, Math.min(100, number(e.currentTarget.value))) })}
+              /></label
+            >{/if}
           >
         </div>
         <div class="font-tools">
@@ -465,6 +506,7 @@
             onchange={(e) => patch(element.id, { showText: e.currentTarget.checked })}
           /> Human-readable text</label
         >
+        {#each machineReadableWarnings(element) as warning}<p class="mb-notice warn" role="status">{warning}</p>{/each}
       {:else if element.type === 'qr'}<label
           >Data<textarea value={element.value} onchange={(e) => patch(element.id, { value: e.currentTarget.value })}
           ></textarea></label
@@ -491,6 +533,7 @@
         {#if (element.quietZone ?? DEFAULT_QR_QUIET_ZONE) < 2}<p class="mb-notice warn">
             A quiet zone under 2 modules makes the code hard to scan; 4 is the standard.
           </p>{/if}
+        {#each machineReadableWarnings(element).filter((warning) => !warning.includes('quiet zone')) as warning}<p class="mb-notice warn" role="status">{warning}</p>{/each}
       {:else if element.type === 'line' || element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'triangle' || element.type === 'polygon' || element.type === 'star' || element.type === 'path'}<div
           class="grid"
         >
@@ -567,6 +610,33 @@
                 checked={element.filled}
                 onchange={(e) => patch(element.id, { filled: e.currentTarget.checked })}
               /> Filled</label
+            ><label class="check"
+              ><input
+                type="checkbox"
+                checked={!!element.fillGradient}
+                onchange={(e) => patch(element.id, { fillGradient: e.currentTarget.checked ? { type: 'linear', angle: 0, stops: [{ offset: 0, color: element.fillColor ?? 'black' }, { offset: 1, color: 'white' }] } : undefined })}
+              /> Gradient</label
+            >{#if element.fillGradient}<label
+                >Gradient type<select
+                  value={element.fillGradient.type}
+                  onchange={(e) => patch(element.id, { fillGradient: { ...element.fillGradient, type: e.currentTarget.value } })}
+                  ><option value="linear">Linear</option><option value="radial">Radial</option></select
+                ></label
+              ><label
+                >Gradient angle<input
+                  type="number"
+                  step="1"
+                  value={element.fillGradient.angle}
+                  onchange={(e) => patch(element.id, { fillGradient: { ...element.fillGradient, angle: number(e.currentTarget.value) } })}
+                /></label
+              ><div class="gradient-stops">{#each element.fillGradient.stops as stop, index}<label
+                    >Stop {index + 1}<input
+                      type="color"
+                      value={stop.color}
+                      onchange={(e) => updateGradientStop(element, index, e.currentTarget.value)}
+                    /></label
+                  >{/each}</div
+              >{/if}
             >{#if element.type === 'rectangle'}<label
                 >Corner radius (mm)<input
                   type="number"

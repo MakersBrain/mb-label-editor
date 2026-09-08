@@ -13,7 +13,17 @@ import { elementRootBounds } from './zones.js';
 import { screenToLabel } from './view.js';
 import { insertElement } from './insert.js';
 import { GestureTracker } from './gestures.js';
-import { pointerDelta, pointerRotation, resizedBounds, drawnPlacement, type ResizeHandle } from './canvas-geometry.js';
+import {
+  pointerDelta,
+  pointerRotation,
+  resizedBounds,
+  drawnEllipsePlacement,
+  drawnLinePlacement,
+  drawnPathPlacement,
+  drawnRadialPlacement,
+  drawnPlacement,
+  type ResizeHandle,
+} from './canvas-geometry.js';
 import type { Bounds, LabelDocument, LabelElement, Point } from './model.js';
 import type { EditorStore } from './store.svelte.js';
 
@@ -201,7 +211,7 @@ export function createCanvasInteractions(options: {
     }
     return;
   }
-  /** Turns the rubber band into an element; a plain click drops the tool's default size at that point. */
+  /** Turns the rubber band into an element. Line, path and ellipse tools require a real draw gesture. */
   function finishDraw() {
     const band = draw;
     const tool = options.editor.tool;
@@ -210,7 +220,19 @@ export function createCanvasInteractions(options: {
     const media = { width: options.editor.document.media.width, height: options.displayHeight };
     const a = screenToLabel(band.at, options.editor.view, media);
     const b = screenToLabel(band.current, options.editor.view, media);
-    insertElement(options.editor, tool, drawnPlacement(a, b));
+    const distance = Math.hypot(b.x - a.x, b.y - a.y);
+    if ((tool === 'line' || tool === 'path' || tool === 'ellipse' || tool === 'polygon' || tool === 'star') && distance < 0.5) return;
+    const placement =
+      tool === 'line'
+        ? drawnLinePlacement(a, b)
+        : tool === 'ellipse'
+          ? drawnEllipsePlacement(a, b)
+          : tool === 'path'
+            ? drawnPathPlacement(a, b)
+            : tool === 'polygon' || tool === 'star'
+              ? drawnRadialPlacement(a, b)
+          : drawnPlacement(a, b);
+    insertElement(options.editor, tool, placement);
     options.editor.setTool(undefined);
     drewJustNow = true;
   }

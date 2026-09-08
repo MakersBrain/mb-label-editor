@@ -130,6 +130,10 @@ export function toSdkDocument(document: LabelDocument): SdkDocument {
           horizontalAlign: element.horizontalAlign,
           verticalAlign: element.verticalAlign,
           overflow: element.overflow,
+          letterSpacing: element.letterSpacing,
+          lineHeight: element.lineHeight,
+          textPathId: element.textPathId,
+          textPathOffset: element.textPathOffset,
         };
       case 'image':
         return {
@@ -261,6 +265,7 @@ export function fromSdkDocument(value: unknown): LabelDocument {
       invert: imageInvert(imageRendering[String(raw.id)]),
     });
     const base = sdkCommon(raw, saved);
+    const gradient = saved.fillGradient ? { fillGradient: saved.fillGradient } : {};
     if (saved.fallback && raw.type === 'svg') return { ...saved.fallback, ...base };
     const type = String(raw.type);
     if (type === 'text')
@@ -275,6 +280,10 @@ export function fromSdkDocument(value: unknown): LabelDocument {
         horizontalAlign: raw.horizontalAlign,
         verticalAlign: raw.verticalAlign,
         overflow: raw.overflow,
+        letterSpacing: saved.letterSpacing,
+        lineHeight: saved.lineHeight,
+        textPathId: saved.textPathId,
+        textPathOffset: saved.textPathOffset,
       };
     if (type === 'image') {
       return {
@@ -305,7 +314,7 @@ export function fromSdkDocument(value: unknown): LabelDocument {
         ...(typeof raw.quietZone === 'number' ? { quietZone: raw.quietZone } : {}),
       };
     if (type === 'group') return { ...base, type: 'group', childIds: raw.children };
-    return { ...base, type, strokeWidth: fromMm(Number(raw.strokeWidth ?? 0)), filled: raw.fill === true };
+    return { ...base, ...gradient, type, strokeWidth: fromMm(Number(raw.strokeWidth ?? 0)), filled: raw.fill === true };
   }) as LabelElement[];
   const editorFonts = complete.fonts.map((font) =>
     resources.find((resource) => resource.id === font.id) ? font : { ...font },
@@ -351,6 +360,9 @@ export function fromSdkDocument(value: unknown): LabelDocument {
       orientation: sdk.media.orientation,
       printableBounds: fromBounds(sdk.media.printableBounds),
       shape: sdk.media.continuous ? 'continuous' : sdk.media.shape,
+      ...(complete.mediaLayout?.bleedMm !== undefined ? { bleedMm: complete.mediaLayout.bleedMm } : {}),
+      ...(complete.mediaLayout?.safeArea ? { safeArea: complete.mediaLayout.safeArea } : {}),
+      ...(complete.mediaLayout?.showCutLine !== undefined ? { showCutLine: complete.mediaLayout.showCutLine } : {}),
       ...(zones?.length ? { zones } : {}),
       ...(complete.continuousSettings ? { continuousSettings: complete.continuousSettings } : {}),
     },

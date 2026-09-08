@@ -12,9 +12,9 @@ export function exportSvg(document: LabelDocument, options: { templateSource?: L
     .sort((a, b) => a.zIndex - b.zIndex);
   const body = visible.map((element) => renderElement(document, element, resources, sourceById.get(element.id))).join('');
   const clip = document.media.shape === 'round' ? ' clip-path="url(#media-clip)"' : '';
-  const defs = document.media.shape === 'round'
+  const defs = `${document.media.shape === 'round'
     ? `<clipPath id="media-clip"><rect width="${n(document.media.width)}" height="${n(document.media.height)}" rx="${n(Math.min(document.media.width, document.media.height) / 2)}"/></clipPath>`
-    : '';
+    : ''}${visible.flatMap((element) => gradientDefinition(element)).join('')}${visible.flatMap((element) => textPathDefinition(document, element)).join('')}`;
   const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${n(document.media.width)}mm" height="${n(document.media.height)}mm" viewBox="0 0 ${n(document.media.width)} ${n(document.media.height)}">${defs}<g${clip}>${body}</g></svg>\n`;
   return new TextEncoder().encode(svg);
 }
@@ -23,7 +23,7 @@ function renderElement(document: LabelDocument, element: Exclude<LabelElement, {
   const { x, y, width, height } = elementRootBounds(document, element);
   const transform = `transform="rotate(${n(element.transform.rotation)} ${n(x + width / 2)} ${n(y + height / 2)})" opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}"`;
   const stroke = element.type === 'line' || 'strokeWidth' in element ? `stroke="${escapeXml(element.strokeColor ?? 'black')}" stroke-width="${n(element.strokeWidth)}" stroke-dasharray="${dashArray(element.strokeDash)}" stroke-linecap="${element.strokeCap ?? 'butt'}" stroke-linejoin="${element.strokeJoin ?? 'miter'}"` : '';
-  const fill = 'filled' in element && element.filled ? escapeXml(element.fillColor ?? 'black') : 'none';
+  const fill = 'filled' in element && element.filled ? fillPaint(element) : 'none';
   const shape = (content: string, extra = '') => `<g ${transform} ${extra}>${content}</g>`;
   if (element.type === 'rectangle') return shape(`<rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" rx="${n(Math.max(0, Math.min(Math.min(width, height) / 2, element.cornerRadius ?? 0)))}" fill="${fill}" ${stroke}/>`);
   if (element.type === 'ellipse') return shape(`<ellipse cx="${n(x + width / 2)}" cy="${n(y + height / 2)}" rx="${n(width / 2)}" ry="${n(height / 2)}" fill="${fill}" ${stroke}/>`);
@@ -40,13 +40,17 @@ function renderElement(document: LabelDocument, element: Exclude<LabelElement, {
   }
   if (element.type === 'path') return shape(`<path d="${pathData(element, x, y, width, height)}" fill="${element.filled ? fill : 'none'}" fill-rule="${element.fillRule ?? 'nonzero'}"${element.sourceText ? ` data-mb-source-text="${escapeXml(element.sourceText)}"` : ''} ${stroke}/>`, `data-mb="path"`);
   if (element.type === 'text') {
+    const textPath = element.textPathId ? document.elements.find((item) => item.id === element.textPathId && item.type === 'path') : undefined;
+    if (textPath?.type === 'path') {
+      return `<text opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}" font-family="${escapeXml(element.fontFamily)}" font-size="${n(element.fontSize)}" font-weight="${n(element.fontWeight)}" letter-spacing="${n(element.letterSpacing ?? 0)}" fill="black"><textPath href="#mb-text-path-${escapeXml(textPath.id)}" startOffset="${n(Math.max(0, Math.min(100, element.textPathOffset ?? 0)))}%">${escapeXml(element.text)}</textPath></text>`;
+    }
     const anchor = element.horizontalAlign === 'center' ? 'middle' : element.horizontalAlign === 'right' ? 'end' : 'start';
     const tx = element.horizontalAlign === 'center' ? x + width / 2 : element.horizontalAlign === 'right' ? x + width : x;
     const lines = element.text.split('\n');
-    const lineHeight = element.fontSize * 1.2;
+    const lineHeight = element.fontSize * (element.lineHeight ?? 1.2);
     const startY = element.verticalAlign === 'bottom' ? y + height - (lines.length - 1) * lineHeight : element.verticalAlign === 'middle' ? y + height / 2 - ((lines.length - 1) * lineHeight) / 2 : y + element.fontSize;
     const tspans = lines.map((line, index) => `<tspan x="${n(tx)}" dy="${index ? n(lineHeight) : '0'}">${escapeXml(line)}</tspan>`).join('');
-    return `<text ${transform} x="${n(tx)}" y="${n(startY)}" text-anchor="${anchor}" font-family="${escapeXml(element.fontFamily)}" font-size="${n(element.fontSize)}" font-weight="${n(element.fontWeight)}" fill="black">${tspans}</text>`;
+    return `<text ${transform} x="${n(tx)}" y="${n(startY)}" text-anchor="${anchor}" font-family="${escapeXml(element.fontFamily)}" font-size="${n(element.fontSize)}" font-weight="${n(element.fontWeight)}" letter-spacing="${n(element.letterSpacing ?? 0)}" fill="black">${tspans}</text>`;
   }
   if (element.type === 'image' || element.type === 'svg') {
     const resource = resources.get(element.resourceId);
@@ -89,6 +93,26 @@ function templateAttribute(source: LabelElement | undefined, key: 'value' | 'tex
 }
 function dashArray(dash: 'solid' | 'dashed' | 'dotted' | undefined): string {
   return dash === 'dashed' ? '3 2' : dash === 'dotted' ? '0.6 1.4' : 'none';
+}
+function gradientId(element: LabelElement): string { return `mb-gradient-${element.id.replace(/[^A-Za-z0-9_-]/g, '-')}`; }
+function textPathDefinition(document: LabelDocument, element: LabelElement): string {
+  if (element.type !== 'text' || !element.textPathId) return '';
+  const path = document.elements.find((item) => item.id === element.textPathId && item.type === 'path');
+  if (!path || path.type !== 'path') return '';
+  const bounds = elementRootBounds(document, path);
+  return `<path id="mb-text-path-${escapeXml(path.id)}" d="${pathData(path, bounds.x, bounds.y, bounds.width, bounds.height)}" fill="none" transform="rotate(${n(path.transform.rotation)} ${n(bounds.x + bounds.width / 2)} ${n(bounds.y + bounds.height / 2)})"/>`;
+}
+function gradientDefinition(element: LabelElement): string {
+  if (!('fillGradient' in element) || !element.fillGradient || element.fillGradient.stops.length < 2) return '';
+  const gradient = element.fillGradient;
+  const stops = gradient.stops.map((stop) => `<stop offset="${n(Math.max(0, Math.min(1, stop.offset)) * 100)}%" stop-color="${escapeXml(stop.color)}" stop-opacity="${n(Math.max(0, Math.min(1, stop.opacity ?? 1)))}"/>`).join('');
+  return gradient.type === 'radial'
+    ? `<radialGradient id="${gradientId(element)}" cx="50%" cy="50%" r="50%">${stops}</radialGradient>`
+    : `<linearGradient id="${gradientId(element)}" x1="0%" y1="0%" x2="100%" y2="0%" gradientTransform="rotate(${n(gradient.angle)} .5 .5)">${stops}</linearGradient>`;
+}
+function fillPaint(element: LabelElement): string {
+  if (!('fillGradient' in element) || !element.fillGradient || element.fillGradient.stops.length < 2) return escapeXml('fillColor' in element ? element.fillColor ?? 'black' : 'black');
+  return `url(#${gradientId(element)})`;
 }
 function pathData(element: Extract<LabelElement, { type: 'path' }>, x: number, y: number, width: number, height: number): string {
   return element.commands.map((command) => {

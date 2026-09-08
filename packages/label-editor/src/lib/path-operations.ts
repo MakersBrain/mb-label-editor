@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Bounds, PathCommand, Point } from './model.js';
+
+interface Contour {
+  points: Point[];
+  closed: boolean;
+}
+
+export interface PathGeometry {
+  commands: PathCommand[];
+  bounds?: Bounds;
+}
+
+/** Reverses every subpath while preserving line, quadratic, and cubic geometry. */
+export function reversePath(commands: PathCommand[]): PathCommand[] {
+  const result: PathCommand[] = [];
+  let subpath: PathCommand[] = [];
+  const flush = () => {
+    if (!subpath.length) return;
+    const start = subpath[0];
+    const segments = subpath.slice(1);
+    const points = segments.filter((command) => command.kind !== 'Z');
+    const endpoint = (command: PathCommand): [number, number] => {
+      if (command.kind === 'M' || command.kind === 'L') return [command.values[0], command.values[1]];
+      if (command.kind === 'C') return [command.values[4], command.values[5]];
+      if (command.kind === 'Q') return [command.values[2], command.values[3]];
+      return [0, 0];
+    };
+    const firstPoint = endpoint(start);
+    const lastPoint = points.length ? endpoint(points[points.length - 1]) : firstPoint;
+    result.push({ kind: 'M', values: lastPoint });
+    for (let index = points.length - 1; index >= 0; index -= 1) {
+      const command = points[index];
+      const current = endpoint(points[index - 1] ?? start);
+      if (command.kind === 'L') result.push({ kind: 'L', values: current });
+      else if (command.kind === 'C')
+        result.push({ kind: 'C', values: [command.values[2], command.values[3], command.values[0], command.values[1], current[0], current[1]] });
+      else if (command.kind === 'Q') result.push({ kind: 'Q', values: [command.values[0], command.values[1], current[0], current[1]] });
+    }
+    if (subpath.some((command) => command.kind === 'Z')) result.push({ kind: 'Z', values: [] });
+    subpath = [];
+  };
+  for (const command of commands) {
+    if (command.kind === 'M' && subpath.length) flush();
+    subpath.push(structuredClone(command));
+    if (command.kind === 'Z') flush();
+  }
+  flush();
+  return result;
+}
+
+export function joinPathSubpaths(commands: PathCommand[]): PathCommand[] {
+  const result: PathCommand[] = [];
+  let hasSubpath = false;
+  for (const command of commands) {
+    if (command.kind === 'M' && hasSubpath) {
+      if (result.at(-1)?.kind === 'Z') result.pop();
+      result.push({ kind: 'L', values: [command.values[0], command.values[1]] });
+      continue;
+    }
+    if (command.kind === 'M') hasSubpath = true;
+    result.push(structuredClone(command));
+  }
+  return result;
+}
+
+export function breakPathAt(commands: PathCommand[], commandIndex: number): PathCommand[] {
+  const index = Math.round(commandIndex);
+  const command = commands[index];
+  if (!command || command.kind === 'M' || command.kind === 'Z') throw new Error('Break requires an anchor node, not a subpath start.');
+  const endpoint = command.kind === 'L'
+    ? [command.values[0], command.values[1]]
+    : command.kind === 'C'
+      ? [command.values[4], command.values[5]]
+      : [command.values[2], command.values[3]];
+  const result = structuredClone(commands);
+  const closing = result.findIndex((item, itemIndex) => itemIndex > index && item.kind === 'Z');
+  if (closing >= 0) result.splice(closing, 1);
+  result.splice(index + 1, 0, { kind: 'M', values: endpoint as [number, number] });
+  return result;
+}
+
+/** Reduces a path to line segments while retaining its subpaths and closure. */
+export function simplifyPath(commands: PathCommand[], width: number, height: number, toleranceMm: number): PathGeometry {
+  const contours = flattenContours(commands, width, height);
+  const tolerance = Math.max(0.001, toleranceMm);
+  return {
+    commands: contoursToCommands(contours.map((contour) => ({
+      ...contour,
+      points: simplifyPoints(contour.points, tolerance).map((point) => ({
+        x: point.x / Math.max(0.001, width),
+        y: point.y / Math.max(0.001, height),
+      })),
+    }))),
+  };
+}
+
+/** Offsets closed contours in physical millimetres and returns their new local bounds. */
+export function offsetPath(
+  commands: PathCommand[],
+  transform: Bounds,
+  distanceMm: number,
+): PathGeometry {
+  const contours = flattenContours(commands, transform.width, transform.height);
+  if (!contours.length || contours.some((contour) => !contour.closed || contour.points.length < 3))
+    throw new Error('Offset and inset require closed paths.');
+  const offsetContours = contours.map((contour) => ({
+    ...contour,
+    points: offsetPolygon(contour.points, distanceMm),
+  }));
+  const points = offsetContours.flatMap((contour) => contour.points);
+  const local = boundsOf(points);
+  const nextBounds = {
+    x: transform.x + local.x,
+    y: transform.y + local.y,
+    width: local.width,
+    height: local.height,
+  };
+  return {
+    commands: contoursToCommands(offsetContours.map((contour) => ({
+      ...contour,
+      points: contour.points.map((point) => ({
+        x: (point.x - local.x) / Math.max(0.001, local.width),
+        y: (point.y - local.y) / Math.max(0.001, local.height),
+      })),
+    }))),
+    bounds: nextBounds,
+  };
+}
+
+function flattenContours(commands: PathCommand[], width: number, height: number): Contour[] {
+  const contours: Contour[] = [];
+  let current: Point[] | undefined;
+  let cursor: Point | undefined;
+  let start: Point | undefined;
+  const finish = (closed: boolean) => {
+    if (current && current.length >= 2) contours.push({ points: current, closed });
+    current = undefined;
+    cursor = undefined;
+    start = undefined;
+  };
+  for (const command of commands) {
+    if (command.kind === 'M') {
+      finish(false);
+      cursor = { x: command.values[0] * width, y: command.values[1] * height };
+      start = cursor;
+      current = [cursor];
+    } else if (command.kind === 'L' && current && cursor) {
+      cursor = { x: command.values[0] * width, y: command.values[1] * height };
+      current.push(cursor);
+    } else if (command.kind === 'C' && current && cursor) {
+      const [x1, y1, x2, y2, x, y] = command.values;
+      const end = { x: x * width, y: y * height };
+      for (let step = 1; step <= 12; step += 1) {
+        const t = step / 12;
+        const inverse = 1 - t;
+        current.push({
+          x: inverse ** 3 * cursor.x + 3 * inverse ** 2 * t * x1 * width + 3 * inverse * t ** 2 * x2 * width + t ** 3 * end.x,
+          y: inverse ** 3 * cursor.y + 3 * inverse ** 2 * t * y1 * height + 3 * inverse * t ** 2 * y2 * height + t ** 3 * end.y,
+        });
+      }
+      cursor = end;
+    } else if (command.kind === 'Q' && current && cursor) {
+      const [cx, cy, x, y] = command.values;
+      const end = { x: x * width, y: y * height };
+      for (let step = 1; step <= 12; step += 1) {
+        const t = step / 12;
+        const inverse = 1 - t;
+        current.push({
+          x: inverse ** 2 * cursor.x + 2 * inverse * t * cx * width + t ** 2 * end.x,
+          y: inverse ** 2 * cursor.y + 2 * inverse * t * cy * height + t ** 2 * end.y,
+        });
+      }
+      cursor = end;
+    } else if (command.kind === 'Z' && current && start) {
+      cursor = start;
+      finish(true);
+    }
+  }
+  finish(false);
+  return contours;
+}
+
+function contoursToCommands(contours: Contour[]): PathCommand[] {
+  return contours.flatMap((contour) => {
+    if (!contour.points.length) return [];
+    const commands: PathCommand[] = [{ kind: 'M', values: [contour.points[0].x, contour.points[0].y] }];
+    commands.push(...contour.points.slice(1).map((point) => ({ kind: 'L', values: [point.x, point.y] }) as PathCommand));
+    if (contour.closed) commands.push({ kind: 'Z', values: [] });
+    return commands;
+  });
+}
+
+function simplifyPoints(points: Point[], tolerance: number): Point[] {
+  if (points.length <= 2) return points;
+  const keep = new Set([0, points.length - 1]);
+  simplifyRange(points, 0, points.length - 1, tolerance, keep);
+  return points.filter((_, index) => keep.has(index));
+}
+
+function simplifyRange(points: Point[], first: number, last: number, tolerance: number, keep: Set<number>): void {
+  let greatest = tolerance;
+  let index = -1;
+  for (let cursor = first + 1; cursor < last; cursor += 1) {
+    const distance = pointLineDistance(points[cursor], points[first], points[last]);
+    if (distance > greatest) {
+      greatest = distance;
+      index = cursor;
+    }
+  }
+  if (index < 0) return;
+  keep.add(index);
+  simplifyRange(points, first, index, tolerance, keep);
+  simplifyRange(points, index, last, tolerance, keep);
+}
+
+function pointLineDistance(point: Point, start: Point, end: Point): number {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  if (!dx && !dy) return Math.hypot(point.x - start.x, point.y - start.y);
+  const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(point.x - (start.x + t * dx), point.y - (start.y + t * dy));
+}
+
+function offsetPolygon(points: Point[], distance: number): Point[] {
+  const area = signedArea(points);
+  const sign = area >= 0 ? 1 : -1;
+  const lines = points.map((point, index) => {
+    const previous = points[(index + points.length - 1) % points.length];
+    const next = points[(index + 1) % points.length];
+    const normal = outwardNormal(point, next, sign);
+    return {
+      start: { x: point.x + normal.x * distance, y: point.y + normal.y * distance },
+      direction: { x: next.x - point.x, y: next.y - point.y },
+      previousStart: { x: previous.x + outwardNormal(previous, point, sign).x * distance, y: previous.y + outwardNormal(previous, point, sign).y * distance },
+      previousDirection: { x: point.x - previous.x, y: point.y - previous.y },
+    };
+  });
+  return lines.map((line) => intersectLines(line.previousStart, line.previousDirection, line.start, line.direction));
+}
+
+function outwardNormal(start: Point, end: Point, sign: number): Point {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const length = Math.max(0.000001, Math.hypot(dx, dy));
+  return { x: (sign * dy) / length, y: (-sign * dx) / length };
+}
+
+function intersectLines(a: Point, ad: Point, b: Point, bd: Point): Point {
+  const denominator = ad.x * bd.y - ad.y * bd.x;
+  if (Math.abs(denominator) < 0.000001) return b;
+  const t = ((b.x - a.x) * bd.y - (b.y - a.y) * bd.x) / denominator;
+  return { x: a.x + t * ad.x, y: a.y + t * ad.y };
+}
+
+function signedArea(points: Point[]): number {
+  return points.reduce((sum, point, index) => {
+    const next = points[(index + 1) % points.length];
+    return sum + point.x * next.y - next.x * point.y;
+  }, 0) / 2;
+}
+
+function boundsOf(points: Point[]): Bounds {
+  const x = Math.min(...points.map((point) => point.x));
+  const y = Math.min(...points.map((point) => point.y));
+  return { x, y, width: Math.max(...points.map((point) => point.x)) - x, height: Math.max(...points.map((point) => point.y)) - y };
+}

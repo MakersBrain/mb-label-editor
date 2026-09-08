@@ -1,17 +1,19 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import type { EditorStore } from '../store.svelte.js';
-  import { insertElement, insertLabels, insertTypes, toolKeys, type InsertType } from '../insert.js';
+  import { drawOnlyTypes, insertElement, insertLabels, insertTypes, toolKeys, type InsertType } from '../insert.js';
   import Icon from './Icon.svelte';
   /** `orientation` lays the rail out as a column beside the canvas or a row above it on narrow screens. */
   let { editor, orientation = 'vertical' }: { editor: EditorStore; orientation?: 'vertical' | 'horizontal' } = $props();
-  /** A plain click inserts at once; Shift+click arms the tool so the next drag on the label draws it to size. */
+  /** Most tools retain quick insertion; geometry-defined tools always arm for a canvas draw. */
   function activate(event: MouseEvent, type: InsertType) {
-    if (event.shiftKey) editor.setTool(editor.tool === type ? undefined : type);
+    if (event.shiftKey || drawOnlyTypes.includes(type)) editor.setTool(editor.tool === type ? undefined : type);
     else insertElement(editor, type);
   }
   const hint = (type: InsertType) =>
-    `Insert ${insertLabels[type].toLowerCase()}${toolKeys[type] ? ` (${toolKeys[type]}, ` : ' ('}Shift+click to draw)`;
+    drawOnlyTypes.includes(type)
+      ? `Draw ${insertLabels[type].toLowerCase()}${toolKeys[type] ? ` (${toolKeys[type]})` : ''}`
+      : `Insert ${insertLabels[type].toLowerCase()}${toolKeys[type] ? ` (${toolKeys[type]}, ` : ' ('}Shift+click to draw)`;
 </script>
 
 <nav class="rail" class:horizontal={orientation === 'horizontal'} aria-label="Drawing tools">

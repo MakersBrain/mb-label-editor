@@ -15,8 +15,11 @@ import {
   DocumentHistory,
   duplicateElements,
   groupElements,
+  insertPathNode,
+  deletePathNode,
   moveElements,
   moveToGroup,
+  pathOperation,
   patchElement,
   removeElements,
   resizeElements,
@@ -106,6 +109,70 @@ describe('editor commands and history', () => {
     expect(group && group.type === 'group' && group.childIds).toEqual(['a', 'b']);
     doc = removeElements(['a']).apply(doc);
     expect(doc.elements.some((item) => item.id === 'a')).toBe(false);
+  });
+  it('simplifies and offsets closed paths through undoable commands', () => {
+    let doc = defaultDocument();
+    doc.elements = [{
+      id: 'path', name: 'path', type: 'path', transform: { x: 5, y: 5, width: 10, height: 10, rotation: 0 },
+      zIndex: 0, visible: true, locked: false, filled: true, strokeWidth: 0.2,
+      commands: [
+        { kind: 'M', values: [0, 0] }, { kind: 'L', values: [0.5, 0] }, { kind: 'L', values: [1, 0] },
+        { kind: 'L', values: [1, 1] }, { kind: 'L', values: [0, 1] }, { kind: 'Z', values: [] },
+      ],
+    }];
+    const simplified = pathOperation('path', { kind: 'simplify', toleranceMm: 0.1 }).apply(doc);
+    expect(simplified.elements[0].type === 'path' && simplified.elements[0].commands).toHaveLength(5);
+    const offset = pathOperation('path', { kind: 'offset', distanceMm: 1 }).apply(simplified);
+    expect(offset.elements[0]).toMatchObject({ transform: { x: 4, y: 4, width: 12, height: 12 } });
+    const inset = pathOperation('path', { kind: 'inset', distanceMm: 1 }).apply(offset);
+    expect(inset.elements[0]).toMatchObject({ transform: { x: 5, y: 5, width: 10, height: 10 } });
+  });
+  it('reverses path direction without changing its bounds', () => {
+    const document = defaultDocument();
+    document.elements = [{
+      id: 'path', name: 'path', type: 'path', transform: { x: 1, y: 2, width: 10, height: 8, rotation: 0 },
+      zIndex: 0, visible: true, locked: false, filled: true, strokeWidth: 0.2,
+      commands: [
+        { kind: 'M', values: [0, 0] }, { kind: 'L', values: [0.5, 0] },
+        { kind: 'C', values: [0.5, 1, 1, 1, 1, 0] }, { kind: 'Z', values: [] },
+      ],
+    }];
+    const result = pathOperation('path', { kind: 'reverse' }).apply(document);
+    expect(result.elements[0]).toMatchObject({ transform: { x: 1, y: 2, width: 10, height: 8 } });
+    expect(result.elements[0].type === 'path' && result.elements[0].commands).toEqual([
+      { kind: 'M', values: [1, 0] },
+      { kind: 'C', values: [1, 1, 0.5, 1, 0.5, 0] },
+      { kind: 'L', values: [0, 0] },
+      { kind: 'Z', values: [] },
+    ]);
+  });
+  it('inserts and deletes editable line nodes without changing the path box', () => {
+    const document = defaultDocument();
+    document.elements = [{
+      id: 'path', name: 'path', type: 'path', transform: { x: 1, y: 2, width: 10, height: 8, rotation: 0 },
+      zIndex: 0, visible: true, locked: false, filled: true, strokeWidth: 0.2,
+      commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [1, 0] }, { kind: 'L', values: [1, 1] }, { kind: 'Z', values: [] }],
+    }];
+    const inserted = insertPathNode('path', 0, { x: 0.5, y: 0 }).apply(document);
+    expect(inserted.elements[0].type === 'path' && inserted.elements[0].commands).toHaveLength(5);
+    expect(inserted.elements[0].type === 'path' && inserted.elements[0].commands[1]).toEqual({ kind: 'L', values: [0.5, 0] });
+    const deleted = deletePathNode('path', 1).apply(inserted);
+    expect(deleted.elements[0].type === 'path' && deleted.elements[0].commands).toHaveLength(4);
+  });
+  it('joins subpaths and breaks them at editable anchors', () => {
+    const document = defaultDocument();
+    document.elements = [{
+      id: 'path', name: 'path', type: 'path', transform: { x: 1, y: 2, width: 10, height: 8, rotation: 0 },
+      zIndex: 0, visible: true, locked: false, filled: true, strokeWidth: 0.2,
+      commands: [
+        { kind: 'M', values: [0, 0] }, { kind: 'L', values: [0.5, 0] }, { kind: 'Z', values: [] },
+        { kind: 'M', values: [0.5, 1] }, { kind: 'L', values: [1, 1] }, { kind: 'Z', values: [] },
+      ],
+    }];
+    const joined = pathOperation('path', { kind: 'join' }).apply(document);
+    expect(joined.elements[0].type === 'path' && joined.elements[0].commands.filter((item) => item.kind === 'M')).toHaveLength(1);
+    const broken = pathOperation('path', { kind: 'break', commandIndex: 1 }).apply(joined);
+    expect(broken.elements[0].type === 'path' && broken.elements[0].commands.filter((item) => item.kind === 'M')).toHaveLength(2);
   });
   it('allocates a stable group identity before applying the command', () => {
     const original = defaultDocument();

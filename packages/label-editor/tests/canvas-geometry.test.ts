@@ -2,6 +2,10 @@
 import { expect, it } from 'vitest';
 import {
   CANVAS_PX_PER_MM,
+  drawnEllipsePlacement,
+  drawnLinePlacement,
+  drawnPathPlacement,
+  drawnRadialPlacement,
   drawnPlacement,
   pointerDelta,
   pointerRotation,
@@ -32,4 +36,25 @@ it('converts pointer deltas at the current zoom and snaps rotations to fifteen d
   });
   expect(pointerRotation({ x: 10, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, 1, false)).toBe(90);
   expect(pointerRotation({ x: 10, y: 1 }, { x: 0, y: 0 }, { x: 0, y: 0 }, 1, true)).toBe(90);
+});
+
+it('draws lines from endpoints and ellipses from their centre', () => {
+  expect(drawnLinePlacement({ x: 2, y: 3 }, { x: 5, y: 7 })).toMatchObject({
+    at: { x: 2, y: 3 },
+    size: { width: 5, height: 0.5 },
+    rotation: expect.closeTo(53.13, 1),
+  });
+  expect(drawnEllipsePlacement({ x: 10, y: 10 }, { x: 13, y: 12 })).toEqual({
+    at: { x: 7, y: 8 },
+    size: { width: 6, height: 4 },
+  });
+  expect(drawnPathPlacement({ x: 8, y: 4 }, { x: 2, y: 4.1 })).toEqual({
+    at: { x: 2, y: 4 },
+    size: { width: 6, height: 0.5 },
+  });
+  expect(drawnRadialPlacement({ x: 10, y: 10 }, { x: 13, y: 10 })).toMatchObject({
+    at: { x: 7, y: 7 },
+    size: { width: 6, height: 6 },
+    rotation: 90,
+  });
 });
