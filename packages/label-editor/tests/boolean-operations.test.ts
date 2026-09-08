@@ -31,9 +31,24 @@ describe('boolean shape operations', () => {
     expect(result.elements[0]).toMatchObject({ type: 'path', fillRule: 'evenodd' });
   });
 
-  it('rejects unsupported operands clearly', () => {
+  it('supports polygon and ellipse contours', () => {
     const document = defaultDocument();
-    document.elements = [rectangle('a', 1, 1, 10, 10), { ...rectangle('b', 2, 2, 3, 3), type: 'ellipse' }];
-    expect(() => booleanElements(['a', 'b'], 'intersect').apply(document)).toThrow('two rectangles');
+    document.elements = [
+      { ...rectangle('a', 1, 1, 10, 10), type: 'polygon', sides: 4 },
+      { ...rectangle('b', 2, 2, 3, 3), type: 'ellipse' },
+    ];
+    const result = booleanElements(['a', 'b'], 'union').apply(document);
+    expect(result.elements[0]).toMatchObject({ type: 'path', fillRule: 'nonzero' });
+    expect((result.elements[0] as Extract<LabelElement, { type: 'path' }>).commands.length).toBeGreaterThan(8);
+  });
+
+  it('rejects curved paths clearly', () => {
+    const document = defaultDocument();
+    document.elements = [rectangle('a', 1, 1, 10, 10), {
+      id: 'b', name: 'b', type: 'path', transform: { x: 2, y: 2, width: 3, height: 3, rotation: 0 }, zIndex: 1,
+      visible: true, locked: false, commands: [{ kind: 'M', values: [0, 0] }, { kind: 'C', values: [0, 0, 1, 1, 1, 1] }, { kind: 'Z', values: [] }],
+      strokeWidth: 0.3, filled: true,
+    }];
+    expect(() => booleanElements(['a', 'b'], 'intersect').apply(document)).toThrow('line segments only');
   });
 });

@@ -28,7 +28,10 @@
   let height = $state(0);
   const single = $derived(editor.selection.size === 1);
   const hasGroup = $derived(editor.selectedElements.some((item) => item.type === 'group'));
-  const canBoolean = $derived(editor.selectedElements.length === 2 && editor.selectedElements.every((item) => item.type === 'rectangle'));
+  const canBoolean = $derived(
+    editor.selectedElements.length === 2 &&
+      editor.selectedElements.every((item) => ['rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'path'].includes(item.type)),
+  );
   const flipped = $derived(above.y - height - 4 < 0);
   const left = $derived(
     Math.min(Math.max(width / 2 + 4, above.x), Math.max(width / 2 + 4, viewport.width - width / 2 - 4)),
@@ -95,13 +98,13 @@
   {#if hasGroup}<button type="button" onclick={ungroupSelected} title="Ungroup (Ctrl+Shift+G)"
       ><Icon name="ungroup" />Ungroup</button
     >{/if}
-  <button type="button" onclick={() => booleanOperation('union')} disabled={!canBoolean} title="Union two rectangles">
+  <button type="button" onclick={() => booleanOperation('union')} disabled={!canBoolean} title="Union two supported shapes">
     Union
   </button>
-  <button type="button" onclick={() => booleanOperation('subtract')} disabled={!canBoolean} title="Subtract the second rectangle from the first">
+  <button type="button" onclick={() => booleanOperation('subtract')} disabled={!canBoolean} title="Subtract the second shape from the first">
     Subtract
   </button>
-  <button type="button" onclick={() => booleanOperation('intersect')} disabled={!canBoolean} title="Intersect two rectangles">
+  <button type="button" onclick={() => booleanOperation('intersect')} disabled={!canBoolean} title="Intersect two supported shapes">
     Intersect
   </button>
   <button type="button" onclick={duplicate} title="Duplicate the selection"><Icon name="duplicate" />Duplicate</button>
