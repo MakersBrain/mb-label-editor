@@ -495,7 +495,7 @@
           <label
             >Stroke color<input
               type="color"
-              value={element.strokeColor ?? '#000000'}
+              value={element.strokeColor ?? 'black'}
               onchange={(e) => patch(element.id, { strokeColor: e.currentTarget.value })}
             /></label
           >
@@ -546,7 +546,7 @@
               >{/if}<label
               >Fill color<input
                 type="color"
-                value={element.fillColor ?? '#000000'}
+                value={element.fillColor ?? 'black'}
                 onchange={(e) => patch(element.id, { fillColor: e.currentTarget.value })}
               /></label
             ><label class="check"
