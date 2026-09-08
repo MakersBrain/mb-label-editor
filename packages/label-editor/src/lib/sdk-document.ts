@@ -20,6 +20,7 @@ import {
   ditherSetting,
   isRecord,
 } from './editor-metadata.js';
+import { thermalSvgResource, type ThermalElement } from './thermal-svg.js';
 export interface SdkBounds {
   x: number;
   y: number;
@@ -90,10 +91,18 @@ const rendersContained = (element: LabelElement): boolean =>
   element.type === 'svg' || (element.type === 'image' && element.fit === 'contain');
 export function toSdkDocument(document: LabelDocument): SdkDocument {
   assertV4Document(document);
+  const generatedResources = document.elements
+    .filter(
+      (element): element is ThermalElement =>
+        element.type === 'polygon' || element.type === 'star' || element.type === 'path',
+    )
+    .map(thermalSvgResource);
   const allResources = [
     ...document.resources,
     ...document.fonts.filter((font) => !document.resources.some((resource) => resource.id === font.id)),
+    ...generatedResources,
   ];
+  const generatedByElement = new Map(generatedResources.map((resource) => [resource.id.replace(/^thermal-svg-/, ''), resource]));
   const metadata = encodeEditorMetadata(document, allResources);
   const images = document.elements.filter((element) => element.type === 'image');
   const preservedDither = document.extensions?.['makersbrain.render:dither'];
@@ -139,9 +148,8 @@ export function toSdkDocument(document: LabelDocument): SdkDocument {
         return { ...base, type: element.type, strokeWidth: mm(element.strokeWidth), fill: element.filled };
       case 'polygon':
       case 'star':
-        throw new Error(`${element.type} elements are currently supported by SVG export but not thermal printing.`);
       case 'path':
-        throw new Error('Path elements are currently supported by SVG export but not thermal printing.');
+        return { ...base, type: 'svg', resource: generatedByElement.get(element.id)!.id };
       case 'barcode':
         return {
           ...base,
@@ -253,6 +261,7 @@ export function fromSdkDocument(value: unknown): LabelDocument {
       invert: imageInvert(imageRendering[String(raw.id)]),
     });
     const base = sdkCommon(raw, saved);
+    if (saved.fallback && raw.type === 'svg') return { ...saved.fallback, ...base };
     const type = String(raw.type);
     if (type === 'text')
       return {

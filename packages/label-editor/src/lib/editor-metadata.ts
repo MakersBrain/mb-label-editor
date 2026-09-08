@@ -6,9 +6,14 @@ import {
   type DitherSettings,
   type FontResource,
   type LabelDocument,
+  type LabelElement,
+  type PathElement,
+  type ShapeElement,
   type Resource,
 } from './model.js';
 import { allFieldNames, resolvedRecords } from './template/derived.js';
+
+type EditableFallback = (ShapeElement & { type: 'polygon' | 'star' }) | PathElement;
 
 export interface EditorMetadata {
   id: string;
@@ -30,6 +35,7 @@ export interface EditorMetadata {
       dither?: DitherSettings;
       invert?: boolean;
       constraints?: Constraint[];
+      fallback?: EditableFallback;
     }
   >;
 }
@@ -71,6 +77,7 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
           locked: element.locked,
           ...(element.type === 'text' ? { fontFamily: element.fontFamily, fontWeight: element.fontWeight } : {}),
           ...(element.type === 'image' ? { fit: element.fit, dither: element.dither, invert: element.invert } : {}),
+          ...(['polygon', 'star', 'path'].includes(element.type) ? { fallback: structuredClone(element) as unknown as EditableFallback } : {}),
           constraints: element.constraints,
         },
       ]),
@@ -114,6 +121,7 @@ export function restoreElementMetadata(
     fit: saved.fit ?? 'contain',
     dither: saved.dither ?? fallback.dither,
     invert: saved.invert === true || fallback.invert,
+    fallback: saved.fallback,
   };
 }
 
@@ -228,6 +236,7 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
     if (!isRecord(item)) continue;
     const dither = ditherSetting(item.dither);
     const constraints = editorConstraints(item.constraints);
+    const fallback = fallbackElement(item.fallback);
     result[id] = {
       name: typeof item.name === 'string' ? item.name : id,
       ...(typeof item.visible === 'boolean' ? { visible: item.visible } : {}),
@@ -238,9 +247,15 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
       ...(dither ? { dither } : {}),
       ...(typeof item.invert === 'boolean' ? { invert: item.invert } : {}),
       ...(constraints ? { constraints } : {}),
+      ...(fallback ? { fallback } : {}),
     };
   }
   return result;
+}
+function fallbackElement(value: unknown): EditableFallback | undefined {
+  if (!isRecord(value) || !['polygon', 'star', 'path'].includes(String(value.type))) return undefined;
+  if (typeof value.id !== 'string' || typeof value.name !== 'string' || !isRecord(value.transform)) return undefined;
+  return structuredClone(value) as unknown as EditableFallback;
 }
 function editorConstraints(value: unknown): Constraint[] | undefined {
   if (!Array.isArray(value)) return undefined;
