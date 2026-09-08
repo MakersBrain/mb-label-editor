@@ -23,6 +23,7 @@
   } from '../fonts.js';
   import { bundledFace, embedBundledFont } from '../bundled-fonts.js';
   import { outlineTextElement } from '../text-outline.js';
+  import { parseSvgPathData } from '../imports.js';
   /** `title` is the panel heading; pass undefined when the host already names the panel. */
   let {
     editor,
@@ -74,6 +75,17 @@
   /** True when the chosen family could not be embedded and the print will differ from the canvas. */
   let fontWarning = $state(false);
   let fontBusy = $state(false);
+  let pathStatus = $state('');
+  const pathData = (element: Extract<LabelElement, { type: 'path' }>) =>
+    element.commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');
+  function editPath(element: Extract<LabelElement, { type: 'path' }>, value: string) {
+    try {
+      patch(element.id, { commands: parseSvgPathData(value) });
+      pathStatus = 'Path updated.';
+    } catch (error) {
+      pathStatus = error instanceof Error ? error.message : String(error);
+    }
+  }
   async function loadLocalFonts() {
     try {
       fontStatus = 'Reading installed fonts…';
@@ -563,7 +575,13 @@
                   value={element.cornerRadius ?? 0}
                   onchange={(e) => patch(element.id, { cornerRadius: Math.max(0, number(e.currentTarget.value)) })}
                 /></label
-              >{/if}{/if}
+              >{/if}{#if element.type === 'path'}<label
+                  >Path data<textarea
+                    aria-label="Path data"
+                    value={pathData(element)}
+                    onchange={(e) => editPath(element, e.currentTarget.value)}
+                  ></textarea></label
+                ><p class="mb-notice" aria-live="polite">Normalized SVG commands; coordinates stay inside the path bounds. {pathStatus}</p>{/if}{/if}
         </div>
       {:else if element.type === 'group'}<p>{element.childIds.length} child elements</p>{/if}
       <label
