@@ -1092,6 +1092,7 @@ test('touch gestures, rulers, local SVG import, and autosave recovery work', asy
     .locator('input[type=file][accept*="image"]')
     .setInputFiles({ name: 'local.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
   await expect(page.locator('aside ol > li').filter({ hasText: 'local.svg' })).toHaveCount(1);
+  await expect(page.locator('.element.path')).toHaveCount(1);
   await page.waitForTimeout(1700);
   const autosaves = await page.evaluate(
     async () =>
