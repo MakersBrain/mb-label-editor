@@ -706,7 +706,6 @@
     isolation: isolate;
     border-radius: 3px;
     background: var(--mble-paper);
-    box-shadow: var(--mble-shadow);
     overflow: hidden;
   }
   .media.grid {
