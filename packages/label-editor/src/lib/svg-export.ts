@@ -38,7 +38,7 @@ function renderElement(document: LabelDocument, element: Exclude<LabelElement, {
     }).join(' ');
     return shape(`<polygon points="${points}" fill="${fill}" ${stroke}/>`);
   }
-  if (element.type === 'path') return shape(`<path d="${pathData(element, x, y, width, height)}" fill="${element.filled ? fill : 'none'}" ${stroke}/>`, `data-mb="path"`);
+  if (element.type === 'path') return shape(`<path d="${pathData(element, x, y, width, height)}" fill="${element.filled ? fill : 'none'}" fill-rule="${element.fillRule ?? 'nonzero'}" ${stroke}/>`, `data-mb="path"`);
   if (element.type === 'text') {
     const anchor = element.horizontalAlign === 'center' ? 'middle' : element.horizontalAlign === 'right' ? 'end' : 'start';
     const tx = element.horizontalAlign === 'center' ? x + width / 2 : element.horizontalAlign === 'right' ? x + width : x;

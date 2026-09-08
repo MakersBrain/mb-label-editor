@@ -603,7 +603,7 @@
               {:else if element.type === 'polygon'}<span class="shape-preview polygon-preview"></span>
               {:else if element.type === 'star'}<span class="shape-preview star-preview"></span>
               {:else if element.type === 'line'}<span class="shape-preview line-preview"></span>
-              {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"><path d={pathD(element)} fill={element.filled ? element.fillColor ?? 'black' : 'none'} stroke={element.strokeColor ?? 'black'} stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)} stroke-linecap={element.strokeCap ?? 'butt'} stroke-linejoin={element.strokeJoin ?? 'miter'} /></svg>
+              {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"><path d={pathD(element)} fill={element.filled ? element.fillColor ?? 'black' : 'none'} fill-rule={element.fillRule ?? 'nonzero'} stroke={element.strokeColor ?? 'black'} stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)} stroke-linecap={element.strokeCap ?? 'butt'} stroke-linejoin={element.strokeJoin ?? 'miter'} /></svg>
               {:else if element.type === 'image' || element.type === 'svg'}
                 {@const resource = resourcesById.get(element.resourceId)}
                 {#if resource}<img

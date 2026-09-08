@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 export * from './lib/model.js';
 export * from './lib/commands.js';
+export * from './lib/boolean-operations.js';
 export * from './lib/history.js';
 export * from './lib/view.js';
 export * from './lib/layers.js';

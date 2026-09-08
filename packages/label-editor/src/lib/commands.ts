@@ -20,7 +20,7 @@ export interface CreatedElementCommand extends Command {
  * not duplicate embedded images and fonts. Returns the original document when
  * nothing changed so history can skip the command.
  */
-const changed = (document: LabelDocument, mutate: (copy: LabelDocument) => void): LabelDocument => {
+export const changed = (document: LabelDocument, mutate: (copy: LabelDocument) => void): LabelDocument => {
   const copy: LabelDocument = {
     ...document,
     media: structuredClone(document.media),

@@ -124,6 +124,7 @@ export interface PathElement extends ElementBase {
   strokeDash?: 'solid' | 'dashed' | 'dotted';
   strokeCap?: 'butt' | 'round' | 'square';
   strokeJoin?: 'miter' | 'round' | 'bevel';
+  fillRule?: 'nonzero' | 'evenodd';
 }
 export interface BarcodeElement extends ElementBase {
   type: 'barcode';

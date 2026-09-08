@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { groupElements, moveElements, resizeElements, rotateElements, ungroup, type Command } from './commands.js';
+import { booleanElements } from './boolean-operations.js';
 import type { Bounds, Point } from './model.js';
 import type { EditorStore } from './store.svelte.js';
 
@@ -10,7 +11,8 @@ export type SelectionTransformRequest =
 export type SelectionRequest =
   | SelectionTransformRequest
   | { kind: 'group'; ids: Iterable<string> }
-  | { kind: 'ungroup'; ids: Iterable<string>; selection: 'clear' | 'retain-survivors' };
+  | { kind: 'ungroup'; ids: Iterable<string>; selection: 'clear' | 'retain-survivors' }
+  | { kind: 'boolean'; ids: Iterable<string>; operation: 'union' | 'subtract' | 'intersect' };
 
 /** The same immutable command is used for a transient preview and its final commit. */
 export function selectionTransformCommand(request: SelectionTransformRequest): Command {
@@ -35,5 +37,9 @@ export function executeSelectionRequest(editor: EditorStore, request: SelectionR
   } else if (request.kind === 'ungroup') {
     for (const id of request.ids) editor.execute(ungroup(id));
     if (request.selection === 'clear') editor.clearSelection();
+  } else if (request.kind === 'boolean') {
+    const command = booleanElements(request.ids, request.operation);
+    editor.execute(command);
+    editor.select([command.createdId]);
   } else editor.execute(selectionTransformCommand(request));
 }
