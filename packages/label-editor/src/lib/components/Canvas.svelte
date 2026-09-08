@@ -704,7 +704,7 @@
   .media {
     position: relative;
     isolation: isolate;
-    border-radius: 3px;
+    border-radius: 0;
     background: var(--mble-paper);
     overflow: hidden;
   }
@@ -851,6 +851,9 @@
   .ellipse,
   .triangle {
     border: 1px solid var(--mble-ink);
+  }
+  .rectangle {
+    border-radius: 0;
   }
   .ellipse {
     border-radius: 50%;
