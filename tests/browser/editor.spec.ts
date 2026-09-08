@@ -1341,6 +1341,20 @@ test('editable vector shapes render in the thermal preview', async ({ page }) =>
   await expect(page.locator('canvas[aria-label="Exact thermal SDK preview"]')).toBeAttached({ timeout: 20000 });
 });
 
+test('boolean toolbar unions two selected vector shapes', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto('/');
+  const rectangleTool = page.locator('button.tool[aria-label="Rectangle"]');
+  await rectangleTool.click();
+  await rectangleTool.click();
+  await page.keyboard.press('Control+a');
+  const union = page.getByRole('button', { name: 'Union', exact: true });
+  await expect(union).toBeEnabled();
+  await union.click();
+  await expect(page.locator('.element.path')).toHaveCount(1);
+  await expect(page.locator('.element.rectangle')).toHaveCount(0);
+});
+
 test('the thermal preview resamples the printer raster to the size it is shown at', async ({ page }) => {
   await page.goto('/');
   // Hairline strokes vanish under nearest-neighbour downscaling, which is exactly what the preview must avoid.
