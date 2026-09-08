@@ -231,6 +231,91 @@
   function pathD(element: Extract<LabelElement, { type: 'path' }>): string {
     return element.commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');
   }
+  type PathNode = { key: string; commandIndex: number; valueOffset: number; x: number; y: number; control: boolean };
+  type PathHandle = { key: string; x1: number; y1: number; x2: number; y2: number };
+  function pathNodes(element: Extract<LabelElement, { type: 'path' }>): PathNode[] {
+    const nodes: PathNode[] = [];
+    element.commands.forEach((command, commandIndex) => {
+      if (command.kind === 'M' || command.kind === 'L')
+        nodes.push({ key: `${commandIndex}:0`, commandIndex, valueOffset: 0, x: command.values[0], y: command.values[1], control: false });
+      else if (command.kind === 'C') {
+        nodes.push({ key: `${commandIndex}:0`, commandIndex, valueOffset: 0, x: command.values[0], y: command.values[1], control: true });
+        nodes.push({ key: `${commandIndex}:2`, commandIndex, valueOffset: 2, x: command.values[2], y: command.values[3], control: true });
+        nodes.push({ key: `${commandIndex}:4`, commandIndex, valueOffset: 4, x: command.values[4], y: command.values[5], control: false });
+      } else if (command.kind === 'Q') {
+        nodes.push({ key: `${commandIndex}:0`, commandIndex, valueOffset: 0, x: command.values[0], y: command.values[1], control: true });
+        nodes.push({ key: `${commandIndex}:2`, commandIndex, valueOffset: 2, x: command.values[2], y: command.values[3], control: false });
+      }
+    });
+    return nodes;
+  }
+  function pathHandles(element: Extract<LabelElement, { type: 'path' }>): PathHandle[] {
+    const handles: PathHandle[] = [];
+    let previous: Point | undefined;
+    element.commands.forEach((command, commandIndex) => {
+      if (command.kind === 'M' || command.kind === 'L') previous = { x: command.values[0], y: command.values[1] };
+      else if (command.kind === 'C') {
+        const [x1, y1, x2, y2, x, y] = command.values;
+        if (previous) handles.push({ key: `${commandIndex}:a`, x1: previous.x, y1: previous.y, x2: x1, y2: y1 });
+        handles.push({ key: `${commandIndex}:b`, x1: x2, y1: y2, x2: x, y2: y });
+        previous = { x, y };
+      } else if (command.kind === 'Q') {
+        const [cx, cy, x, y] = command.values;
+        if (previous) handles.push({ key: `${commandIndex}:q`, x1: previous.x, y1: previous.y, x2: cx, y2: cy });
+        handles.push({ key: `${commandIndex}:qe`, x1: cx, y1: cy, x2: x, y2: y });
+        previous = { x, y };
+      }
+    });
+    return handles;
+  }
+  const activePath = $derived(
+    editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path'
+      ? editor.selectedElements[0]
+      : undefined,
+  );
+  const pathEditorStyle = (element: Extract<LabelElement, { type: 'path' }>) => {
+    const offset = elementRootOffset(editor.document, element);
+    return `left:${offset.x * pxPerMm}px;top:${offset.y * pxPerMm}px;width:${element.transform.width * pxPerMm}px;height:${element.transform.height * pxPerMm}px;transform:rotate(${element.transform.rotation}deg)`;
+  };
+  function pathPoint(event: PointerEvent, element: Extract<LabelElement, { type: 'path' }>): Point {
+    const rect = mediaElement?.getBoundingClientRect();
+    const scale = pxPerMm * editor.view.zoom;
+    const offset = elementRootOffset(editor.document, element);
+    const raw = {
+      x: (event.clientX - (rect?.left ?? 0)) / scale - offset.x,
+      y: (event.clientY - (rect?.top ?? 0)) / scale - offset.y,
+    };
+    const angle = (element.transform.rotation * Math.PI) / 180;
+    const dx = raw.x - element.transform.width / 2;
+    const dy = raw.y - element.transform.height / 2;
+    return {
+      x: Math.max(0, Math.min(1, (Math.cos(angle) * dx + Math.sin(angle) * dy + element.transform.width / 2) / element.transform.width)),
+      y: Math.max(0, Math.min(1, (-Math.sin(angle) * dx + Math.cos(angle) * dy + element.transform.height / 2) / element.transform.height)),
+    };
+  }
+  let pathDrag: { elementId: string; commandIndex: number; valueOffset: number; pointerId: number } | undefined;
+  function beginPathNode(event: PointerEvent, node: PathNode) {
+    if (!activePath || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    pathDrag = { elementId: activePath.id, commandIndex: node.commandIndex, valueOffset: node.valueOffset, pointerId: event.pointerId };
+  }
+  function movePathNode(event: PointerEvent) {
+    if (!pathDrag || event.pointerId !== pathDrag.pointerId) return;
+    const element = editor.document.elements.find((item) => item.id === pathDrag!.elementId);
+    if (!element || element.type !== 'path') return;
+    const point = pathPoint(event, element);
+    const commands = structuredClone(element.commands);
+    const command = commands[pathDrag.commandIndex];
+    if (!command || command.kind === 'Z') return;
+    command.values[pathDrag.valueOffset] = point.x;
+    command.values[pathDrag.valueOffset + 1] = point.y;
+    editor.execute(patchElement(element.id, { commands }));
+  }
+  function finishPathNode(event: PointerEvent) {
+    if (pathDrag?.pointerId === event.pointerId) pathDrag = undefined;
+  }
   const boundsStyle = (bounds: Bounds, preview: Point | undefined) => {
     const delta = preview ?? { x: 0, y: 0 };
     return `left:${(bounds.x + delta.x) * pxPerMm}px;top:${(bounds.y + delta.y) * pxPerMm}px;width:${bounds.width * pxPerMm}px;height:${bounds.height * pxPerMm}px`;
@@ -650,6 +735,24 @@
     </div>
   </div>
   <div class="chrome" aria-live="polite">
+    {#if activePath}<div class="path-editor" style={pathEditorStyle(activePath)} aria-label="Path nodes">
+        <svg viewBox="0 0 1 1" preserveAspectRatio="none">
+          {#each pathHandles(activePath) as handle (handle.key)}<line class="path-handle" x1={handle.x1} y1={handle.y1} x2={handle.x2} y2={handle.y2} />{/each}
+          {#each pathNodes(activePath) as node (node.key)}<circle
+              class:control={node.control}
+              cx={node.x}
+              cy={node.y}
+              r={node.control ? 0.018 : 0.025}
+              role="button"
+              tabindex="0"
+              aria-label={`${node.control ? 'Control' : 'Anchor'} point ${node.key}`}
+              onpointerdown={(event) => beginPathNode(event, node)}
+              onpointermove={movePathNode}
+              onpointerup={finishPathNode}
+              onpointercancel={finishPathNode}
+            />{/each}
+        </svg>
+      </div>{/if}
     {#if marquee}<span
         class="marquee"
         style={`left:${Math.min(marquee.at.x, marquee.current.x)}px;top:${Math.min(marquee.at.y, marquee.current.y)}px;width:${Math.abs(marquee.current.x - marquee.at.x)}px;height:${Math.abs(marquee.current.y - marquee.at.y)}px`}
@@ -1101,6 +1204,35 @@
     pointer-events: none;
     font-size: var(--mble-text-micro);
   }
+  .path-editor {
+    position: absolute;
+    transform-origin: center;
+    pointer-events: none;
+    z-index: calc(var(--mble-z-canvas-chrome) + 2);
+  }
+  .path-editor svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .path-handle {
+    stroke: var(--mble-primary);
+    stroke-width: 0.006;
+    stroke-dasharray: 0.015 0.01;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  .path-editor circle {
+    fill: var(--mble-paper);
+    stroke: var(--mble-primary);
+    stroke-width: 0.008;
+    vector-effect: non-scaling-stroke;
+    pointer-events: auto;
+    cursor: grab;
+  }
+  .path-editor circle.control { fill: color-mix(in srgb, var(--mble-primary) 25%, var(--mble-paper)); }
+  .path-editor circle:active { cursor: grabbing; }
   .viewport.armed {
     cursor: crosshair;
   }

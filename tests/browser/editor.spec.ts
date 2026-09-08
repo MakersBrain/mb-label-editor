@@ -1087,7 +1087,7 @@ test('touch gestures, rulers, local SVG import, and autosave recovery work', asy
   await viewport.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 100 });
   await viewport.dispatchEvent('pointerup', { pointerId: 2, pointerType: 'touch', clientX: 260, clientY: 100 });
   await expect(page.locator('input.zoom')).toBeVisible();
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0C2 0 8 10 10 10z"/></svg>';
   await page.getByRole('tab', { name: 'Assets' }).click();
   await page
     .locator('input[type=file][accept*="image"]')
@@ -1097,7 +1097,19 @@ test('touch gestures, rulers, local SVG import, and autosave recovery work', asy
   await page.getByRole('tab', { name: 'Printer' }).click();
   await page.locator('.element.path').click();
   await expect(page.locator('.element.path')).toHaveClass(/selected/);
+  await expect(page.getByLabel('Path nodes')).toBeVisible();
   const pathData = page.getByLabel('Path data');
+  const originalPathData = await pathData.inputValue();
+  const control = page.locator('.path-editor circle.control').first();
+  await expect(page.locator('.path-editor circle.control')).toHaveCount(2);
+  const controlBox = await control.boundingBox();
+  expect(controlBox).not.toBeNull();
+  const controlCenter = { x: controlBox!.x + controlBox!.width / 2, y: controlBox!.y + controlBox!.height / 2 };
+  await page.mouse.move(controlCenter.x, controlCenter.y);
+  await page.mouse.down();
+  await page.mouse.move(controlCenter.x + 18, controlCenter.y + 12, { steps: 2 });
+  await page.mouse.up();
+  await expect(pathData).not.toHaveValue(originalPathData);
   await expect(pathData).toBeVisible();
   await pathData.fill('M0 0 L1 0 L1 1 L0 1 Z');
   await pathData.press('Tab');
