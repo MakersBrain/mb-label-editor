@@ -303,6 +303,7 @@
   }
   function movePathNode(event: PointerEvent) {
     if (!pathDrag || event.pointerId !== pathDrag.pointerId) return;
+    event.stopPropagation();
     const element = editor.document.elements.find((item) => item.id === pathDrag!.elementId);
     if (!element || element.type !== 'path') return;
     const point = pathPoint(event, element);
@@ -314,6 +315,7 @@
     editor.execute(patchElement(element.id, { commands }));
   }
   function finishPathNode(event: PointerEvent) {
+    event.stopPropagation();
     if (pathDrag?.pointerId === event.pointerId) pathDrag = undefined;
   }
   const boundsStyle = (bounds: Bounds, preview: Point | undefined) => {
