@@ -2,9 +2,9 @@
 <script lang="ts">
   import Panel from './Panel.svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { patchElement } from '../commands.js';
+  import { patchElement, replaceElement } from '../commands.js';
   import { executeSelectionRequest } from '../selection-operations.js';
-  import { DEFAULT_QR_QUIET_ZONE, type LabelElement } from '../model.js';
+  import { DEFAULT_QR_QUIET_ZONE, type LabelElement, type TextElement } from '../model.js';
   import { elementRootBounds } from '../zones.js';
   import type { ExternalResourceProvider } from '../external-resources/types.js';
   import {
@@ -22,6 +22,7 @@
     type LocalFontData,
   } from '../fonts.js';
   import { bundledFace, embedBundledFont } from '../bundled-fonts.js';
+  import { outlineTextElement } from '../text-outline.js';
   /** `title` is the panel heading; pass undefined when the host already names the panel. */
   let {
     editor,
@@ -31,6 +32,23 @@
   const number = (value: string) => (Number.isFinite(Number(value)) ? Number(value) : 0);
   const millimetres = (value: number) => Math.round(value * 100) / 100;
   const patch = (id: string, value: Record<string, unknown>) => editor.execute(patchElement(id, value));
+  async function convertToOutline(element: TextElement) {
+    const font = element.fontResourceId ? editor.document.fonts.find((item) => item.id === element.fontResourceId) : undefined;
+    if (!font) {
+      fontStatus = 'Embed a font in this label before converting text to outlines.';
+      fontWarning = true;
+      return;
+    }
+    try {
+      editor.execute(replaceElement(element.id, outlineTextElement(element, font)));
+      editor.select([element.id]);
+      fontStatus = 'Text converted to editable vector outlines.';
+      fontWarning = false;
+    } catch (error) {
+      fontStatus = error instanceof Error ? error.message : String(error);
+      fontWarning = true;
+    }
+  }
   function editGeometry(element: LabelElement, key: 'x' | 'y' | 'width' | 'height', value: number) {
     value = millimetres(value);
     if (key === 'width' || key === 'height') value = Math.max(0.1, value);
@@ -280,6 +298,13 @@
           >
         </div>
         <div class="font-tools">
+          <button
+            type="button"
+            onclick={() => void convertToOutline(element)}
+            disabled={!element.fontResourceId || fontBusy}
+            title="Convert this text using its embedded font to editable vector outlines"
+            >Convert to outlines</button
+          >
           <button
             type="button"
             class="weight"

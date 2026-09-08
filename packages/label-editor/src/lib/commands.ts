@@ -149,6 +149,15 @@ export const patchElement = (id: Id, patch: Partial<LabelElement>): Command => (
       Object.assign(elementById(copy, id), structuredClone(patch));
     }),
 });
+export const replaceElement = (id: Id, replacement: LabelElement): Command => ({
+  label: 'Convert element',
+  apply: (doc) =>
+    changed(doc, (copy) => {
+      const index = copy.elements.findIndex((element) => element.id === id);
+      if (index < 0) throw new Error(`Unknown element ${id}`);
+      copy.elements[index] = structuredClone(replacement);
+    }),
+});
 export const transformElements = (
   ids: Iterable<Id>,
   transform: (current: Transform) => Transform,

@@ -125,6 +125,8 @@ export interface PathElement extends ElementBase {
   strokeCap?: 'butt' | 'round' | 'square';
   strokeJoin?: 'miter' | 'round' | 'bevel';
   fillRule?: 'nonzero' | 'evenodd';
+  sourceText?: string;
+  sourceFontResourceId?: Id;
 }
 export interface BarcodeElement extends ElementBase {
   type: 'barcode';
