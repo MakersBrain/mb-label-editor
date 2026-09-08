@@ -218,6 +218,13 @@
     return `${visual}left:${(element.transform.x + offset.x + delta.x) * pxPerMm}px;top:${(element.transform.y + offset.y + delta.y) * pxPerMm}px;width:${element.transform.width * pxPerMm}px;height:${element.transform.height * pxPerMm}px;transform:rotate(${element.transform.rotation}deg);opacity:${element.opacity ?? 1};z-index:${rank}${element.type === 'line' ? ';height:1px;transform-origin:0 50%' : ''}`;
   };
   function fillPaint(element: Extract<LabelElement, { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }>): string {
+    const pattern = element.fillPattern;
+    if (pattern) {
+      const scale = Math.max(0.5, Math.min(20, pattern.scale)) * pxPerMm;
+      if (pattern.type === 'dots') return `radial-gradient(circle,${pattern.foreground} 0 ${Math.max(1, scale * 0.12)}px,transparent ${Math.max(1, scale * 0.13)}px) 0 0 / ${scale}px ${scale}px,${pattern.background}`;
+      if (pattern.type === 'diagonal') return `repeating-linear-gradient(45deg,${pattern.background} 0 ${scale * 0.4}px,${pattern.foreground} ${scale * 0.4}px ${scale * 0.6}px)`;
+      return `repeating-linear-gradient(0deg,transparent 0 ${scale * 0.9}px,${pattern.foreground} ${scale * 0.9}px ${scale}px),repeating-linear-gradient(90deg,${pattern.background} 0 ${scale * 0.9}px,${pattern.foreground} ${scale * 0.9}px ${scale}px)`;
+    }
     const gradient = element.fillGradient;
     if (!gradient || gradient.stops.length < 2) return element.fillColor ?? 'black';
     const stops = gradient.stops
@@ -515,6 +522,7 @@
     interactions.dispose();
   });
   const displayHeight = $derived(previewDocument?.media.height ?? editor.document.media.height);
+  const mediaSafeArea = $derived(editor.document.media.safeArea ?? editor.document.media.printableBounds);
   /** Ruler ticks follow the pan and zoom so the scale stays honest; the label origin is where the media's top-left lands on screen. */
   const rulerOrigin = $derived(
     labelToScreen({ x: 0, y: 0 }, editor.view, { width: editor.document.media.width, height: displayHeight }),
@@ -706,6 +714,17 @@
       class="media"
       style={`width:${editor.document.media.width * pxPerMm}px;height:${displayHeight * pxPerMm}px;--grid:${editor.view.gridSize * pxPerMm}px`}
     >
+      {#if (editor.document.media.bleedMm ?? 0) > 0}<div
+          class="bleed-boundary"
+          style={`inset:-${(editor.document.media.bleedMm ?? 0) * pxPerMm}px`}
+          aria-label={`Bleed ${editor.document.media.bleedMm} mm`}
+        ></div>{/if}
+      {#if editor.document.media.showCutLine}<div class="trim-boundary" aria-label="Trim line"></div>{/if}
+      <div
+        class="safe-area-boundary"
+        style={`left:${mediaSafeArea.x * pxPerMm}px;top:${mediaSafeArea.y * pxPerMm}px;width:${mediaSafeArea.width * pxPerMm}px;height:${mediaSafeArea.height * pxPerMm}px`}
+        aria-label="Safe area"
+      ></div>
       {#if editor.document.media.shape === 'continuous'}<div
           class="safe-margin leading"
           style={`height:${rollSettings.leadingMarginMm * pxPerMm}px`}
@@ -985,6 +1004,25 @@
   }
   .path-preview { display: block; width: 100%; height: 100%; overflow: visible; }
   .text-path-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
+  .bleed-boundary,
+  .trim-boundary,
+  .safe-area-boundary {
+    position: absolute;
+    pointer-events: none;
+    z-index: calc(var(--mble-z-canvas-chrome) - 1);
+  }
+  .bleed-boundary {
+    border: 1px dashed var(--mble-warning);
+    opacity: 0.55;
+  }
+  .trim-boundary {
+    inset: 0;
+    border: 1px solid var(--mble-warning);
+  }
+  .safe-area-boundary {
+    border: 1px dashed var(--mble-guide);
+    opacity: 0.75;
+  }
   .selection-box {
     position: absolute;
     box-sizing: border-box;

@@ -274,6 +274,34 @@
         onchange={(event) => media({ shape: event.currentTarget.value as Media['shape'] })}
         ><option>rectangle</option><option>round</option><option>continuous</option></select
       ></label
+    ><label
+      >Bleed (mm)<input
+        type="number"
+        min="0"
+        step=".1"
+        value={editor.document.media.bleedMm ?? 0}
+        onchange={(event) => media({ bleedMm: Math.max(0, +event.currentTarget.value) })}
+      /></label
+    ><label
+      >Safe inset (mm)<input
+        type="number"
+        min="0"
+        step=".1"
+        value={safeInset}
+        onchange={(event) => setSafeInset(+event.currentTarget.value)}
+      /></label
+    ><label class="check"
+      ><input
+        type="checkbox"
+        checked={editor.document.media.showCutLine === true}
+        onchange={(event) => media({ showCutLine: event.currentTarget.checked })}
+      /> Show cut line</label
+    ><label class="check"
+      ><input
+        type="checkbox"
+        checked={editor.document.media.registrationMarks === true}
+        onchange={(event) => media({ registrationMarks: event.currentTarget.checked })}
+      /> Registration marks</label
     >
   </div>
   {#if editor.document.media.shape === 'continuous'}
