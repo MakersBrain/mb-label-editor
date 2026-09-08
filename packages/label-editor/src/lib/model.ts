@@ -109,6 +109,22 @@ export interface ShapeElement extends ElementBase {
   sides?: number;
   innerRadius?: number;
 }
+export type PathCommand =
+  | { kind: 'M' | 'L'; values: [number, number] }
+  | { kind: 'C'; values: [number, number, number, number, number, number] }
+  | { kind: 'Q'; values: [number, number, number, number] }
+  | { kind: 'Z'; values: [] };
+export interface PathElement extends ElementBase {
+  type: 'path';
+  commands: PathCommand[];
+  strokeWidth: number;
+  filled: boolean;
+  fillColor?: string;
+  strokeColor?: string;
+  strokeDash?: 'solid' | 'dashed' | 'dotted';
+  strokeCap?: 'butt' | 'round' | 'square';
+  strokeJoin?: 'miter' | 'round' | 'bevel';
+}
 export interface BarcodeElement extends ElementBase {
   type: 'barcode';
   value: string;
@@ -128,7 +144,7 @@ export interface GroupElement extends ElementBase {
   childIds: Id[];
 }
 export type LabelElement =
-  TextElement | ImageElement | SvgElement | ShapeElement | BarcodeElement | QrElement | GroupElement;
+  TextElement | ImageElement | SvgElement | ShapeElement | PathElement | BarcodeElement | QrElement | GroupElement;
 export interface DitherSettings {
   algorithm: 'auto' | 'threshold' | 'bayer' | 'floyd-steinberg' | 'atkinson';
   threshold: number;

@@ -210,13 +210,13 @@
   /** `rank` is the element's dense position in paint order, so a stored zIndex can never outrank the canvas chrome. */
   const styleFor = (element: LabelElement, offset: Point, preview: Point | undefined, rank: number) => {
     const delta = preview ?? { x: 0, y: 0 };
-    const shape = element.type === 'line' || element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'triangle' || element.type === 'polygon' || element.type === 'star' ? element : undefined;
+    const shape = element.type === 'line' || element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'triangle' || element.type === 'polygon' || element.type === 'star' || element.type === 'path' ? element : undefined;
     const visual = shape
-      ? `--mb-fill:${shape.filled ? shape.fillColor ?? 'black' : 'transparent'};--mb-stroke:${shape.strokeColor ?? 'black'};--mb-stroke-width:${shape.strokeWidth}px;--mb-stroke-style:${shape.strokeDash === 'dashed' ? 'dashed' : shape.strokeDash === 'dotted' ? 'dotted' : 'solid'};--mb-stroke-cap:${shape.strokeCap ?? 'butt'};--mb-stroke-join:${shape.strokeJoin ?? 'miter'};--mb-radius:${Math.max(0, shape.cornerRadius ?? 0) * pxPerMm}px;--mb-polygon:${polygonClip(shape)};`
+      ? `--mb-fill:${shape.filled ? shape.fillColor ?? 'black' : 'transparent'};--mb-stroke:${shape.strokeColor ?? 'black'};--mb-stroke-width:${shape.strokeWidth}px;--mb-stroke-style:${shape.strokeDash === 'dashed' ? 'dashed' : shape.strokeDash === 'dotted' ? 'dotted' : 'solid'};--mb-stroke-cap:${shape.strokeCap ?? 'butt'};--mb-stroke-join:${shape.strokeJoin ?? 'miter'};--mb-radius:${Math.max(0, ('cornerRadius' in shape ? shape.cornerRadius : 0) ?? 0) * pxPerMm}px;--mb-polygon:${polygonClip(shape)};`
       : '';
     return `${visual}left:${(element.transform.x + offset.x + delta.x) * pxPerMm}px;top:${(element.transform.y + offset.y + delta.y) * pxPerMm}px;width:${element.transform.width * pxPerMm}px;height:${element.transform.height * pxPerMm}px;transform:rotate(${element.transform.rotation}deg);opacity:${element.opacity ?? 1};z-index:${rank}${element.type === 'line' ? ';height:1px' : ''}`;
   };
-  function polygonClip(element: Extract<LabelElement, { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' }>): string {
+  function polygonClip(element: Extract<LabelElement, { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }>): string {
     if (element.type === 'triangle') return 'polygon(50% 0%, 100% 100%, 0% 100%)';
     if (element.type !== 'polygon' && element.type !== 'star') return 'none';
     const sides = Math.max(3, Math.min(24, Math.round(element.sides ?? (element.type === 'star' ? 5 : 6))));
@@ -226,6 +226,9 @@
       return `${(50 + Math.cos(angle) * radius * 50).toFixed(2)}% ${(50 + Math.sin(angle) * radius * 50).toFixed(2)}%`;
     });
     return `polygon(${points.join(',')})`;
+  }
+  function pathD(element: Extract<LabelElement, { type: 'path' }>): string {
+    return element.commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');
   }
   const boundsStyle = (bounds: Bounds, preview: Point | undefined) => {
     const delta = preview ?? { x: 0, y: 0 };
@@ -599,6 +602,7 @@
               {:else if element.type === 'polygon'}<span class="shape-preview polygon-preview"></span>
               {:else if element.type === 'star'}<span class="shape-preview star-preview"></span>
               {:else if element.type === 'line'}<span class="shape-preview line-preview"></span>
+              {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"><path d={pathD(element)} fill={element.filled ? element.fillColor ?? 'black' : 'none'} stroke={element.strokeColor ?? 'black'} stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)} stroke-linecap={element.strokeCap ?? 'butt'} stroke-linejoin={element.strokeJoin ?? 'miter'} /></svg>
               {:else if element.type === 'image' || element.type === 'svg'}
                 {@const resource = resourcesById.get(element.resourceId)}
                 {#if resource}<img
@@ -808,6 +812,7 @@
     margin-top: calc(50% - var(--mb-stroke-width, 1px) / 2);
     border: 0;
   }
+  .path-preview { display: block; width: 100%; height: 100%; overflow: visible; }
   .selection-box {
     position: absolute;
     box-sizing: border-box;

@@ -38,6 +38,7 @@ function renderElement(document: LabelDocument, element: Exclude<LabelElement, {
     }).join(' ');
     return shape(`<polygon points="${points}" fill="${fill}" ${stroke}/>`);
   }
+  if (element.type === 'path') return shape(`<path d="${pathData(element, x, y, width, height)}" fill="${element.filled ? fill : 'none'}" ${stroke}/>`, `data-mb="path"`);
   if (element.type === 'text') {
     const anchor = element.horizontalAlign === 'center' ? 'middle' : element.horizontalAlign === 'right' ? 'end' : 'start';
     const tx = element.horizontalAlign === 'center' ? x + width / 2 : element.horizontalAlign === 'right' ? x + width : x;
@@ -88,4 +89,12 @@ function templateAttribute(source: LabelElement | undefined, key: 'value' | 'tex
 }
 function dashArray(dash: 'solid' | 'dashed' | 'dotted' | undefined): string {
   return dash === 'dashed' ? '3 2' : dash === 'dotted' ? '0.6 1.4' : 'none';
+}
+function pathData(element: Extract<LabelElement, { type: 'path' }>, x: number, y: number, width: number, height: number): string {
+  return element.commands.map((command) => {
+    const v = command.values;
+    if (command.kind === 'Z') return 'Z';
+    const values = v.map((value, index) => `${n((index % 2 ? y : x) + value * (index % 2 ? height : width))}`);
+    return `${command.kind}${values.join(' ')}`;
+  }).join(' ');
 }

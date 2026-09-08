@@ -140,6 +140,8 @@ export function toSdkDocument(document: LabelDocument): SdkDocument {
       case 'polygon':
       case 'star':
         throw new Error(`${element.type} elements are currently supported by SVG export but not thermal printing.`);
+      case 'path':
+        throw new Error('Path elements are currently supported by SVG export but not thermal printing.');
       case 'barcode':
         return {
           ...base,
