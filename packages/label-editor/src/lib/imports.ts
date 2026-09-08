@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { sha256 } from './files.js';
-import { uuid, type FontResource, type Resource } from './model.js';
+import { uuid, type FontResource, type PathCommand, type Resource } from './model.js';
 import type { PrinterSdk } from './print/types.js';
 const base64 = (bytes: Uint8Array) => {
   let binary = '';
@@ -67,12 +67,13 @@ export async function importAsset(
   sdk?: PrinterSdk,
   dpi = 300,
   options?: { halftone?: boolean },
-): Promise<{ resource: Resource; widthMm?: number; heightMm?: number }> {
+): Promise<{ resource: Resource; widthMm?: number; heightMm?: number; editablePath?: PathCommand[] }> {
   let data: Uint8Array = bytes(await file.arrayBuffer());
   let mimeType = file.type || mimeFromName(file.name);
   let name = file.name;
   let widthMm: number | undefined;
   let heightMm: number | undefined;
+  let editablePath: PathCommand[] | undefined;
   if (mimeType === 'application/pdf') {
     if (!sdk) throw new Error('Offline PDF import requires the installed printer SDK.');
     const page = await sdk.importFirstPdfPage(data, dpi);
@@ -85,6 +86,7 @@ export async function importAsset(
     const source = new TextDecoder().decode(data);
     if (/(?:href|src)\s*=\s*["'](?:https?:|\/\/)/i.test(source) || /<script\b/i.test(source))
       throw new Error('SVG must not contain scripts or external resources.');
+    editablePath = editablePathFromSvg(source);
   }
   if (!mimeType.startsWith('image/')) throw new Error(`Unsupported asset type: ${mimeType}`);
   const halftone = !!options?.halftone && mimeType !== 'image/svg+xml';
@@ -94,7 +96,80 @@ export async function importAsset(
   }
   if (mimeType === 'image/png') name = name.replace(/\.[^.]+$/, '.png');
   const digest = await sha256(new Uint8Array(data).buffer);
-  return { resource: { id: uuid(), name, mimeType, sha256: digest, data: base64(data) }, widthMm, heightMm };
+  return { resource: { id: uuid(), name, mimeType, sha256: digest, data: base64(data) }, widthMm, heightMm, ...(editablePath ? { editablePath } : {}) };
+}
+
+/** Parses the editable subset of SVG paths into normalized document-local commands. */
+export function parseSvgPathData(source: string): PathCommand[] {
+  const tokens = source.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g) ?? [];
+  const commands: { kind: PathCommand['kind']; values: number[] }[] = [];
+  const arity: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, Q: 4, Z: 0 };
+  let index = 0;
+  let command = '';
+  let current = { x: 0, y: 0 };
+  let start = { x: 0, y: 0 };
+  const coordinates: number[] = [];
+  while (index < tokens.length) {
+    if (/^[a-zA-Z]$/.test(tokens[index])) command = tokens[index++];
+    const upper = command.toUpperCase();
+    const count = arity[upper];
+    if (count === undefined) throw new Error(`Unsupported SVG path command: ${command}`);
+    if (upper === 'Z') {
+      commands.push({ kind: 'Z', values: [] });
+      current = { ...start };
+      command = '';
+      continue;
+    }
+    if (index + count > tokens.length || tokens.slice(index, index + count).some((token) => /^[a-zA-Z]$/.test(token)))
+      throw new Error('Invalid SVG path data.');
+    const raw = tokens.slice(index, index + count).map(Number);
+    index += count;
+    const relative = command === command.toLowerCase();
+    const point = (x: number, y: number) => ({ x: relative ? current.x + x : x, y: relative ? current.y + y : y });
+    if (upper === 'M' || upper === 'L') {
+      const next = point(raw[0], raw[1]);
+      commands.push({ kind: upper as 'M' | 'L', values: [next.x, next.y] });
+      current = next;
+      coordinates.push(next.x, next.y);
+      if (upper === 'M') start = next;
+      command = relative ? 'l' : 'L';
+    } else if (upper === 'H') {
+      const next = { x: relative ? current.x + raw[0] : raw[0], y: current.y };
+      commands.push({ kind: 'L', values: [next.x, next.y] });
+      current = next;
+      coordinates.push(next.x, next.y);
+    } else if (upper === 'V') {
+      const next = { x: current.x, y: relative ? current.y + raw[0] : raw[0] };
+      commands.push({ kind: 'L', values: [next.x, next.y] });
+      current = next;
+      coordinates.push(next.x, next.y);
+    } else if (upper === 'C' || upper === 'Q') {
+      const values = raw.slice();
+      for (let offset = 0; offset < values.length; offset += 2) {
+        const next = point(values[offset], values[offset + 1]);
+        values[offset] = next.x;
+        values[offset + 1] = next.y;
+        coordinates.push(next.x, next.y);
+        if (offset === values.length - 2) current = next;
+      }
+      commands.push({ kind: upper as 'C' | 'Q', values });
+    }
+  }
+  if (!commands.length || coordinates.length < 2) throw new Error('SVG path contains no drawable commands.');
+  const xs = coordinates.filter((_, offset) => offset % 2 === 0);
+  const ys = coordinates.filter((_, offset) => offset % 2 === 1);
+  const minX = Math.min(...xs), minY = Math.min(...ys), width = Math.max(1e-9, Math.max(...xs) - minX), height = Math.max(1e-9, Math.max(...ys) - minY);
+  return commands.map((item) => ({
+    kind: item.kind,
+    values: item.values.map((value, offset) => Math.round(((offset % 2 ? value - minY : value - minX) / (offset % 2 ? height : width)) * 100000) / 100000) as never,
+  })) as PathCommand[];
+}
+
+/** Extracts the first self-contained editable path from an SVG asset. */
+export function editablePathFromSvg(source: string): PathCommand[] | undefined {
+  const d = source.match(/<path\b[^>]*\bd\s*=\s*["']([^"']+)["'][^>]*>/i)?.[1];
+  if (!d) return undefined;
+  try { return parseSvgPathData(d); } catch { return undefined; }
 }
 const fontTypes = ['font/woff', 'font/woff2', 'font/ttf', 'font/otf', 'font/collection', 'application/font-sfnt'];
 /** Catalogues commonly serve font files as `application/octet-stream`, so fall back to the name and then to the sfnt signature. */
