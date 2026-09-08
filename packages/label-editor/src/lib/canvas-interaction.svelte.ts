@@ -27,6 +27,8 @@ export type CanvasDrag =
   | (DragBase & { kind: 'resize'; bounds: Bounds; handle: ResizeHandle })
   | (DragBase & { kind: 'rotate'; element: LabelElement });
 
+const CLICK_TOLERANCE_PX = 4;
+
 export function createCanvasInteractions(options: {
   readonly editor: EditorStore;
   readonly displayHeight: number;
@@ -135,6 +137,13 @@ export function createCanvasInteractions(options: {
     if (!drag) return;
     cancelPendingMove();
     if (drag.kind === 'move') {
+      if (Math.hypot(event.clientX - drag.at.x, event.clientY - drag.at.y) <= CLICK_TOLERANCE_PX) {
+        if (options.editor.view.guides.length) options.editor.setView({ guides: [] });
+        interaction = undefined;
+        dragPreviewDelta = { x: 0, y: 0 };
+        dragPreview = undefined;
+        return;
+      }
       const snapped = snappedDelta(event);
       if (snapped.delta.x || snapped.delta.y)
         options.editor.execute(selectionTransformCommand({ kind: 'move', ids: drag.ids, delta: snapped.delta }));
@@ -164,7 +173,7 @@ export function createCanvasInteractions(options: {
       return selectionTransformCommand({
         kind: 'resize',
         ids: drag.ids,
-        bounds: resizedBounds(drag.bounds, raw, preserve, drag.handle),
+        bounds: resizedBounds(drag.bounds, raw, preserve, drag.handle, event.altKey),
       });
     }
     if (drag.kind === 'rotate') {

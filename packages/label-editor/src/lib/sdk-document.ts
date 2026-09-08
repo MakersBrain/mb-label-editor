@@ -137,6 +137,9 @@ export function toSdkDocument(document: LabelDocument): SdkDocument {
       case 'ellipse':
       case 'triangle':
         return { ...base, type: element.type, strokeWidth: mm(element.strokeWidth), fill: element.filled };
+      case 'polygon':
+      case 'star':
+        throw new Error(`${element.type} elements are currently supported by SVG export but not thermal printing.`);
       case 'barcode':
         return {
           ...base,

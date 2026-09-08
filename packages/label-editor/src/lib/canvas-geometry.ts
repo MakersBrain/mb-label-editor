@@ -5,13 +5,22 @@ export type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 // Preserve the Canvas scale constant used by pointer calculations and rendering.
 export const CANVAS_PX_PER_MM = 3.7795275591;
 
-export function resizedBounds(bounds: Bounds, delta: Point, preserve: boolean, handle: ResizeHandle): Bounds {
+export function resizedBounds(
+  bounds: Bounds,
+  delta: Point,
+  preserve: boolean,
+  handle: ResizeHandle,
+  fromCenter = false,
+): Bounds {
   const west = handle.includes('w'),
     east = handle.includes('e'),
     north = handle.includes('n'),
     south = handle.includes('s');
-  let width = Math.max(0.1, bounds.width + (east ? delta.x : west ? -delta.x : 0));
-  let height = Math.max(0.1, bounds.height + (south ? delta.y : north ? -delta.y : 0));
+  const horizontalDelta = east ? delta.x : west ? -delta.x : 0;
+  const verticalDelta = south ? delta.y : north ? -delta.y : 0;
+  const scale = fromCenter ? 2 : 1;
+  let width = Math.max(0.1, bounds.width + horizontalDelta * scale);
+  let height = Math.max(0.1, bounds.height + verticalDelta * scale);
   if (preserve) {
     const ratio = bounds.width / bounds.height;
     if ((east || west) && (north || south)) {
@@ -21,8 +30,20 @@ export function resizedBounds(bounds: Bounds, delta: Point, preserve: boolean, h
     } else if (east || west) height = width / ratio;
     else if (north || south) width = height * ratio;
   }
-  const x = west ? bounds.x + bounds.width - width : east ? bounds.x : bounds.x + (bounds.width - width) / 2;
-  const y = north ? bounds.y + bounds.height - height : south ? bounds.y : bounds.y + (bounds.height - height) / 2;
+  const x = fromCenter
+    ? bounds.x + (bounds.width - width) / 2
+    : west
+      ? bounds.x + bounds.width - width
+      : east
+        ? bounds.x
+        : bounds.x + (bounds.width - width) / 2;
+  const y = fromCenter
+    ? bounds.y + (bounds.height - height) / 2
+    : north
+      ? bounds.y + bounds.height - height
+      : south
+        ? bounds.y
+        : bounds.y + (bounds.height - height) / 2;
   return { x, y, width, height };
 }
 

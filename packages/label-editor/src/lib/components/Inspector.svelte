@@ -454,7 +454,7 @@
         {#if (element.quietZone ?? DEFAULT_QR_QUIET_ZONE) < 2}<p class="mb-notice warn">
             A quiet zone under 2 modules makes the code hard to scan; 4 is the standard.
           </p>{/if}
-      {:else if element.type === 'line' || element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'triangle'}<div
+      {:else if element.type === 'line' || element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'triangle' || element.type === 'polygon' || element.type === 'star'}<div
           class="grid"
         >
           <label
@@ -500,7 +500,25 @@
               onchange={(e) => patch(element.id, { strokeJoin: e.currentTarget.value })}
               ><option value="miter">Miter</option><option value="round">Round</option><option value="bevel">Bevel</option></select
             ></label
-          >{#if element.type !== 'line'}<label
+          >{#if element.type !== 'line'}{#if element.type === 'polygon' || element.type === 'star'}<label
+                >Sides<input
+                  type="number"
+                  min="3"
+                  max="24"
+                  step="1"
+                  value={element.sides ?? (element.type === 'star' ? 5 : 6)}
+                  onchange={(e) => patch(element.id, { sides: Math.max(3, Math.min(24, Math.round(number(e.currentTarget.value)))) })}
+                /></label
+              >{/if}{#if element.type === 'star'}<label
+                >Inner radius<input
+                  type="number"
+                  min="0.1"
+                  max="0.9"
+                  step=".05"
+                  value={element.innerRadius ?? 0.45}
+                  onchange={(e) => patch(element.id, { innerRadius: Math.max(0.1, Math.min(0.9, number(e.currentTarget.value))) })}
+                /></label
+              >{/if}<label
               >Fill color<input
                 type="color"
                 value={element.fillColor ?? '#000000'}

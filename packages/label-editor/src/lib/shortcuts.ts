@@ -50,6 +50,7 @@ export const editorShortcuts: ShortcutGroup[] = [
       { keys: ['Mod+Click'], action: 'Select one element inside its group directly' },
       { keys: ['Shift+Click'], action: 'Add an element to the selection' },
       { keys: ['Shift while resizing'], action: 'Toggle keeping the aspect ratio' },
+      { keys: ['Alt/Option while resizing'], action: 'Resize from the center' },
       { keys: ['Shift while rotating'], action: 'Rotate in 15 degree steps' },
       { keys: ['Alt while dragging'], action: 'Disable snapping' },
       { keys: ['Mod while dragging'], action: 'Snap to other elements only' },

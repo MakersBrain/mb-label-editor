@@ -13,6 +13,7 @@ it('preserves the opposite resize edge and centers aspect-constrained side handl
   expect(resizedBounds(bounds, { x: 2, y: 0 }, true, 'e')).toEqual({ x: 10, y: 19.5, width: 12, height: 6 });
   expect(resizedBounds(bounds, { x: 0, y: -2 }, true, 'n')).toEqual({ x: 8, y: 18, width: 14, height: 7 });
   expect(resizedBounds(bounds, { x: 2, y: 3 }, true, 'se')).toEqual({ x: 10, y: 20, width: 16, height: 8 });
+  expect(resizedBounds(bounds, { x: 2, y: 0 }, true, 'e', true)).toEqual({ x: 8, y: 19, width: 14, height: 7 });
   expect(resizedBounds(bounds, { x: 100, y: 100 }, false, 'nw')).toEqual({ x: 19.9, y: 24.9, width: 0.1, height: 0.1 });
 });
 

@@ -99,6 +99,9 @@
     }
   }
   const selectionHasGroup = $derived(editor.selectedElements.some((item) => item.type === 'group'));
+  const selectionHasEllipse = $derived(
+    editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'ellipse',
+  );
   function startResize(event: PointerEvent, handle: ResizeHandle) {
     if (!selectionBounds) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -207,8 +210,23 @@
   /** `rank` is the element's dense position in paint order, so a stored zIndex can never outrank the canvas chrome. */
   const styleFor = (element: LabelElement, offset: Point, preview: Point | undefined, rank: number) => {
     const delta = preview ?? { x: 0, y: 0 };
-    return `left:${(element.transform.x + offset.x + delta.x) * pxPerMm}px;top:${(element.transform.y + offset.y + delta.y) * pxPerMm}px;width:${element.transform.width * pxPerMm}px;height:${element.transform.height * pxPerMm}px;transform:rotate(${element.transform.rotation}deg);z-index:${rank}${element.type === 'line' ? ';height:1px' : ''}`;
+    const shape = element.type === 'line' || element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'triangle' || element.type === 'polygon' || element.type === 'star' ? element : undefined;
+    const visual = shape
+      ? `--mb-fill:${shape.filled ? shape.fillColor ?? 'black' : 'transparent'};--mb-stroke:${shape.strokeColor ?? 'black'};--mb-stroke-width:${shape.strokeWidth}px;--mb-stroke-style:${shape.strokeDash === 'dashed' ? 'dashed' : shape.strokeDash === 'dotted' ? 'dotted' : 'solid'};--mb-stroke-cap:${shape.strokeCap ?? 'butt'};--mb-stroke-join:${shape.strokeJoin ?? 'miter'};--mb-radius:${Math.max(0, shape.cornerRadius ?? 0) * pxPerMm}px;--mb-polygon:${polygonClip(shape)};`
+      : '';
+    return `${visual}left:${(element.transform.x + offset.x + delta.x) * pxPerMm}px;top:${(element.transform.y + offset.y + delta.y) * pxPerMm}px;width:${element.transform.width * pxPerMm}px;height:${element.transform.height * pxPerMm}px;transform:rotate(${element.transform.rotation}deg);opacity:${element.opacity ?? 1};z-index:${rank}${element.type === 'line' ? ';height:1px' : ''}`;
   };
+  function polygonClip(element: Extract<LabelElement, { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' }>): string {
+    if (element.type === 'triangle') return 'polygon(50% 0%, 100% 100%, 0% 100%)';
+    if (element.type !== 'polygon' && element.type !== 'star') return 'none';
+    const sides = Math.max(3, Math.min(24, Math.round(element.sides ?? (element.type === 'star' ? 5 : 6))));
+    const points = Array.from({ length: sides * (element.type === 'star' ? 2 : 1) }, (_, index) => {
+      const radius = element.type === 'star' && index % 2 ? Math.max(0.1, Math.min(0.9, element.innerRadius ?? 0.45)) : 1;
+      const angle = -Math.PI / 2 + (index * Math.PI * 2) / (sides * (element.type === 'star' ? 2 : 1));
+      return `${(50 + Math.cos(angle) * radius * 50).toFixed(2)}% ${(50 + Math.sin(angle) * radius * 50).toFixed(2)}%`;
+    });
+    return `polygon(${points.join(',')})`;
+  }
   const boundsStyle = (bounds: Bounds, preview: Point | undefined) => {
     const delta = preview ?? { x: 0, y: 0 };
     return `left:${(bounds.x + delta.x) * pxPerMm}px;top:${(bounds.y + delta.y) * pxPerMm}px;width:${bounds.width * pxPerMm}px;height:${bounds.height * pxPerMm}px`;
@@ -575,6 +593,12 @@
                 >
               {:else if element.type === 'barcode'}<span class="placeholder">▥ {merged(element.value)}</span>
               {:else if element.type === 'qr'}<span class="placeholder">▦</span>
+              {:else if element.type === 'rectangle'}<span class="shape-preview rectangle-preview"></span>
+              {:else if element.type === 'ellipse'}<span class="shape-preview ellipse-preview"></span>
+              {:else if element.type === 'triangle'}<span class="shape-preview triangle-preview"></span>
+              {:else if element.type === 'polygon'}<span class="shape-preview polygon-preview"></span>
+              {:else if element.type === 'star'}<span class="shape-preview star-preview"></span>
+              {:else if element.type === 'line'}<span class="shape-preview line-preview"></span>
               {:else if element.type === 'image' || element.type === 'svg'}
                 {@const resource = resourcesById.get(element.resourceId)}
                 {#if resource}<img
@@ -592,6 +616,7 @@
           class="selection-box"
           style={`${boundsStyle(selectionBounds, drag?.kind === 'move' ? dragPreviewDelta : undefined)};--inverse-zoom:${1 / editor.view.zoom}`}
         >
+          {#if selectionHasEllipse}<span class="ellipse-center" aria-label="Ellipse center" title="Ellipse center"></span>{/if}
           {#if selectionHasGroup}<div
               class="selection-move"
               role="presentation"
@@ -602,7 +627,7 @@
             ></div>{/if}{#each resizeHandles as handle}<i
               class="handle resize {handle}"
               role="presentation"
-              title={`Resize ${handle}; hold Shift to toggle aspect ratio`}
+              title={`Resize ${handle}; hold Alt/Option to resize from center; Shift toggles aspect ratio`}
               onpointerdown={(event) => startResize(event, handle)}
               onpointerup={finishDrag}
             ></i>{/each}{#if rotateElement}<i
@@ -730,6 +755,7 @@
     padding: 0;
     overflow: visible;
     border: 1px dashed transparent;
+    border-radius: 0;
     background: transparent;
     color: var(--mble-ink);
     transform-origin: center;
@@ -762,6 +788,26 @@
     height: auto;
     overflow: hidden;
   }
+  .shape-preview {
+    box-sizing: border-box;
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    border-width: var(--mb-stroke-width, 1px);
+    border-style: var(--mb-stroke-style, solid);
+    border-color: var(--mb-stroke, black);
+    background: var(--mb-fill, transparent);
+  }
+  .rectangle-preview { border-radius: var(--mb-radius, 0); }
+  .ellipse-preview { border-radius: 50%; }
+  .triangle-preview { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .polygon-preview,
+  .star-preview { clip-path: var(--mb-polygon); }
+  .line-preview {
+    height: var(--mb-stroke-width, 1px) !important;
+    margin-top: calc(50% - var(--mb-stroke-width, 1px) / 2);
+    border: 0;
+  }
   .selection-box {
     position: absolute;
     box-sizing: border-box;
@@ -769,6 +815,37 @@
     outline: 1px solid var(--mble-paper);
     pointer-events: none;
     z-index: var(--mble-z-canvas-chrome);
+  }
+  .ellipse-center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    box-sizing: border-box;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--mble-primary);
+    border-radius: 50%;
+    background: var(--mble-paper);
+    pointer-events: none;
+  }
+  .ellipse-center::before,
+  .ellipse-center::after {
+    content: '';
+    position: absolute;
+    background: var(--mble-primary);
+  }
+  .ellipse-center::before {
+    left: 3px;
+    top: -3px;
+    width: 1px;
+    height: 13px;
+  }
+  .ellipse-center::after {
+    left: -3px;
+    top: 3px;
+    width: 13px;
+    height: 1px;
   }
   .selection-move {
     position: absolute;

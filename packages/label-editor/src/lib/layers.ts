@@ -2,7 +2,7 @@
 import type { LabelDocument, LabelElement } from './model.js';
 
 export type LayerIcon =
-  'text' | 'rectangle' | 'ellipse' | 'triangle' | 'line' | 'barcode' | 'qr' | 'image' | 'svg' | 'group';
+  'text' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'line' | 'barcode' | 'qr' | 'image' | 'svg' | 'group';
 
 export interface LayerLabel {
   /** The stored element name, unchanged. */

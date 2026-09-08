@@ -97,7 +97,7 @@ export interface SvgElement extends ElementBase {
   resourceId: Id;
 }
 export interface ShapeElement extends ElementBase {
-  type: 'line' | 'rectangle' | 'ellipse' | 'triangle';
+  type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star';
   strokeWidth: number;
   filled: boolean;
   fillColor?: string;
@@ -106,6 +106,8 @@ export interface ShapeElement extends ElementBase {
   strokeCap?: 'butt' | 'round' | 'square';
   strokeJoin?: 'miter' | 'round' | 'bevel';
   cornerRadius?: number;
+  sides?: number;
+  innerRadius?: number;
 }
 export interface BarcodeElement extends ElementBase {
   type: 'barcode';

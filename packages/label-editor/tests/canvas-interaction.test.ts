@@ -74,6 +74,15 @@ it('coalesces pointer moves into one transient frame and commits once on release
   expect(f.controller.dragPreviewDelta).toEqual({ x: 0, y: 0 });
 });
 
+it('does not move an item when a click has only minor pointer jitter', () => {
+  const f = fixture();
+  const before = f.editor.document;
+  f.controller.beginMove(pointer(0), ['box']);
+  f.controller.finishDrag(pointer(0.5));
+  expect(f.editor.document).toBe(before);
+  expect(f.execute).not.toHaveBeenCalled();
+});
+
 it('cancels queued drag work when a second finger takes over', () => {
   const f = fixture();
   const before = f.editor.document;

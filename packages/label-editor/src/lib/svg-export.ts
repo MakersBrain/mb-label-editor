@@ -29,6 +29,15 @@ function renderElement(document: LabelDocument, element: Exclude<LabelElement, {
   if (element.type === 'ellipse') return shape(`<ellipse cx="${n(x + width / 2)}" cy="${n(y + height / 2)}" rx="${n(width / 2)}" ry="${n(height / 2)}" fill="${fill}" ${stroke}/>`);
   if (element.type === 'line') return shape(`<line x1="${n(x)}" y1="${n(y + height / 2)}" x2="${n(x + width)}" y2="${n(y + height / 2)}" fill="none" ${stroke}/>`);
   if (element.type === 'triangle') return shape(`<polygon points="${n(x + width / 2)},${n(y)} ${n(x + width)},${n(y + height)} ${n(x)},${n(y + height)}" fill="${fill}" ${stroke}/>`);
+  if (element.type === 'polygon' || element.type === 'star') {
+    const sides = Math.max(3, Math.min(24, Math.round(element.sides ?? (element.type === 'star' ? 5 : 6))));
+    const points = Array.from({ length: sides * (element.type === 'star' ? 2 : 1) }, (_, index) => {
+      const radius = element.type === 'star' && index % 2 ? Math.max(0.1, Math.min(0.9, element.innerRadius ?? 0.45)) : 1;
+      const angle = -Math.PI / 2 + (index * Math.PI * 2) / (sides * (element.type === 'star' ? 2 : 1));
+      return `${n(x + width / 2 + Math.cos(angle) * radius * width / 2)},${n(y + height / 2 + Math.sin(angle) * radius * height / 2)}`;
+    }).join(' ');
+    return shape(`<polygon points="${points}" fill="${fill}" ${stroke}/>`);
+  }
   if (element.type === 'text') {
     const anchor = element.horizontalAlign === 'center' ? 'middle' : element.horizontalAlign === 'right' ? 'end' : 'start';
     const tx = element.horizontalAlign === 'center' ? x + width / 2 : element.horizontalAlign === 'right' ? x + width : x;
