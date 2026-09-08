@@ -185,7 +185,9 @@ export function parseSvgPathData(source: string): PathCommand[] {
 
 /** Extracts the first self-contained editable path from an SVG asset. */
 export function editablePathFromSvg(source: string): PathCommand[] | undefined {
-  const d = source.match(/<path\b[^>]*\bd\s*=\s*["']([^"']+)["'][^>]*>/i)?.[1];
+  const paths = [...source.matchAll(/<path\b[^>]*\bd\s*=\s*["']([^"']+)["'][^>]*>/gi)];
+  if (paths.length !== 1 || /<(?:rect|circle|ellipse|polygon|polyline|line|text|image|use)\b/i.test(source)) return undefined;
+  const d = paths[0][1];
   if (!d) return undefined;
   try { return parseSvgPathData(d); } catch { return undefined; }
 }

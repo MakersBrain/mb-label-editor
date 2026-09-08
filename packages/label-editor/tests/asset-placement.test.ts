@@ -117,3 +117,22 @@ it('restores editor-generated QR metadata instead of flattening it to a path', a
     quietZone: 4,
   });
 });
+
+it('keeps multi-path SVG artwork intact instead of dropping paths during import', async () => {
+  const editor = createEditorStore(defaultDocument());
+  const placement = createAssetPlacement({
+    editor,
+    sdk: undefined,
+    provider: undefined,
+    profile: 'logo',
+    library: { saveResource: vi.fn(), remember: vi.fn() },
+    status: vi.fn(),
+    refresh: vi.fn(),
+  });
+
+  await placement.asset(
+    new File(['<svg><path d="M0 0 L1 0 L1 1 Z"/><path d="M2 2 L3 2 L3 3 Z"/></svg>'], 'art.svg', { type: 'image/svg+xml' }),
+  );
+
+  expect(editor.document.elements[0]).toMatchObject({ type: 'svg', resourceId: editor.document.resources[0].id });
+});
