@@ -53,6 +53,7 @@
   const finishDrag = interactions.finishDrag;
   let mediaElement = $state.raw<HTMLElement | undefined>();
   const draw = $derived(interactions.draw);
+  const marquee = $derived(interactions.marquee);
   const pxPerMm = CANVAS_PX_PER_MM;
   /** Groups are not drawn, so a click on a grouped child targets its outermost group unless the user already entered the group. */
   function dragTargetFor(element: LabelElement, deep: boolean): LabelElement {
@@ -649,6 +650,10 @@
     </div>
   </div>
   <div class="chrome" aria-live="polite">
+    {#if marquee}<span
+        class="marquee"
+        style={`left:${Math.min(marquee.at.x, marquee.current.x)}px;top:${Math.min(marquee.at.y, marquee.current.y)}px;width:${Math.abs(marquee.current.x - marquee.at.x)}px;height:${Math.abs(marquee.current.y - marquee.at.y)}px`}
+      ></span>{/if}
     {#if draw}
       <span
         class="draw-preview"
@@ -818,6 +823,14 @@
     box-sizing: border-box;
     border: 1px solid var(--mble-primary);
     outline: 1px solid var(--mble-paper);
+    pointer-events: none;
+    z-index: var(--mble-z-canvas-chrome);
+  }
+  .marquee {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px solid var(--mble-primary);
+    background: color-mix(in srgb, var(--mble-primary) 12%, transparent);
     pointer-events: none;
     z-index: var(--mble-z-canvas-chrome);
   }

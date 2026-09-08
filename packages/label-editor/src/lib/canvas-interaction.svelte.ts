@@ -26,6 +26,7 @@ export type CanvasDrag =
   | (DragBase & { kind: 'move'; targets?: SnapTargets })
   | (DragBase & { kind: 'resize'; bounds: Bounds; handle: ResizeHandle })
   | (DragBase & { kind: 'rotate'; element: LabelElement });
+export type CanvasMarquee = { kind: 'marquee'; at: Point; current: Point };
 
 const CLICK_TOLERANCE_PX = 4;
 
@@ -37,10 +38,11 @@ export function createCanvasInteractions(options: {
   requestFrame?: (callback: FrameRequestCallback) => number;
   cancelFrame?: (id: number) => void;
 }) {
-  type Interaction = CanvasDrag | { kind: 'draw'; at: Point; current: Point };
+  type Interaction = CanvasDrag | CanvasMarquee | { kind: 'draw'; at: Point; current: Point };
   let interaction = $state.raw<Interaction | undefined>();
   const drag = $derived(interaction && interaction.kind !== 'draw' ? interaction : undefined);
   const draw = $derived(interaction?.kind === 'draw' ? interaction : undefined);
+  const marquee = $derived(interaction?.kind === 'marquee' ? interaction : undefined);
   let drewJustNow = false;
   let dragPreviewDelta = $state.raw<Point>({ x: 0, y: 0 });
   let dragPreview = $state.raw<LabelDocument | undefined>();
@@ -79,6 +81,10 @@ export function createCanvasInteractions(options: {
     trackPointer(event);
     if (draw) {
       interaction = { ...draw, current: options.viewportPoint(event) };
+      return;
+    }
+    if (marquee) {
+      interaction = { ...marquee, current: options.viewportPoint(event) };
       return;
     }
     if (drag && gestures.active >= 2) {
@@ -208,6 +214,23 @@ export function createCanvasInteractions(options: {
     options.editor.setTool(undefined);
     drewJustNow = true;
   }
+  function finishMarquee(event: CanvasPointer) {
+    const band = marquee;
+    if (!band) return;
+    const media = { width: options.editor.document.media.width, height: options.displayHeight };
+    const a = screenToLabel(band.at, options.editor.view, media);
+    const b = screenToLabel(band.current, options.editor.view, media);
+    const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x), top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
+    const ids = options.editor.document.elements
+      .filter((item) => item.type !== 'group' && item.visible && !item.locked)
+      .filter((item) => {
+        const bounds = elementRootBounds(options.editor.document, item);
+        return bounds.x < right && bounds.x + bounds.width > left && bounds.y < bottom && bounds.y + bounds.height > top;
+      })
+      .map((item) => item.id);
+    options.editor.select(ids, event.shiftKey);
+    interaction = undefined;
+  }
   /** The status bar reads the pointer in label millimetres; a tenth of a millimetre is what the rulers resolve. */
   function trackPointer(event: CanvasPointer) {
     const point = screenToLabel(options.viewportPoint(event), options.editor.view, {
@@ -219,6 +242,9 @@ export function createCanvasInteractions(options: {
   return {
     get draw() {
       return draw;
+    },
+    get marquee() {
+      return marquee;
     },
     get drag() {
       return drag;
@@ -255,10 +281,16 @@ export function createCanvasInteractions(options: {
         interaction = { kind: 'draw', at, current: at };
         return;
       }
+      if (event.shiftKey && canDraw) {
+        const at = options.viewportPoint(event);
+        interaction = { kind: 'marquee', at, current: at };
+        return;
+      }
       gestures.start(event.pointerId, { x: event.clientX, y: event.clientY });
     },
     gestureEnd(event: CanvasPointer) {
       if (draw) finishDraw();
+      else if (marquee) finishMarquee(event);
       gestures.end(event.pointerId);
     },
     move: moveDrag,
