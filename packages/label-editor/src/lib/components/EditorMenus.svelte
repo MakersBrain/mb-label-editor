@@ -115,7 +115,7 @@
 </Menu>
 <Menu label="Insert">
   {#each insertTypes as type}<button onclick={() => drawOnlyTypes.includes(type) ? editor.setTool(editor.tool === type ? undefined : type) : insertElement(editor, type)}
-      ><Icon name={type === 'pen' || type === 'pencil' || type === 'spiral' ? 'path' : type} />{insertLabels[type]}</button
+      ><Icon name={type === 'pen' || type === 'pencil' || type === 'spiral' || type === 'dipPen' ? 'path' : type} />{insertLabels[type]}</button
     >{/each}
 </Menu>
 <Menu label="Label">

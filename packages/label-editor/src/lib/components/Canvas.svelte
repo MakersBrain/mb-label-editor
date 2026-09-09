@@ -457,7 +457,7 @@
       const radiusY = Math.max(1, Math.abs(dy));
       return `left:${band.at.x - radiusX}px;top:${band.at.y - radiusY}px;width:${radiusX * 2}px;height:${radiusY * 2}px`;
     }
-    if (tool === 'polygon' || tool === 'star' || tool === 'spiral') {
+    if (tool === 'polygon' || tool === 'star' || tool === 'spiral' || tool === 'dipPen') {
       const radius = Math.max(1, Math.hypot(dx, dy));
       return `left:${band.at.x - radius}px;top:${band.at.y - radius}px;width:${radius * 2}px;height:${radius * 2}px`;
     }
@@ -959,6 +959,8 @@
         <svg class="draw-preview path" viewBox="0 0 100 100" preserveAspectRatio="none" style={drawPreviewStyle(draw, editor.tool)} aria-hidden="true">
           <path d={drawSpiralPreviewPath()} />
         </svg>
+      {:else if editor.tool === 'dipPen'}
+        <span class="draw-preview dip-pen" style={drawPreviewStyle(draw, editor.tool)}></span>
       {:else}
         <span
           class="draw-preview"
@@ -1551,6 +1553,7 @@
   }
   .draw-preview.ellipse { border-radius: 50%; }
   .draw-preview.radial { border-radius: 50%; }
+  .draw-preview.dip-pen { background: color-mix(in srgb, var(--mble-primary) 28%, transparent); }
   .draw-preview.path {
     position: absolute;
     overflow: visible;
