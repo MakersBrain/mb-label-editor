@@ -81,6 +81,16 @@
   const editor = createEditorStore(defaultDocument());
   const database = new EditorDatabase();
   let status = $state('Ready');
+  let newFileOpen = $state(false);
+  let newFileTab = $state<'print' | 'label'>('print');
+  const newFileFormats = {
+    print: [
+      ['A4 Portrait', 210, 297], ['A4 Landscape', 297, 210], ['US Letter', 215.9, 279.4], ['A3', 297, 420], ['A5', 148, 210], ['Business Card', 89, 51],
+    ],
+    label: [
+      ['Small Label', 50, 30], ['Square Label', 60, 60], ['Round Label', 60, 60], ['Shipping Label', 100, 150], ['Continuous Label', 100, 100],
+    ],
+  } as const;
   let sdk = $state.raw<Awaited<ReturnType<typeof loadPrinterSdk>> | undefined>();
   let printers = $state.raw<PrinterDefinition[]>([]);
   let printerId = $state('');
@@ -210,9 +220,14 @@
   async function open(event?: Event) {
     await session.open((event?.currentTarget as HTMLInputElement)?.files?.[0]);
   }
-  function newDocument() {
-    editor.replace(defaultDocument());
-    status = 'New document.';
+  function newDocument() { newFileOpen = true; }
+  function chooseNewFile(title: string, width: number, height: number) {
+    const document = defaultDocument();
+    document.title = title;
+    document.media = { ...document.media, width, height, shape: title === 'Round Label' ? 'round' : 'rectangle' };
+    editor.replace(document);
+    newFileOpen = false;
+    status = `Created ${title}.`;
   }
   async function save() {
     await session.save();
@@ -637,6 +652,12 @@
         >{:else}<span title="Printer SDK (WebAssembly)">sdk-loading</span>{/if}</span
     >
   </footer>
+  <Modal open={newFileOpen} title="Create a new document" size="lg" onClose={() => (newFileOpen = false)}
+    ><div class="new-file-picker">
+      <nav class="new-file-tabs" aria-label="Document type"><button class:active={newFileTab === 'print'} onclick={() => (newFileTab = 'print')}>Print</button><button class:active={newFileTab === 'label'} onclick={() => (newFileTab = 'label')}>Label</button></nav>
+      <div class="new-file-grid">{#each newFileFormats[newFileTab] as format}<button class="new-file-card" onclick={() => chooseNewFile(format[0], format[1], format[2])}><span class="format-icon" class:round={format[0] === 'Round Label'}><span></span></span><strong>{format[0]}</strong><small>{format[1]} × {format[2]} mm</small></button>{/each}</div>
+    </div></Modal
+  >
   <Modal open={dialog === 'service'} title="Local service" onClose={() => (dialog = '')}
     ><LocalServicePanel
       title=""
@@ -722,6 +743,16 @@
 </div>
 
 <style>
+  .new-file-picker { padding: 0.9rem; }
+  .new-file-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--mb-border); margin-bottom: 1rem; }
+  .new-file-tabs button { padding: 0.55rem 1rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mb-text-muted); }
+  .new-file-tabs button.active { border-bottom-color: var(--mb-accent); color: var(--mb-text); }
+  .new-file-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.8rem; }
+  .new-file-card { display: grid; justify-items: center; gap: 0.3rem; padding: 0.8rem 0.5rem; border: 1px solid var(--mb-border); background: var(--mb-surface); color: var(--mb-text); }
+  .new-file-card:hover, .new-file-card:focus-visible { border-color: var(--mb-accent); background: var(--mb-surface-sunken); }
+  .new-file-card small { color: var(--mb-text-muted); }
+  .format-icon { width: 4rem; height: 5rem; display: block; border: 2px solid var(--mb-border-strong); background: linear-gradient(#d9d9d9 0 18%, transparent 18% 24%, #bdbdbd 24% 28%, transparent 28% 34%, #bdbdbd 34% 38%, transparent 38% 44%, #bdbdbd 44% 48%, transparent 48%); box-shadow: 0.25rem 0.25rem 0 color-mix(in srgb, var(--mb-border) 60%, transparent); }
+  .format-icon.round { border-radius: 50%; width: 4.5rem; height: 4.5rem; }
   .app {
     height: 100dvh;
     min-width: 0;
