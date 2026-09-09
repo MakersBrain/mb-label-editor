@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { EditorStore } from '../store.svelte.js';
   import { patchElement, pathOperation, updateGeneratedPath } from '../commands.js';
+  import { rebasePathCommands } from '../path-operations.js';
   let { editor }: { editor: EditorStore } = $props();
   const number = (value: string) => Number(value);
   const selectedGenerated = $derived(editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' && editor.selectedElements[0].generator ? editor.selectedElements[0] : undefined);
@@ -40,7 +41,8 @@
     const command = commands[selectedNodeCommand];
     if (!command || command.kind === 'Z') return;
     command.values[selectedNodeOffset + (axis === 'x' ? 0 : 1)] = value / (axis === 'x' ? selectedNodePath.transform.width : selectedNodePath.transform.height);
-    editor.execute(patchElement(selectedNodePath.id, { commands }));
+    const rebased = rebasePathCommands(commands, selectedNodePath.transform);
+    editor.execute(patchElement(selectedNodePath.id, { commands: rebased.commands, transform: rebased.transform }));
   }
   function resetShapeSettings() {
     Object.assign(editor.toolDefaults, { sides: 6, innerRadius: 0.45, rounded: 0, randomAmount: 0, randomSeed: 1, shapeMode: 'polygon', fillDefault: false });
