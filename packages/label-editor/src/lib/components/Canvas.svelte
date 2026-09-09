@@ -86,7 +86,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
         { width: editor.document.media.width, height: displayHeight },
       );
       const tolerance = Math.max(1.5 / editor.view.zoom, 0.35);
-      if (!hitTestElement(element, point, tolerance)) {
+      if (!event.altKey && !hitTestElement(element, point, tolerance)) {
         const underlying = document
           .elementsFromPoint(event.clientX, event.clientY)
           .find((node) => node.classList.contains('element') && node !== event.currentTarget) as HTMLElement | undefined;
