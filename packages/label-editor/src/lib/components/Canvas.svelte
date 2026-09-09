@@ -112,6 +112,12 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
     editor.select([element.id]);
     event.stopPropagation();
   }
+  function clickElement(event: MouseEvent, element: LabelElement) {
+    if (event.detail > 1) return;
+    const target = dragTargetFor(element, event.ctrlKey || event.metaKey);
+    editor.select([target.id], event.shiftKey);
+    event.stopPropagation();
+  }
   /** The selection box is the only grab surface a group has, so dragging its interior moves the whole selection. */
   function startSelectionDrag(event: PointerEvent) {
     if (event.button !== 0) return;
@@ -977,7 +983,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
               onpointerdown={(event) => startDrag(event, element)}
               onpointermove={moveDrag}
               onpointerup={finishDrag}
-              onclick={(event) => event.stopPropagation()}
+              onclick={(event) => clickElement(event, element)}
               ondblclick={(event) => activateElement(event, element)}
               aria-label={element.name}
             >
