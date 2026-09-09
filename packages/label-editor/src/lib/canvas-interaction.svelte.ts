@@ -285,7 +285,7 @@ export function createCanvasInteractions(options: {
               ? drawnRadialPlacement(a, b)
           : drawnPlacement(a, b);
     const dipPlacement = tool === 'dipPen' ? { ...placement, at: { x: placement.at.x, y: (a.y + b.y) / 2 - options.editor.toolDefaults.dipWidth / 2 }, size: { width: placement.size?.width ?? Math.max(0.5, distance), height: options.editor.toolDefaults.dipWidth } } : placement;
-    insertElement(options.editor, tool, tool === 'spiral' ? { ...placement, commands: spiralPathCommands(options.editor.toolDefaults.turns, options.editor.toolDefaults.divergence, options.editor.toolDefaults.spiralInnerRadius) } : tool === 'box3d' ? { ...placement, commands: box3dPathCommands() } : tool === 'dipPen' ? { ...dipPlacement, commands: dipPenPathCommands(options.editor.toolDefaults.dipThinning), filled: true } : placement);
+    insertElement(options.editor, tool, tool === 'spiral' ? { ...placement, commands: spiralPathCommands(options.editor.toolDefaults.turns, options.editor.toolDefaults.divergence, options.editor.toolDefaults.spiralInnerRadius), generator: { kind: 'spiral', turns: options.editor.toolDefaults.turns, divergence: options.editor.toolDefaults.divergence, innerRadius: options.editor.toolDefaults.spiralInnerRadius, reverse: false } } : tool === 'box3d' ? { ...placement, commands: box3dPathCommands(), generator: { kind: 'box3d', perspective: 'one-point' } } : tool === 'dipPen' ? { ...dipPlacement, commands: dipPenPathCommands(options.editor.toolDefaults.dipThinning), filled: true, generator: { kind: 'dipPen', widthMm: options.editor.toolDefaults.dipWidth, thinning: options.editor.toolDefaults.dipThinning } } : placement);
     options.editor.setTool(undefined);
     drewJustNow = true;
   }

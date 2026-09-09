@@ -34,7 +34,7 @@ function renderElement(document: LabelDocument, element: Exclude<LabelElement, {
     const points = shapeVertices(element).map(([px, py]) => `${n(x + px * width)},${n(y + py * height)}`).join(' ');
     return shape(`<polygon points="${points}" fill="${fill}" ${stroke}/>`);
   }
-  if (element.type === 'path') return shape(`<path d="${pathData(element, x, y, width, height)}" fill="${element.filled ? fill : 'none'}" fill-rule="${element.fillRule ?? 'nonzero'}"${element.sourceText ? ` data-mb-source-text="${escapeXml(element.sourceText)}"` : ''} ${stroke}/>`, `data-mb="path"`);
+  if (element.type === 'path') return shape(`<path d="${pathData(element, x, y, width, height)}" fill="${element.filled ? fill : 'none'}" fill-rule="${element.fillRule ?? 'nonzero'}"${element.sourceText ? ` data-mb-source-text="${escapeXml(element.sourceText)}"` : ''}${element.generator ? ` data-mb-generator="${escapeXml(element.generator.kind)}"` : ''} ${stroke}/>`, `data-mb="path"`);
   if (element.type === 'text') {
     const textPath = element.textPathId ? document.elements.find((item) => item.id === element.textPathId && item.type === 'path') : undefined;
     if (textPath?.type === 'path') {

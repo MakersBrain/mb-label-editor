@@ -166,6 +166,10 @@ export interface PathElement extends ElementBase {
   sourceFontResourceId?: Id;
   fillGradient?: FillGradient;
   fillPattern?: FillPattern;
+  generator?:
+    | { kind: 'spiral'; turns: number; divergence: number; innerRadius: number; reverse: boolean }
+    | { kind: 'box3d'; perspective: 'one-point' }
+    | { kind: 'dipPen'; widthMm: number; thinning: number };
 }
 export interface BarcodeElement extends ElementBase {
   type: 'barcode';

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { addElement } from './commands.js';
-import { uuid, type Bounds, type LabelElement, type PathCommand, type Point } from './model.js';
+import { uuid, type Bounds, type LabelElement, type PathCommand, type PathElement, type Point } from './model.js';
 import type { EditorStore } from './store.svelte.js';
 import { visibleLabelArea } from './view.js';
 import { box3dPathCommands, spiralPathCommands } from './canvas-geometry.js';
@@ -82,7 +82,7 @@ const defaultSize = (type: InsertType): InsertSize => ({
 export function insertElement(
   editor: EditorStore,
   type: InsertType,
-  options: { at?: Point; size?: InsertSize; rotation?: number; commands?: PathCommand[]; filled?: boolean } = {},
+  options: { at?: Point; size?: InsertSize; rotation?: number; commands?: PathCommand[]; filled?: boolean; generator?: PathElement['generator'] } = {},
 ): LabelElement {
   if (type === 'nodes') throw new Error('Nodes is an editing tool and cannot insert an element.');
   const size = options.size ?? defaultSize(type);
@@ -121,7 +121,7 @@ export function insertElement(
   else if (type === 'qr') element = { ...base, type, value: 'https://makersbrain.com', errorCorrection: 'M' };
   else if (type === 'polygon') element = { ...base, type, strokeWidth: editor.toolDefaults.strokeWidth, filled: false, sides: editor.toolDefaults.sides, rounded: editor.toolDefaults.rounded, randomAmount: editor.toolDefaults.randomAmount, randomSeed: editor.toolDefaults.randomSeed };
   else if (type === 'star') element = { ...base, type, strokeWidth: editor.toolDefaults.strokeWidth, filled: false, sides: editor.toolDefaults.sides, innerRadius: editor.toolDefaults.innerRadius, rounded: editor.toolDefaults.rounded, randomAmount: editor.toolDefaults.randomAmount, randomSeed: editor.toolDefaults.randomSeed };
-  else if (type === 'path' || type === 'pen' || type === 'pencil' || type === 'spiral' || type === 'dipPen' || type === 'box3d') element = { ...base, type: 'path', strokeWidth: editor.toolDefaults.strokeWidth, filled: options.filled ?? false, commands: options.commands ?? (type === 'spiral' ? spiralPathCommands(editor.toolDefaults.turns, editor.toolDefaults.divergence, editor.toolDefaults.spiralInnerRadius) : type === 'box3d' ? box3dPathCommands() : [{ kind: 'M', values: [0.05, 0.8] }, { kind: 'C', values: [0.25, 0.05, 0.75, 0.95, 0.95, 0.2] }]) };
+  else if (type === 'path' || type === 'pen' || type === 'pencil' || type === 'spiral' || type === 'dipPen' || type === 'box3d') element = { ...base, type: 'path', strokeWidth: editor.toolDefaults.strokeWidth, filled: options.filled ?? false, commands: options.commands ?? (type === 'spiral' ? spiralPathCommands(editor.toolDefaults.turns, editor.toolDefaults.divergence, editor.toolDefaults.spiralInnerRadius) : type === 'box3d' ? box3dPathCommands() : [{ kind: 'M', values: [0.05, 0.8] }, { kind: 'C', values: [0.25, 0.05, 0.75, 0.95, 0.95, 0.2] }]), ...(options.generator ? { generator: options.generator } : type === 'spiral' ? { generator: { kind: 'spiral' as const, turns: editor.toolDefaults.turns, divergence: editor.toolDefaults.divergence, innerRadius: editor.toolDefaults.spiralInnerRadius, reverse: false } } : type === 'box3d' ? { generator: { kind: 'box3d' as const, perspective: 'one-point' as const } } : type === 'dipPen' ? { generator: { kind: 'dipPen' as const, widthMm: editor.toolDefaults.dipWidth, thinning: editor.toolDefaults.dipThinning } } : {}) };
   else element = { ...base, type, strokeWidth: 0.3, filled: false };
   editor.execute(addElement(element));
   editor.select([element.id]);
