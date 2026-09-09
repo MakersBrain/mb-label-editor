@@ -365,7 +365,8 @@
   );
   const pathEditorStyle = (element: Extract<LabelElement, { type: 'path' }>) => {
     const offset = elementRootOffset(editor.document, element);
-    return `left:${offset.x * pxPerMm}px;top:${offset.y * pxPerMm}px;width:${element.transform.width * pxPerMm}px;height:${element.transform.height * pxPerMm}px;transform:rotate(${element.transform.rotation}deg)`;
+    const origin = labelToScreen(offset, editor.view, { width: editor.document.media.width, height: displayHeight });
+    return `left:${origin.x}px;top:${origin.y}px;width:${element.transform.width * pxPerMm * editor.view.zoom}px;height:${element.transform.height * pxPerMm * editor.view.zoom}px;transform:rotate(${element.transform.rotation}deg)`;
   };
   function pathPoint(event: PointerEvent, element: Extract<LabelElement, { type: 'path' }>): Point {
     const rect = mediaElement?.getBoundingClientRect();
@@ -416,6 +417,8 @@
     if (segment >= 0 && nearest < 0.08) editor.execute(insertPathNode(element.id, segment, point));
   }
   let pathDrag: { elementId: string; commandIndex: number; valueOffset: number; pointerId: number } | undefined;
+  let nodeMarquee = $state<{ start: Point; current: Point; pointerId: number; additive: boolean } | undefined>();
+  let pathEditorElement = $state.raw<HTMLElement | undefined>();
   let boxHandleDrag: { elementId: string; which: 'primary' | 'secondary'; pointerId: number } | undefined;
   function beginBoxHandle(event: PointerEvent, which: 'primary' | 'secondary') {
     if (!activePath?.generator || activePath.generator.kind !== 'box3d') return;
@@ -471,6 +474,31 @@
   function finishPathNode(event: PointerEvent) {
     event.stopPropagation();
     if (pathDrag?.pointerId === event.pointerId) pathDrag = undefined;
+  }
+  function beginNodeMarquee(event: PointerEvent) {
+    if (editor.tool !== 'nodes' || !activePath || event.button !== 0 || (event.target as Element).closest('circle')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    nodeMarquee = { start: { x: event.clientX, y: event.clientY }, current: { x: event.clientX, y: event.clientY }, pointerId: event.pointerId, additive: event.shiftKey };
+  }
+  function moveNodeMarquee(event: PointerEvent) {
+    if (!nodeMarquee || event.pointerId !== nodeMarquee.pointerId) return;
+    nodeMarquee.current = { x: event.clientX, y: event.clientY };
+  }
+  function finishNodeMarquee(event: PointerEvent) {
+    if (!nodeMarquee || event.pointerId !== nodeMarquee.pointerId || !activePath) return;
+    const rect = (event.currentTarget as Element).getBoundingClientRect();
+    const left = Math.min(nodeMarquee.start.x, nodeMarquee.current.x), right = Math.max(nodeMarquee.start.x, nodeMarquee.current.x);
+    const top = Math.min(nodeMarquee.start.y, nodeMarquee.current.y), bottom = Math.max(nodeMarquee.start.y, nodeMarquee.current.y);
+    const keys = pathNodes(activePath).filter((node) => {
+      const x = rect.left + node.x * rect.width, y = rect.top + node.y * rect.height;
+      return x >= left && x <= right && y >= top && y <= bottom;
+    }).map((node) => node.key);
+    const next = nodeMarquee.additive ? new Set([...selectedNodeKeys, ...keys]) : new Set(keys);
+    selectedNodeKeys = next;
+    editor.setNodeSelection(activePath.id, next);
+    nodeMarquee = undefined;
   }
   const boundsStyle = (bounds: Bounds, preview: Point | undefined) => {
     const delta = preview ?? { x: 0, y: 0 };
@@ -961,7 +989,7 @@
     </div>
   </div>
   <div class="chrome" aria-live="polite">
-    {#if activePath}<div class="path-editor" style={pathEditorStyle(activePath)} aria-label="Path nodes">
+    {#if activePath}<div bind:this={pathEditorElement} class="path-editor" class:node-active={editor.tool === 'nodes'} style={pathEditorStyle(activePath)} role="group" aria-label="Path nodes" onpointerdown={beginNodeMarquee} onpointermove={moveNodeMarquee} onpointerup={finishNodeMarquee} onpointercancel={() => (nodeMarquee = undefined)}>
         <svg viewBox="0 0 1 1" preserveAspectRatio="none">
           {#each pathHandles(activePath) as handle (handle.key)}<line class="path-handle" x1={handle.x1} y1={handle.y1} x2={handle.x2} y2={handle.y2} />{/each}
           {#each pathNodes(activePath) as node (node.key)}<circle
@@ -984,6 +1012,7 @@
             {#if activePath.generator.perspective === 'two-point'}<circle class="box-handle secondary" cx={activePath.generator.secondVanishingX} cy={activePath.generator.secondVanishingY} r="0.035" role="button" tabindex="0" aria-label="Secondary vanishing point" onpointerdown={(event) => beginBoxHandle(event, 'secondary')} onpointermove={moveBoxHandle} onpointerup={finishBoxHandle} onpointercancel={finishBoxHandle} />{/if}
           {/if}
         </svg>
+        {#if nodeMarquee}<span class="node-marquee" style={`left:${Math.min(nodeMarquee.start.x, nodeMarquee.current.x) - (pathEditorElement?.getBoundingClientRect().left ?? 0)}px;top:${Math.min(nodeMarquee.start.y, nodeMarquee.current.y) - (pathEditorElement?.getBoundingClientRect().top ?? 0)}px;width:${Math.abs(nodeMarquee.current.x - nodeMarquee.start.x)}px;height:${Math.abs(nodeMarquee.current.y - nodeMarquee.start.y)}px`}></span>{/if}
       </div>{/if}
     {#if marquee}<span
         class="marquee"
@@ -1560,6 +1589,8 @@
     pointer-events: none;
     z-index: calc(var(--mble-z-canvas-chrome) + 2);
   }
+  .path-editor.node-active { pointer-events: auto; }
+  .node-marquee { position: absolute; border: 1px dashed var(--mble-primary); background: color-mix(in srgb, var(--mble-primary) 12%, transparent); pointer-events: none; }
   .path-editor svg {
     display: block;
     width: 100%;
