@@ -1,8 +1,20 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import type { EditorStore } from '../store.svelte.js';
+  import { updateGeneratedPath } from '../commands.js';
   let { editor }: { editor: EditorStore } = $props();
   const number = (value: string) => Number(value);
+  const selectedGenerated = $derived(editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' && editor.selectedElements[0].generator ? editor.selectedElements[0] : undefined);
+  function applyGeneratorDefaults() {
+    if (!selectedGenerated?.generator) return;
+    const current = selectedGenerated.generator;
+    const generator = current.kind === 'spiral'
+      ? { kind: 'spiral' as const, turns: editor.toolDefaults.turns, divergence: editor.toolDefaults.divergence, innerRadius: editor.toolDefaults.spiralInnerRadius, reverse: current.reverse }
+      : current.kind === 'box3d'
+        ? { kind: 'box3d' as const, perspective: editor.toolDefaults.boxPerspective, vanishingX: editor.toolDefaults.boxVanishingX, vanishingY: editor.toolDefaults.boxVanishingY, depth: editor.toolDefaults.boxDepth, secondVanishingX: editor.toolDefaults.boxSecondVanishingX, secondVanishingY: editor.toolDefaults.boxSecondVanishingY }
+        : { kind: 'dipPen' as const, widthMm: editor.toolDefaults.dipWidth, thinning: editor.toolDefaults.dipThinning };
+    editor.execute(updateGeneratedPath(selectedGenerated.id, generator));
+  }
 </script>
 
 {#if editor.tool}
@@ -11,6 +23,7 @@
     {#if ['path', 'pen', 'pencil', 'dipPen', 'polygon', 'star', 'spiral'].includes(editor.tool)}
       <label>Stroke <input type="number" min="0.05" step="0.05" value={editor.toolDefaults.strokeWidth} aria-label="Stroke width in millimetres" oninput={(event) => (editor.toolDefaults.strokeWidth = Math.max(0.05, number(event.currentTarget.value)))} /><span>mm</span></label>
     {/if}
+    {#if selectedGenerated}<button type="button" onclick={applyGeneratorDefaults}>Apply settings to selected generated path</button>{/if}
     {#if editor.tool === 'polygon' || editor.tool === 'star'}
       <label>Sides <input type="number" min="3" max="24" step="1" value={editor.toolDefaults.sides} oninput={(event) => (editor.toolDefaults.sides = Math.max(3, Math.min(24, Math.round(number(event.currentTarget.value)))))} /></label>
     {/if}

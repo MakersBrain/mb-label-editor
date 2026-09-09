@@ -317,6 +317,17 @@ export const regenerateGeneratedPath = (id: Id): Command => ({
     else element.commands = dipPenPathCommands(element.generator.thinning);
   }),
 });
+export const updateGeneratedPath = (id: Id, generator: NonNullable<Extract<LabelElement, { type: 'path' }>['generator']>): Command => ({
+  label: 'Update generated path settings',
+  apply: (doc) => changed(doc, (copy) => {
+    const element = elementById(copy, id);
+    if (element.type !== 'path' || isEffectivelyLocked(copy, element)) return;
+    element.generator = structuredClone(generator);
+    if (generator.kind === 'spiral') element.commands = spiralPathCommands(generator.turns, generator.divergence, generator.innerRadius, generator.reverse);
+    else if (generator.kind === 'box3d') element.commands = box3dPathCommands(generator.vanishingX, generator.vanishingY, generator.depth, generator.perspective, generator.secondVanishingX, generator.secondVanishingY);
+    else element.commands = dipPenPathCommands(generator.thinning);
+  }),
+});
 export const convertGeneratedPath = (id: Id): Command => ({
   label: 'Convert generated path',
   apply: (doc) => changed(doc, (copy) => {
