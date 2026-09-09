@@ -250,8 +250,24 @@ export const insertPathNode = (id: Id, afterCommandIndex: number, point: Point):
       if (isEffectivelyLocked(copy, element)) return;
       const index = Math.max(0, Math.min(element.commands.length - 1, Math.round(afterCommandIndex)));
       const command = element.commands[index];
-      if (!command || (command.kind !== 'M' && command.kind !== 'L')) throw new Error('Add nodes is supported on line segments.');
-      element.commands.splice(index + 1, 0, { kind: 'L', values: [Math.max(0, Math.min(1, point.x)), Math.max(0, Math.min(1, point.y))] });
+      if (!command || (command.kind !== 'M' && command.kind !== 'L' && command.kind !== 'C')) throw new Error('Add nodes requires a drawable segment.');
+      if (command.kind === 'C') {
+        const previous = [...element.commands].slice(0, index).reverse().find((item) => item.kind === 'M' || item.kind === 'L' || item.kind === 'C');
+        const p0 = previous?.kind === 'C' ? [previous.values[4], previous.values[5]] : previous?.kind === 'M' || previous?.kind === 'L' ? previous.values : [0, 0];
+        const [x1, y1, x2, y2, x3, y3] = command.values;
+        const q0 = [(p0[0] + x1) / 2, (p0[1] + y1) / 2];
+        const q1 = [(x1 + x2) / 2, (y1 + y2) / 2];
+        const q2 = [(x2 + x3) / 2, (y2 + y3) / 2];
+        const r0 = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2];
+        const r1 = [(q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2];
+        const mid = [(r0[0] + r1[0]) / 2, (r0[1] + r1[1]) / 2] as [number, number];
+        element.commands.splice(index, 1,
+          { kind: 'C', values: [q0[0], q0[1], r0[0], r0[1], mid[0], mid[1]] },
+          { kind: 'C', values: [r1[0], r1[1], q2[0], q2[1], x3, y3] },
+        );
+      } else {
+        element.commands.splice(index + 1, 0, { kind: 'L', values: [point.x, point.y] });
+      }
     }),
 });
 export const deletePathNode = (id: Id, commandIndex: number): Command => ({

@@ -365,8 +365,8 @@
     const dx = raw.x - element.transform.width / 2;
     const dy = raw.y - element.transform.height / 2;
     return {
-      x: Math.max(0, Math.min(1, (Math.cos(angle) * dx + Math.sin(angle) * dy + element.transform.width / 2) / element.transform.width)),
-      y: Math.max(0, Math.min(1, (-Math.sin(angle) * dx + Math.cos(angle) * dy + element.transform.height / 2) / element.transform.height)),
+      x: (Math.cos(angle) * dx + Math.sin(angle) * dy + element.transform.width / 2) / Math.max(0.1, element.transform.width),
+      y: (-Math.sin(angle) * dx + Math.cos(angle) * dy + element.transform.height / 2) / Math.max(0.1, element.transform.height),
     };
   }
   function pointLineDistance(point: Point, start: Point, end: Point): number {
