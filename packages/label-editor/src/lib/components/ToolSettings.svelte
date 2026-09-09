@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import type { EditorStore } from '../store.svelte.js';
-  import { pathOperation, updateGeneratedPath } from '../commands.js';
+  import { patchElement, pathOperation, updateGeneratedPath } from '../commands.js';
   let { editor }: { editor: EditorStore } = $props();
   const number = (value: string) => Number(value);
   const selectedGenerated = $derived(editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' && editor.selectedElements[0].generator ? editor.selectedElements[0] : undefined);
@@ -9,6 +9,16 @@
   const selectedNodeCommand = $derived.by(() => {
     const key = [...editor.nodeSelection.keys][0];
     return key ? Number(key.split(':', 1)[0]) : undefined;
+  });
+  const selectedNodeOffset = $derived.by(() => {
+    const key = [...editor.nodeSelection.keys][0];
+    return key ? Number(key.split(':')[1]) : undefined;
+  });
+  const selectedNodePoint = $derived.by(() => {
+    if (!selectedNodePath || selectedNodeCommand === undefined || selectedNodeOffset === undefined) return undefined;
+    const command = selectedNodePath.commands[selectedNodeCommand];
+    if (!command || command.kind === 'Z') return undefined;
+    return { x: command.values[selectedNodeOffset] * selectedNodePath.transform.width, y: command.values[selectedNodeOffset + 1] * selectedNodePath.transform.height };
   });
   function applyGeneratorDefaults() {
     if (!selectedGenerated?.generator) return;
@@ -23,6 +33,14 @@
   function nodeAction(kind: 'corner' | 'smooth' | 'symmetric' | 'break') {
     if (!selectedNodePath || selectedNodeCommand === undefined) return;
     editor.execute(pathOperation(selectedNodePath.id, { kind, commandIndex: selectedNodeCommand }));
+  }
+  function setNodeCoordinate(axis: 'x' | 'y', value: number) {
+    if (!selectedNodePath || selectedNodeCommand === undefined || selectedNodeOffset === undefined || !selectedNodePoint || !Number.isFinite(value)) return;
+    const commands = structuredClone(selectedNodePath.commands);
+    const command = commands[selectedNodeCommand];
+    if (!command || command.kind === 'Z') return;
+    command.values[selectedNodeOffset + (axis === 'x' ? 0 : 1)] = value / (axis === 'x' ? selectedNodePath.transform.width : selectedNodePath.transform.height);
+    editor.execute(patchElement(selectedNodePath.id, { commands }));
   }
   function resetShapeSettings() {
     Object.assign(editor.toolDefaults, { sides: 6, innerRadius: 0.45, rounded: 0, randomAmount: 0, randomSeed: 1, shapeMode: 'polygon', fillDefault: false });
@@ -76,6 +94,9 @@
       <button type="button" onclick={() => nodeAction('break')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Break</button>
       <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'reverse' }))} disabled={!selectedNodePath}>Reverse</button>
       <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'join' }))} disabled={!selectedNodePath}>Join subpaths</button>
+      <label>X <input type="number" step="0.1" disabled={!selectedNodePoint} value={selectedNodePoint?.x ?? ''} oninput={(event) => setNodeCoordinate('x', number(event.currentTarget.value))} /><span>mm</span></label>
+      <label>Y <input type="number" step="0.1" disabled={!selectedNodePoint} value={selectedNodePoint?.y ?? ''} oninput={(event) => setNodeCoordinate('y', number(event.currentTarget.value))} /><span>mm</span></label>
+      <label><input type="checkbox" checked={editor.toolDefaults.showNodeHandles} onchange={(event) => (editor.toolDefaults.showNodeHandles = event.currentTarget.checked)} /> Handles</label>
     {/if}
     {#if editor.tool === 'pencil'}
       <label>Smoothing <input type="number" min="0" max="100" step="1" value={editor.toolDefaults.pencilSmoothing} oninput={(event) => (editor.toolDefaults.pencilSmoothing = Math.max(0, Math.min(100, number(event.currentTarget.value))))} /></label>
