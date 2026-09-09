@@ -168,7 +168,7 @@ export interface PathElement extends ElementBase {
   fillPattern?: FillPattern;
   generator?:
     | { kind: 'spiral'; turns: number; divergence: number; innerRadius: number; reverse: boolean }
-    | { kind: 'box3d'; perspective: 'one-point' }
+    | { kind: 'box3d'; perspective: 'one-point'; vanishingX: number; vanishingY: number; depth: number }
     | { kind: 'dipPen'; widthMm: number; thinning: number };
 }
 export interface BarcodeElement extends ElementBase {

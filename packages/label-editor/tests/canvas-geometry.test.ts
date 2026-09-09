@@ -102,7 +102,8 @@ it('generates a connected one-point box with shared perspective vertices', () =>
   const commands = box3dPathCommands();
   expect(commands.filter((command) => command.kind === 'M')).toHaveLength(3);
   expect(commands.filter((command) => command.kind === 'Z')).toHaveLength(1);
-  expect(commands.some((command) => command.kind !== 'Z' && command.values[0] === 0.5 && command.values[1] === 0.05)).toBe(true);
+  const shared = commands.filter((command) => command.kind !== 'Z' && Math.abs(command.values[0] - 0.5) < 1e-9 && Math.abs(command.values[1] - 0.05) < 1e-9);
+  expect(shared.length).toBeGreaterThan(1);
 });
 
 it('changes dip-pen outline width with thinning while remaining closed', () => {

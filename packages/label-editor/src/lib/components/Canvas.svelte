@@ -487,7 +487,7 @@
     return spiralPathCommands(editor.toolDefaults.turns, editor.toolDefaults.divergence, editor.toolDefaults.spiralInnerRadius).map((command) => { const [x, y] = command.values as [number, number]; return `${command.kind === 'M' ? 'M' : 'L'} ${x * 100} ${y * 100}`; }).join(' ');
   }
   function drawBox3dPreviewPath(): string {
-    return box3dPathCommands().map((command) => command.kind === 'Z' ? 'Z' : `${command.kind} ${(command.values as [number, number])[0] * 100} ${(command.values as [number, number])[1] * 100}`).join(' ');
+    return box3dPathCommands(editor.toolDefaults.boxVanishingX, editor.toolDefaults.boxVanishingY, editor.toolDefaults.boxDepth).map((command) => command.kind === 'Z' ? 'Z' : `${command.kind} ${(command.values as [number, number])[0] * 100} ${(command.values as [number, number])[1] * 100}`).join(' ');
   }
   const displayDocument = $derived(dragPreview ?? editor.document);
   const resourcesById = $derived(new Map(editor.document.resources.map((item) => [item.id, item])));

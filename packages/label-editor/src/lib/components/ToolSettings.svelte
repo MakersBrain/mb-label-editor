@@ -38,6 +38,11 @@
         <label>Max width <input type="number" min="0.05" max="20" step="0.1" value={editor.toolDefaults.maxWidth} oninput={(event) => (editor.toolDefaults.maxWidth = Math.max(editor.toolDefaults.minWidth, Math.min(20, number(event.currentTarget.value))))} /><span>mm</span></label>
       {/if}
     {/if}
+    {#if editor.tool === 'box3d'}
+      <label>Vanishing X <input type="number" min="-1" max="2" step="0.05" value={editor.toolDefaults.boxVanishingX} oninput={(event) => (editor.toolDefaults.boxVanishingX = Math.max(-1, Math.min(2, number(event.currentTarget.value))))} /></label>
+      <label>Vanishing Y <input type="number" min="-1" max="2" step="0.05" value={editor.toolDefaults.boxVanishingY} oninput={(event) => (editor.toolDefaults.boxVanishingY = Math.max(-1, Math.min(2, number(event.currentTarget.value))))} /></label>
+      <label>Depth <input type="number" min="0.05" max="2" step="0.05" value={editor.toolDefaults.boxDepth} oninput={(event) => (editor.toolDefaults.boxDepth = Math.max(0.05, Math.min(2, number(event.currentTarget.value))))} /></label>
+    {/if}
   </div>
 {/if}
 

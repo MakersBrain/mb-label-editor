@@ -24,11 +24,15 @@ export function spiralPathCommands(turns = 3, divergence = 1, innerRadius = 0, r
 }
 
 /** Connected one-point perspective box outline, normalized for ordinary path output. */
-export function box3dPathCommands(): PathCommand[] {
+export function box3dPathCommands(vanishingX = 0.5, vanishingY = 0.05, depth = 1): PathCommand[] {
+  const vx = Math.max(-1, Math.min(2, vanishingX)), vy = Math.max(-1, Math.min(2, vanishingY));
+  const d = Math.max(0.05, Math.min(2, depth));
+  const leftBack: [number, number] = [0.2 + (vx - 0.2) * d, 0.25 + (vy - 0.25) * d];
+  const rightBack: [number, number] = [0.8 + (vx - 0.8) * d, 0.25 + (vy - 0.25) * d];
   return [
     { kind: 'M', values: [0.2, 0.25] }, { kind: 'L', values: [0.8, 0.25] }, { kind: 'L', values: [0.8, 0.75] }, { kind: 'L', values: [0.2, 0.75] }, { kind: 'Z', values: [] },
-    { kind: 'M', values: [0.2, 0.25] }, { kind: 'L', values: [0.5, 0.05] }, { kind: 'L', values: [0.8, 0.25] },
-    { kind: 'M', values: [0.8, 0.25] }, { kind: 'L', values: [0.5, 0.05] }, { kind: 'L', values: [0.2, 0.25] },
+    { kind: 'M', values: [0.2, 0.25] }, { kind: 'L', values: leftBack }, { kind: 'L', values: rightBack }, { kind: 'L', values: [0.8, 0.25] },
+    { kind: 'M', values: [0.8, 0.25] }, { kind: 'L', values: rightBack }, { kind: 'L', values: leftBack }, { kind: 'L', values: [0.2, 0.25] },
   ];
 }
 
