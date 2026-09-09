@@ -21,6 +21,7 @@
   import type { Bounds, FontResource, LabelDocument, LabelElement, Point, Resource } from '../model.js';
   import { elementAncestry, isEffectivelyLocked, isEffectivelyVisible } from '../model.js';
   import { shapeVertices } from '../shape-geometry.js';
+  import type { InsertType } from '../insert.js';
   interface Props {
     editor: EditorStore;
     sdk?: PrinterSdk;
@@ -58,6 +59,14 @@
   const marquee = $derived(interactions.marquee);
   const pen = $derived(interactions.pen);
   const pencil = $derived(interactions.pencil);
+  let previousTool = $state<InsertType | undefined>();
+  $effect(() => {
+    const tool = editor.tool;
+    if (tool !== previousTool && (draw || pen || pencil)) {
+      interactions.cancel({ pointerId: -1, clientX: 0, clientY: 0, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false });
+    }
+    previousTool = tool;
+  });
   const pxPerMm = CANVAS_PX_PER_MM;
   /** Groups are not drawn, so a click on a grouped child targets its outermost group unless the user already entered the group. */
   function dragTargetFor(element: LabelElement, deep: boolean): LabelElement {
