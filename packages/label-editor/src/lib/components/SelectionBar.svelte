@@ -94,23 +94,17 @@
   bind:clientWidth={width}
   bind:clientHeight={height}
 >
-  <button type="button" onclick={group} disabled={editor.selection.size < 2} title="Group the selection (Ctrl+G)"
-    ><Icon name="group" />Group</button
+  <button type="button" onclick={group} disabled={editor.selection.size < 2} title="Group the selection (Ctrl+G)" aria-label="Group"
+    ><Icon name="group" /></button
   >
   {#if hasGroup}<button type="button" onclick={ungroupSelected} title="Ungroup (Ctrl+Shift+G)"
-      ><Icon name="ungroup" />Ungroup</button
+      ><Icon name="ungroup" /></button
     >{/if}
-  <button type="button" onclick={() => booleanOperation('union')} disabled={!canBoolean} title="Union two supported shapes">
-    Union
-  </button>
-  <button type="button" onclick={() => booleanOperation('subtract')} disabled={!canBoolean} title="Subtract the second shape from the first">
-    Subtract
-  </button>
-  <button type="button" onclick={() => booleanOperation('intersect')} disabled={!canBoolean} title="Intersect two supported shapes">
-    Intersect
-  </button>
-  <button type="button" onclick={duplicate} title="Duplicate the selection"><Icon name="duplicate" />Duplicate</button>
-  <button type="button" onclick={remove} title="Delete the selection (Delete)"><Icon name="delete" />Delete</button>
+  <button type="button" onclick={() => booleanOperation('union')} disabled={!canBoolean} title="Union two supported shapes" aria-label="Union">∪</button>
+  <button type="button" onclick={() => booleanOperation('subtract')} disabled={!canBoolean} title="Subtract the second shape from the first" aria-label="Subtract">−</button>
+  <button type="button" onclick={() => booleanOperation('intersect')} disabled={!canBoolean} title="Intersect two supported shapes" aria-label="Intersect">∩</button>
+  <button type="button" onclick={duplicate} title="Duplicate the selection" aria-label="Duplicate"><Icon name="duplicate" /></button>
+  <button type="button" onclick={remove} title="Delete the selection (Delete)" aria-label="Delete"><Icon name="delete" /></button>
   {#snippet alignAndOrder()}
     <div class="group align-tools" aria-label="Align selection inside">
       <label
@@ -126,7 +120,7 @@
           title={`Align ${item[1].toLowerCase()} inside ${alignmentTarget === 'root' ? 'label' : 'zone'}`}
           aria-label={`Align ${item[1].toLowerCase()}`}
           onclick={() => align(item[0])}
-          >{item[1] === 'Horizontal center' ? '↔' : item[1] === 'Vertical center' ? '↕' : item[1]}</button
+          >{item[1] === 'Horizontal center' ? '↔' : item[1] === 'Vertical center' ? '↕' : item[0] === 'left' ? '⇤' : item[0] === 'right' ? '⇥' : item[0] === 'top' ? '⇡' : '⇣'}</button
         >{/each}
     </div>
     <div class="group">
