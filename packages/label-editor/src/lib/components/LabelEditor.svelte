@@ -245,14 +245,6 @@
     const modifier = event.ctrlKey || event.metaKey;
     if (editor.tool === 'nodes') {
       const path = editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined;
-      if (modifier && event.key.toLowerCase() === 'a') {
-        event.preventDefault();
-        if (path) {
-          const keys = path.commands.flatMap((command, commandIndex) => command.kind === 'M' || command.kind === 'L' ? [`${commandIndex}:0`] : command.kind === 'C' || command.kind === 'Q' ? [`${commandIndex}:0`, `${commandIndex}:2`, ...(command.kind === 'C' ? [`${commandIndex}:4`] : [])] : []);
-          editor.setNodeSelection(path.id, keys);
-        }
-        return;
-      }
       if (event.key === 'Escape') {
         event.preventDefault();
         if (editor.nodeSelection.keys.size) editor.clearNodeSelection(); else editor.setTool(undefined);
