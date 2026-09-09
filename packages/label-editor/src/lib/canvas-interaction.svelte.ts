@@ -23,6 +23,7 @@ import {
   drawnRadialPlacement,
   spiralPathCommands,
   box3dPathCommands,
+  dipPenPathCommands,
   drawnPlacement,
   type ResizeHandle,
 } from './canvas-geometry.js';
@@ -283,14 +284,8 @@ export function createCanvasInteractions(options: {
           : tool === 'polygon' || tool === 'star' || tool === 'spiral' || tool === 'dipPen'
               ? drawnRadialPlacement(a, b)
           : drawnPlacement(a, b);
-    const dipCommands: PathCommand[] = [
-      { kind: 'M', values: [0, 0] },
-      { kind: 'L', values: [1, 0] },
-      { kind: 'L', values: [1, 1] },
-      { kind: 'L', values: [0, 1] },
-      { kind: 'Z', values: [] },
-    ];
-    insertElement(options.editor, tool, tool === 'spiral' ? { ...placement, commands: spiralPathCommands(options.editor.toolDefaults.turns, options.editor.toolDefaults.divergence, options.editor.toolDefaults.spiralInnerRadius) } : tool === 'box3d' ? { ...placement, commands: box3dPathCommands() } : tool === 'dipPen' ? { ...placement, commands: dipCommands, filled: true } : placement);
+    const dipPlacement = tool === 'dipPen' ? { ...placement, at: { x: placement.at.x, y: (a.y + b.y) / 2 - options.editor.toolDefaults.dipWidth / 2 }, size: { width: placement.size?.width ?? Math.max(0.5, distance), height: options.editor.toolDefaults.dipWidth } } : placement;
+    insertElement(options.editor, tool, tool === 'spiral' ? { ...placement, commands: spiralPathCommands(options.editor.toolDefaults.turns, options.editor.toolDefaults.divergence, options.editor.toolDefaults.spiralInnerRadius) } : tool === 'box3d' ? { ...placement, commands: box3dPathCommands() } : tool === 'dipPen' ? { ...dipPlacement, commands: dipPenPathCommands(options.editor.toolDefaults.dipThinning), filled: true } : placement);
     options.editor.setTool(undefined);
     drewJustNow = true;
   }

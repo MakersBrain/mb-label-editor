@@ -10,6 +10,7 @@ import {
   hitTestElement,
   spiralPathCommands,
   box3dPathCommands,
+  dipPenPathCommands,
   pointerDelta,
   pointerRotation,
   resizedBounds,
@@ -101,4 +102,12 @@ it('generates a connected one-point box with shared perspective vertices', () =>
   expect(commands.filter((command) => command.kind === 'M')).toHaveLength(3);
   expect(commands.filter((command) => command.kind === 'Z')).toHaveLength(1);
   expect(commands.some((command) => command.kind !== 'Z' && command.values[0] === 0.5 && command.values[1] === 0.05)).toBe(true);
+});
+
+it('changes dip-pen outline width with thinning while remaining closed', () => {
+  const light = dipPenPathCommands(10);
+  const heavy = dipPenPathCommands(80);
+  expect(light.at(-1)?.kind).toBe('Z');
+  expect(heavy).not.toEqual(light);
+  expect((heavy[1].values as number[])[1]).toBeLessThan((light[1].values as number[])[1]);
 });

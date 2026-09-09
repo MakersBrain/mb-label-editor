@@ -32,6 +32,18 @@ export function box3dPathCommands(): PathCommand[] {
   ];
 }
 
+/** Filled dip-pen outline; thinning changes the nib width along the stroke. */
+export function dipPenPathCommands(thinning = 10): PathCommand[] {
+  const taper = Math.max(0, Math.min(0.45, (Number.isFinite(thinning) ? thinning : 10) / 100 * 0.5));
+  return [
+    { kind: 'M', values: [0, 0.5 - taper] },
+    { kind: 'L', values: [1, 0.5 - taper * 0.3] },
+    { kind: 'L', values: [1, 0.5 + taper * 0.3] },
+    { kind: 'L', values: [0, 0.5 + taper] },
+    { kind: 'Z', values: [] },
+  ];
+}
+
 /** Hit-tests artwork in the element's unrotated local millimetre coordinates. */
 export function hitTestElement(element: LabelElement, point: Point, toleranceMm: number): boolean {
   const t = element.transform;
