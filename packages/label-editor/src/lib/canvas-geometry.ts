@@ -23,6 +23,15 @@ export function spiralPathCommands(turns = 3, divergence = 1, innerRadius = 0, r
   return commands;
 }
 
+/** Connected one-point perspective box outline, normalized for ordinary path output. */
+export function box3dPathCommands(): PathCommand[] {
+  return [
+    { kind: 'M', values: [0.2, 0.25] }, { kind: 'L', values: [0.8, 0.25] }, { kind: 'L', values: [0.8, 0.75] }, { kind: 'L', values: [0.2, 0.75] }, { kind: 'Z', values: [] },
+    { kind: 'M', values: [0.2, 0.25] }, { kind: 'L', values: [0.5, 0.05] }, { kind: 'L', values: [0.8, 0.25] },
+    { kind: 'M', values: [0.8, 0.25] }, { kind: 'L', values: [0.5, 0.05] }, { kind: 'L', values: [0.2, 0.25] },
+  ];
+}
+
 /** Hit-tests artwork in the element's unrotated local millimetre coordinates. */
 export function hitTestElement(element: LabelElement, point: Point, toleranceMm: number): boolean {
   const t = element.transform;

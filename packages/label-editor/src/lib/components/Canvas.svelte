@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { createCanvasInteractions } from '../canvas-interaction.svelte.js';
-  import { CANVAS_PX_PER_MM, hitTestElement, spiralPathCommands, type ResizeHandle } from '../canvas-geometry.js';
+  import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, spiralPathCommands, type ResizeHandle } from '../canvas-geometry.js';
   import { assetDrag } from '../asset-drag.svelte.js';
   import { evaluateTemplate } from '../template/evaluate.js';
   import { elementRootBounds, elementRootOffset, selectionBounds as rootSelectionBounds } from '../zones.js';
@@ -470,6 +470,9 @@
   }
   function drawSpiralPreviewPath(): string {
     return spiralPathCommands(editor.toolDefaults.turns, editor.toolDefaults.divergence, editor.toolDefaults.spiralInnerRadius).map((command) => { const [x, y] = command.values as [number, number]; return `${command.kind === 'M' ? 'M' : 'L'} ${x * 100} ${y * 100}`; }).join(' ');
+  }
+  function drawBox3dPreviewPath(): string {
+    return box3dPathCommands().map((command) => command.kind === 'Z' ? 'Z' : `${command.kind} ${(command.values as [number, number])[0] * 100} ${(command.values as [number, number])[1] * 100}`).join(' ');
   }
   const displayDocument = $derived(dragPreview ?? editor.document);
   const resourcesById = $derived(new Map(editor.document.resources.map((item) => [item.id, item])));
@@ -950,6 +953,10 @@
         </svg>
       {:else if editor.tool === 'dipPen'}
         <span class="draw-preview dip-pen" style={drawPreviewStyle(draw, editor.tool)}></span>
+      {:else if editor.tool === 'box3d'}
+        <svg class="draw-preview path" viewBox="0 0 100 100" preserveAspectRatio="none" style={drawPreviewStyle(draw, editor.tool)} aria-hidden="true">
+          <path d={drawBox3dPreviewPath()} />
+        </svg>
       {:else}
         <span
           class="draw-preview"

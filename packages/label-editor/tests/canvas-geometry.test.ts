@@ -9,6 +9,7 @@ import {
   drawnPlacement,
   hitTestElement,
   spiralPathCommands,
+  box3dPathCommands,
   pointerDelta,
   pointerRotation,
   resizedBounds,
@@ -93,4 +94,11 @@ it('keeps randomized and rounded polygon vertices deterministic', () => {
   expect(shapeVertices(shape)).toEqual(shapeVertices(shape));
   expect(shapeVertices({ ...shape, randomSeed: 18 })).not.toEqual(shapeVertices(shape));
   expect(shapeVertices(shape).length).toBe(30);
+});
+
+it('generates a connected one-point box with shared perspective vertices', () => {
+  const commands = box3dPathCommands();
+  expect(commands.filter((command) => command.kind === 'M')).toHaveLength(3);
+  expect(commands.filter((command) => command.kind === 'Z')).toHaveLength(1);
+  expect(commands.some((command) => command.kind !== 'Z' && command.values[0] === 0.5 && command.values[1] === 0.05)).toBe(true);
 });
