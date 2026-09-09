@@ -91,8 +91,10 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
           .elementsFromPoint(event.clientX, event.clientY)
           .find((node) => node.classList.contains('element') && node !== event.currentTarget) as HTMLElement | undefined;
         const id = underlying?.dataset.id;
-        if (id) editor.select([id], event.shiftKey);
-        return;
+        if (!element.groupId && id && id !== element.id) {
+          editor.select([id], event.shiftKey);
+          return;
+        }
       }
     }
     const target = dragTargetFor(element, event.ctrlKey || event.metaKey);
@@ -975,6 +977,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
               onpointerdown={(event) => startDrag(event, element)}
               onpointermove={moveDrag}
               onpointerup={finishDrag}
+              onclick={(event) => event.stopPropagation()}
               ondblclick={(event) => activateElement(event, element)}
               aria-label={element.name}
             >
