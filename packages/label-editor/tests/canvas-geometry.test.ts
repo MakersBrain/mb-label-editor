@@ -16,7 +16,7 @@ import {
   pointerRotation,
   resizedBounds,
 } from '../src/lib/canvas-geometry.js';
-import { shapeVertices } from '../src/lib/shape-geometry.js';
+import { shapePathData, shapeVertices } from '../src/lib/shape-geometry.js';
 
 const base = { id: 'x', name: 'x', zIndex: 0, visible: true, locked: false } as const;
 
@@ -96,6 +96,12 @@ it('keeps randomized and rounded polygon vertices deterministic', () => {
   expect(shapeVertices(shape)).toEqual(shapeVertices(shape));
   expect(shapeVertices({ ...shape, randomSeed: 18 })).not.toEqual(shapeVertices(shape));
   expect(shapeVertices(shape).length).toBe(30);
+});
+
+it('renders rounded polygon corners as quadratic path geometry', () => {
+  const path = shapePathData({ type: 'polygon', sides: 6, rounded: 0.2, randomAmount: 0, randomSeed: 1 });
+  expect(path).toContain('Q ');
+  expect(path).toMatch(/Z$/);
 });
 
 it('generates a connected one-point box with shared perspective vertices', () => {

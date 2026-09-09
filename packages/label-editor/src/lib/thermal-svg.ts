@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { LabelElement, PathCommand, PathElement, Resource, ShapeElement } from './model.js';
-import { shapeVertices } from './shape-geometry.js';
+import { shapePathData, shapeVertices } from './shape-geometry.js';
 import { pathSubpaths } from './canvas-geometry.js';
 
 export type ThermalElement = (ShapeElement & { type: 'polygon' | 'star' }) | PathElement;
@@ -17,7 +17,7 @@ export function thermalSvgResource(element: ThermalElement): Resource {
       ? faceFills?.length
         ? pathSubpaths(element.commands).map((commands, index) => `<path d="${pathData(commands, width, height)}" fill="${escapeXml(faceFills[index] ?? 'none')}" stroke="${stroke}" stroke-width="${n(strokeWidth)}" stroke-linecap="${element.strokeCap ?? 'butt'}" stroke-linejoin="${element.strokeJoin ?? 'miter'}"/>`).join('')
         : `<path d="${pathData(element.commands, width, height)}" fill-rule="${element.fillRule ?? 'nonzero'}" ${style}/>`
-      : `<polygon points="${polygonPoints(element)}" ${style}/>`;
+      : (element.rounded ?? 0) > 0 ? `<path d="${shapePathData(element, width, height)}" ${style}/>` : `<polygon points="${polygonPoints(element)}" ${style}/>`;
   const gradient = element.fillGradient && element.fillGradient.stops.length >= 2
     ? element.fillGradient.type === 'radial'
       ? `<radialGradient id="gradient-${element.id}" cx="50%" cy="50%" r="50%">${gradientStops(element.fillGradient.stops)}</radialGradient>`

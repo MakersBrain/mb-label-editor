@@ -26,3 +26,21 @@ export function shapeVertices(element: Pick<ShapeElement, 'type' | 'sides' | 'in
   }
   return points;
 }
+
+/** Shared SVG path geometry for polygon/star rendering, including true quadratic rounded corners. */
+export function shapePathData(element: Pick<ShapeElement, 'type' | 'sides' | 'innerRadius' | 'rounded' | 'randomAmount' | 'randomSeed'>, width = 1, height = 1): string {
+  const points = shapeVertices(element);
+  if (!points.length) return '';
+  const rounded = Math.max(0, Math.min(0.45, element.rounded ?? 0));
+  const point = (value: [number, number]) => `${value[0] * width} ${value[1] * height}`;
+  if (!rounded || points.length % 3 !== 0) return `M ${point(points[0])} ${points.slice(1).map((item) => `L ${point(item)}`).join(' ')} Z`;
+  const commands: string[] = [];
+  for (let index = 0; index < points.length; index += 3) {
+    const before = points[index], corner = points[index + 1], after = points[index + 2];
+    if (index === 0) commands.push(`M ${point(before)}`);
+    commands.push(`Q ${point(corner)} ${point(after)}`);
+    const nextBefore = points[(index + 3) % points.length];
+    if (nextBefore) commands.push(`L ${point(nextBefore)}`);
+  }
+  return `${commands.join(' ')} Z`;
+}

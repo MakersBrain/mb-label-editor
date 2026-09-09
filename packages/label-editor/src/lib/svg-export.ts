@@ -2,7 +2,7 @@
 import { DEFAULT_QR_QUIET_ZONE, isEffectivelyVisible, type LabelDocument, type LabelElement, type Resource } from './model.js';
 import { encodeBarcode, encodeQr } from './encoders.js';
 import { elementRootBounds } from './zones.js';
-import { shapeVertices } from './shape-geometry.js';
+import { shapePathData, shapeVertices } from './shape-geometry.js';
 import { pathSubpaths } from './canvas-geometry.js';
 
 /** Builds a self-contained, physical-size SVG from an editor document. */
@@ -32,6 +32,7 @@ function renderElement(document: LabelDocument, element: Exclude<LabelElement, {
   if (element.type === 'line') return shape(`<line x1="${n(x)}" y1="${n(y + height / 2)}" x2="${n(x + width)}" y2="${n(y + height / 2)}" fill="none" ${stroke}/>`);
   if (element.type === 'triangle') return shape(`<polygon points="${n(x + width / 2)},${n(y)} ${n(x + width)},${n(y + height)} ${n(x)},${n(y + height)}" fill="${fill}" ${stroke}/>`);
   if (element.type === 'polygon' || element.type === 'star') {
+    if ((element.rounded ?? 0) > 0) return shape(`<path d="${shapePathData(element, width, height)}" fill="${fill}" ${stroke}/>`, `data-mb="${element.type}"`);
     const points = shapeVertices(element).map(([px, py]) => `${n(x + px * width)},${n(y + py * height)}`).join(' ');
     return shape(`<polygon points="${points}" fill="${fill}" ${stroke}/>`);
   }
