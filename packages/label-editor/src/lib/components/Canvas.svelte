@@ -949,6 +949,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
                 rank,
               )}
               onpointerdown={(event) => startDrag(event, element)}
+              onpointermove={moveDrag}
               onpointerup={finishDrag}
               ondblclick={(event) => activateElement(event, element)}
               aria-label={element.name}
@@ -1011,6 +1012,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
               role="presentation"
               title={`Resize ${handle}; hold Alt/Option to resize from center; Shift toggles aspect ratio`}
               onpointerdown={(event) => startResize(event, handle)}
+              onpointermove={moveDrag}
               onpointerup={finishDrag}
             ></i>{/each}{/if}{#if rotateSelection && !activeLine}<i
               class="handle rotate"

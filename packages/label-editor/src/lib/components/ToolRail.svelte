@@ -5,9 +5,13 @@
   import Icon from './Icon.svelte';
   /** `orientation` lays the rail out as a column beside the canvas or a row above it on narrow screens. */
   let { editor, orientation = 'vertical' }: { editor: EditorStore; orientation?: 'vertical' | 'horizontal' } = $props();
-  /** Most tools retain quick insertion; geometry-defined tools always arm for a canvas draw. */
+  /** Ordinary clicks insert the default element; Shift-click arms a draw-only tool. */
   function activate(event: MouseEvent, type: InsertType) {
-    if (event.shiftKey || drawOnlyTypes.includes(type)) editor.setTool(editor.tool === type ? undefined : type);
+    if (drawOnlyTypes.includes(type)) {
+      if (event.shiftKey) editor.setTool(editor.tool === type ? undefined : type);
+      else if (type === 'nodes') editor.setTool(editor.tool === type ? undefined : type);
+      else insertElement(editor, type);
+    }
     else insertElement(editor, type);
   }
   const hint = (type: InsertType) =>
