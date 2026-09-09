@@ -10,7 +10,10 @@
     if (drawOnlyTypes.includes(type)) {
       if (event.shiftKey) editor.setTool(editor.tool === type ? undefined : type);
       else if (type === 'nodes') editor.setTool(editor.tool === type ? undefined : type);
-      else { insertElement(editor, type); editor.setTool(type); }
+      else {
+        insertElement(editor, type);
+        if (!['rectangle', 'ellipse', 'triangle', 'polygon', 'star'].includes(type)) editor.setTool(type);
+      }
     }
     else insertElement(editor, type);
   }
