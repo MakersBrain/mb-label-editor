@@ -48,6 +48,17 @@ it('keeps editable gradients in thermal SVG fallbacks', () => {
   expect(atob(resource!.dataBase64)).toContain('url(#gradient-path)');
 });
 
+it('renders generated box faces with separate fills in thermal SVG', () => {
+  const document = defaultDocument();
+  document.elements = [{ id: 'box', name: 'Box', type: 'path', transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 }, zIndex: 0, visible: true, locked: false, strokeWidth: 0.2, filled: true, commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [1, 0] }, { kind: 'Z', values: [] }, { kind: 'M', values: [0, 0] }, { kind: 'L', values: [0.5, 0.5] }], generator: { kind: 'box3d', perspective: 'one-point', vanishingX: 0.5, vanishingY: 0.05, depth: 1, secondVanishingX: 1.5, secondVanishingY: 0.5, faceFills: ['#111111', '#222222'] } }];
+  const sdk = toSdkDocument(document);
+  const resource = sdk.resources.find((item) => item.id === 'thermal-svg-box');
+  expect(resource).toBeDefined();
+  const svg = atob(resource!.dataBase64);
+  expect(svg).toContain('fill="#111111"');
+  expect(svg).toContain('fill="#222222"');
+});
+
 it('restores gradients on native shape elements through SDK metadata', () => {
   const document = defaultDocument();
   document.elements = [{
