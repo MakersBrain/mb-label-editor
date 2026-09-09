@@ -9,7 +9,7 @@
   import type { DocumentMaterializer } from '../materialization.js';
   import type { AssetCatalogClient } from '../asset-catalog/client.js';
   import type { ExternalResourceProvider } from '../external-resources/types.js';
-  import { addElement, deletePathNode, removeElements } from '../commands.js';
+  import { addElement, deletePathNode, movePathNodes, removeElements } from '../commands.js';
   import { isEffectivelyLocked } from '../model.js';
   import { selectionBounds } from '../zones.js';
   import { copyElements, pasteElements } from '../clipboard.js';
@@ -297,12 +297,25 @@
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
       const path = editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined;
-      if (path) {
+      const nodePath = path && editor.nodeSelection.pathId === path.id ? path : undefined;
+      if (nodePath && editor.nodeSelection.keys.size) {
+        const indices = [...editor.nodeSelection.keys].map((key) => Number(key.split(':', 1)[0])).filter(Number.isInteger).sort((a, b) => b - a);
+        for (const index of [...new Set(indices)]) editor.execute(deletePathNode(nodePath.id, index));
+        editor.clearNodeSelection();
+      } else if (path) {
         const index = [...path.commands].map((command, index) => ({ command, index })).reverse().find(({ command }) => command.kind !== 'M' && command.kind !== 'Z')?.index;
         if (index !== undefined) editor.execute(deletePathNode(path.id, index));
       } else {
         editor.execute(removeElements(editor.selection));
         editor.clearSelection();
+      }
+    } else if (editor.nodeSelection.pathId && editor.nodeSelection.keys.size && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault();
+      const path = editor.document.elements.find((item) => item.id === editor.nodeSelection.pathId);
+      if (path?.type === 'path') {
+        const nodes = [...editor.nodeSelection.keys].map((key) => { const [commandIndex, valueOffset] = key.split(':').map(Number); return { commandIndex, valueOffset }; });
+        const step = event.shiftKey ? 1 : 0.1;
+        editor.execute(movePathNodes(path.id, nodes, { x: event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0, y: event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0 }));
       }
     } else if (editor.selection.size && (event.key === '[' || event.key === ']')) {
       event.preventDefault();

@@ -353,6 +353,7 @@
   $effect(() => {
     activePath?.id;
     selectedNodeKeys = new Set();
+    editor.clearNodeSelection();
   });
   const activeLine = $derived(
     editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'line'
@@ -419,9 +420,11 @@
       const next = new Set(selectedNodeKeys);
       if (next.has(node.key)) next.delete(node.key); else next.add(node.key);
       selectedNodeKeys = next;
+      editor.setNodeSelection(activePath.id, next);
       return;
     }
     selectedNodeKeys = new Set([node.key]);
+    editor.setNodeSelection(activePath.id, selectedNodeKeys);
     if (event.altKey && !node.control) {
       editor.execute(deletePathNode(activePath.id, node.commandIndex));
       return;

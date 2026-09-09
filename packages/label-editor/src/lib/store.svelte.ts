@@ -55,6 +55,7 @@ export class EditorStore {
   tool: InsertType | undefined = $state(undefined);
   /** Per-tool creation defaults; changing these does not enter document history. */
   toolDefaults = $state({ strokeWidth: 0.3, sides: 6, innerRadius: 0.45, rounded: 0, randomAmount: 0, randomSeed: 1, turns: 3, divergence: 1, spiralInnerRadius: 0, dipWidth: 4, dipThinning: 10 });
+  nodeSelection = $state<{ pathId?: Id; keys: Set<string> }>({ keys: new Set() });
   /** Pointer position over the label in millimetres, for the status bar; undefined when the pointer is elsewhere. */
   pointer: Point | undefined = $state.raw(undefined);
   canUndo = $state(false);
@@ -93,7 +94,10 @@ export class EditorStore {
   }
   clearSelection(): void {
     this.selection.clear();
+    this.nodeSelection = { keys: new Set() };
   }
+  setNodeSelection(pathId: Id, keys: Iterable<string>): void { this.nodeSelection = { pathId, keys: new Set(keys) }; }
+  clearNodeSelection(): void { this.nodeSelection = { keys: new Set() }; }
   setTool(tool: InsertType | undefined): void {
     this.tool = tool;
   }

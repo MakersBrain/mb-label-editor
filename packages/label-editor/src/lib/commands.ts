@@ -284,6 +284,20 @@ export const deletePathNode = (id: Id, commandIndex: number): Command => ({
       element.commands.splice(index, 1);
     }),
 });
+export const movePathNodes = (id: Id, nodes: { commandIndex: number; valueOffset: number }[], delta: Point): Command => ({
+  label: 'Move path nodes',
+  coalesceKey: `move-path-nodes:${id}`,
+  apply: (doc) => changed(doc, (copy) => {
+    const element = elementById(copy, id);
+    if (element.type !== 'path' || isEffectivelyLocked(copy, element)) return;
+    for (const node of nodes) {
+      const command = element.commands[node.commandIndex];
+      if (!command || command.kind === 'Z') continue;
+      command.values[node.valueOffset] = (command.values[node.valueOffset] ?? 0) + delta.x / Math.max(0.1, element.transform.width);
+      command.values[node.valueOffset + 1] = (command.values[node.valueOffset + 1] ?? 0) + delta.y / Math.max(0.1, element.transform.height);
+    }
+  }),
+});
 export const replaceElement = (id: Id, replacement: LabelElement): Command => ({
   label: 'Convert element',
   apply: (doc) =>
