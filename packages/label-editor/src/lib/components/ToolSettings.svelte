@@ -31,6 +31,13 @@
       <label>Width <input type="number" min="0.5" max="20" step="0.5" value={editor.toolDefaults.dipWidth} oninput={(event) => (editor.toolDefaults.dipWidth = Math.max(0.5, Math.min(20, number(event.currentTarget.value))))} /><span>mm</span></label>
       <label>Thinning <input type="number" min="0" max="100" step="1" value={editor.toolDefaults.dipThinning} oninput={(event) => (editor.toolDefaults.dipThinning = Math.max(0, Math.min(100, number(event.currentTarget.value))))} /></label>
     {/if}
+    {#if editor.tool === 'pencil'}
+      <label><input type="checkbox" checked={editor.toolDefaults.pressureSensitive} onchange={(event) => (editor.toolDefaults.pressureSensitive = event.currentTarget.checked)} /> Pressure</label>
+      {#if editor.toolDefaults.pressureSensitive}
+        <label>Min width <input type="number" min="0.05" max="20" step="0.1" value={editor.toolDefaults.minWidth} oninput={(event) => (editor.toolDefaults.minWidth = Math.max(0.05, Math.min(editor.toolDefaults.maxWidth, number(event.currentTarget.value))))} /><span>mm</span></label>
+        <label>Max width <input type="number" min="0.05" max="20" step="0.1" value={editor.toolDefaults.maxWidth} oninput={(event) => (editor.toolDefaults.maxWidth = Math.max(editor.toolDefaults.minWidth, Math.min(20, number(event.currentTarget.value))))} /><span>mm</span></label>
+      {/if}
+    {/if}
   </div>
 {/if}
 

@@ -44,6 +44,26 @@ export function dipPenPathCommands(thinning = 10): PathCommand[] {
   ];
 }
 
+/** Converts sampled centerline points and pressure into a finite filled outline. */
+export function pressureOutlineCommands(points: (Point & { pressure?: number })[], width: number, height: number, minWidthMm: number, maxWidthMm: number): PathCommand[] {
+  if (points.length < 2) return [];
+  const left: [number, number][] = [], right: [number, number][] = [];
+  const safeWidth = Math.max(0.1, width), safeHeight = Math.max(0.1, height);
+  points.forEach((point, index) => {
+    const previous = points[Math.max(0, index - 1)], next = points[Math.min(points.length - 1, index + 1)];
+    const dx = (next.x - previous.x) / safeWidth, dy = (next.y - previous.y) / safeHeight;
+    const length = Math.hypot(dx, dy) || 1;
+    const pressure = Math.max(0, Math.min(1, Number.isFinite(point.pressure) ? point.pressure! : 0.5));
+    const widthMm = Math.max(0.05, minWidthMm + (maxWidthMm - minWidthMm) * pressure);
+    const nx = (-dy / length) * widthMm / safeWidth / 2, ny = (dx / length) * widthMm / safeHeight / 2;
+    const x = point.x / safeWidth, y = point.y / safeHeight;
+    left.push([x + nx, y + ny]); right.push([x - nx, y - ny]);
+  });
+  const commands: PathCommand[] = [...left, ...right.reverse()].map((point, index) => ({ kind: index ? 'L' as const : 'M' as const, values: point }));
+  commands.push({ kind: 'Z', values: [] });
+  return commands;
+}
+
 /** Hit-tests artwork in the element's unrotated local millimetre coordinates. */
 export function hitTestElement(element: LabelElement, point: Point, toleranceMm: number): boolean {
   const t = element.transform;

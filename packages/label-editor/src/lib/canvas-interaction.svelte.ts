@@ -24,6 +24,7 @@ import {
   spiralPathCommands,
   box3dPathCommands,
   dipPenPathCommands,
+  pressureOutlineCommands,
   drawnPlacement,
   type ResizeHandle,
 } from './canvas-geometry.js';
@@ -34,6 +35,7 @@ export type CanvasPointer = Pick<
   PointerEvent,
   'pointerId' | 'clientX' | 'clientY' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'
 >;
+export type CanvasPointerWithPressure = CanvasPointer & { pressure?: number };
 type DragBase = { at: Point; current: Point; ids: string[] };
 export type CanvasDrag =
   | (DragBase & { kind: 'move'; targets?: SnapTargets })
@@ -41,7 +43,8 @@ export type CanvasDrag =
   | (DragBase & { kind: 'rotate'; center: Point; startAngle: number; startRotation: number })
   | (DragBase & { kind: 'line-endpoint'; element: LabelElement & { type: 'line' }; endpoint: 'start' | 'end' });
 export type CanvasMarquee = { kind: 'marquee'; at: Point; current: Point };
-export type PenDraft = { points: Point[]; current?: Point };
+export type DraftPoint = Point & { pressure?: number };
+export type PenDraft = { points: DraftPoint[]; current?: DraftPoint };
 
 const CLICK_TOLERANCE_PX = 4;
 
@@ -104,7 +107,8 @@ export function createCanvasInteractions(options: {
       const draft = pen ?? pencil!;
       const current = options.viewportPoint(event);
       if (pencil && Math.hypot(current.x - (draft.points.at(-1)?.x ?? current.x), current.y - (draft.points.at(-1)?.y ?? current.y)) < 1.5) return;
-      interaction = { kind: pen ? 'pen' : 'pencil', draft: { ...draft, points: pencil ? [...draft.points, current] : draft.points, current } };
+      const sampled = { ...current, pressure: (event as CanvasPointerWithPressure).pressure && (event as CanvasPointerWithPressure).pressure! > 0 ? (event as CanvasPointerWithPressure).pressure : 0.5 };
+      interaction = { kind: pen ? 'pen' : 'pencil', draft: { ...draft, points: pencil ? [...draft.points, sampled] : draft.points, current: sampled } };
       return;
     }
     if (draw) {
@@ -292,13 +296,16 @@ export function createCanvasInteractions(options: {
   function commitPointDraft(draft: PenDraft, close = false) {
     if (!draft || draft.points.length < 2) { interaction = undefined; return; }
     const media = { width: options.editor.document.media.width, height: options.displayHeight };
-    const points = draft.points.map((point) => screenToLabel(point, options.editor.view, media));
+    const points = draft.points.map((point) => ({ ...screenToLabel(point, options.editor.view, media), pressure: point.pressure }));
     const left = Math.min(...points.map((point) => point.x)), top = Math.min(...points.map((point) => point.y));
     const width = Math.max(0.5, Math.max(...points.map((point) => point.x)) - left);
     const height = Math.max(0.5, Math.max(...points.map((point) => point.y)) - top);
-    const commands: PathCommand[] = points.map((point, index) => ({ kind: index ? 'L' as const : 'M' as const, values: [(point.x - left) / width, (point.y - top) / height] as [number, number] }));
+    const pressure = options.editor.toolDefaults.pressureSensitive && pencil === draft;
+    const commands: PathCommand[] = pressure
+      ? pressureOutlineCommands(points, width, height, options.editor.toolDefaults.minWidth, options.editor.toolDefaults.maxWidth)
+      : points.map((point, index) => ({ kind: index ? 'L' as const : 'M' as const, values: [(point.x - left) / width, (point.y - top) / height] as [number, number] }));
     if (close) commands.push({ kind: 'Z', values: [] });
-    insertElement(options.editor, 'path', { at: { x: left, y: top }, size: { width, height }, commands });
+    insertElement(options.editor, 'path', { at: { x: left, y: top }, size: { width, height }, commands, filled: pressure });
     options.editor.setTool(undefined);
     interaction = undefined;
     drewJustNow = true;
@@ -407,7 +414,7 @@ export function createCanvasInteractions(options: {
     gestureStart(event: CanvasPointer, canDraw = false) {
       if (options.editor.tool === 'nodes') return;
       if ((options.editor.tool === 'pen' || options.editor.tool === 'pencil') && canDraw) {
-        const point = options.viewportPoint(event);
+        const point = { ...options.viewportPoint(event), pressure: (event as CanvasPointerWithPressure).pressure && (event as CanvasPointerWithPressure).pressure! > 0 ? (event as CanvasPointerWithPressure).pressure : 0.5 };
         if (options.editor.tool === 'pen' && pen) interaction = { kind: 'pen', draft: { points: [...pen.points, point], current: point } };
         else if (options.editor.tool === 'pencil') interaction = { kind: 'pencil', draft: { points: [point], current: point } };
         else interaction = { kind: 'pen', draft: { points: [point], current: point } };

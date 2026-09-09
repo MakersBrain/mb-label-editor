@@ -11,6 +11,7 @@ import {
   spiralPathCommands,
   box3dPathCommands,
   dipPenPathCommands,
+  pressureOutlineCommands,
   pointerDelta,
   pointerRotation,
   resizedBounds,
@@ -110,4 +111,10 @@ it('changes dip-pen outline width with thinning while remaining closed', () => {
   expect(light.at(-1)?.kind).toBe('Z');
   expect(heavy).not.toEqual(light);
   expect((heavy[1].values as number[])[1]).toBeLessThan((light[1].values as number[])[1]);
+});
+
+it('produces finite pressure outlines with a constant mouse fallback', () => {
+  const outline = pressureOutlineCommands([{ x: 0, y: 0, pressure: 0 }, { x: 10, y: 0, pressure: 1 }, { x: 20, y: 0 }], 20, 20, 0.5, 2);
+  expect(outline.at(-1)?.kind).toBe('Z');
+  for (const command of outline) for (const value of command.values) expect(Number.isFinite(value)).toBe(true);
 });
