@@ -349,6 +349,11 @@
       ? editor.selectedElements[0]
       : undefined,
   );
+  let selectedNodeKeys = $state<Set<string>>(new Set());
+  $effect(() => {
+    activePath?.id;
+    selectedNodeKeys = new Set();
+  });
   const activeLine = $derived(
     editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'line'
       ? editor.selectedElements[0]
@@ -410,6 +415,13 @@
     if (!activePath || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
+    if (event.shiftKey) {
+      const next = new Set(selectedNodeKeys);
+      if (next.has(node.key)) next.delete(node.key); else next.add(node.key);
+      selectedNodeKeys = next;
+      return;
+    }
+    selectedNodeKeys = new Set([node.key]);
     if (event.altKey && !node.control) {
       editor.execute(deletePathNode(activePath.id, node.commandIndex));
       return;
@@ -924,6 +936,7 @@
           {#each pathHandles(activePath) as handle (handle.key)}<line class="path-handle" x1={handle.x1} y1={handle.y1} x2={handle.x2} y2={handle.y2} />{/each}
           {#each pathNodes(activePath) as node (node.key)}<circle
               class:control={node.control}
+              class:selected={selectedNodeKeys.has(node.key)}
               cx={node.x}
               cy={node.y}
               r={node.control ? 0.018 : 0.025}
@@ -1529,6 +1542,7 @@
     cursor: grab;
   }
   .path-editor circle.control { fill: color-mix(in srgb, var(--mble-primary) 25%, var(--mble-paper)); }
+  .path-editor circle.selected { fill: var(--mble-primary); stroke: var(--mble-paper); stroke-width: .008; }
   .path-editor circle:active { cursor: grabbing; }
   .viewport.armed {
     cursor: crosshair;

@@ -233,7 +233,7 @@ export const pathOperation = (
           : operation.kind === 'break'
             ? { commands: breakPathAt(element.commands, operation.commandIndex) }
             : operation.kind === 'corner' || operation.kind === 'smooth' || operation.kind === 'symmetric'
-              ? { commands: setPathNodeKind(element.commands, operation.commandIndex, operation.kind === 'symmetric' ? 'smooth' : operation.kind) }
+              ? { commands: setPathNodeKind(element.commands, operation.commandIndex, operation.kind) }
         : operation.kind === 'simplify'
         ? simplifyPath(element.commands, element.transform.width, element.transform.height, operation.toleranceMm)
         : offsetPath(element.commands, element.transform, (operation.kind === 'inset' ? -1 : 1) * ('distanceMm' in operation ? operation.distanceMm : 0));

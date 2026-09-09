@@ -80,7 +80,7 @@ export function breakPathAt(commands: PathCommand[], commandIndex: number): Path
   return result;
 }
 
-export function setPathNodeKind(commands: PathCommand[], commandIndex: number, kind: 'corner' | 'smooth'): PathCommand[] {
+export function setPathNodeKind(commands: PathCommand[], commandIndex: number, kind: 'corner' | 'smooth' | 'symmetric'): PathCommand[] {
   const index = Math.round(commandIndex);
   const command = commands[index];
   if (!command || command.kind === 'M' || command.kind === 'Z') throw new Error('Node conversion requires an anchor node.');
@@ -109,8 +109,14 @@ export function setPathNodeKind(commands: PathCommand[], commandIndex: number, k
   result[index] = { kind: 'C', values: incoming as [number, number, number, number, number, number] };
   const outgoing = result[index + 1];
   if (outgoing && outgoing.kind === 'C') {
-    outgoing.values[0] = endpoint[0] + (next[0] - endpoint[0]) / 3;
-    outgoing.values[1] = endpoint[1] + (next[1] - endpoint[1]) / 3;
+    if (kind === 'symmetric') {
+      const vx = endpoint[0] - incoming[0], vy = endpoint[1] - incoming[1];
+      outgoing.values[0] = endpoint[0] - vx;
+      outgoing.values[1] = endpoint[1] - vy;
+    } else {
+      outgoing.values[0] = endpoint[0] + (next[0] - endpoint[0]) / 3;
+      outgoing.values[1] = endpoint[1] + (next[1] - endpoint[1]) / 3;
+    }
   } else if (outgoing && outgoing.kind === 'Q') {
     outgoing.values[0] = endpoint[0] + (next[0] - endpoint[0]) / 3;
     outgoing.values[1] = endpoint[1] + (next[1] - endpoint[1]) / 3;
