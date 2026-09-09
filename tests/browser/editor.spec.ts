@@ -45,6 +45,21 @@ test('open, edit, save, and reload the installed shell offline', async ({ page, 
   await expect(page.getByRole('button', { name: 'Text', exact: true })).toBeVisible();
 });
 
+test('vector tools expose contextual geometry settings', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Spiral', exact: true }).click();
+  await expect(page.getByRole('toolbar', { name: 'spiral settings' })).toBeVisible();
+  await expect(page.getByLabel('Turns')).toHaveValue('3');
+  await page.getByRole('button', { name: '3D Box', exact: true }).click();
+  await expect(page.getByRole('toolbar', { name: 'box3d settings' })).toBeVisible();
+  await page.getByLabel('Perspective').selectOption('two-point');
+  await expect(page.getByLabel('Second X')).toBeVisible();
+  await page.getByRole('button', { name: 'Pencil', exact: true }).click();
+  await expect(page.getByRole('toolbar', { name: 'pencil settings' })).toBeVisible();
+  await page.getByLabel('Pressure').check();
+  await expect(page.getByLabel('Min width')).toBeVisible();
+});
+
 test('exports the current label as canonical JSON from the File menu', async ({ page }) => {
   await page.goto('/');
   const download = page.waitForEvent('download');
