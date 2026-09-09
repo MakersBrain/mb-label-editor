@@ -3,6 +3,7 @@ import type { Bounds, ElementBase, Id, LabelDocument, LabelElement, Point, Trans
 import { documentsEqual, indexDocument, invalidateDocumentIndex, isEffectivelyLocked, uuid } from './model.js';
 import { elementRootBounds, elementRootOffset } from './zones.js';
 import { breakPathAt, joinPathSubpaths, offsetPath, reversePath, setPathNodeKind, simplifyPath } from './path-operations.js';
+import { box3dPathCommands, dipPenPathCommands, spiralPathCommands } from './canvas-geometry.js';
 
 export interface Command {
   readonly label: string;
@@ -291,6 +292,23 @@ export const replaceElement = (id: Id, replacement: LabelElement): Command => ({
       if (index < 0) throw new Error(`Unknown element ${id}`);
       copy.elements[index] = structuredClone(replacement);
     }),
+});
+export const regenerateGeneratedPath = (id: Id): Command => ({
+  label: 'Regenerate generated path',
+  apply: (doc) => changed(doc, (copy) => {
+    const element = elementById(copy, id);
+    if (element.type !== 'path' || !element.generator || isEffectivelyLocked(copy, element)) return;
+    if (element.generator.kind === 'spiral') element.commands = spiralPathCommands(element.generator.turns, element.generator.divergence, element.generator.innerRadius, element.generator.reverse);
+    else if (element.generator.kind === 'box3d') element.commands = box3dPathCommands();
+    else element.commands = dipPenPathCommands(element.generator.thinning);
+  }),
+});
+export const convertGeneratedPath = (id: Id): Command => ({
+  label: 'Convert generated path',
+  apply: (doc) => changed(doc, (copy) => {
+    const element = elementById(copy, id);
+    if (element.type === 'path' && element.generator && !isEffectivelyLocked(copy, element)) delete element.generator;
+  }),
 });
 export const transformElements = (
   ids: Iterable<Id>,

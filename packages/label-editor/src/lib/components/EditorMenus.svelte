@@ -8,6 +8,8 @@
     removeElements,
     reorderElement,
     pathOperation,
+    regenerateGeneratedPath,
+    convertGeneratedPath,
     ungroup,
     addElement,
     type Alignment,
@@ -152,6 +154,8 @@
   <button onclick={() => pathAction('corner')} disabled={!selectedPath}>Make path node corner…</button>
   <button onclick={() => pathAction('smooth')} disabled={!selectedPath}>Make path node smooth…</button>
   <button onclick={() => pathAction('symmetric')} disabled={!selectedPath}>Make path node symmetric…</button>
+  <button onclick={() => selectedPath && editor.execute(regenerateGeneratedPath(selectedPath.id))} disabled={!selectedPath?.generator}>Regenerate generated path</button>
+  <button onclick={() => selectedPath && editor.execute(convertGeneratedPath(selectedPath.id))} disabled={!selectedPath?.generator}>Convert to ordinary path</button>
   <button
     onclick={() => {
       editor.execute(joinLineElements(selectedLines.map((element) => element.id)));
