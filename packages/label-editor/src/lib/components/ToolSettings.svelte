@@ -12,7 +12,7 @@
       ? { kind: 'spiral' as const, turns: editor.toolDefaults.turns, divergence: editor.toolDefaults.divergence, innerRadius: editor.toolDefaults.spiralInnerRadius, reverse: current.reverse }
       : current.kind === 'box3d'
         ? { kind: 'box3d' as const, perspective: editor.toolDefaults.boxPerspective, vanishingX: editor.toolDefaults.boxVanishingX, vanishingY: editor.toolDefaults.boxVanishingY, depth: editor.toolDefaults.boxDepth, secondVanishingX: editor.toolDefaults.boxSecondVanishingX, secondVanishingY: editor.toolDefaults.boxSecondVanishingY }
-        : { kind: 'dipPen' as const, widthMm: editor.toolDefaults.dipWidth, thinning: editor.toolDefaults.dipThinning };
+        : { kind: 'dipPen' as const, widthMm: editor.toolDefaults.dipWidth, thinning: editor.toolDefaults.dipThinning, angle: editor.toolDefaults.dipAngle, mass: editor.toolDefaults.dipMass, fixation: editor.toolDefaults.dipFixation };
     editor.execute(updateGeneratedPath(selectedGenerated.id, generator));
   }
 </script>
@@ -43,6 +43,9 @@
     {#if editor.tool === 'dipPen'}
       <label>Width <input type="number" min="0.5" max="20" step="0.5" value={editor.toolDefaults.dipWidth} oninput={(event) => (editor.toolDefaults.dipWidth = Math.max(0.5, Math.min(20, number(event.currentTarget.value))))} /><span>mm</span></label>
       <label>Thinning <input type="number" min="0" max="100" step="1" value={editor.toolDefaults.dipThinning} oninput={(event) => (editor.toolDefaults.dipThinning = Math.max(0, Math.min(100, number(event.currentTarget.value))))} /></label>
+      <label>Angle <input type="number" min="0" max="180" step="1" value={editor.toolDefaults.dipAngle} oninput={(event) => (editor.toolDefaults.dipAngle = Math.max(0, Math.min(180, number(event.currentTarget.value))))} /><span>°</span></label>
+      <label>Mass <input type="number" min="0.2" max="10" step="0.1" value={editor.toolDefaults.dipMass} oninput={(event) => (editor.toolDefaults.dipMass = Math.max(0.2, Math.min(10, number(event.currentTarget.value))))} /></label>
+      <label>Fixation <input type="number" min="-180" max="180" step="1" value={editor.toolDefaults.dipFixation} oninput={(event) => (editor.toolDefaults.dipFixation = Math.max(-180, Math.min(180, number(event.currentTarget.value))))} /><span>°</span></label>
     {/if}
     {#if editor.tool === 'pencil'}
       <label><input type="checkbox" checked={editor.toolDefaults.pressureSensitive} onchange={(event) => (editor.toolDefaults.pressureSensitive = event.currentTarget.checked)} /> Pressure</label>

@@ -314,7 +314,7 @@ export const regenerateGeneratedPath = (id: Id): Command => ({
     if (element.type !== 'path' || !element.generator || isEffectivelyLocked(copy, element)) return;
     if (element.generator.kind === 'spiral') element.commands = spiralPathCommands(element.generator.turns, element.generator.divergence, element.generator.innerRadius, element.generator.reverse);
     else if (element.generator.kind === 'box3d') element.commands = box3dPathCommands(element.generator.vanishingX, element.generator.vanishingY, element.generator.depth, element.generator.perspective, element.generator.secondVanishingX, element.generator.secondVanishingY);
-    else element.commands = dipPenPathCommands(element.generator.thinning);
+    else element.commands = dipPenPathCommands(element.generator.thinning, element.generator.angle, element.generator.mass, element.generator.fixation);
   }),
 });
 export const updateGeneratedPath = (id: Id, generator: NonNullable<Extract<LabelElement, { type: 'path' }>['generator']>): Command => ({
@@ -326,7 +326,7 @@ export const updateGeneratedPath = (id: Id, generator: NonNullable<Extract<Label
     element.generator = structuredClone(generator);
     if (generator.kind === 'spiral') element.commands = spiralPathCommands(generator.turns, generator.divergence, generator.innerRadius, generator.reverse);
     else if (generator.kind === 'box3d') element.commands = box3dPathCommands(generator.vanishingX, generator.vanishingY, generator.depth, generator.perspective, generator.secondVanishingX, generator.secondVanishingY);
-    else element.commands = dipPenPathCommands(generator.thinning);
+    else element.commands = dipPenPathCommands(generator.thinning, generator.angle, generator.mass, generator.fixation);
   }),
 });
 export const convertGeneratedPath = (id: Id): Command => ({
