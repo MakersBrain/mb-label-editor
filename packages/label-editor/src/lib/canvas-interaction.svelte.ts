@@ -24,7 +24,7 @@ import {
   drawnPlacement,
   type ResizeHandle,
 } from './canvas-geometry.js';
-import type { Bounds, LabelDocument, LabelElement, Point } from './model.js';
+import type { Bounds, LabelDocument, LabelElement, PathCommand, Point } from './model.js';
 import type { EditorStore } from './store.svelte.js';
 
 export type CanvasPointer = Pick<
@@ -38,6 +38,7 @@ export type CanvasDrag =
   | (DragBase & { kind: 'rotate'; center: Point; startAngle: number; startRotation: number })
   | (DragBase & { kind: 'line-endpoint'; element: LabelElement & { type: 'line' }; endpoint: 'start' | 'end' });
 export type CanvasMarquee = { kind: 'marquee'; at: Point; current: Point };
+export type PenDraft = { points: Point[]; current?: Point };
 
 const CLICK_TOLERANCE_PX = 4;
 
@@ -49,11 +50,16 @@ export function createCanvasInteractions(options: {
   requestFrame?: (callback: FrameRequestCallback) => number;
   cancelFrame?: (id: number) => void;
 }) {
-  type Interaction = CanvasDrag | CanvasMarquee | { kind: 'draw'; at: Point; current: Point };
+  type Interaction = CanvasDrag | CanvasMarquee | { kind: 'draw'; at: Point; current: Point } | { kind: 'pen'; draft: PenDraft };
   let interaction = $state.raw<Interaction | undefined>();
-  const drag = $derived(interaction && interaction.kind !== 'draw' ? interaction : undefined);
+  const drag = $derived(
+    interaction && (interaction.kind === 'move' || interaction.kind === 'resize' || interaction.kind === 'rotate' || interaction.kind === 'line-endpoint')
+      ? interaction
+      : undefined,
+  );
   const draw = $derived(interaction?.kind === 'draw' ? interaction : undefined);
   const marquee = $derived(interaction?.kind === 'marquee' ? interaction : undefined);
+  const pen = $derived(interaction?.kind === 'pen' ? interaction.draft : undefined);
   let drewJustNow = false;
   let dragPreviewDelta = $state.raw<Point>({ x: 0, y: 0 });
   let dragPreview = $state.raw<LabelDocument | undefined>();
@@ -90,6 +96,10 @@ export function createCanvasInteractions(options: {
   }
   function moveDrag(event: CanvasPointer) {
     trackPointer(event);
+    if (pen) {
+      interaction = { kind: 'pen', draft: { ...pen, current: options.viewportPoint(event) } };
+      return;
+    }
     if (draw) {
       interaction = { ...draw, current: options.viewportPoint(event) };
       return;
@@ -271,6 +281,21 @@ export function createCanvasInteractions(options: {
     options.editor.setTool(undefined);
     drewJustNow = true;
   }
+  function finishPen(close = false) {
+    const draft = pen;
+    if (!draft || draft.points.length < 2) { interaction = undefined; return; }
+    const media = { width: options.editor.document.media.width, height: options.displayHeight };
+    const points = draft.points.map((point) => screenToLabel(point, options.editor.view, media));
+    const left = Math.min(...points.map((point) => point.x)), top = Math.min(...points.map((point) => point.y));
+    const width = Math.max(0.5, Math.max(...points.map((point) => point.x)) - left);
+    const height = Math.max(0.5, Math.max(...points.map((point) => point.y)) - top);
+    const commands: PathCommand[] = points.map((point, index) => ({ kind: index ? 'L' as const : 'M' as const, values: [(point.x - left) / width, (point.y - top) / height] as [number, number] }));
+    if (close) commands.push({ kind: 'Z', values: [] });
+    insertElement(options.editor, 'path', { at: { x: left, y: top }, size: { width, height }, commands });
+    options.editor.setTool(undefined);
+    interaction = undefined;
+    drewJustNow = true;
+  }
   function finishMarquee(event: CanvasPointer) {
     const band = marquee;
     if (!band) return;
@@ -302,6 +327,9 @@ export function createCanvasInteractions(options: {
     },
     get marquee() {
       return marquee;
+    },
+    get pen() {
+      return pen;
     },
     get drag() {
       return drag;
@@ -365,6 +393,12 @@ export function createCanvasInteractions(options: {
       };
     },
     gestureStart(event: CanvasPointer, canDraw = false) {
+      if (options.editor.tool === 'pen' && canDraw) {
+        const point = options.viewportPoint(event);
+        if (pen) interaction = { kind: 'pen', draft: { points: [...pen.points, point], current: point } };
+        else interaction = { kind: 'pen', draft: { points: [point], current: point } };
+        return;
+      }
       if (options.editor.tool && canDraw) {
         const at = options.viewportPoint(event);
         interaction = { kind: 'draw', at, current: at };
@@ -385,7 +419,7 @@ export function createCanvasInteractions(options: {
     move: moveDrag,
     finishDrag,
     cancel(event: CanvasPointer) {
-      if (draw) interaction = undefined;
+      if (draw || pen) interaction = undefined;
       gestures.end(event.pointerId);
       abandonDrag();
     },
@@ -393,6 +427,12 @@ export function createCanvasInteractions(options: {
       if (!drewJustNow) return false;
       drewJustNow = false;
       return true;
+    },
+    finishPen,
+    removePenPoint() {
+      if (!pen) return;
+      if (pen.points.length <= 1) interaction = undefined;
+      else interaction = { kind: 'pen', draft: { points: pen.points.slice(0, -1), current: pen.points.at(-2) } };
     },
     dispose: cancelPendingMove,
   };

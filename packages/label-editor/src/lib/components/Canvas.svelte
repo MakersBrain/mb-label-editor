@@ -55,6 +55,7 @@
   let mediaElement = $state.raw<HTMLElement | undefined>();
   const draw = $derived(interactions.draw);
   const marquee = $derived(interactions.marquee);
+  const pen = $derived(interactions.pen);
   const pxPerMm = CANVAS_PX_PER_MM;
   /** Groups are not drawn, so a click on a grouped child targets its outermost group unless the user already entered the group. */
   function dragTargetFor(element: LabelElement, deep: boolean): LabelElement {
@@ -64,6 +65,7 @@
     return chain.find((item) => selected.has(item.id)) ?? chain[chain.length - 1];
   }
   function startDrag(event: PointerEvent, element: LabelElement) {
+    if (editor.tool === 'pen') return;
     const viewportRect = viewportElement?.getBoundingClientRect();
     if (viewportRect) {
       const point = screenToLabel(
@@ -182,6 +184,19 @@
     // Clicks on canvas chrome (the selection bar and zoom control) are not clicks on empty label space.
     if (!(event.target as Element).closest('.element,.selection-box,.selection-bar,.zoom-control'))
       editor.clearSelection();
+  }
+  function canvasKeydown(event: KeyboardEvent) {
+    if (editor.tool !== 'pen' || !pen) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      interactions.finishPen(event.shiftKey);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      interactions.cancel({ pointerId: -1, clientX: 0, clientY: 0, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false });
+    } else if (event.key === 'Backspace') {
+      event.preventDefault();
+      interactions.removePenPoint();
+    }
   }
   function wheel(event: WheelEvent) {
     event.preventDefault();
@@ -729,7 +744,7 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
 <div
   bind:this={viewportElement}
   class="viewport"
@@ -743,6 +758,8 @@
   onpointerleave={() => (editor.pointer = undefined)}
   onpointerup={gestureEnd}
   onpointercancel={cancelInteraction}
+  onkeydown={canvasKeydown}
+  tabindex="0"
   role="application"
   aria-label="Label canvas"
 >
@@ -943,6 +960,12 @@
           style={drawPreviewStyle(draw, editor.tool)}
         ></span>
       {/if}
+    {/if}
+    {#if pen}
+      <svg class="draw-preview path pen" viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`} aria-label="Pen draft preview">
+        <polyline points={pen.points.map((point) => `${point.x},${point.y}`).join(' ')} />
+        {#if pen.current}<circle cx={pen.current.x} cy={pen.current.y} r="5" />{/if}
+      </svg>
     {/if}
     {#if editor.document.media.shape === 'continuous'}
       {@const cut = chromeAt({ x: editor.document.media.width, y: displayHeight })}
@@ -1527,6 +1550,23 @@
     stroke-width: 2;
     vector-effect: non-scaling-stroke;
     stroke-dasharray: 5 3;
+  }
+  .draw-preview.path.pen {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .draw-preview.path.pen polyline {
+    fill: none;
+    stroke: var(--mble-primary);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .draw-preview.path.pen circle {
+    fill: var(--mble-primary);
   }
   .chrome > span {
     position: absolute;
