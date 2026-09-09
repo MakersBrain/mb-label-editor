@@ -289,7 +289,7 @@ export function createCanvasInteractions(options: {
       { kind: 'L', values: [0, 1] },
       { kind: 'Z', values: [] },
     ];
-    insertElement(options.editor, tool, tool === 'spiral' ? { ...placement, commands: spiralPathCommands() } : tool === 'dipPen' ? { ...placement, commands: dipCommands, filled: true } : placement);
+    insertElement(options.editor, tool, tool === 'spiral' ? { ...placement, commands: spiralPathCommands(options.editor.toolDefaults.turns, options.editor.toolDefaults.divergence, options.editor.toolDefaults.spiralInnerRadius) } : tool === 'dipPen' ? { ...placement, commands: dipCommands, filled: true } : placement);
     options.editor.setTool(undefined);
     drewJustNow = true;
   }

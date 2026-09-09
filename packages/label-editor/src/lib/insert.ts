@@ -116,9 +116,9 @@ export function insertElement(
     };
   else if (type === 'barcode') element = { ...base, type, value: '123456789', symbology: 'code128', showText: true };
   else if (type === 'qr') element = { ...base, type, value: 'https://makersbrain.com', errorCorrection: 'M' };
-  else if (type === 'polygon') element = { ...base, type, strokeWidth: 0.3, filled: false, sides: 6 };
-  else if (type === 'star') element = { ...base, type, strokeWidth: 0.3, filled: false, sides: 5, innerRadius: 0.45 };
-  else if (type === 'path' || type === 'pen' || type === 'pencil' || type === 'spiral' || type === 'dipPen') element = { ...base, type: 'path', strokeWidth: 0.3, filled: options.filled ?? false, commands: options.commands ?? (type === 'spiral' ? spiralPathCommands() : [{ kind: 'M', values: [0.05, 0.8] }, { kind: 'C', values: [0.25, 0.05, 0.75, 0.95, 0.95, 0.2] }]) };
+  else if (type === 'polygon') element = { ...base, type, strokeWidth: editor.toolDefaults.strokeWidth, filled: false, sides: editor.toolDefaults.sides };
+  else if (type === 'star') element = { ...base, type, strokeWidth: editor.toolDefaults.strokeWidth, filled: false, sides: editor.toolDefaults.sides, innerRadius: editor.toolDefaults.innerRadius };
+  else if (type === 'path' || type === 'pen' || type === 'pencil' || type === 'spiral' || type === 'dipPen') element = { ...base, type: 'path', strokeWidth: editor.toolDefaults.strokeWidth, filled: options.filled ?? false, commands: options.commands ?? (type === 'spiral' ? spiralPathCommands(editor.toolDefaults.turns, editor.toolDefaults.divergence, editor.toolDefaults.spiralInnerRadius) : [{ kind: 'M', values: [0.05, 0.8] }, { kind: 'C', values: [0.25, 0.05, 0.75, 0.95, 0.95, 0.2] }]) };
   else element = { ...base, type, strokeWidth: 0.3, filled: false };
   editor.execute(addElement(element));
   editor.select([element.id]);

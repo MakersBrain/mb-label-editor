@@ -27,6 +27,7 @@
   import LibraryPanel from './LibraryPanel.svelte';
   import GuidesPanel from './GuidesPanel.svelte';
   import ToolRail from './ToolRail.svelte';
+  import ToolSettings from './ToolSettings.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
   import DocumentTitle from './DocumentTitle.svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -394,6 +395,7 @@
   >
     <ToolRail {editor} orientation={narrow.current ? 'horizontal' : 'vertical'} />
     <div class="canvas">
+      <ToolSettings {editor} />
       <div class="canvas-area">
         <Canvas {editor} {sdk} {materializer} printer={selectedPrinter} compact={narrow.current} {previewMode} />
       </div>

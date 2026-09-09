@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<script lang="ts">
+  import type { EditorStore } from '../store.svelte.js';
+  let { editor }: { editor: EditorStore } = $props();
+  const number = (value: string) => Number(value);
+</script>
+
+{#if editor.tool}
+  <div class="tool-settings" role="toolbar" aria-label={`${editor.tool} settings`}>
+    <strong>{editor.tool === 'dipPen' ? 'Dip pen' : editor.tool}</strong>
+    {#if ['path', 'pen', 'pencil', 'dipPen', 'polygon', 'star', 'spiral'].includes(editor.tool)}
+      <label>Stroke <input type="number" min="0.05" step="0.05" value={editor.toolDefaults.strokeWidth} aria-label="Stroke width in millimetres" oninput={(event) => (editor.toolDefaults.strokeWidth = Math.max(0.05, number(event.currentTarget.value)))} /><span>mm</span></label>
+    {/if}
+    {#if editor.tool === 'polygon' || editor.tool === 'star'}
+      <label>Sides <input type="number" min="3" max="24" step="1" value={editor.toolDefaults.sides} oninput={(event) => (editor.toolDefaults.sides = Math.max(3, Math.min(24, Math.round(number(event.currentTarget.value)))))} /></label>
+    {/if}
+    {#if editor.tool === 'star'}
+      <label>Inner radius <input type="number" min="0.1" max="0.9" step="0.05" value={editor.toolDefaults.innerRadius} oninput={(event) => (editor.toolDefaults.innerRadius = Math.max(0.1, Math.min(0.9, number(event.currentTarget.value))))} /></label>
+    {/if}
+    {#if editor.tool === 'spiral'}
+      <label>Turns <input type="number" min="0.25" max="32" step="0.25" value={editor.toolDefaults.turns} oninput={(event) => (editor.toolDefaults.turns = Math.max(0.25, Math.min(32, number(event.currentTarget.value))))} /></label>
+      <label>Divergence <input type="number" min="0.05" max="8" step="0.05" value={editor.toolDefaults.divergence} oninput={(event) => (editor.toolDefaults.divergence = Math.max(0.05, Math.min(8, number(event.currentTarget.value))))} /></label>
+      <label>Inner radius <input type="number" min="0" max="0.95" step="0.05" value={editor.toolDefaults.spiralInnerRadius} oninput={(event) => (editor.toolDefaults.spiralInnerRadius = Math.max(0, Math.min(0.95, number(event.currentTarget.value))))} /></label>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .tool-settings { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; padding:.35rem .65rem; border-bottom:1px solid var(--mble-border); background:var(--mble-background); font-size:.8rem; }
+  label { display:inline-flex; align-items:center; gap:.25rem; }
+  input { width:4.5rem; }
+  span { color:var(--mble-text-muted); }
+</style>

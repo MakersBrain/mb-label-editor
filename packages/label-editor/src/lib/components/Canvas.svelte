@@ -480,7 +480,7 @@
     return `M ${start.x} ${start.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${end.x} ${end.y}`;
   }
   function drawSpiralPreviewPath(): string {
-    return spiralPathCommands().map((command) => { const [x, y] = command.values as [number, number]; return `${command.kind === 'M' ? 'M' : 'L'} ${x * 100} ${y * 100}`; }).join(' ');
+    return spiralPathCommands(editor.toolDefaults.turns, editor.toolDefaults.divergence, editor.toolDefaults.spiralInnerRadius).map((command) => { const [x, y] = command.values as [number, number]; return `${command.kind === 'M' ? 'M' : 'L'} ${x * 100} ${y * 100}`; }).join(' ');
   }
   const displayDocument = $derived(dragPreview ?? editor.document);
   const resourcesById = $derived(new Map(editor.document.resources.map((item) => [item.id, item])));
