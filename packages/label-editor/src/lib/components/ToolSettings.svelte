@@ -1,12 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import type { EditorStore } from '../store.svelte.js';
-  import { patchElement, pathOperation, updateGeneratedPath } from '../commands.js';
+  import { joinPathElements, patchElement, pathOperation, updateGeneratedPath } from '../commands.js';
   import { rebasePathCommands } from '../path-operations.js';
   let { editor }: { editor: EditorStore } = $props();
   const number = (value: string) => Number(value);
   const selectedGenerated = $derived(editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' && editor.selectedElements[0].generator ? editor.selectedElements[0] : undefined);
   const selectedNodePath = $derived(editor.tool === 'nodes' && editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined);
+  const selectedPaths = $derived(editor.tool === 'nodes' ? editor.selectedElements.filter((item) => item.type === 'path') : []);
   const selectedNodeCommand = $derived.by(() => {
     const key = [...editor.nodeSelection.keys][0];
     return key ? Number(key.split(':', 1)[0]) : undefined;
@@ -102,6 +103,7 @@
       <button type="button" onclick={() => nodeAction('curve')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Curve segment</button>
       <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'reverse' }))} disabled={!selectedNodePath}>Reverse</button>
       <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'join' }))} disabled={!selectedNodePath}>Join subpaths</button>
+      <button type="button" onclick={() => editor.execute(joinPathElements(selectedPaths.map((item) => item.id)))} disabled={selectedPaths.length < 2}>Join selected paths</button>
       <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'close' }))} disabled={!selectedNodePath}>Close</button>
       <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'open' }))} disabled={!selectedNodePath}>Open</button>
       <label>X <input type="number" step="0.1" disabled={!selectedNodePoint} value={selectedNodePoint?.x ?? ''} oninput={(event) => setNodeCoordinate('x', number(event.currentTarget.value))} /><span>mm</span></label>

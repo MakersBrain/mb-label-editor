@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Bounds, ElementBase, Id, LabelDocument, LabelElement, Point, Transform } from './model.js';
+import type { Bounds, ElementBase, Id, LabelDocument, LabelElement, PathCommand, Point, Transform } from './model.js';
 import { documentsEqual, indexDocument, invalidateDocumentIndex, isEffectivelyLocked, uuid } from './model.js';
 import { elementRootBounds, elementRootOffset } from './zones.js';
 import { breakPathAt, closePathSubpaths, joinPathSubpaths, offsetPath, openPathSubpaths, rebasePathCommands, reversePath, setPathNodeKind, setPathSegmentKind, simplifyPath } from './path-operations.js';
@@ -210,6 +210,67 @@ export const joinLineElements = (ids: Iterable<Id>): Command => {
         copy.elements = copy.elements.filter((element) => !selected.includes(element.id) || element.id === first.id);
         copy.elements[copy.elements.findIndex((element) => element.id === first.id)] = path;
       }),
+  };
+};
+
+/** Joins compatible path elements into the first path, retaining one identity and connecting subpaths. */
+export const joinPathElements = (ids: Iterable<Id>): Command => {
+  const selected = [...new Set(ids)];
+  return {
+    label: 'Join paths',
+    coalesceKey: `join-paths:${selected.sort().join(',')}`,
+    apply: (doc) => changed(doc, (copy) => {
+      const paths = copy.elements.filter((item): item is Extract<LabelElement, { type: 'path' }> => selected.includes(item.id) && item.type === 'path');
+      if (paths.length < 2 || paths.some((path) => path.transform.rotation !== paths[0].transform.rotation)) return;
+      const first = paths[0];
+      const rotation = first.transform.rotation;
+      const radians = rotation * Math.PI / 180;
+      const worldPoint = (path: Extract<LabelElement, { type: 'path' }>, x: number, y: number): Point => {
+        const local = { x: x * path.transform.width, y: y * path.transform.height };
+        const center = { x: path.transform.width / 2, y: path.transform.height / 2 };
+        const rotated = { x: center.x + Math.cos(radians) * (local.x - center.x) - Math.sin(radians) * (local.y - center.y), y: center.y + Math.sin(radians) * (local.x - center.x) + Math.cos(radians) * (local.y - center.y) };
+        const offset = elementRootOffset(copy, path);
+        return { x: path.transform.x + offset.x + rotated.x, y: path.transform.y + offset.y + rotated.y };
+      };
+      const parts = paths.map((path) => path.commands.map((command) => {
+        if (command.kind === 'Z') return { kind: 'Z' as const, values: [] as [] };
+        const values: number[] = [];
+        for (let index = 0; index < command.values.length; index += 2) {
+          const point = worldPoint(path, command.values[index]!, command.values[index + 1]!);
+          values.push(point.x, point.y);
+        }
+        return { kind: command.kind, values } as PathCommand;
+      }));
+      const points = parts.flatMap((commands) => commands.flatMap((command) => {
+        const values = command.values;
+        return Array.from({ length: values.length / 2 }, (_, index) => ({ x: values[index * 2]!, y: values[index * 2 + 1]! }));
+      }));
+      if (!points.length) return;
+      const left = Math.min(...points.map((point) => point.x)), top = Math.min(...points.map((point) => point.y));
+      const width = Math.max(0.1, Math.max(...points.map((point) => point.x)) - left), height = Math.max(0.1, Math.max(...points.map((point) => point.y)) - top);
+      const normalized = (value: number, minimum: number, extent: number) => (value - minimum) / extent;
+      const commands: PathCommand[] = [];
+      parts.forEach((part, partIndex) => {
+        const transformed = part.map((command) => {
+          if (command.kind === 'Z') return command;
+          const values = command.values.map((value, index) => normalized(value, index % 2 ? top : left, index % 2 ? height : width));
+          return { kind: command.kind, values } as PathCommand;
+        });
+        if (partIndex && commands.at(-1)?.kind !== 'Z') {
+          const start = transformed.find((command) => command.kind === 'M');
+          const previous = [...commands].reverse().find((command) => command.kind !== 'Z');
+          if (start && previous) {
+            const end = previous.kind === 'M' || previous.kind === 'L' ? previous.values : previous.kind === 'C' ? previous.values.slice(-2) : previous.values.slice(-2);
+            commands.push({ kind: 'L', values: [start.values[0]!, start.values[1]!] });
+            if (Math.hypot((end[0]! - start.values[0]!) * width, (end[1]! - start.values[1]!) * height) < 0.001) commands.pop();
+          }
+        }
+        commands.push(...transformed);
+      });
+      first.commands = commands;
+      first.transform = { ...first.transform, x: left - elementRootOffset(copy, first).x, y: top - elementRootOffset(copy, first).y, width, height, rotation: 0 };
+      copy.elements = copy.elements.filter((element) => !selected.includes(element.id) || element.id === first.id);
+    }),
   };
 };
 export const pathOperation = (

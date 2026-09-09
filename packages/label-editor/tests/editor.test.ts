@@ -20,6 +20,7 @@ import {
   moveElements,
   moveToGroup,
   pathOperation,
+  joinPathElements,
   rebasePathCommands,
   patchElement,
   removeElements,
@@ -58,6 +59,15 @@ it('rebases edited path bounds without clamping horizontal geometry', () => {
   );
   expect(rebased.transform).toMatchObject({ x: 12, width: 13, height: 0.1 });
   expect(rebased.commands).toEqual([{ kind: 'M', values: [0, 0.5] }, { kind: 'L', values: [1, 0.5] }]);
+});
+it('joins compatible path elements into one editable path', () => {
+  const document = defaultDocument('2026-01-01T00:00:00Z');
+  const makePath = (id: string, x: number): LabelElement => ({ id, name: id, type: 'path', transform: { x, y: 1, width: 2, height: 2, rotation: 0 }, zIndex: x, visible: true, locked: false, strokeWidth: 0.2, filled: false, commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [1, 1] }] });
+  document.elements = [makePath('a', 1), makePath('b', 5)];
+  const joined = joinPathElements(['a', 'b']).apply(document);
+  expect(joined.elements).toHaveLength(1);
+  expect(joined.elements[0].type).toBe('path');
+  expect((joined.elements[0] as Extract<LabelElement, { type: 'path' }>).commands.filter((command) => command.kind === 'M')).toHaveLength(2);
 });
 describe('editor commands and history', () => {
   it('undoes and redoes immutable edits', () => {
