@@ -13,7 +13,7 @@
   import { fitToView, labelToScreen, rulerTicks, screenToLabel, PX_PER_MM, RULER_SIZE } from '../view.js';
   import { fontStack } from '../fonts.js';
   import { currentResolvedRecord } from '../template/derived.js';
-  import { deletePathNode, insertPathNode, patchElement } from '../commands.js';
+  import { deletePathNode, insertPathNode, patchElement, updateGeneratedPath } from '../commands.js';
   import ZoomControl from './ZoomControl.svelte';
   import SelectionBar from './SelectionBar.svelte';
   import type { PrinterDefinition, PrinterSdk } from '../print/types.js';
@@ -412,6 +412,25 @@
     if (segment >= 0 && nearest < 0.08) editor.execute(insertPathNode(element.id, segment, point));
   }
   let pathDrag: { elementId: string; commandIndex: number; valueOffset: number; pointerId: number } | undefined;
+  let boxHandleDrag: { elementId: string; which: 'primary' | 'secondary'; pointerId: number } | undefined;
+  function beginBoxHandle(event: PointerEvent, which: 'primary' | 'secondary') {
+    if (!activePath?.generator || activePath.generator.kind !== 'box3d') return;
+    event.preventDefault();
+    event.stopPropagation();
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    boxHandleDrag = { elementId: activePath.id, which, pointerId: event.pointerId };
+  }
+  function moveBoxHandle(event: PointerEvent) {
+    if (!boxHandleDrag || boxHandleDrag.pointerId !== event.pointerId) return;
+    const element = editor.document.elements.find((item) => item.id === boxHandleDrag!.elementId);
+    if (!element || element.type !== 'path' || element.generator?.kind !== 'box3d') return;
+    const point = pathPoint(event, element);
+    const generator = { ...element.generator, ...(boxHandleDrag.which === 'primary' ? { vanishingX: Math.max(-1, Math.min(2, point.x)), vanishingY: Math.max(-1, Math.min(2, point.y)) } : { secondVanishingX: Math.max(-1, Math.min(2, point.x)), secondVanishingY: Math.max(-1, Math.min(2, point.y)) }) };
+    editor.execute(updateGeneratedPath(element.id, generator));
+  }
+  function finishBoxHandle(event: PointerEvent) {
+    if (boxHandleDrag?.pointerId === event.pointerId) boxHandleDrag = undefined;
+  }
   function beginPathNode(event: PointerEvent, node: PathNode) {
     if (!activePath || event.button !== 0) return;
     event.preventDefault();
@@ -952,6 +971,10 @@
               onpointercancel={finishPathNode}
               onclick={(event) => event.stopPropagation()}
             />{/each}
+          {#if activePath.generator?.kind === 'box3d'}
+            <circle class="box-handle" cx={activePath.generator.vanishingX} cy={activePath.generator.vanishingY} r="0.035" role="button" tabindex="0" aria-label="Primary vanishing point" onpointerdown={(event) => beginBoxHandle(event, 'primary')} onpointermove={moveBoxHandle} onpointerup={finishBoxHandle} onpointercancel={finishBoxHandle} />
+            {#if activePath.generator.perspective === 'two-point'}<circle class="box-handle secondary" cx={activePath.generator.secondVanishingX} cy={activePath.generator.secondVanishingY} r="0.035" role="button" tabindex="0" aria-label="Secondary vanishing point" onpointerdown={(event) => beginBoxHandle(event, 'secondary')} onpointermove={moveBoxHandle} onpointerup={finishBoxHandle} onpointercancel={finishBoxHandle} />{/if}
+          {/if}
         </svg>
       </div>{/if}
     {#if marquee}<span
@@ -1546,6 +1569,8 @@
   }
   .path-editor circle.control { fill: color-mix(in srgb, var(--mble-primary) 25%, var(--mble-paper)); }
   .path-editor circle.selected { fill: var(--mble-primary); stroke: var(--mble-paper); stroke-width: .008; }
+  .path-editor circle.box-handle { fill: var(--mble-warning); stroke: var(--mble-paper); stroke-width: .01; cursor: grab; }
+  .path-editor circle.box-handle.secondary { fill: var(--mble-accent); }
   .path-editor circle:active { cursor: grabbing; }
   .viewport.armed {
     cursor: crosshair;

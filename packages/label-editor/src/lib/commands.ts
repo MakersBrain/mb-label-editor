@@ -319,6 +319,7 @@ export const regenerateGeneratedPath = (id: Id): Command => ({
 });
 export const updateGeneratedPath = (id: Id, generator: NonNullable<Extract<LabelElement, { type: 'path' }>['generator']>): Command => ({
   label: 'Update generated path settings',
+  coalesceKey: `update-generated-path:${id}`,
   apply: (doc) => changed(doc, (copy) => {
     const element = elementById(copy, id);
     if (element.type !== 'path' || isEffectivelyLocked(copy, element)) return;
