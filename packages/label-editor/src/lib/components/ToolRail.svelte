@@ -5,26 +5,29 @@
   import Icon from './Icon.svelte';
   /** `orientation` lays the rail out as a column beside the canvas or a row above it on narrow screens. */
   let { editor, orientation = 'vertical' }: { editor: EditorStore; orientation?: 'vertical' | 'horizontal' } = $props();
-  /** Geometry tools insert a usable default and remain armed for the next draw. */
+  /** Drawing tools arm the canvas; content tools retain their insertion workflow. */
   function activate(event: MouseEvent, type: InsertType) {
     if (drawOnlyTypes.includes(type)) {
-      if (event.shiftKey) editor.setTool(editor.tool === type ? undefined : type);
-      else if (type === 'nodes') editor.setTool(editor.tool === type ? undefined : type);
-      else {
-        insertElement(editor, type);
-        if (!['rectangle', 'ellipse', 'triangle', 'polygon', 'star'].includes(type)) editor.setTool(type);
-      }
+      editor.setTool(editor.tool === type ? undefined : type);
     }
     else insertElement(editor, type);
   }
   const hint = (type: InsertType) =>
     drawOnlyTypes.includes(type)
       ? `Draw ${insertLabels[type].toLowerCase()}${toolKeys[type] ? ` (${toolKeys[type]})` : ''}`
-      : `Insert ${insertLabels[type].toLowerCase()}${toolKeys[type] ? ` (${toolKeys[type]}, ` : ' ('}Shift+click to draw)`;
+      : `Insert ${insertLabels[type].toLowerCase()}${toolKeys[type] ? ` (${toolKeys[type]})` : ''}`;
   const railTypes = insertTypes.filter((type) => type !== 'line' && type !== 'path' && type !== 'star');
 </script>
 
 <nav class="rail" class:horizontal={orientation === 'horizontal'} aria-label="Drawing tools">
+    <button
+      type="button"
+      class="tool"
+      class:armed={!editor.tool}
+      aria-label="Select"
+      aria-pressed={!editor.tool}
+      title="Select (S)"
+      onclick={() => editor.setTool(undefined)}><span class="select-glyph" aria-hidden="true">↖</span></button>
     {#each railTypes as type (type)}
     <button
       type="button"
@@ -71,6 +74,10 @@
   .tool :global(.icon) {
     width: 18px;
     height: 18px;
+  }
+  .select-glyph {
+    font-size: 1.35rem;
+    line-height: 1;
   }
   @media (pointer: coarse) {
     .tool {
