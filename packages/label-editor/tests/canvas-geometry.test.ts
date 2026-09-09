@@ -13,6 +13,7 @@ import {
   pointerRotation,
   resizedBounds,
 } from '../src/lib/canvas-geometry.js';
+import { shapeVertices } from '../src/lib/shape-geometry.js';
 
 const base = { id: 'x', name: 'x', zIndex: 0, visible: true, locked: false } as const;
 
@@ -85,4 +86,11 @@ it('generates bounded spiral commands with stable parameter effects', () => {
     expect(value).toBeGreaterThanOrEqual(0);
     expect(value).toBeLessThanOrEqual(1);
   }
+});
+
+it('keeps randomized and rounded polygon vertices deterministic', () => {
+  const shape = { type: 'star' as const, sides: 5, innerRadius: 0.4, rounded: 0.2, randomAmount: 0.25, randomSeed: 17 };
+  expect(shapeVertices(shape)).toEqual(shapeVertices(shape));
+  expect(shapeVertices({ ...shape, randomSeed: 18 })).not.toEqual(shapeVertices(shape));
+  expect(shapeVertices(shape).length).toBe(30);
 });

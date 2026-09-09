@@ -20,6 +20,7 @@
   import ThermalPreview from './ThermalPreview.svelte';
   import type { Bounds, FontResource, LabelDocument, LabelElement, Point, Resource } from '../model.js';
   import { elementAncestry, isEffectivelyLocked, isEffectivelyVisible } from '../model.js';
+  import { shapeVertices } from '../shape-geometry.js';
   interface Props {
     editor: EditorStore;
     sdk?: PrinterSdk;
@@ -282,25 +283,13 @@
     return gradient.type === 'radial' ? `radial-gradient(circle,${stops})` : `linear-gradient(${gradient.angle}deg,${stops})`;
   }
   function polygonClip(element: Extract<LabelElement, { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }>): string {
-    if (element.type === 'triangle') return 'polygon(50% 0%, 100% 100%, 0% 100%)';
     if (element.type !== 'polygon' && element.type !== 'star') return 'none';
-    const sides = Math.max(3, Math.min(24, Math.round(element.sides ?? (element.type === 'star' ? 5 : 6))));
-    const points = Array.from({ length: sides * (element.type === 'star' ? 2 : 1) }, (_, index) => {
-      const radius = element.type === 'star' && index % 2 ? Math.max(0.1, Math.min(0.9, element.innerRadius ?? 0.45)) : 1;
-      const angle = -Math.PI / 2 + (index * Math.PI * 2) / (sides * (element.type === 'star' ? 2 : 1));
-      return `${(50 + Math.cos(angle) * radius * 50).toFixed(2)}% ${(50 + Math.sin(angle) * radius * 50).toFixed(2)}%`;
-    });
+    const points = shapeVertices(element).map(([x, y]) => `${(x * 100).toFixed(2)}% ${(y * 100).toFixed(2)}%`);
     return `polygon(${points.join(',')})`;
   }
   function polygonPoints(element: LabelElement): string {
     const shape = element as LabelElement & { type: 'triangle' | 'polygon' | 'star' };
-    const sides = shape.type === 'triangle' ? 3 : Math.max(3, Math.min(24, Math.round(shape.sides ?? (shape.type === 'star' ? 5 : 6))));
-    const count = shape.type === 'star' ? sides * 2 : sides;
-    return Array.from({ length: count }, (_, index) => {
-      const radius = shape.type === 'star' && index % 2 ? Math.max(0.1, Math.min(0.9, shape.innerRadius ?? 0.45)) : 1;
-      const angle = shape.type === 'triangle' ? -Math.PI / 2 + (index * Math.PI * 2) / 3 : -Math.PI / 2 + (index * Math.PI * 2) / count;
-      return `${50 + Math.cos(angle) * radius * 50},${50 + Math.sin(angle) * radius * 50}`;
-    }).join(' ');
+    return shapeVertices(shape).map(([x, y]) => `${x * 100},${y * 100}`).join(' ');
   }
   function pathD(element: Extract<LabelElement, { type: 'path' }>): string {
     return element.commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');

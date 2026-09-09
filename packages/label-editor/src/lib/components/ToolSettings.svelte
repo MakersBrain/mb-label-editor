@@ -17,6 +17,11 @@
     {#if editor.tool === 'star'}
       <label>Inner radius <input type="number" min="0.1" max="0.9" step="0.05" value={editor.toolDefaults.innerRadius} oninput={(event) => (editor.toolDefaults.innerRadius = Math.max(0.1, Math.min(0.9, number(event.currentTarget.value))))} /></label>
     {/if}
+    {#if editor.tool === 'polygon' || editor.tool === 'star'}
+      <label>Rounded <input type="number" min="0" max="0.45" step="0.05" value={editor.toolDefaults.rounded} oninput={(event) => (editor.toolDefaults.rounded = Math.max(0, Math.min(0.45, number(event.currentTarget.value))))} /></label>
+      <label>Random <input type="number" min="0" max="0.45" step="0.05" value={editor.toolDefaults.randomAmount} oninput={(event) => (editor.toolDefaults.randomAmount = Math.max(0, Math.min(0.45, number(event.currentTarget.value))))} /></label>
+      <label>Seed <input type="number" min="0" step="1" value={editor.toolDefaults.randomSeed} oninput={(event) => (editor.toolDefaults.randomSeed = Math.max(0, Math.floor(number(event.currentTarget.value))))} /></label>
+    {/if}
     {#if editor.tool === 'spiral'}
       <label>Turns <input type="number" min="0.25" max="32" step="0.25" value={editor.toolDefaults.turns} oninput={(event) => (editor.toolDefaults.turns = Math.max(0.25, Math.min(32, number(event.currentTarget.value))))} /></label>
       <label>Divergence <input type="number" min="0.05" max="8" step="0.05" value={editor.toolDefaults.divergence} oninput={(event) => (editor.toolDefaults.divergence = Math.max(0.05, Math.min(8, number(event.currentTarget.value))))} /></label>

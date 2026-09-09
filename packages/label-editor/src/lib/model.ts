@@ -140,6 +140,9 @@ export interface ShapeElement extends ElementBase {
   cornerRadius?: number;
   sides?: number;
   innerRadius?: number;
+  rounded?: number;
+  randomAmount?: number;
+  randomSeed?: number;
   fillGradient?: FillGradient;
   fillPattern?: FillPattern;
 }

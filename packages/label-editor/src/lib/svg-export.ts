@@ -2,6 +2,7 @@
 import { DEFAULT_QR_QUIET_ZONE, isEffectivelyVisible, type LabelDocument, type LabelElement, type Resource } from './model.js';
 import { encodeBarcode, encodeQr } from './encoders.js';
 import { elementRootBounds } from './zones.js';
+import { shapeVertices } from './shape-geometry.js';
 
 /** Builds a self-contained, physical-size SVG from an editor document. */
 export function exportSvg(document: LabelDocument, options: { templateSource?: LabelDocument } = {}): Uint8Array {
@@ -30,12 +31,7 @@ function renderElement(document: LabelDocument, element: Exclude<LabelElement, {
   if (element.type === 'line') return shape(`<line x1="${n(x)}" y1="${n(y + height / 2)}" x2="${n(x + width)}" y2="${n(y + height / 2)}" fill="none" ${stroke}/>`);
   if (element.type === 'triangle') return shape(`<polygon points="${n(x + width / 2)},${n(y)} ${n(x + width)},${n(y + height)} ${n(x)},${n(y + height)}" fill="${fill}" ${stroke}/>`);
   if (element.type === 'polygon' || element.type === 'star') {
-    const sides = Math.max(3, Math.min(24, Math.round(element.sides ?? (element.type === 'star' ? 5 : 6))));
-    const points = Array.from({ length: sides * (element.type === 'star' ? 2 : 1) }, (_, index) => {
-      const radius = element.type === 'star' && index % 2 ? Math.max(0.1, Math.min(0.9, element.innerRadius ?? 0.45)) : 1;
-      const angle = -Math.PI / 2 + (index * Math.PI * 2) / (sides * (element.type === 'star' ? 2 : 1));
-      return `${n(x + width / 2 + Math.cos(angle) * radius * width / 2)},${n(y + height / 2 + Math.sin(angle) * radius * height / 2)}`;
-    }).join(' ');
+    const points = shapeVertices(element).map(([px, py]) => `${n(x + px * width)},${n(y + py * height)}`).join(' ');
     return shape(`<polygon points="${points}" fill="${fill}" ${stroke}/>`);
   }
   if (element.type === 'path') return shape(`<path d="${pathData(element, x, y, width, height)}" fill="${element.filled ? fill : 'none'}" fill-rule="${element.fillRule ?? 'nonzero'}"${element.sourceText ? ` data-mb-source-text="${escapeXml(element.sourceText)}"` : ''} ${stroke}/>`, `data-mb="path"`);

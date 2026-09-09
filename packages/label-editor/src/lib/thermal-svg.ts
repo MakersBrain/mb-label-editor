@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { LabelElement, PathCommand, PathElement, Resource, ShapeElement } from './model.js';
+import { shapeVertices } from './shape-geometry.js';
 
 export type ThermalElement = (ShapeElement & { type: 'polygon' | 'star' }) | PathElement;
 
@@ -32,13 +33,7 @@ export function thermalSvgResource(element: ThermalElement): Resource {
 }
 
 function polygonPoints(element: Extract<ThermalElement, { type: 'polygon' | 'star' }>): string {
-  const sides = Math.max(3, Math.min(24, Math.round(element.sides ?? (element.type === 'star' ? 5 : 6))));
-  const count = sides * (element.type === 'star' ? 2 : 1);
-  return Array.from({ length: count }, (_, index) => {
-    const radius = element.type === 'star' && index % 2 ? Math.max(0.1, Math.min(0.9, element.innerRadius ?? 0.45)) : 1;
-    const angle = -Math.PI / 2 + (index * Math.PI * 2) / count;
-    return `${n(element.transform.width / 2 + Math.cos(angle) * radius * element.transform.width / 2)},${n(element.transform.height / 2 + Math.sin(angle) * radius * element.transform.height / 2)}`;
-  }).join(' ');
+  return shapeVertices(element).map(([x, y]) => `${n(x * element.transform.width)},${n(y * element.transform.height)}`).join(' ');
 }
 
 function pathData(commands: PathCommand[], width: number, height: number): string {
