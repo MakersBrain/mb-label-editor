@@ -121,6 +121,13 @@ it('changes dip-pen outline width with thinning while remaining closed', () => {
   expect((heavy[1].values as number[])[1]).toBeLessThan((light[1].values as number[])[1]);
 });
 
+it('applies dip-pen angle, mass, and fixation to the outline', () => {
+  const baseline = dipPenPathCommands(10, 30, 2, -90);
+  expect(dipPenPathCommands(10, 70, 2, -90)).not.toEqual(baseline);
+  expect(dipPenPathCommands(10, 30, 6, -90)).not.toEqual(baseline);
+  expect(dipPenPathCommands(10, 30, 2, 45)).not.toEqual(baseline);
+});
+
 it('produces finite pressure outlines with a constant mouse fallback', () => {
   const outline = pressureOutlineCommands([{ x: 0, y: 0, pressure: 0 }, { x: 10, y: 0, pressure: 1 }, { x: 20, y: 0 }], 20, 20, 0.5, 2);
   expect(outline.at(-1)?.kind).toBe('Z');
