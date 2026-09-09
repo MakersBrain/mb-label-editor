@@ -97,7 +97,9 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
         }
       }
     }
-    const target = dragTargetFor(element, event.ctrlKey || event.metaKey);
+    const target = !event.ctrlKey && !event.metaKey && element.groupId
+      ? editor.document.elements.find((item) => item.id === element.groupId) ?? element
+      : dragTargetFor(element, event.ctrlKey || event.metaKey);
     if (isEffectivelyLocked(editor.document, target)) return;
     const handle = event.currentTarget as HTMLElement;
     handle.setPointerCapture(event.pointerId);
@@ -114,7 +116,9 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   }
   function clickElement(event: MouseEvent, element: LabelElement) {
     if (event.detail > 1) return;
-    const target = dragTargetFor(element, event.ctrlKey || event.metaKey);
+    const target = !event.ctrlKey && !event.metaKey && element.groupId
+      ? editor.document.elements.find((item) => item.id === element.groupId) ?? element
+      : dragTargetFor(element, event.ctrlKey || event.metaKey);
     editor.select([target.id], event.shiftKey);
     event.stopPropagation();
   }
@@ -977,6 +981,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
               class:exact={previewMode === 'thermal' && !!sdk}
               class="element {element.type}"
               data-id={element.id}
+              data-group-id={element.groupId}
               style={styleFor(
                 element,
                 elementRootOffset(displayDocument, element),
