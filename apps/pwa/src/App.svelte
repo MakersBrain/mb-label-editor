@@ -210,6 +210,10 @@
   async function open(event?: Event) {
     await session.open((event?.currentTarget as HTMLInputElement)?.files?.[0]);
   }
+  function newDocument() {
+    editor.replace(defaultDocument());
+    status = 'New document.';
+  }
   async function save() {
     await session.save();
   }
@@ -519,6 +523,8 @@
   >
     {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
     {#snippet menuStart()}<Menu label="File">
+        <button onclick={newDocument} title="Create a new blank label">New</button>
+        <hr />
         <button onclick={() => open()}>Open picker</button>
         <label class="file">Upload<input type="file" accept=".mb-label.json,application/json" onchange={open} /></label>
         <button onclick={save} disabled={!!outputSettingsError} title={outputSettingsError || undefined}>Save</button>
