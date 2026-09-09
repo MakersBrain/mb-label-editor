@@ -3,6 +3,7 @@ import { DEFAULT_QR_QUIET_ZONE, isEffectivelyVisible, type LabelDocument, type L
 import { encodeBarcode, encodeQr } from './encoders.js';
 import { elementRootBounds } from './zones.js';
 import { shapeVertices } from './shape-geometry.js';
+import { pathSubpaths } from './canvas-geometry.js';
 
 /** Builds a self-contained, physical-size SVG from an editor document. */
 export function exportSvg(document: LabelDocument, options: { templateSource?: LabelDocument } = {}): Uint8Array {
@@ -34,7 +35,13 @@ function renderElement(document: LabelDocument, element: Exclude<LabelElement, {
     const points = shapeVertices(element).map(([px, py]) => `${n(x + px * width)},${n(y + py * height)}`).join(' ');
     return shape(`<polygon points="${points}" fill="${fill}" ${stroke}/>`);
   }
-  if (element.type === 'path') return shape(`<path d="${pathData(element, x, y, width, height)}" fill="${element.filled ? fill : 'none'}" fill-rule="${element.fillRule ?? 'nonzero'}"${element.sourceText ? ` data-mb-source-text="${escapeXml(element.sourceText)}"` : ''}${element.generator ? ` data-mb-generator="${escapeXml(element.generator.kind)}"` : ''} ${stroke}/>`, `data-mb="path"`);
+  if (element.type === 'path') {
+    const faceFills = element.generator?.kind === 'box3d' ? element.generator.faceFills : undefined;
+    const faceContent = faceFills?.length
+      ? pathSubpaths(element.commands).map((commands, index) => `<path d="${pathDataCommands(commands, x, y, width, height)}" fill="${escapeXml(faceFills[index] ?? 'none')}" ${stroke}/>`).join('')
+      : `<path d="${pathData(element, x, y, width, height)}" fill="${element.filled ? fill : 'none'}" fill-rule="${element.fillRule ?? 'nonzero'}" ${stroke}/>`;
+    return shape(faceContent, `data-mb="path"${element.sourceText ? ` data-mb-source-text="${escapeXml(element.sourceText)}"` : ''}${element.generator ? ` data-mb-generator="${escapeXml(element.generator.kind)}"` : ''}`);
+  }
   if (element.type === 'text') {
     const textPath = element.textPathId ? document.elements.find((item) => item.id === element.textPathId && item.type === 'path') : undefined;
     if (textPath?.type === 'path') {
@@ -131,7 +138,10 @@ function fillPaint(element: LabelElement): string {
   return `url(#${gradientId(element)})`;
 }
 function pathData(element: Extract<LabelElement, { type: 'path' }>, x: number, y: number, width: number, height: number): string {
-  return element.commands.map((command) => {
+  return pathDataCommands(element.commands, x, y, width, height);
+}
+function pathDataCommands(commands: import('./model.js').PathCommand[], x: number, y: number, width: number, height: number): string {
+  return commands.map((command) => {
     const v = command.values;
     if (command.kind === 'Z') return 'Z';
     const values = v.map((value, index) => `${n((index % 2 ? y : x) + value * (index % 2 ? height : width))}`);

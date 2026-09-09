@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { LabelElement, PathCommand, PathElement, Resource, ShapeElement } from './model.js';
 import { shapeVertices } from './shape-geometry.js';
+import { pathSubpaths } from './canvas-geometry.js';
 
 export type ThermalElement = (ShapeElement & { type: 'polygon' | 'star' }) | PathElement;
 
@@ -10,9 +11,12 @@ export function thermalSvgResource(element: ThermalElement): Resource {
   const stroke = escapeXml(element.strokeColor ?? 'black');
   const strokeWidth = Math.max(0, element.strokeWidth);
   const style = `fill="${fill}" stroke="${stroke}" stroke-width="${n(strokeWidth)}" stroke-dasharray="${dash(element.strokeDash)}" stroke-linecap="${element.strokeCap ?? 'butt'}" stroke-linejoin="${element.strokeJoin ?? 'miter'}" opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}"`;
+  const faceFills = element.type === 'path' && element.generator?.kind === 'box3d' ? element.generator.faceFills : undefined;
   const content =
     element.type === 'path'
-      ? `<path d="${pathData(element.commands, width, height)}" fill-rule="${element.fillRule ?? 'nonzero'}" ${style}/>`
+      ? faceFills?.length
+        ? pathSubpaths(element.commands).map((commands, index) => `<path d="${pathData(commands, width, height)}" fill="${escapeXml(faceFills[index] ?? 'none')}" stroke="${stroke}" stroke-width="${n(strokeWidth)}" stroke-linecap="${element.strokeCap ?? 'butt'}" stroke-linejoin="${element.strokeJoin ?? 'miter'}"/>`).join('')
+        : `<path d="${pathData(element.commands, width, height)}" fill-rule="${element.fillRule ?? 'nonzero'}" ${style}/>`
       : `<polygon points="${polygonPoints(element)}" ${style}/>`;
   const gradient = element.fillGradient && element.fillGradient.stops.length >= 2
     ? element.fillGradient.type === 'radial'

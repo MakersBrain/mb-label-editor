@@ -28,7 +28,7 @@
     const generator = current.kind === 'spiral'
       ? { kind: 'spiral' as const, turns: editor.toolDefaults.turns, divergence: editor.toolDefaults.divergence, innerRadius: editor.toolDefaults.spiralInnerRadius, reverse: current.reverse }
       : current.kind === 'box3d'
-        ? { kind: 'box3d' as const, perspective: editor.toolDefaults.boxPerspective, vanishingX: editor.toolDefaults.boxVanishingX, vanishingY: editor.toolDefaults.boxVanishingY, depth: editor.toolDefaults.boxDepth, secondVanishingX: editor.toolDefaults.boxSecondVanishingX, secondVanishingY: editor.toolDefaults.boxSecondVanishingY }
+        ? { kind: 'box3d' as const, perspective: editor.toolDefaults.boxPerspective, vanishingX: editor.toolDefaults.boxVanishingX, vanishingY: editor.toolDefaults.boxVanishingY, depth: editor.toolDefaults.boxDepth, secondVanishingX: editor.toolDefaults.boxSecondVanishingX, secondVanishingY: editor.toolDefaults.boxSecondVanishingY, faceFills: current.faceFills }
         : { kind: 'dipPen' as const, widthMm: editor.toolDefaults.dipWidth, thinning: editor.toolDefaults.dipThinning, angle: editor.toolDefaults.dipAngle, mass: editor.toolDefaults.dipMass, fixation: editor.toolDefaults.dipFixation, pressureSensitive: editor.toolDefaults.pressureSensitive, minWidth: editor.toolDefaults.minWidth, maxWidth: editor.toolDefaults.maxWidth };
     editor.execute(updateGeneratedPath(selectedGenerated.id, generator));
   }
@@ -61,6 +61,9 @@
       <label>Fill color <input type="color" value={editor.toolDefaults.fillColor} aria-label="Fill color" onchange={(event) => (editor.toolDefaults.fillColor = event.currentTarget.value)} /></label>
     {/if}
     {#if selectedGenerated}<button type="button" onclick={applyGeneratorDefaults}>Apply settings to selected generated path</button>{/if}
+    {#if editor.tool === 'box3d' && selectedGenerated?.generator?.kind === 'box3d'}
+      {#each ['Front', 'Left', 'Right', 'Top'] as face, index}<label>{face} <input type="color" aria-label={`${face} face fill`} value={selectedGenerated.generator.faceFills?.[index] ?? '#ffffff'} onchange={(event) => { const current = selectedGenerated?.generator; if (current?.kind !== 'box3d') return; const faceFills = [...(current.faceFills ?? [])]; faceFills[index] = event.currentTarget.value; editor.execute(updateGeneratedPath(selectedGenerated.id, { ...current, faceFills })); }} /></label>{/each}
+    {/if}
     {#if editor.tool === 'polygon' || editor.tool === 'star'}
       <label><input type="checkbox" checked={editor.toolDefaults.fillDefault} onchange={(event) => (editor.toolDefaults.fillDefault = event.currentTarget.checked)} /> Fill</label>
       <label>Fill color <input type="color" value={editor.toolDefaults.fillColor} aria-label="Fill color" onchange={(event) => (editor.toolDefaults.fillColor = event.currentTarget.value)} /></label>

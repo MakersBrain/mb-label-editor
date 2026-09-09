@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { createCanvasInteractions } from '../canvas-interaction.svelte.js';
-import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoints, spiralPathCommands, type ResizeHandle } from '../canvas-geometry.js';
+import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoothFreehandPoints, spiralPathCommands, type ResizeHandle } from '../canvas-geometry.js';
   import { assetDrag } from '../asset-drag.svelte.js';
   import { evaluateTemplate } from '../template/evaluate.js';
   import { elementRootBounds, elementRootOffset, selectionBounds as rootSelectionBounds } from '../zones.js';
@@ -323,6 +323,9 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
   }
   function pathD(element: Extract<LabelElement, { type: 'path' }>): string {
     return element.commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');
+  }
+  function pathDCommands(commands: import('../model.js').PathCommand[]): string {
+    return commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');
   }
   function textPathFor(element: LabelElement): Extract<LabelElement, { type: 'path' }> | undefined {
     if (element.type !== 'text' || !element.textPathId) return undefined;
@@ -998,7 +1001,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
               {:else if element.type === 'triangle' || element.type === 'polygon' || element.type === 'star'}
                 <span class="shape-preview {element.type}-preview"></span><svg class="shape-outline" viewBox="0 0 100 100" aria-hidden="true"><polygon points={polygonPoints(element)} fill="none" stroke={element.strokeColor ?? 'black'} stroke-width={(element.strokeWidth / Math.max(element.transform.width, element.transform.height)) * 100} stroke-linecap={element.strokeCap ?? 'butt'} stroke-linejoin={element.strokeJoin ?? 'miter'} /></svg>
               {:else if element.type === 'line'}<span class="shape-preview line-preview"></span>
-              {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"><defs>{#if element.fillGradient}<linearGradient id={`gradient-${element.id}`} x1="0" y1="0" x2="1" y2="0" gradientTransform={`rotate(${element.fillGradient.angle} .5 .5)`}>{#each element.fillGradient.stops as stop}<stop offset={stop.offset} stop-color={stop.color} stop-opacity={stop.opacity ?? 1} />{/each}</linearGradient>{/if}</defs><path d={pathD(element)} fill={element.filled ? element.fillGradient ? `url(#gradient-${element.id})` : element.fillColor ?? 'black' : 'none'} fill-rule={element.fillRule ?? 'nonzero'} stroke={element.strokeColor ?? 'black'} stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)} stroke-linecap={element.strokeCap ?? 'butt'} stroke-linejoin={element.strokeJoin ?? 'miter'} ondblclick={(event) => insertPathNodeAt(event, element)} /></svg>
+              {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"><defs>{#if element.fillGradient}<linearGradient id={`gradient-${element.id}`} x1="0" y1="0" x2="1" y2="0" gradientTransform={`rotate(${element.fillGradient.angle} .5 .5)`}>{#each element.fillGradient.stops as stop}<stop offset={stop.offset} stop-color={stop.color} stop-opacity={stop.opacity ?? 1} />{/each}</linearGradient>{/if}</defs>{#if element.generator?.kind === 'box3d' && element.generator.faceFills?.length}{#each pathSubpaths(element.commands) as face, faceIndex}<path d={pathDCommands(face)} fill={element.generator.faceFills[faceIndex] ?? 'none'} stroke="none" />{/each}{/if}<path d={pathD(element)} fill={element.generator?.kind === 'box3d' && element.generator.faceFills?.length ? 'none' : element.filled ? element.fillGradient ? `url(#gradient-${element.id})` : element.fillColor ?? 'black' : 'none'} fill-rule={element.fillRule ?? 'nonzero'} stroke={element.strokeColor ?? 'black'} stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)} stroke-linecap={element.strokeCap ?? 'butt'} stroke-linejoin={element.strokeJoin ?? 'miter'} ondblclick={(event) => insertPathNodeAt(event, element)} /></svg>
               {:else if element.type === 'image' || element.type === 'svg'}
                 {@const resource = resourcesById.get(element.resourceId)}
                 {#if resource}<img

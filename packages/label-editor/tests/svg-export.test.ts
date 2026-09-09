@@ -30,6 +30,14 @@ describe('SVG export', () => {
     expect(svg).toContain('letter-spacing="0.2"');
   });
 
+  it('exports generated box faces with independent fills', () => {
+    const document = defaultDocument();
+    document.elements = [{ id: 'box', name: 'Box', type: 'path', transform: { x: 1, y: 1, width: 20, height: 20, rotation: 0 }, zIndex: 0, visible: true, locked: false, strokeWidth: 0.2, filled: true, commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [1, 0] }, { kind: 'Z', values: [] }, { kind: 'M', values: [0, 0] }, { kind: 'L', values: [0.5, 0.5] }], generator: { kind: 'box3d', perspective: 'one-point', vanishingX: 0.5, vanishingY: 0.05, depth: 1, secondVanishingX: 1.5, secondVanishingY: 0.5, faceFills: ['#111111', '#222222'] } }];
+    const svg = new TextDecoder().decode(exportSvg(document));
+    expect(svg).toContain('fill="#111111"');
+    expect(svg).toContain('fill="#222222"');
+  });
+
   it('exports linear and radial fills as reusable SVG gradients', () => {
     const document = defaultDocument();
     document.elements = [

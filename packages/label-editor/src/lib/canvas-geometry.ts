@@ -48,6 +48,21 @@ export function box3dPathCommands(vanishingX = 0.5, vanishingY = 0.05, depth = 1
   ];
 }
 
+/** Splits a compound path into its M-delimited subpaths for independent face styling. */
+export function pathSubpaths(commands: PathCommand[]): PathCommand[][] {
+  const result: PathCommand[][] = [];
+  let current: PathCommand[] = [];
+  for (const command of commands) {
+    if (command.kind === 'M' && current.length) {
+      result.push(current);
+      current = [];
+    }
+    current.push(structuredClone(command));
+  }
+  if (current.length) result.push(current);
+  return result;
+}
+
 /** Filled dip-pen outline; thinning changes the nib width along the stroke. */
 export function dipPenPathCommands(thinning = 10, angle = 30, mass = 2, fixation = -90, pressureSensitive = false, minWidth = 0.5, maxWidth = 2): PathCommand[] {
   const taper = Math.max(0, Math.min(0.45, (Number.isFinite(thinning) ? thinning : 10) / 100 * 0.5));
