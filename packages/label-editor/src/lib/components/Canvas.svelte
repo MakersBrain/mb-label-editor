@@ -56,6 +56,7 @@
   const draw = $derived(interactions.draw);
   const marquee = $derived(interactions.marquee);
   const pen = $derived(interactions.pen);
+  const pencil = $derived(interactions.pencil);
   const pxPerMm = CANVAS_PX_PER_MM;
   /** Groups are not drawn, so a click on a grouped child targets its outermost group unless the user already entered the group. */
   function dragTargetFor(element: LabelElement, deep: boolean): LabelElement {
@@ -65,7 +66,7 @@
     return chain.find((item) => selected.has(item.id)) ?? chain[chain.length - 1];
   }
   function startDrag(event: PointerEvent, element: LabelElement) {
-    if (editor.tool === 'pen') return;
+    if (editor.tool === 'pen' || editor.tool === 'pencil') return;
     const viewportRect = viewportElement?.getBoundingClientRect();
     if (viewportRect) {
       const point = screenToLabel(
@@ -186,8 +187,8 @@
       editor.clearSelection();
   }
   function canvasKeydown(event: KeyboardEvent) {
-    if (editor.tool !== 'pen' || !pen) return;
-    if (event.key === 'Enter') {
+    if (editor.tool !== 'pen' && editor.tool !== 'pencil') return;
+    if (event.key === 'Enter' && editor.tool === 'pen') {
       event.preventDefault();
       interactions.finishPen(event.shiftKey);
     } else if (event.key === 'Escape') {
@@ -965,6 +966,11 @@
       <svg class="draw-preview path pen" viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`} aria-label="Pen draft preview">
         <polyline points={pen.points.map((point) => `${point.x},${point.y}`).join(' ')} />
         {#if pen.current}<circle cx={pen.current.x} cy={pen.current.y} r="5" />{/if}
+      </svg>
+    {:else if pencil}
+      <svg class="draw-preview path pen" viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`} aria-label="Pencil draft preview">
+        <polyline points={pencil.points.map((point) => `${point.x},${point.y}`).join(' ')} />
+        {#if pencil.current}<circle cx={pencil.current.x} cy={pencil.current.y} r="5" />{/if}
       </svg>
     {/if}
     {#if editor.document.media.shape === 'continuous'}

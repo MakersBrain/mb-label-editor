@@ -25,7 +25,7 @@
       aria-label={insertLabels[type]}
       aria-pressed={editor.tool === type}
       title={hint(type)}
-      onclick={(event) => activate(event, type)}><Icon name={type === 'pen' ? 'path' : type} /></button
+      onclick={(event) => activate(event, type)}><Icon name={type === 'pen' || type === 'pencil' ? 'path' : type} /></button
     >
   {/each}
 </nav>
