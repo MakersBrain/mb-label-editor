@@ -345,7 +345,7 @@
     return handles;
   }
   const activePath = $derived(
-    editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path'
+    editor.tool === 'nodes' && editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path'
       ? editor.selectedElements[0]
       : undefined,
   );
@@ -387,6 +387,7 @@
     return Math.hypot(point.x - start.x - t * dx, point.y - start.y - t * dy);
   }
   function insertPathNodeAt(event: MouseEvent, element: Extract<LabelElement, { type: 'path' }>) {
+    if (editor.tool !== 'nodes') return;
     event.stopPropagation();
     const point = pathPoint(event as unknown as PointerEvent, element);
     let previous: Point | undefined;

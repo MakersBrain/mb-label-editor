@@ -83,6 +83,17 @@ export function pressureOutlineCommands(points: (Point & { pressure?: number })[
   return commands;
 }
 
+/** Smooths sampled freehand points while retaining the endpoints and intentional path extent. */
+export function smoothFreehandPoints<T extends Point & { pressure?: number }>(points: T[], smoothing = 15): T[] {
+  if (points.length < 3) return points;
+  const amount = Math.max(0, Math.min(1, (Number.isFinite(smoothing) ? smoothing : 15) / 100));
+  return [points[0], ...points.slice(1, -1).map((point, index) => {
+    const previous = points[index];
+    const next = points[index + 2];
+    return { ...point, x: point.x * (1 - amount) + ((previous.x + next.x) / 2) * amount, y: point.y * (1 - amount) + ((previous.y + next.y) / 2) * amount };
+  }), points.at(-1)!] as T[];
+}
+
 /** Hit-tests artwork in the element's unrotated local millimetre coordinates. */
 export function hitTestElement(element: LabelElement, point: Point, toleranceMm: number): boolean {
   const t = element.transform;

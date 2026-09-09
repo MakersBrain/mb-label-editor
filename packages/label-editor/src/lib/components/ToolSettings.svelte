@@ -48,6 +48,8 @@
       <label>Fixation <input type="number" min="-180" max="180" step="1" value={editor.toolDefaults.dipFixation} oninput={(event) => (editor.toolDefaults.dipFixation = Math.max(-180, Math.min(180, number(event.currentTarget.value))))} /><span>°</span></label>
     {/if}
     {#if editor.tool === 'pencil'}
+      <label>Smoothing <input type="number" min="0" max="100" step="1" value={editor.toolDefaults.pencilSmoothing} oninput={(event) => (editor.toolDefaults.pencilSmoothing = Math.max(0, Math.min(100, number(event.currentTarget.value))))} /></label>
+      <label>Cap <select aria-label="Pencil cap style" value={editor.toolDefaults.pencilCap} onchange={(event) => (editor.toolDefaults.pencilCap = event.currentTarget.value as 'butt' | 'round' | 'square')}><option value="butt">Butt</option><option value="round">Round</option><option value="square">Square</option></select></label>
       <label><input type="checkbox" checked={editor.toolDefaults.pressureSensitive} onchange={(event) => (editor.toolDefaults.pressureSensitive = event.currentTarget.checked)} /> Pressure</label>
       {#if editor.toolDefaults.pressureSensitive}
         <label>Min width <input type="number" min="0.05" max="20" step="0.1" value={editor.toolDefaults.minWidth} oninput={(event) => (editor.toolDefaults.minWidth = Math.max(0.05, Math.min(editor.toolDefaults.maxWidth, number(event.currentTarget.value))))} /><span>mm</span></label>

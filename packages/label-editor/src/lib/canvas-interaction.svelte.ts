@@ -25,6 +25,7 @@ import {
   box3dPathCommands,
   dipPenPathCommands,
   pressureOutlineCommands,
+  smoothFreehandPoints,
   drawnPlacement,
   type ResizeHandle,
 } from './canvas-geometry.js';
@@ -290,23 +291,25 @@ export function createCanvasInteractions(options: {
           : drawnPlacement(a, b);
     const dipPlacement = tool === 'dipPen' ? { ...placement, at: { x: placement.at.x, y: (a.y + b.y) / 2 - options.editor.toolDefaults.dipWidth / 2 }, size: { width: placement.size?.width ?? Math.max(0.5, distance), height: options.editor.toolDefaults.dipWidth } } : placement;
     insertElement(options.editor, tool, tool === 'spiral' ? { ...placement, commands: spiralPathCommands(options.editor.toolDefaults.turns, options.editor.toolDefaults.divergence, options.editor.toolDefaults.spiralInnerRadius), generator: { kind: 'spiral', turns: options.editor.toolDefaults.turns, divergence: options.editor.toolDefaults.divergence, innerRadius: options.editor.toolDefaults.spiralInnerRadius, reverse: false } } : tool === 'box3d' ? { ...placement, commands: box3dPathCommands(options.editor.toolDefaults.boxVanishingX, options.editor.toolDefaults.boxVanishingY, options.editor.toolDefaults.boxDepth, options.editor.toolDefaults.boxPerspective, options.editor.toolDefaults.boxSecondVanishingX, options.editor.toolDefaults.boxSecondVanishingY), generator: { kind: 'box3d', perspective: options.editor.toolDefaults.boxPerspective, vanishingX: options.editor.toolDefaults.boxVanishingX, vanishingY: options.editor.toolDefaults.boxVanishingY, depth: options.editor.toolDefaults.boxDepth, secondVanishingX: options.editor.toolDefaults.boxSecondVanishingX, secondVanishingY: options.editor.toolDefaults.boxSecondVanishingY } } : tool === 'dipPen' ? { ...dipPlacement, commands: dipPenPathCommands(options.editor.toolDefaults.dipThinning, options.editor.toolDefaults.dipAngle, options.editor.toolDefaults.dipMass, options.editor.toolDefaults.dipFixation), filled: true, generator: { kind: 'dipPen', widthMm: options.editor.toolDefaults.dipWidth, thinning: options.editor.toolDefaults.dipThinning, angle: options.editor.toolDefaults.dipAngle, mass: options.editor.toolDefaults.dipMass, fixation: options.editor.toolDefaults.dipFixation } } : placement);
-    options.editor.setTool(undefined);
     drewJustNow = true;
   }
   function commitPointDraft(draft: PenDraft, close = false) {
-    if (!draft || draft.points.length < 2) { interaction = undefined; return; }
+    const points = draft.current && (!draft.points.length || Math.hypot(draft.current.x - draft.points.at(-1)!.x, draft.current.y - draft.points.at(-1)!.y) > 0.01)
+      ? [...draft.points, draft.current]
+      : draft.points;
+    if (!draft || points.length < 2) { interaction = undefined; return; }
     const media = { width: options.editor.document.media.width, height: options.displayHeight };
-    const points = draft.points.map((point) => ({ ...screenToLabel(point, options.editor.view, media), pressure: point.pressure }));
-    const left = Math.min(...points.map((point) => point.x)), top = Math.min(...points.map((point) => point.y));
-    const width = Math.max(0.5, Math.max(...points.map((point) => point.x)) - left);
-    const height = Math.max(0.5, Math.max(...points.map((point) => point.y)) - top);
+    const sampledPoints = pencil === draft ? smoothFreehandPoints(points, options.editor.toolDefaults.pencilSmoothing) : points;
+    const labelPoints = sampledPoints.map((point) => ({ ...screenToLabel(point, options.editor.view, media), pressure: point.pressure }));
+    const left = Math.min(...labelPoints.map((point) => point.x)), top = Math.min(...labelPoints.map((point) => point.y));
+    const width = Math.max(0.5, Math.max(...labelPoints.map((point) => point.x)) - left);
+    const height = Math.max(0.5, Math.max(...labelPoints.map((point) => point.y)) - top);
     const pressure = options.editor.toolDefaults.pressureSensitive && pencil === draft;
     const commands: PathCommand[] = pressure
-      ? pressureOutlineCommands(points, width, height, options.editor.toolDefaults.minWidth, options.editor.toolDefaults.maxWidth)
-      : points.map((point, index) => ({ kind: index ? 'L' as const : 'M' as const, values: [(point.x - left) / width, (point.y - top) / height] as [number, number] }));
+      ? pressureOutlineCommands(labelPoints, width, height, options.editor.toolDefaults.minWidth, options.editor.toolDefaults.maxWidth)
+      : labelPoints.map((point, index) => ({ kind: index ? 'L' as const : 'M' as const, values: [(point.x - left) / width, (point.y - top) / height] as [number, number] }));
     if (close) commands.push({ kind: 'Z', values: [] });
-    insertElement(options.editor, 'path', { at: { x: left, y: top }, size: { width, height }, commands, filled: pressure });
-    options.editor.setTool(undefined);
+    insertElement(options.editor, 'path', { at: { x: left, y: top }, size: { width, height }, commands, filled: pressure, strokeCap: pencil === draft ? options.editor.toolDefaults.pencilCap : undefined });
     interaction = undefined;
     drewJustNow = true;
   }
@@ -415,7 +418,12 @@ export function createCanvasInteractions(options: {
       if (options.editor.tool === 'nodes') return;
       if ((options.editor.tool === 'pen' || options.editor.tool === 'pencil') && canDraw) {
         const point = { ...options.viewportPoint(event), pressure: (event as CanvasPointerWithPressure).pressure && (event as CanvasPointerWithPressure).pressure! > 0 ? (event as CanvasPointerWithPressure).pressure : 0.5 };
-        if (options.editor.tool === 'pen' && pen) interaction = { kind: 'pen', draft: { points: [...pen.points, point], current: point } };
+        if (options.editor.tool === 'pen' && pen) {
+          const points = pen.current && (!pen.points.length || Math.hypot(pen.current.x - pen.points.at(-1)!.x, pen.current.y - pen.points.at(-1)!.y) > 0.01)
+            ? [...pen.points, pen.current]
+            : pen.points;
+          interaction = { kind: 'pen', draft: { points, current: point } };
+        }
         else if (options.editor.tool === 'pencil') interaction = { kind: 'pencil', draft: { points: [point], current: point } };
         else interaction = { kind: 'pen', draft: { points: [point], current: point } };
         return;

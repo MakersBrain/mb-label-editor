@@ -143,7 +143,7 @@ it('drawing commits once, retains the inserted selection, and consumes only the 
   expect(f.editor.document.elements).toHaveLength(2);
   expect(f.execute).toHaveBeenCalledOnce();
   expect(f.editor.selectedElements[0].id).toBe(f.editor.document.elements[1].id);
-  expect(f.editor.tool).toBeUndefined();
+  expect(f.editor.tool).toBe('rectangle');
   expect(f.controller.consumeDrawClick()).toBe(true);
   expect(f.controller.consumeDrawClick()).toBe(false);
 });
