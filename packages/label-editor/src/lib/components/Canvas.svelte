@@ -1103,6 +1103,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
           {#if editor.tool === 'nodes'}{#if editor.toolDefaults.showNodeHandles}{#each pathHandles(activePath) as handle (handle.key)}<line class="path-handle" x1={handle.x1} y1={handle.y1} x2={handle.x2} y2={handle.y2} /><circle class="path-handle-point control-handle" cx={handle.x2} cy={handle.y2} r={nodeRadius(activePath, 5)} role="button" tabindex="0" aria-label={`Control handle ${handle.key}`} onpointerdown={(event) => beginPathHandle(event, handle)} onpointermove={movePathHandle} onpointerup={finishPathHandle} onpointercancel={finishPathHandle} />{/each}{/if}
           {#each pathNodes(activePath) as node (node.key)}<circle
               class:control={node.control}
+              class:anchor={!node.control}
               class:selected={selectedNodeKeys.has(node.key)}
               cx={node.x}
               cy={node.y}
@@ -1730,7 +1731,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     pointer-events: auto;
     cursor: grab;
   }
-  .path-editor circle:not(.control):not(.box-handle) {
+  .path-editor circle.anchor {
     fill: var(--mble-primary);
     stroke: var(--mble-paper);
     stroke-width: 0.012;
