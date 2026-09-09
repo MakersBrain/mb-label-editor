@@ -217,7 +217,7 @@ export const pathOperation = (
     | { kind: 'simplify'; toleranceMm: number }
     | { kind: 'offset' | 'inset'; distanceMm: number }
     | { kind: 'reverse' | 'join' }
-    | { kind: 'corner' | 'smooth'; commandIndex: number }
+    | { kind: 'corner' | 'smooth' | 'symmetric'; commandIndex: number }
     | { kind: 'break'; commandIndex: number },
 ): Command => ({
   label: operation.kind === 'simplify' ? 'Simplify path' : operation.kind === 'offset' ? 'Offset path' : operation.kind === 'inset' ? 'Inset path' : operation.kind === 'reverse' ? 'Reverse path' : operation.kind === 'join' ? 'Join path subpaths' : operation.kind === 'break' ? 'Break path' : `${operation.kind[0].toUpperCase()}${operation.kind.slice(1)} path node`,
@@ -232,8 +232,8 @@ export const pathOperation = (
           ? { commands: joinPathSubpaths(element.commands) }
           : operation.kind === 'break'
             ? { commands: breakPathAt(element.commands, operation.commandIndex) }
-            : operation.kind === 'corner' || operation.kind === 'smooth'
-              ? { commands: setPathNodeKind(element.commands, operation.commandIndex, operation.kind) }
+            : operation.kind === 'corner' || operation.kind === 'smooth' || operation.kind === 'symmetric'
+              ? { commands: setPathNodeKind(element.commands, operation.commandIndex, operation.kind === 'symmetric' ? 'smooth' : operation.kind) }
         : operation.kind === 'simplify'
         ? simplifyPath(element.commands, element.transform.width, element.transform.height, operation.toleranceMm)
         : offsetPath(element.commands, element.transform, (operation.kind === 'inset' ? -1 : 1) * ('distanceMm' in operation ? operation.distanceMm : 0));

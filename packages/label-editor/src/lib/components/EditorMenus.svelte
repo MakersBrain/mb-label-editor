@@ -66,13 +66,13 @@
   const selectedLines = $derived(
     editor.selectedElements.filter((element) => element.type === 'line' && !element.locked),
   );
-  function pathAction(kind: 'simplify' | 'offset' | 'inset' | 'reverse' | 'join' | 'break' | 'corner' | 'smooth') {
+  function pathAction(kind: 'simplify' | 'offset' | 'inset' | 'reverse' | 'join' | 'break' | 'corner' | 'smooth' | 'symmetric') {
     if (!selectedPath) return;
     if (kind === 'reverse' || kind === 'join') {
       editor.execute(pathOperation(selectedPath.id, { kind }));
       return;
     }
-    if (kind === 'break' || kind === 'corner' || kind === 'smooth') {
+    if (kind === 'break' || kind === 'corner' || kind === 'smooth' || kind === 'symmetric') {
       const index = Number(globalThis.prompt(kind === 'break' ? 'Break after command index' : `${kind[0].toUpperCase()}${kind.slice(1)} node command index`, '1'));
       if (Number.isInteger(index) && index > 0) editor.execute(pathOperation(selectedPath.id, { kind, commandIndex: index }));
       return;
@@ -151,6 +151,7 @@
   <button onclick={() => pathAction('break')} disabled={!selectedPath}>Break selected path…</button>
   <button onclick={() => pathAction('corner')} disabled={!selectedPath}>Make path node corner…</button>
   <button onclick={() => pathAction('smooth')} disabled={!selectedPath}>Make path node smooth…</button>
+  <button onclick={() => pathAction('symmetric')} disabled={!selectedPath}>Make path node symmetric…</button>
   <button
     onclick={() => {
       editor.execute(joinLineElements(selectedLines.map((element) => element.id)));
