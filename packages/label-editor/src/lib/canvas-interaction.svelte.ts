@@ -271,7 +271,8 @@ export function createCanvasInteractions(options: {
   /** Turns the rubber band into an element. Line, path and ellipse tools require a real draw gesture. */
   function finishDraw() {
     const band = draw;
-    const tool = options.editor.tool;
+    let tool = options.editor.tool;
+    if (tool === 'polygon' && options.editor.toolDefaults.shapeMode === 'star') tool = 'star';
     interaction = undefined;
     if (!band || !tool) return;
     const media = { width: options.editor.document.media.width, height: options.displayHeight };

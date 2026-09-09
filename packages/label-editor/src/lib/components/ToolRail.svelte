@@ -14,7 +14,7 @@
     drawOnlyTypes.includes(type)
       ? `Draw ${insertLabels[type].toLowerCase()}${toolKeys[type] ? ` (${toolKeys[type]})` : ''}`
       : `Insert ${insertLabels[type].toLowerCase()}${toolKeys[type] ? ` (${toolKeys[type]}, ` : ' ('}Shift+click to draw)`;
-  const railTypes = insertTypes.filter((type) => type !== 'line' && type !== 'path');
+  const railTypes = insertTypes.filter((type) => type !== 'line' && type !== 'path' && type !== 'star');
 </script>
 
 <nav class="rail" class:horizontal={orientation === 'horizontal'} aria-label="Drawing tools">
@@ -23,7 +23,7 @@
       type="button"
       class="tool"
       class:armed={editor.tool === type}
-      aria-label={insertLabels[type]}
+      aria-label={type === 'polygon' ? 'Star/Polygon' : insertLabels[type]}
       aria-pressed={editor.tool === type}
       title={hint(type)}
       onclick={(event) => activate(event, type)}><Icon name={type === 'pen' || type === 'pencil' || type === 'spiral' || type === 'box3d' || type === 'dipPen' || type === 'nodes' ? 'path' : type} /></button

@@ -68,7 +68,7 @@
   const selectedLines = $derived(
     editor.selectedElements.filter((element) => element.type === 'line' && !element.locked),
   );
-  const insertMenuTypes = insertTypes.filter((type) => type !== 'line' && type !== 'path');
+  const insertMenuTypes = insertTypes.filter((type) => type !== 'line' && type !== 'path' && type !== 'star');
   function pathAction(kind: 'simplify' | 'offset' | 'inset' | 'reverse' | 'join' | 'break' | 'corner' | 'smooth' | 'symmetric') {
     if (!selectedPath) return;
     if (kind === 'reverse' || kind === 'join') {

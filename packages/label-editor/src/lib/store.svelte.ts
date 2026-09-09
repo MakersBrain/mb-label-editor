@@ -54,7 +54,7 @@ export class EditorStore {
   /** An armed drawing tool: the next drag on the label draws that element instead of panning. */
   tool: InsertType | undefined = $state(undefined);
   /** Per-tool creation defaults; changing these does not enter document history. */
-  toolDefaults = $state({ strokeWidth: 0.3, sides: 6, innerRadius: 0.45, rounded: 0, randomAmount: 0, randomSeed: 1, turns: 3, divergence: 1, spiralInnerRadius: 0, boxPerspective: 'one-point' as 'one-point' | 'two-point', boxVanishingX: 0.5, boxVanishingY: 0.05, boxDepth: 1, boxSecondVanishingX: 1.5, boxSecondVanishingY: 0.5, dipWidth: 4, dipThinning: 10, dipAngle: 30, dipMass: 2, dipFixation: -90, pressureSensitive: false, minWidth: 0.5, maxWidth: 2, pencilSmoothing: 15, pencilCap: 'round' as 'butt' | 'round' | 'square' });
+  toolDefaults = $state({ strokeWidth: 0.3, sides: 6, innerRadius: 0.45, rounded: 0, randomAmount: 0, randomSeed: 1, shapeMode: 'polygon' as 'polygon' | 'star', turns: 3, divergence: 1, spiralInnerRadius: 0, boxPerspective: 'one-point' as 'one-point' | 'two-point', boxVanishingX: 0.5, boxVanishingY: 0.05, boxDepth: 1, boxSecondVanishingX: 1.5, boxSecondVanishingY: 0.5, dipWidth: 4, dipThinning: 10, dipAngle: 30, dipMass: 2, dipFixation: -90, pressureSensitive: false, minWidth: 0.5, maxWidth: 2, pencilSmoothing: 15, pencilCap: 'round' as 'butt' | 'round' | 'square' });
   nodeSelection = $state<{ pathId?: Id; keys: Set<string> }>({ keys: new Set() });
   /** Pointer position over the label in millimetres, for the status bar; undefined when the pointer is elsewhere. */
   pointer: Point | undefined = $state.raw(undefined);

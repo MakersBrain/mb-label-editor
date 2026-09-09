@@ -25,9 +25,10 @@
     {/if}
     {#if selectedGenerated}<button type="button" onclick={applyGeneratorDefaults}>Apply settings to selected generated path</button>{/if}
     {#if editor.tool === 'polygon' || editor.tool === 'star'}
+      {#if editor.tool === 'polygon'}<label>Mode <select aria-label="Shape mode" value={editor.toolDefaults.shapeMode} onchange={(event) => (editor.toolDefaults.shapeMode = event.currentTarget.value as 'polygon' | 'star')}><option value="polygon">Polygon</option><option value="star">Star</option></select></label>{/if}
       <label>Sides <input type="number" min="3" max="24" step="1" value={editor.toolDefaults.sides} oninput={(event) => (editor.toolDefaults.sides = Math.max(3, Math.min(24, Math.round(number(event.currentTarget.value)))))} /></label>
     {/if}
-    {#if editor.tool === 'star'}
+    {#if editor.tool === 'star' || (editor.tool === 'polygon' && editor.toolDefaults.shapeMode === 'star')}
       <label>Inner radius <input type="number" min="0.1" max="0.9" step="0.05" value={editor.toolDefaults.innerRadius} oninput={(event) => (editor.toolDefaults.innerRadius = Math.max(0.1, Math.min(0.9, number(event.currentTarget.value))))} /></label>
     {/if}
     {#if editor.tool === 'polygon' || editor.tool === 'star'}

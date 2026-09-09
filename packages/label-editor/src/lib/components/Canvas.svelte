@@ -1006,7 +1006,7 @@
         </svg>
       {:else if editor.tool === 'polygon' || editor.tool === 'star'}
         <svg class="draw-preview shape-draft" viewBox="0 0 100 100" preserveAspectRatio="none" style={drawPreviewStyle(draw, editor.tool)} aria-hidden="true">
-          <polygon points={drawShapePreviewPoints(editor.tool)} />
+          <polygon points={drawShapePreviewPoints(editor.tool === 'polygon' ? editor.toolDefaults.shapeMode : 'star')} />
         </svg>
       {:else}
         <span
