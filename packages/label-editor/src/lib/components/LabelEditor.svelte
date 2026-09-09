@@ -241,7 +241,7 @@
   }
   function keys(event: KeyboardEvent) {
     const target = event.target as HTMLElement;
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return;
     const modifier = event.ctrlKey || event.metaKey;
     if (editor.tool === 'nodes') {
       const path = editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined;

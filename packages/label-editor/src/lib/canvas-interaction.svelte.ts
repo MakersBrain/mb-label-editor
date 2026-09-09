@@ -43,7 +43,7 @@ export type CanvasDrag =
   | (DragBase & { kind: 'resize'; bounds: Bounds; handle: ResizeHandle })
   | (DragBase & { kind: 'rotate'; center: Point; startAngle: number; startRotation: number })
   | (DragBase & { kind: 'line-endpoint'; element: LabelElement & { type: 'line' }; endpoint: 'start' | 'end' });
-export type CanvasMarquee = { kind: 'marquee'; at: Point; current: Point };
+export type CanvasMarquee = { kind: 'marquee'; at: Point; current: Point; intersect: boolean };
 export type DraftPoint = Point & { pressure?: number; dragged?: boolean };
 export type PenDraft = { points: DraftPoint[]; current?: DraftPoint };
 
@@ -352,7 +352,9 @@ export function createCanvasInteractions(options: {
       .filter((item) => item.type !== 'group' && item.visible && !item.locked)
       .filter((item) => {
         const bounds = elementRootBounds(options.editor.document, item);
-        return bounds.x < right && bounds.x + bounds.width > left && bounds.y < bottom && bounds.y + bounds.height > top;
+        return band.intersect
+          ? bounds.x < right && bounds.x + bounds.width > left && bounds.y < bottom && bounds.y + bounds.height > top
+          : bounds.x >= left && bounds.y >= top && bounds.x + bounds.width <= right && bounds.y + bounds.height <= bottom;
       })
       .map((item) => item.id);
     options.editor.select(ids, event.shiftKey);
@@ -460,9 +462,9 @@ export function createCanvasInteractions(options: {
         interaction = { kind: 'draw', at, current: at };
         return;
       }
-      if (event.shiftKey && canDraw) {
+      if (!options.editor.tool && canDraw) {
         const at = options.viewportPoint(event);
-        interaction = { kind: 'marquee', at, current: at };
+        interaction = { kind: 'marquee', at, current: at, intersect: event.shiftKey };
         return;
       }
       gestures.start(event.pointerId, { x: event.clientX, y: event.clientY });
