@@ -767,7 +767,6 @@
   .new-file-card:hover, .new-file-card:focus-visible { border-color: var(--mb-accent); background: var(--mb-surface-sunken); }
   .new-file-card small { color: var(--mb-text-muted); }
   .format-icon { width: 4rem; height: 5rem; display: block; border: 2px solid var(--mb-border-strong); background: linear-gradient(#d9d9d9 0 18%, transparent 18% 24%, #bdbdbd 24% 28%, transparent 28% 34%, #bdbdbd 34% 38%, transparent 38% 44%, #bdbdbd 44% 48%, transparent 48%); box-shadow: 0.25rem 0.25rem 0 color-mix(in srgb, var(--mb-border) 60%, transparent); }
-  .format-icon.round { border-radius: 50%; width: 4.5rem; height: 4.5rem; }
   .new-label-form { display: grid; gap: 0.8rem; }
   .form-help { margin: 0; color: var(--mb-text-muted); }
   .new-label-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
