@@ -1050,7 +1050,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
         <defs>{#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text'}{@const path = textPathFor(pathOwner)}{#if path}<path id={`canvas-text-path-${path.id}`} d={rootPathD(path)} fill="none" transform={`rotate(${path.transform.rotation} ${elementRootBounds(displayDocument, path).x + elementRootBounds(displayDocument, path).width / 2} ${elementRootBounds(displayDocument, path).y + elementRootBounds(displayDocument, path).height / 2})`} />{/if}{/if}{/each}</defs>
         {#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text' && isEffectivelyVisible(displayDocument, pathOwner)}{@const path = textPathFor(pathOwner)}{#if path}<text font-family={fontStack(pathOwner.fontFamily)} font-size={pathOwner.fontSize} font-weight={pathOwner.fontWeight} letter-spacing={pathOwner.letterSpacing ?? 0} fill="black" opacity={pathOwner.opacity ?? 1}><textPath href={`#canvas-text-path-${path.id}`} startOffset={`${pathOwner.textPathOffset ?? 0}%`}>{merged(pathOwner.text)}</textPath></text>{/if}{/if}{/each}
       </svg>
-      {#if selectionBounds}<div
+      {#if selectionBounds && editor.tool !== 'nodes'}<div
           class="selection-box"
           style={`${boundsStyle(selectionBounds, drag?.kind === 'move' ? dragPreviewDelta : undefined)};${activeLine ? `transform:rotate(${activeLine.transform.rotation}deg);transform-origin:center` : ''};--inverse-zoom:${1 / editor.view.zoom}`}
         >
