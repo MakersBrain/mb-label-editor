@@ -62,7 +62,7 @@
     {/if}
     {#if selectedGenerated}<button type="button" onclick={applyGeneratorDefaults}>Apply settings to selected generated path</button>{/if}
     {#if editor.tool === 'box3d' && selectedGenerated?.generator?.kind === 'box3d'}
-      {#each ['Front', 'Left', 'Right', 'Top'] as face, index}<label>{face} <input type="color" aria-label={`${face} face fill`} value={selectedGenerated.generator.faceFills?.[index] ?? '#ffffff'} onchange={(event) => { const current = selectedGenerated?.generator; if (current?.kind !== 'box3d') return; const faceFills = [...(current.faceFills ?? [])]; faceFills[index] = event.currentTarget.value; editor.execute(updateGeneratedPath(selectedGenerated.id, { ...current, faceFills })); }} /></label>{/each}
+      {#each ['Front', 'Left', 'Right', 'Top'] as face, index}<label>{face} <input type="color" aria-label={`${face} face fill`} value={selectedGenerated.generator.faceFills?.[index] ?? editor.toolDefaults.fillColor} onchange={(event) => { const current = selectedGenerated?.generator; if (current?.kind !== 'box3d') return; const faceFills = [...(current.faceFills ?? [])]; faceFills[index] = event.currentTarget.value; editor.execute(updateGeneratedPath(selectedGenerated.id, { ...current, faceFills })); }} /></label>{/each}
     {/if}
     {#if editor.tool === 'polygon' || editor.tool === 'star'}
       <label><input type="checkbox" checked={editor.toolDefaults.fillDefault} onchange={(event) => (editor.toolDefaults.fillDefault = event.currentTarget.checked)} /> Fill</label>
