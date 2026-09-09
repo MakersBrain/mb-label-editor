@@ -39,9 +39,14 @@
       {/if}
     {/if}
     {#if editor.tool === 'box3d'}
+      <label>Perspective <select value={editor.toolDefaults.boxPerspective} onchange={(event) => (editor.toolDefaults.boxPerspective = event.currentTarget.value as 'one-point' | 'two-point')}><option value="one-point">One point</option><option value="two-point">Two point</option></select></label>
       <label>Vanishing X <input type="number" min="-1" max="2" step="0.05" value={editor.toolDefaults.boxVanishingX} oninput={(event) => (editor.toolDefaults.boxVanishingX = Math.max(-1, Math.min(2, number(event.currentTarget.value))))} /></label>
       <label>Vanishing Y <input type="number" min="-1" max="2" step="0.05" value={editor.toolDefaults.boxVanishingY} oninput={(event) => (editor.toolDefaults.boxVanishingY = Math.max(-1, Math.min(2, number(event.currentTarget.value))))} /></label>
       <label>Depth <input type="number" min="0.05" max="2" step="0.05" value={editor.toolDefaults.boxDepth} oninput={(event) => (editor.toolDefaults.boxDepth = Math.max(0.05, Math.min(2, number(event.currentTarget.value))))} /></label>
+      {#if editor.toolDefaults.boxPerspective === 'two-point'}
+        <label>Second X <input type="number" min="-1" max="2" step="0.05" value={editor.toolDefaults.boxSecondVanishingX} oninput={(event) => (editor.toolDefaults.boxSecondVanishingX = Math.max(-1, Math.min(2, number(event.currentTarget.value))))} /></label>
+        <label>Second Y <input type="number" min="-1" max="2" step="0.05" value={editor.toolDefaults.boxSecondVanishingY} oninput={(event) => (editor.toolDefaults.boxSecondVanishingY = Math.max(-1, Math.min(2, number(event.currentTarget.value))))} /></label>
+      {/if}
     {/if}
   </div>
 {/if}

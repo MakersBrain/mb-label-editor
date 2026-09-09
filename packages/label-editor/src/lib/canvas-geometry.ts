@@ -24,7 +24,19 @@ export function spiralPathCommands(turns = 3, divergence = 1, innerRadius = 0, r
 }
 
 /** Connected one-point perspective box outline, normalized for ordinary path output. */
-export function box3dPathCommands(vanishingX = 0.5, vanishingY = 0.05, depth = 1): PathCommand[] {
+export function box3dPathCommands(vanishingX = 0.5, vanishingY = 0.05, depth = 1, perspective: 'one-point' | 'two-point' = 'one-point', secondVanishingX = 1.5, secondVanishingY = 0.5): PathCommand[] {
+  if (perspective === 'two-point') {
+    const left: [number, number] = [0.3, 0.3], right: [number, number] = [0.7, 0.3], bottomRight: [number, number] = [0.7, 0.7], bottomLeft: [number, number] = [0.3, 0.7];
+    const lv: [number, number] = [Math.max(-1, Math.min(2, vanishingX)), Math.max(-1, Math.min(2, vanishingY))];
+    const rv: [number, number] = [Math.max(-1, Math.min(2, secondVanishingX)), Math.max(-1, Math.min(2, secondVanishingY))];
+    const backLeft: [number, number] = [left[0] + (lv[0] - left[0]) * depth, left[1] + (lv[1] - left[1]) * depth];
+    const backRight: [number, number] = [right[0] + (rv[0] - right[0]) * depth, right[1] + (rv[1] - right[1]) * depth];
+    return [
+      { kind: 'M', values: left }, { kind: 'L', values: right }, { kind: 'L', values: bottomRight }, { kind: 'L', values: bottomLeft }, { kind: 'Z', values: [] },
+      { kind: 'M', values: left }, { kind: 'L', values: backLeft }, { kind: 'L', values: backRight }, { kind: 'L', values: right },
+      { kind: 'M', values: bottomLeft }, { kind: 'L', values: backLeft }, { kind: 'M', values: bottomRight }, { kind: 'L', values: backRight },
+    ];
+  }
   const vx = Math.max(-1, Math.min(2, vanishingX)), vy = Math.max(-1, Math.min(2, vanishingY));
   const d = Math.max(0.05, Math.min(2, depth));
   const leftBack: [number, number] = [0.2 + (vx - 0.2) * d, 0.25 + (vy - 0.25) * d];

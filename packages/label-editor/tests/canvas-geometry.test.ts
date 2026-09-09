@@ -106,6 +106,13 @@ it('generates a connected one-point box with shared perspective vertices', () =>
   expect(shared.length).toBeGreaterThan(1);
 });
 
+it('generates a distinct two-point box from two vanishing points', () => {
+  const one = box3dPathCommands();
+  const two = box3dPathCommands(-0.5, 0.5, 0.8, 'two-point', 1.5, 0.5);
+  expect(two).not.toEqual(one);
+  expect(two.filter((command) => command.kind === 'M')).toHaveLength(4);
+});
+
 it('changes dip-pen outline width with thinning while remaining closed', () => {
   const light = dipPenPathCommands(10);
   const heavy = dipPenPathCommands(80);

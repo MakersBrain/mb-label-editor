@@ -313,7 +313,7 @@ export const regenerateGeneratedPath = (id: Id): Command => ({
     const element = elementById(copy, id);
     if (element.type !== 'path' || !element.generator || isEffectivelyLocked(copy, element)) return;
     if (element.generator.kind === 'spiral') element.commands = spiralPathCommands(element.generator.turns, element.generator.divergence, element.generator.innerRadius, element.generator.reverse);
-    else if (element.generator.kind === 'box3d') element.commands = box3dPathCommands(element.generator.vanishingX, element.generator.vanishingY, element.generator.depth);
+    else if (element.generator.kind === 'box3d') element.commands = box3dPathCommands(element.generator.vanishingX, element.generator.vanishingY, element.generator.depth, element.generator.perspective, element.generator.secondVanishingX, element.generator.secondVanishingY);
     else element.commands = dipPenPathCommands(element.generator.thinning);
   }),
 });
