@@ -224,7 +224,7 @@ export function createCanvasInteractions(options: {
       return selectionTransformCommand({
         kind: 'resize',
         ids: drag.ids,
-        bounds: resizedBounds(drag.bounds, raw, preserve, drag.handle, event.altKey),
+        bounds: resizedBounds(drag.bounds, raw, preserve, drag.handle),
       });
     }
     if (drag.kind === 'line-endpoint') {

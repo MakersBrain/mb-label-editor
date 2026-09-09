@@ -1034,7 +1034,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
             ></i>{:else}{#each resizeHandles as handle}<i
               class="handle resize {handle}"
               role="presentation"
-              title={`Resize ${handle}; hold Alt/Option to resize from center; Shift toggles aspect ratio`}
+              title={`Resize ${handle}; Shift toggles aspect ratio`}
               onpointerdown={(event) => startResize(event, handle)}
               onpointermove={moveDrag}
               onpointerup={finishDrag}
