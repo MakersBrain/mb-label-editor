@@ -5,7 +5,7 @@ import type { EditorStore } from './store.svelte.js';
 import { visibleLabelArea } from './view.js';
 import { spiralPathCommands } from './canvas-geometry.js';
 
-export const insertTypes = ['text', 'rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'spiral', 'dipPen', 'pen', 'pencil', 'path', 'line', 'barcode', 'qr'] as const;
+export const insertTypes = ['text', 'rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'spiral', 'dipPen', 'pen', 'pencil', 'nodes', 'path', 'line', 'barcode', 'qr'] as const;
 export type InsertType = (typeof insertTypes)[number];
 /** Letter keys that arm a drawing tool from the keyboard. */
 export const toolKeys: Partial<Record<InsertType, string>> = { rectangle: 'R', ellipse: 'E', text: 'T', line: 'L' };
@@ -23,12 +23,13 @@ export const insertLabels: Record<InsertType, string> = {
   path: 'Bezier path',
   pen: 'Pen',
   pencil: 'Pencil',
+  nodes: 'Nodes',
   line: 'Line',
   barcode: 'Barcode',
   qr: 'QR',
 };
 /** Geometry tools arm the canvas by default; click-drag creates their geometry. */
-export const drawOnlyTypes: InsertType[] = ['rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'spiral', 'dipPen', 'pen', 'pencil', 'path', 'line'];
+export const drawOnlyTypes: InsertType[] = ['rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'spiral', 'dipPen', 'pen', 'pencil', 'nodes', 'path', 'line'];
 
 export interface InsertSize {
   width: number;
@@ -82,6 +83,7 @@ export function insertElement(
   type: InsertType,
   options: { at?: Point; size?: InsertSize; rotation?: number; commands?: PathCommand[]; filled?: boolean } = {},
 ): LabelElement {
+  if (type === 'nodes') throw new Error('Nodes is an editing tool and cannot insert an element.');
   const size = options.size ?? defaultSize(type);
   const at =
     options.at ??

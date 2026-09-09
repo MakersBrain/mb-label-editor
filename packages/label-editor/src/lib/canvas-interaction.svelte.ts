@@ -409,6 +409,7 @@ export function createCanvasInteractions(options: {
       };
     },
     gestureStart(event: CanvasPointer, canDraw = false) {
+      if (options.editor.tool === 'nodes') return;
       if ((options.editor.tool === 'pen' || options.editor.tool === 'pencil') && canDraw) {
         const point = options.viewportPoint(event);
         if (options.editor.tool === 'pen' && pen) interaction = { kind: 'pen', draft: { points: [...pen.points, point], current: point } };

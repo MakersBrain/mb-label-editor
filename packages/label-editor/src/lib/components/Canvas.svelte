@@ -67,7 +67,7 @@
     return chain.find((item) => selected.has(item.id)) ?? chain[chain.length - 1];
   }
   function startDrag(event: PointerEvent, element: LabelElement) {
-    if (editor.tool === 'pen' || editor.tool === 'pencil') return;
+    if (editor.tool === 'pen' || editor.tool === 'pencil' || editor.tool === 'nodes') return;
     const viewportRect = viewportElement?.getBoundingClientRect();
     if (viewportRect) {
       const point = screenToLabel(
