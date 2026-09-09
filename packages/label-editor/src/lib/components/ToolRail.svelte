@@ -36,7 +36,7 @@
       aria-label={type === 'polygon' ? 'Star/Polygon' : insertLabels[type]}
       aria-pressed={editor.tool === type}
       title={hint(type)}
-      onclick={(event) => activate(event, type)}><Icon name={type === 'pen' || type === 'pencil' || type === 'spiral' || type === 'box3d' || type === 'dipPen' || type === 'nodes' ? 'path' : type} /></button
+      onclick={(event) => activate(event, type)}><Icon name={type === 'polygon' ? 'polygon' : type} /></button
     >
   {/each}
 </nav>

@@ -3,6 +3,7 @@
   import type { EditorStore } from '../store.svelte.js';
   import { joinPathElements, patchElement, pathOperation, updateGeneratedPath } from '../commands.js';
   import { rebasePathCommands } from '../path-operations.js';
+  import Icon from './Icon.svelte';
   let { editor }: { editor: EditorStore } = $props();
   const number = (value: string) => Number(value);
   const selectedGenerated = $derived(editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' && editor.selectedElements[0].generator ? editor.selectedElements[0] : undefined);
@@ -98,17 +99,17 @@
       {/if}
     {/if}
     {#if editor.tool === 'nodes'}
-      <button type="button" onclick={() => nodeAction('corner')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Cusp</button>
-      <button type="button" onclick={() => nodeAction('smooth')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Smooth</button>
-      <button type="button" onclick={() => nodeAction('symmetric')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Symmetric</button>
-      <button type="button" onclick={() => nodeAction('break')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Break</button>
-      <button type="button" onclick={() => nodeAction('line')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Straight segment</button>
-      <button type="button" onclick={() => nodeAction('curve')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Curve segment</button>
-      <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'reverse' }))} disabled={!selectedNodePath}>Reverse</button>
-      <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'join' }))} disabled={!selectedNodePath}>Join subpaths</button>
+      <button type="button" title="Cusp" aria-label="Cusp" onclick={() => nodeAction('corner')} disabled={!selectedNodePath || selectedNodeCommand === undefined}><Icon name="nodes" /></button>
+      <button type="button" title="Smooth" aria-label="Smooth" onclick={() => nodeAction('smooth')} disabled={!selectedNodePath || selectedNodeCommand === undefined}><Icon name="path" /></button>
+      <button type="button" title="Symmetric" aria-label="Symmetric" onclick={() => nodeAction('symmetric')} disabled={!selectedNodePath || selectedNodeCommand === undefined}><Icon name="ellipse" /></button>
+      <button type="button" title="Break" aria-label="Break" onclick={() => nodeAction('break')} disabled={!selectedNodePath || selectedNodeCommand === undefined}><Icon name="delete" /></button>
+      <button type="button" title="Straight segment" aria-label="Straight segment" onclick={() => nodeAction('line')} disabled={!selectedNodePath || selectedNodeCommand === undefined}><Icon name="line" /></button>
+      <button type="button" title="Curve segment" aria-label="Curve segment" onclick={() => nodeAction('curve')} disabled={!selectedNodePath || selectedNodeCommand === undefined}><Icon name="path" /></button>
+      <button type="button" title="Reverse" aria-label="Reverse" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'reverse' }))} disabled={!selectedNodePath}><Icon name="redo" /></button>
+      <button type="button" title="Join subpaths" aria-label="Join subpaths" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'join' }))} disabled={!selectedNodePath}><Icon name="group" /></button>
       <button type="button" onclick={() => editor.execute(joinPathElements(selectedPaths.map((item) => item.id)))} disabled={selectedPaths.length < 2}>Join selected paths</button>
-      <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'close' }))} disabled={!selectedNodePath}>Close</button>
-      <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'open' }))} disabled={!selectedNodePath}>Open</button>
+      <button type="button" title="Close path" aria-label="Close path" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'close' }))} disabled={!selectedNodePath}><Icon name="group" /></button>
+      <button type="button" title="Open path" aria-label="Open path" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'open' }))} disabled={!selectedNodePath}><Icon name="ungroup" /></button>
       <label>X <input type="number" step="0.1" disabled={!selectedNodePoint} value={selectedNodePoint?.x ?? ''} oninput={(event) => setNodeCoordinate('x', number(event.currentTarget.value))} /><span>mm</span></label>
       <label>Y <input type="number" step="0.1" disabled={!selectedNodePoint} value={selectedNodePoint?.y ?? ''} oninput={(event) => setNodeCoordinate('y', number(event.currentTarget.value))} /><span>mm</span></label>
       <label><input type="checkbox" checked={editor.toolDefaults.showNodeHandles} onchange={(event) => (editor.toolDefaults.showNodeHandles = event.currentTarget.checked)} /> Handles</label>
@@ -140,6 +141,7 @@
 
 <style>
   .tool-settings { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; padding:.35rem .65rem; border-bottom:1px solid var(--mble-border); background:var(--mble-background); font-size:.8rem; }
+  .tool-settings button { display:inline-grid; place-items:center; min-width:2rem; min-height:2rem; padding:.25rem; }
   label { display:inline-flex; align-items:center; gap:.25rem; }
   input { width:4.5rem; }
   span { color:var(--mble-text-muted); }
