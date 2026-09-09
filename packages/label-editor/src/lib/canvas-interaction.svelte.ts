@@ -469,6 +469,10 @@ export function createCanvasInteractions(options: {
       if ((options.editor.tool === 'pen' || options.editor.tool === 'pencil') && canDraw) {
         const point = { ...options.viewportPoint(event), pressure: (event as CanvasPointerWithPressure).pressure && (event as CanvasPointerWithPressure).pressure! > 0 ? (event as CanvasPointerWithPressure).pressure : 0.5 };
         if (options.editor.tool === 'pen' && pen) {
+          if (pen.points.length >= 1 && pen.current && Math.hypot(pen.current.x - pen.points[0].x, pen.current.y - pen.points[0].y) > 0.01 && Math.hypot(point.x - pen.points[0].x, point.y - pen.points[0].y) <= 8) {
+            finishPen(true);
+            return;
+          }
           recordPenStep();
           const points = pen.current && (!pen.points.length || Math.hypot(pen.current.x - pen.points.at(-1)!.x, pen.current.y - pen.points.at(-1)!.y) > 0.01)
             ? [...pen.points, pen.current]

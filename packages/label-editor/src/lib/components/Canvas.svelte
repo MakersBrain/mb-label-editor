@@ -1131,6 +1131,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     {#if pen}
       <svg class="draw-preview path pen" viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`} aria-label="Pen draft preview">
         <polyline points={pen.points.map((point) => `${point.x},${point.y}`).join(' ')} />
+        {#each pen.points as point, index}<circle class="pen-node" cx={point.x} cy={point.y} r={index === 0 ? 7 : 5} aria-label={`Pen node ${index + 1}`} />{/each}
         {#if pen.current}<circle cx={pen.current.x} cy={pen.current.y} r="5" />{/if}
       </svg>
     {:else if pencil}
