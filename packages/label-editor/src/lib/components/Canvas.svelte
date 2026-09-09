@@ -69,6 +69,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     previousTool = tool;
   });
   const pxPerMm = CANVAS_PX_PER_MM;
+  let cycleState: { x: number; y: number; ids: string[]; index: number } | undefined;
   /** Groups are not drawn, so a click on a grouped child targets its outermost group unless the user already entered the group. */
   function dragTargetFor(element: LabelElement, deep: boolean): LabelElement {
     if (deep) return element;
@@ -116,9 +117,34 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   }
   function clickElement(event: MouseEvent, element: LabelElement) {
     if (event.detail > 1) return;
-    const target = !event.ctrlKey && !event.metaKey && element.groupId
+    let target = !event.ctrlKey && !event.metaKey && element.groupId
       ? editor.document.elements.find((item) => item.id === element.groupId) ?? element
       : dragTargetFor(element, event.ctrlKey || event.metaKey);
+    if (event.altKey && viewportElement) {
+      const rect = viewportElement.getBoundingClientRect();
+      const point = screenToLabel(
+        { x: event.clientX - rect.left, y: event.clientY - rect.top },
+        editor.view,
+        { width: editor.document.media.width, height: displayHeight },
+      );
+      const candidates = sortedElements
+        .filter((item) => isEffectivelyVisible(displayDocument, item) && !isEffectivelyLocked(displayDocument, item))
+        .filter((item) => hitTestElement(item, point, Math.max(1.5 / editor.view.zoom, 0.35)))
+        .map((item) => !event.ctrlKey && !event.metaKey && item.groupId
+          ? editor.document.elements.find((candidate) => candidate.id === item.groupId) ?? item
+          : item)
+        .filter((item, index, items) => items.findIndex((candidate) => candidate.id === item.id) === index);
+      const ids = candidates.map((item) => item.id);
+      const samePoint = cycleState && Math.hypot(cycleState.x - point.x, cycleState.y - point.y) < 0.01;
+      const sameCandidates = samePoint && cycleState?.ids.length === ids.length && cycleState.ids.every((id, index) => id === ids[index]);
+      const index = sameCandidates ? (cycleState!.index + 1) % Math.max(ids.length, 1) : Math.max(0, ids.indexOf(target.id));
+      if (ids.length) {
+        cycleState = { x: point.x, y: point.y, ids, index };
+        target = candidates[index];
+      }
+    } else {
+      cycleState = undefined;
+    }
     editor.select([target.id], event.shiftKey);
     event.stopPropagation();
   }
