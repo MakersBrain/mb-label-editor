@@ -109,9 +109,19 @@ export function createCanvasInteractions(options: {
     if (pen || pencil) {
       const draft = pen ?? pencil!;
       const current = options.viewportPoint(event);
-      if (pencil && Math.hypot(current.x - (draft.points.at(-1)?.x ?? current.x), current.y - (draft.points.at(-1)?.y ?? current.y)) < 1.5) return;
-      const sampled = { ...current, pressure: (event as CanvasPointerWithPressure).pressure && (event as CanvasPointerWithPressure).pressure! > 0 ? (event as CanvasPointerWithPressure).pressure : 0.5, dragged: !!pen };
-      interaction = { kind: pen ? 'pen' : 'pencil', draft: { ...draft, points: pencil ? [...draft.points, sampled] : draft.points, current: sampled } };
+      const coalesced = pencil && typeof (event as PointerEvent).getCoalescedEvents === 'function' ? (event as PointerEvent).getCoalescedEvents() : [event as PointerEvent];
+      let points = pencil ? [...draft.points] : draft.points;
+      let accepted = false;
+      let sampled = { ...current, pressure: (event as CanvasPointerWithPressure).pressure && (event as CanvasPointerWithPressure).pressure! > 0 ? (event as CanvasPointerWithPressure).pressure : 0.5, dragged: !!pen };
+      for (const sample of coalesced) {
+        const next = options.viewportPoint(sample);
+        if (pencil && Math.hypot(next.x - (points.at(-1)?.x ?? next.x), next.y - (points.at(-1)?.y ?? next.y)) < 1.5) continue;
+        sampled = { ...next, pressure: sample.pressure && sample.pressure > 0 ? sample.pressure : 0.5, dragged: !!pen };
+        accepted = true;
+        if (pencil) points.push(sampled);
+      }
+      if (pencil && !accepted) return;
+      interaction = { kind: pen ? 'pen' : 'pencil', draft: { ...draft, points, current: sampled } };
       return;
     }
     if (draw) {
