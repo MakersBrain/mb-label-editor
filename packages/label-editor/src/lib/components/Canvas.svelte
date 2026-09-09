@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { createCanvasInteractions } from '../canvas-interaction.svelte.js';
-  import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, spiralPathCommands, type ResizeHandle } from '../canvas-geometry.js';
+import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoints, spiralPathCommands, type ResizeHandle } from '../canvas-geometry.js';
   import { assetDrag } from '../asset-drag.svelte.js';
   import { evaluateTemplate } from '../template/evaluate.js';
   import { elementRootBounds, elementRootOffset, selectionBounds as rootSelectionBounds } from '../zones.js';
@@ -579,6 +579,9 @@
     return shapeVertices({ type: tool, sides: editor.toolDefaults.sides, innerRadius: editor.toolDefaults.innerRadius, rounded: editor.toolDefaults.rounded, randomAmount: editor.toolDefaults.randomAmount, randomSeed: editor.toolDefaults.randomSeed })
       .map(([x, y]) => `${x * 100},${y * 100}`).join(' ');
   }
+  function pencilPreviewPoints(draft: { points: { x: number; y: number }[] }): string {
+    return smoothFreehandPoints(draft.points, editor.toolDefaults.pencilSmoothing).map((point) => `${point.x},${point.y}`).join(' ');
+  }
   const displayDocument = $derived(dragPreview ?? editor.document);
   const resourcesById = $derived(new Map(editor.document.resources.map((item) => [item.id, item])));
   /** Data URLs are built once per resource object; rebuilding a base64 string per render made every element re-render pay for embedded images. */
@@ -1094,7 +1097,7 @@
       </svg>
     {:else if pencil}
       <svg class="draw-preview path pen" viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`} aria-label="Pencil draft preview">
-        <polyline points={pencil.points.map((point) => `${point.x},${point.y}`).join(' ')} />
+        <polyline points={pencilPreviewPoints(pencil)} />
         {#if pencil.current}<circle cx={pencil.current.x} cy={pencil.current.y} r="5" />{/if}
       </svg>
     {/if}
