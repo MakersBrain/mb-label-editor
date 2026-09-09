@@ -366,7 +366,7 @@
     return handles;
   }
   const activePath = $derived(
-    editor.tool === 'nodes' && editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path'
+    (editor.tool === 'nodes' || editor.tool === 'box3d') && editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' && (editor.tool === 'nodes' || editor.selectedElements[0].generator?.kind === 'box3d')
       ? editor.selectedElements[0]
       : undefined,
   );
@@ -1024,7 +1024,7 @@
   <div class="chrome" aria-live="polite">
     {#if activePath}<div bind:this={pathEditorElement} class="path-editor" class:node-active={editor.tool === 'nodes'} style={pathEditorStyle(activePath)} role="group" aria-label="Path nodes" onpointerdown={beginNodeMarquee} onpointermove={moveNodeMarquee} onpointerup={finishNodeMarquee} onpointercancel={() => (nodeMarquee = undefined)}>
         <svg viewBox="0 0 1 1" preserveAspectRatio="none">
-          {#each pathHandles(activePath) as handle (handle.key)}<line class="path-handle" x1={handle.x1} y1={handle.y1} x2={handle.x2} y2={handle.y2} />{/each}
+          {#if editor.tool === 'nodes'}{#each pathHandles(activePath) as handle (handle.key)}<line class="path-handle" x1={handle.x1} y1={handle.y1} x2={handle.x2} y2={handle.y2} />{/each}
           {#each pathNodes(activePath) as node (node.key)}<circle
               class:control={node.control}
               class:selected={selectedNodeKeys.has(node.key)}
@@ -1039,7 +1039,7 @@
               onpointerup={finishPathNode}
               onpointercancel={finishPathNode}
               onclick={(event) => event.stopPropagation()}
-            />{/each}
+            />{/each}{/if}
           {#if activePath.generator?.kind === 'box3d'}
             <circle class="box-handle" cx={activePath.generator.vanishingX} cy={activePath.generator.vanishingY} r="0.035" role="button" tabindex="0" aria-label="Primary vanishing point" onpointerdown={(event) => beginBoxHandle(event, 'primary')} onpointermove={moveBoxHandle} onpointerup={finishBoxHandle} onpointercancel={finishBoxHandle} />
             {#if activePath.generator.perspective === 'two-point'}<circle class="box-handle secondary" cx={activePath.generator.secondVanishingX} cy={activePath.generator.secondVanishingY} r="0.035" role="button" tabindex="0" aria-label="Secondary vanishing point" onpointerdown={(event) => beginBoxHandle(event, 'secondary')} onpointermove={moveBoxHandle} onpointerup={finishBoxHandle} onpointercancel={finishBoxHandle} />{/if}
