@@ -433,6 +433,18 @@
         }
         previous = next;
         previousIndex = index;
+      } else if (command.kind === 'C' && previous) {
+        const [x1, y1, x2, y2, x3, y3] = command.values;
+        let cursor = previous;
+        for (let step = 1; step <= 20; step += 1) {
+          const t = step / 20, inverse = 1 - t;
+          const next = { x: inverse ** 3 * previous.x + 3 * inverse ** 2 * t * x1 + 3 * inverse * t ** 2 * x2 + t ** 3 * x3, y: inverse ** 3 * previous.y + 3 * inverse ** 2 * t * y1 + 3 * inverse * t ** 2 * y2 + t ** 3 * y3 };
+          const distance = pointLineDistance(point, cursor, next);
+          if (distance < nearest) { nearest = distance; segment = index; }
+          cursor = next;
+        }
+        previous = { x: x3, y: y3 };
+        previousIndex = index;
       }
     }
     if (segment >= 0 && nearest < 0.08) editor.execute(insertPathNode(element.id, segment, point));
