@@ -1317,8 +1317,8 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     border-color: var(--mble-border-strong);
   }
   .element.selected {
-    border-color: var(--mble-primary);
-    outline: 1px solid var(--mble-paper);
+    border-color: transparent;
+    outline: 0;
   }
   .element.locked {
     cursor: not-allowed;
@@ -1403,8 +1403,8 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   .selection-box {
     position: absolute;
     box-sizing: border-box;
-    border: 1px solid var(--mble-primary);
-    outline: 1px solid var(--mble-paper);
+    border: 1px solid color-mix(in srgb, var(--mble-primary) 72%, transparent);
+    outline: 0;
     pointer-events: none;
     z-index: var(--mble-z-canvas-chrome);
   }
