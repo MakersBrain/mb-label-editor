@@ -1,10 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import type { EditorStore } from '../store.svelte.js';
-  import { updateGeneratedPath } from '../commands.js';
+  import { pathOperation, updateGeneratedPath } from '../commands.js';
   let { editor }: { editor: EditorStore } = $props();
   const number = (value: string) => Number(value);
   const selectedGenerated = $derived(editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' && editor.selectedElements[0].generator ? editor.selectedElements[0] : undefined);
+  const selectedNodePath = $derived(editor.tool === 'nodes' && editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined);
+  const selectedNodeCommand = $derived.by(() => {
+    const key = [...editor.nodeSelection.keys][0];
+    return key ? Number(key.split(':', 1)[0]) : undefined;
+  });
   function applyGeneratorDefaults() {
     if (!selectedGenerated?.generator) return;
     const current = selectedGenerated.generator;
@@ -12,8 +17,12 @@
       ? { kind: 'spiral' as const, turns: editor.toolDefaults.turns, divergence: editor.toolDefaults.divergence, innerRadius: editor.toolDefaults.spiralInnerRadius, reverse: current.reverse }
       : current.kind === 'box3d'
         ? { kind: 'box3d' as const, perspective: editor.toolDefaults.boxPerspective, vanishingX: editor.toolDefaults.boxVanishingX, vanishingY: editor.toolDefaults.boxVanishingY, depth: editor.toolDefaults.boxDepth, secondVanishingX: editor.toolDefaults.boxSecondVanishingX, secondVanishingY: editor.toolDefaults.boxSecondVanishingY }
-        : { kind: 'dipPen' as const, widthMm: editor.toolDefaults.dipWidth, thinning: editor.toolDefaults.dipThinning, angle: editor.toolDefaults.dipAngle, mass: editor.toolDefaults.dipMass, fixation: editor.toolDefaults.dipFixation };
+        : { kind: 'dipPen' as const, widthMm: editor.toolDefaults.dipWidth, thinning: editor.toolDefaults.dipThinning, angle: editor.toolDefaults.dipAngle, mass: editor.toolDefaults.dipMass, fixation: editor.toolDefaults.dipFixation, pressureSensitive: editor.toolDefaults.pressureSensitive, minWidth: editor.toolDefaults.minWidth, maxWidth: editor.toolDefaults.maxWidth };
     editor.execute(updateGeneratedPath(selectedGenerated.id, generator));
+  }
+  function nodeAction(kind: 'corner' | 'smooth' | 'symmetric' | 'break') {
+    if (!selectedNodePath || selectedNodeCommand === undefined) return;
+    editor.execute(pathOperation(selectedNodePath.id, { kind, commandIndex: selectedNodeCommand }));
   }
 </script>
 
@@ -52,6 +61,14 @@
         <label>Min width <input type="number" min="0.05" max="20" step="0.1" value={editor.toolDefaults.minWidth} oninput={(event) => (editor.toolDefaults.minWidth = Math.max(0.05, Math.min(editor.toolDefaults.maxWidth, number(event.currentTarget.value))))} /><span>mm</span></label>
         <label>Max width <input type="number" min="0.05" max="20" step="0.1" value={editor.toolDefaults.maxWidth} oninput={(event) => (editor.toolDefaults.maxWidth = Math.max(editor.toolDefaults.minWidth, Math.min(20, number(event.currentTarget.value))))} /><span>mm</span></label>
       {/if}
+    {/if}
+    {#if editor.tool === 'nodes'}
+      <button type="button" onclick={() => nodeAction('corner')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Cusp</button>
+      <button type="button" onclick={() => nodeAction('smooth')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Smooth</button>
+      <button type="button" onclick={() => nodeAction('symmetric')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Symmetric</button>
+      <button type="button" onclick={() => nodeAction('break')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Break</button>
+      <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'reverse' }))} disabled={!selectedNodePath}>Reverse</button>
+      <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'join' }))} disabled={!selectedNodePath}>Join subpaths</button>
     {/if}
     {#if editor.tool === 'pencil'}
       <label>Smoothing <input type="number" min="0" max="100" step="1" value={editor.toolDefaults.pencilSmoothing} oninput={(event) => (editor.toolDefaults.pencilSmoothing = Math.max(0, Math.min(100, number(event.currentTarget.value))))} /></label>

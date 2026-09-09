@@ -126,6 +126,7 @@ it('applies dip-pen angle, mass, and fixation to the outline', () => {
   expect(dipPenPathCommands(10, 70, 2, -90)).not.toEqual(baseline);
   expect(dipPenPathCommands(10, 30, 6, -90)).not.toEqual(baseline);
   expect(dipPenPathCommands(10, 30, 2, 45)).not.toEqual(baseline);
+  expect(dipPenPathCommands(10, 30, 2, -90, true, 0.5, 4)).not.toEqual(baseline);
 });
 
 it('produces finite pressure outlines with a constant mouse fallback', () => {

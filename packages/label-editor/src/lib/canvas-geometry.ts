@@ -49,16 +49,17 @@ export function box3dPathCommands(vanishingX = 0.5, vanishingY = 0.05, depth = 1
 }
 
 /** Filled dip-pen outline; thinning changes the nib width along the stroke. */
-export function dipPenPathCommands(thinning = 10, angle = 30, mass = 2, fixation = -90): PathCommand[] {
+export function dipPenPathCommands(thinning = 10, angle = 30, mass = 2, fixation = -90, pressureSensitive = false, minWidth = 0.5, maxWidth = 2): PathCommand[] {
   const taper = Math.max(0, Math.min(0.45, (Number.isFinite(thinning) ? thinning : 10) / 100 * 0.5));
   const skew = Math.max(-0.8, Math.min(0.8, Math.tan((Number.isFinite(angle) ? angle : 30) * Math.PI / 180) * 0.08));
   const massFactor = Math.max(0.2, Math.min(3, (Number.isFinite(mass) ? mass : 2) / 2));
   const fixationShift = Math.max(-0.35, Math.min(0.35, (Number.isFinite(fixation) ? fixation : -90) / 180 * 0.08));
+  const pressureFactor = pressureSensitive ? Math.max(0.25, Math.min(4, (Number.isFinite(maxWidth) ? maxWidth : 2) / Math.max(0.05, Number.isFinite(minWidth) ? minWidth : 0.5))) : 1;
   return [
-    { kind: 'M', values: [0, 0.5 - taper * massFactor + fixationShift] },
+    { kind: 'M', values: [0, 0.5 - taper * massFactor * pressureFactor + fixationShift] },
     { kind: 'L', values: [1, 0.5 - taper * 0.3 * massFactor + skew + fixationShift] },
     { kind: 'L', values: [1, 0.5 + taper * 0.3 * massFactor + skew + fixationShift] },
-    { kind: 'L', values: [0, 0.5 + taper * massFactor + fixationShift] },
+    { kind: 'L', values: [0, 0.5 + taper * massFactor * pressureFactor + fixationShift] },
     { kind: 'Z', values: [] },
   ];
 }
