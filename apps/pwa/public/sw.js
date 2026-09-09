@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-const CACHE = 'mb-label-editor-v7';
+const CACHE = 'mb-label-editor-dev';
 const ROOT = new URL('./', self.location.href);
 const API_PATH = new URL('v1/', ROOT).pathname;
 const SHELL = [ROOT.href, new URL('manifest.webmanifest', ROOT).href, new URL('icons/icon.svg', ROOT).href];

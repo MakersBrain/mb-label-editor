@@ -2,6 +2,7 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import { execSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 /** Short commit identifier shown in the editor footer; MB_BUILD_TAG overrides git for builds without a repository. */
 function buildTag(): string {
   const explicit = process.env.MB_BUILD_TAG?.trim();
@@ -20,10 +21,20 @@ const gitShortHash = (cwd: string): string | undefined => {
     return undefined;
   }
 };
+/** Give every production bundle a fresh shell cache, even when rebuilding the same commit. */
+const cacheKey = `mb-label-editor-${Date.now().toString(36)}`;
 export default defineConfig({
   base: './',
   define: { __MB_BUILD_TAG__: JSON.stringify(buildTag()) },
-  plugins: [svelte()],
+  plugins: [svelte(), {
+    name: 'mb-version-service-worker-cache',
+    closeBundle() {
+      const serviceWorkerPath = `${process.cwd()}/dist/sw.js`;
+      if (!existsSync(serviceWorkerPath)) return;
+      const source = readFileSync(serviceWorkerPath, 'utf8');
+      writeFileSync(serviceWorkerPath, source.replace(/const CACHE = '[^']+';/, `const CACHE = '${cacheKey}';`));
+    },
+  }],
   server: {
     host: '127.0.0.1',
     fs: {
