@@ -310,7 +310,19 @@ export function createCanvasInteractions(options: {
     if (!draft || points.length < 2) { interaction = undefined; return; }
     const media = { width: options.editor.document.media.width, height: options.displayHeight };
     const sampledPoints = pencil === draft ? smoothFreehandPoints(points, options.editor.toolDefaults.pencilSmoothing) : points;
-    const labelPoints = sampledPoints.map((point) => ({ ...screenToLabel(point, options.editor.view, media), pressure: point.pressure }));
+    const labelPoints = sampledPoints.map((point) => ({ ...screenToLabel(point, options.editor.view, media), pressure: point.pressure, dragged: point.dragged }));
+    if (pen === draft && options.editor.toolDefaults.penAngleSnap > 0) {
+      for (let index = 1; index < labelPoints.length; index += 1) {
+        const previous = labelPoints[index - 1], point = labelPoints[index];
+        const length = Math.hypot(point.x - previous.x, point.y - previous.y);
+        if (!length) continue;
+        const step = options.editor.toolDefaults.penAngleSnap * Math.PI / 180;
+        const angle = Math.atan2(point.y - previous.y, point.x - previous.x);
+        const snapped = Math.round(angle / step) * step;
+        point.x = previous.x + Math.cos(snapped) * length;
+        point.y = previous.y + Math.sin(snapped) * length;
+      }
+    }
     const left = Math.min(...labelPoints.map((point) => point.x)), top = Math.min(...labelPoints.map((point) => point.y));
     const width = Math.max(0.5, Math.max(...labelPoints.map((point) => point.x)) - left);
     const height = Math.max(0.5, Math.max(...labelPoints.map((point) => point.y)) - top);

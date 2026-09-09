@@ -25,7 +25,7 @@
     editor.execute(pathOperation(selectedNodePath.id, { kind, commandIndex: selectedNodeCommand }));
   }
   function resetShapeSettings() {
-    Object.assign(editor.toolDefaults, { sides: 6, innerRadius: 0.45, rounded: 0, randomAmount: 0, randomSeed: 1, shapeMode: 'polygon' });
+    Object.assign(editor.toolDefaults, { sides: 6, innerRadius: 0.45, rounded: 0, randomAmount: 0, randomSeed: 1, shapeMode: 'polygon', fillDefault: false, fillColor: '#000000' });
   }
 </script>
 
@@ -85,6 +85,9 @@
         <label>Min width <input type="number" min="0.05" max="20" step="0.1" value={editor.toolDefaults.minWidth} oninput={(event) => (editor.toolDefaults.minWidth = Math.max(0.05, Math.min(editor.toolDefaults.maxWidth, number(event.currentTarget.value))))} /><span>mm</span></label>
         <label>Max width <input type="number" min="0.05" max="20" step="0.1" value={editor.toolDefaults.maxWidth} oninput={(event) => (editor.toolDefaults.maxWidth = Math.max(editor.toolDefaults.minWidth, Math.min(20, number(event.currentTarget.value))))} /><span>mm</span></label>
       {/if}
+    {/if}
+    {#if editor.tool === 'pen'}
+      <label>Angle snap <input type="number" min="0" max="90" step="1" value={editor.toolDefaults.penAngleSnap} oninput={(event) => (editor.toolDefaults.penAngleSnap = Math.max(0, Math.min(90, number(event.currentTarget.value))))} /><span>°</span></label>
     {/if}
     {#if editor.tool === 'box3d'}
       <label>Perspective <select value={editor.toolDefaults.boxPerspective} onchange={(event) => (editor.toolDefaults.boxPerspective = event.currentTarget.value as 'one-point' | 'two-point')}><option value="one-point">One point</option><option value="two-point">Two point</option></select></label>
