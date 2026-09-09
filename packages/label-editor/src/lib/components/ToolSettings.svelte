@@ -46,6 +46,11 @@
       <label>Angle <input type="number" min="0" max="180" step="1" value={editor.toolDefaults.dipAngle} oninput={(event) => (editor.toolDefaults.dipAngle = Math.max(0, Math.min(180, number(event.currentTarget.value))))} /><span>°</span></label>
       <label>Mass <input type="number" min="0.2" max="10" step="0.1" value={editor.toolDefaults.dipMass} oninput={(event) => (editor.toolDefaults.dipMass = Math.max(0.2, Math.min(10, number(event.currentTarget.value))))} /></label>
       <label>Fixation <input type="number" min="-180" max="180" step="1" value={editor.toolDefaults.dipFixation} oninput={(event) => (editor.toolDefaults.dipFixation = Math.max(-180, Math.min(180, number(event.currentTarget.value))))} /><span>°</span></label>
+      <label><input type="checkbox" checked={editor.toolDefaults.pressureSensitive} onchange={(event) => (editor.toolDefaults.pressureSensitive = event.currentTarget.checked)} /> Pressure</label>
+      {#if editor.toolDefaults.pressureSensitive}
+        <label>Min width <input type="number" min="0.05" max="20" step="0.1" value={editor.toolDefaults.minWidth} oninput={(event) => (editor.toolDefaults.minWidth = Math.max(0.05, Math.min(editor.toolDefaults.maxWidth, number(event.currentTarget.value))))} /><span>mm</span></label>
+        <label>Max width <input type="number" min="0.05" max="20" step="0.1" value={editor.toolDefaults.maxWidth} oninput={(event) => (editor.toolDefaults.maxWidth = Math.max(editor.toolDefaults.minWidth, Math.min(20, number(event.currentTarget.value))))} /><span>mm</span></label>
+      {/if}
     {/if}
     {#if editor.tool === 'pencil'}
       <label>Smoothing <input type="number" min="0" max="100" step="1" value={editor.toolDefaults.pencilSmoothing} oninput={(event) => (editor.toolDefaults.pencilSmoothing = Math.max(0, Math.min(100, number(event.currentTarget.value))))} /></label>

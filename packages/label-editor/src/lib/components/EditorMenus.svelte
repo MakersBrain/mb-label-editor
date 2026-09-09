@@ -68,6 +68,7 @@
   const selectedLines = $derived(
     editor.selectedElements.filter((element) => element.type === 'line' && !element.locked),
   );
+  const insertMenuTypes = insertTypes.filter((type) => type !== 'line' && type !== 'path');
   function pathAction(kind: 'simplify' | 'offset' | 'inset' | 'reverse' | 'join' | 'break' | 'corner' | 'smooth' | 'symmetric') {
     if (!selectedPath) return;
     if (kind === 'reverse' || kind === 'join') {
@@ -116,7 +117,7 @@
   >
 </Menu>
 <Menu label="Insert">
-  {#each insertTypes as type}<button onclick={() => drawOnlyTypes.includes(type) ? editor.setTool(editor.tool === type ? undefined : type) : insertElement(editor, type)}
+  {#each insertMenuTypes as type}<button onclick={() => drawOnlyTypes.includes(type) ? editor.setTool(editor.tool === type ? undefined : type) : insertElement(editor, type)}
       ><Icon name={type === 'pen' || type === 'pencil' || type === 'spiral' || type === 'box3d' || type === 'dipPen' || type === 'nodes' ? 'path' : type} />{insertLabels[type]}</button
     >{/each}
 </Menu>

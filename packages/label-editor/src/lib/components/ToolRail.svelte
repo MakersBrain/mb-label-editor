@@ -14,10 +14,11 @@
     drawOnlyTypes.includes(type)
       ? `Draw ${insertLabels[type].toLowerCase()}${toolKeys[type] ? ` (${toolKeys[type]})` : ''}`
       : `Insert ${insertLabels[type].toLowerCase()}${toolKeys[type] ? ` (${toolKeys[type]}, ` : ' ('}Shift+click to draw)`;
+  const railTypes = insertTypes.filter((type) => type !== 'line' && type !== 'path');
 </script>
 
 <nav class="rail" class:horizontal={orientation === 'horizontal'} aria-label="Drawing tools">
-  {#each insertTypes as type (type)}
+    {#each railTypes as type (type)}
     <button
       type="button"
       class="tool"
