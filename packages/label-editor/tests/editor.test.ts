@@ -20,6 +20,7 @@ import {
   moveElements,
   moveToGroup,
   pathOperation,
+  rebasePathCommands,
   patchElement,
   removeElements,
   resizeElements,
@@ -40,6 +41,15 @@ const shape = (id: string, x: number): LabelElement => ({
   locked: false,
   strokeWidth: 0.2,
   filled: false,
+});
+
+it('rebases edited path bounds without clamping horizontal geometry', () => {
+  const rebased = rebasePathCommands(
+    [{ kind: 'M', values: [0.2, 0.5] }, { kind: 'L', values: [1.5, 0.5] }],
+    { x: 10, y: 5, width: 10, height: 5, rotation: 0 },
+  );
+  expect(rebased.transform).toMatchObject({ x: 12, width: 13, height: 0.1 });
+  expect(rebased.commands).toEqual([{ kind: 'M', values: [0, 0.5] }, { kind: 'L', values: [1, 0.5] }]);
 });
 describe('editor commands and history', () => {
   it('undoes and redoes immutable edits', () => {

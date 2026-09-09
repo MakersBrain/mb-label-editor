@@ -21,6 +21,7 @@
   import type { Bounds, FontResource, LabelDocument, LabelElement, Point, Resource } from '../model.js';
   import { elementAncestry, isEffectivelyLocked, isEffectivelyVisible } from '../model.js';
   import { shapeVertices } from '../shape-geometry.js';
+  import { rebasePathCommands } from '../path-operations.js';
   import type { InsertType } from '../insert.js';
   interface Props {
     editor: EditorStore;
@@ -502,7 +503,8 @@
     if (!command || command.kind === 'Z') return;
     command.values[pathDrag.valueOffset] = point.x;
     command.values[pathDrag.valueOffset + 1] = point.y;
-    editor.execute(patchElement(element.id, { commands }));
+    const rebased = rebasePathCommands(commands, element.transform);
+    editor.execute(patchElement(element.id, { commands: rebased.commands, transform: rebased.transform }));
   }
   function finishPathNode(event: PointerEvent) {
     event.stopPropagation();

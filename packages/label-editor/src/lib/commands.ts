@@ -2,7 +2,7 @@
 import type { Bounds, ElementBase, Id, LabelDocument, LabelElement, Point, Transform } from './model.js';
 import { documentsEqual, indexDocument, invalidateDocumentIndex, isEffectivelyLocked, uuid } from './model.js';
 import { elementRootBounds, elementRootOffset } from './zones.js';
-import { breakPathAt, joinPathSubpaths, offsetPath, reversePath, setPathNodeKind, simplifyPath } from './path-operations.js';
+import { breakPathAt, joinPathSubpaths, offsetPath, rebasePathCommands, reversePath, setPathNodeKind, simplifyPath } from './path-operations.js';
 import { box3dPathCommands, dipPenPathCommands, spiralPathCommands } from './canvas-geometry.js';
 
 export interface Command {
@@ -296,6 +296,9 @@ export const movePathNodes = (id: Id, nodes: { commandIndex: number; valueOffset
       command.values[node.valueOffset] = (command.values[node.valueOffset] ?? 0) + delta.x / Math.max(0.1, element.transform.width);
       command.values[node.valueOffset + 1] = (command.values[node.valueOffset + 1] ?? 0) + delta.y / Math.max(0.1, element.transform.height);
     }
+    const rebased = rebasePathCommands(element.commands, element.transform);
+    element.commands = rebased.commands;
+    element.transform = rebased.transform;
   }),
 });
 export const replaceElement = (id: Id, replacement: LabelElement): Command => ({

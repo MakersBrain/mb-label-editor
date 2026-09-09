@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Bounds, PathCommand, Point } from './model.js';
+import type { Bounds, PathCommand, Point, Transform } from './model.js';
 
 interface Contour {
   points: Point[];
@@ -9,6 +9,30 @@ interface Contour {
 export interface PathGeometry {
   commands: PathCommand[];
   bounds?: Bounds;
+}
+
+/** Rebases normalized path coordinates after an edit extends beyond the old local bounds. */
+export function rebasePathCommands(commands: PathCommand[], transform: Transform): { commands: PathCommand[]; transform: Transform } {
+  const values = commands.flatMap((command) => command.kind === 'M' || command.kind === 'L' ? command.values : command.kind === 'C' ? command.values : command.kind === 'Q' ? command.values : []);
+  if (!values.length) return { commands: structuredClone(commands), transform: structuredClone(transform) };
+  const xs = values.filter((_, index) => index % 2 === 0), ys = values.filter((_, index) => index % 2 === 1);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  if (minX >= 0 && maxX <= 1 && minY >= 0 && maxY <= 1) return { commands: structuredClone(commands), transform: structuredClone(transform) };
+  const rangeX = Math.max(0.000001, maxX - minX), rangeY = Math.max(0.000001, maxY - minY);
+  const width = Math.max(0.1, transform.width * rangeX), height = Math.max(0.1, transform.height * rangeY);
+  const localShift = { x: transform.width * (minX + rangeX / 2 - 0.5), y: transform.height * (minY + rangeY / 2 - 0.5) };
+  const radians = (transform.rotation * Math.PI) / 180;
+  const center = { x: transform.x + transform.width / 2 + Math.cos(radians) * localShift.x - Math.sin(radians) * localShift.y, y: transform.y + transform.height / 2 + Math.sin(radians) * localShift.x + Math.cos(radians) * localShift.y };
+  const nextTransform = { ...transform, x: center.x - width / 2, y: center.y - height / 2, width, height };
+  const next = structuredClone(commands);
+  for (const command of next) {
+    if (command.kind === 'Z') continue;
+    for (let index = 0; index < command.values.length; index += 2) {
+      command.values[index] = rangeX > 0.000001 ? (command.values[index] - minX) / rangeX : 0.5;
+      command.values[index + 1] = rangeY > 0.000001 ? (command.values[index + 1] - minY) / rangeY : 0.5;
+    }
+  }
+  return { commands: next, transform: nextTransform };
 }
 
 /** Reverses every subpath while preserving line, quadratic, and cubic geometry. */
