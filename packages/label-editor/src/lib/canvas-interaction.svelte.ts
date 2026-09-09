@@ -69,6 +69,8 @@ export function createCanvasInteractions(options: {
   const pen = $derived(interaction?.kind === 'pen' ? interaction.draft : undefined);
   const pencil = $derived(interaction?.kind === 'pencil' ? interaction.draft : undefined);
   let drewJustNow = false;
+  let penUndo: PenDraft[] = [];
+  let penRedo: PenDraft[] = [];
   let dragPreviewDelta = $state.raw<Point>({ x: 0, y: 0 });
   let dragPreview = $state.raw<LabelDocument | undefined>();
   let pendingMove: CanvasPointer | undefined;
@@ -295,6 +297,12 @@ export function createCanvasInteractions(options: {
     insertElement(options.editor, tool, tool === 'spiral' ? { ...placement, commands: spiralPathCommands(options.editor.toolDefaults.turns, options.editor.toolDefaults.divergence, options.editor.toolDefaults.spiralInnerRadius), generator: { kind: 'spiral', turns: options.editor.toolDefaults.turns, divergence: options.editor.toolDefaults.divergence, innerRadius: options.editor.toolDefaults.spiralInnerRadius, reverse: false } } : tool === 'box3d' ? { ...placement, commands: box3dPathCommands(options.editor.toolDefaults.boxVanishingX, options.editor.toolDefaults.boxVanishingY, options.editor.toolDefaults.boxDepth, options.editor.toolDefaults.boxPerspective, options.editor.toolDefaults.boxSecondVanishingX, options.editor.toolDefaults.boxSecondVanishingY), generator: { kind: 'box3d', perspective: options.editor.toolDefaults.boxPerspective, vanishingX: options.editor.toolDefaults.boxVanishingX, vanishingY: options.editor.toolDefaults.boxVanishingY, depth: options.editor.toolDefaults.boxDepth, secondVanishingX: options.editor.toolDefaults.boxSecondVanishingX, secondVanishingY: options.editor.toolDefaults.boxSecondVanishingY } } : tool === 'dipPen' ? { ...dipPlacement, commands: dipPenPathCommands(pressureThinning, options.editor.toolDefaults.dipAngle, options.editor.toolDefaults.dipMass, options.editor.toolDefaults.dipFixation), filled: true, generator: { kind: 'dipPen', widthMm: options.editor.toolDefaults.dipWidth, thinning: pressureThinning, angle: options.editor.toolDefaults.dipAngle, mass: options.editor.toolDefaults.dipMass, fixation: options.editor.toolDefaults.dipFixation } } : placement);
     drewJustNow = true;
   }
+  function recordPenStep() {
+    if (!pen) return;
+    penUndo.push(structuredClone(pen));
+    if (penUndo.length > 100) penUndo.shift();
+    penRedo = [];
+  }
   function commitPointDraft(draft: PenDraft, close = false) {
     const points = draft.current && (!draft.points.length || Math.hypot(draft.current.x - draft.points.at(-1)!.x, draft.current.y - draft.points.at(-1)!.y) > 0.01)
       ? [...draft.points, draft.current]
@@ -327,6 +335,8 @@ export function createCanvasInteractions(options: {
     if (close) commands.push({ kind: 'Z', values: [] });
     insertElement(options.editor, 'path', { at: { x: left, y: top }, size: { width, height }, commands, filled: pressure, strokeCap: pencil === draft ? options.editor.toolDefaults.pencilCap : undefined });
     interaction = undefined;
+    penUndo = [];
+    penRedo = [];
     drewJustNow = true;
   }
   function finishPen(close = false) { if (pen) commitPointDraft(pen, close); }
@@ -435,13 +445,14 @@ export function createCanvasInteractions(options: {
       if ((options.editor.tool === 'pen' || options.editor.tool === 'pencil') && canDraw) {
         const point = { ...options.viewportPoint(event), pressure: (event as CanvasPointerWithPressure).pressure && (event as CanvasPointerWithPressure).pressure! > 0 ? (event as CanvasPointerWithPressure).pressure : 0.5 };
         if (options.editor.tool === 'pen' && pen) {
+          recordPenStep();
           const points = pen.current && (!pen.points.length || Math.hypot(pen.current.x - pen.points.at(-1)!.x, pen.current.y - pen.points.at(-1)!.y) > 0.01)
             ? [...pen.points, pen.current]
             : pen.points;
           interaction = { kind: 'pen', draft: { points, current: point } };
         }
         else if (options.editor.tool === 'pencil') interaction = { kind: 'pencil', draft: { points: [point], current: point } };
-        else interaction = { kind: 'pen', draft: { points: [point], current: point } };
+        else { penUndo = []; penRedo = []; interaction = { kind: 'pen', draft: { points: [point], current: point } }; }
         return;
       }
       if (options.editor.tool && canDraw) {
@@ -466,6 +477,8 @@ export function createCanvasInteractions(options: {
     finishDrag,
     cancel(event: CanvasPointer) {
       if (draw || pen || pencil) interaction = undefined;
+      penUndo = [];
+      penRedo = [];
       gestures.end(event.pointerId);
       abandonDrag();
     },
@@ -478,8 +491,25 @@ export function createCanvasInteractions(options: {
     finishPencil,
     removePenPoint() {
       if (!pen) return;
+      recordPenStep();
       if (pen.points.length <= 1) interaction = undefined;
       else interaction = { kind: 'pen', draft: { points: pen.points.slice(0, -1), current: pen.points.at(-2) } };
+    },
+    undoDraft() {
+      if (!pen) return false;
+      const previous = penUndo.pop();
+      if (!previous) return true;
+      penRedo.push(structuredClone(pen));
+      interaction = { kind: 'pen', draft: previous };
+      return true;
+    },
+    redoDraft() {
+      if (!pen) return false;
+      const next = penRedo.pop();
+      if (!next) return true;
+      penUndo.push(structuredClone(pen));
+      interaction = { kind: 'pen', draft: next };
+      return true;
     },
     dispose: cancelPendingMove,
   };

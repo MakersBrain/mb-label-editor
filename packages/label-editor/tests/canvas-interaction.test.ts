@@ -173,3 +173,16 @@ it('keeps successive pen clicks and emits a cubic segment after a dragged node',
   expect(path?.type).toBe('path');
   expect(path?.type === 'path' && path.commands.map((command) => command.kind)).toEqual(['M', 'C', 'L']);
 });
+
+it('keeps pen draft undo and redo outside document history', () => {
+  const f = fixture();
+  f.editor.setTool('pen');
+  f.controller.gestureStart(pointer(1, 1), true);
+  f.controller.gestureStart(pointer(2, 2), true);
+  expect(f.execute).not.toHaveBeenCalled();
+  expect(f.controller.undoDraft()).toBe(true);
+  expect(f.controller.pen?.points).toHaveLength(1);
+  expect(f.controller.redoDraft()).toBe(true);
+  expect(f.controller.pen?.current?.x).toBe(2 * CANVAS_PX_PER_MM);
+  expect(f.execute).not.toHaveBeenCalled();
+});

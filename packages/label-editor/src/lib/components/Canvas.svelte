@@ -189,6 +189,18 @@
   }
   function canvasKeydown(event: KeyboardEvent) {
     if (editor.tool !== 'pen' && editor.tool !== 'pencil') return;
+    if (editor.tool === 'pen' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.shiftKey) interactions.redoDraft(); else interactions.undoDraft();
+      return;
+    }
+    if (editor.tool === 'pen' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+      event.preventDefault();
+      event.stopPropagation();
+      interactions.redoDraft();
+      return;
+    }
     if (event.key === 'Enter' && editor.tool === 'pen') {
       event.preventDefault();
       interactions.finishPen(event.shiftKey);
