@@ -430,6 +430,8 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     const origin = labelToScreen(offset, editor.view, { width: editor.document.media.width, height: displayHeight });
     return `left:${origin.x}px;top:${origin.y}px;width:${element.transform.width * pxPerMm * editor.view.zoom}px;height:${element.transform.height * pxPerMm * editor.view.zoom}px;transform:rotate(${element.transform.rotation}deg)`;
   };
+  const nodeRadius = (element: Extract<LabelElement, { type: 'path' }>, pixels: number) =>
+    Math.min(0.025, pixels / Math.max(1, Math.max(element.transform.width, element.transform.height) * pxPerMm * editor.view.zoom));
   function pathPoint(event: PointerEvent, element: Extract<LabelElement, { type: 'path' }>): Point {
     const rect = mediaElement?.getBoundingClientRect();
     const scale = pxPerMm * editor.view.zoom;
@@ -1098,13 +1100,13 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   <div class="chrome" aria-live="polite">
     {#if activePath}<div bind:this={pathEditorElement} class="path-editor" class:node-active={editor.tool === 'nodes'} style={pathEditorStyle(activePath)} role="group" aria-label="Path nodes" onpointerdown={beginNodeMarquee} onpointermove={moveNodeMarquee} onpointerup={finishNodeMarquee} onpointercancel={() => (nodeMarquee = undefined)}>
         <svg viewBox="0 0 1 1" preserveAspectRatio="none">
-          {#if editor.tool === 'nodes'}{#if editor.toolDefaults.showNodeHandles}{#each pathHandles(activePath) as handle (handle.key)}<line class="path-handle" x1={handle.x1} y1={handle.y1} x2={handle.x2} y2={handle.y2} /><circle class="path-handle-point control-handle" cx={handle.x2} cy={handle.y2} r="0.014" role="button" tabindex="0" aria-label={`Control handle ${handle.key}`} onpointerdown={(event) => beginPathHandle(event, handle)} onpointermove={movePathHandle} onpointerup={finishPathHandle} onpointercancel={finishPathHandle} />{/each}{/if}
+          {#if editor.tool === 'nodes'}{#if editor.toolDefaults.showNodeHandles}{#each pathHandles(activePath) as handle (handle.key)}<line class="path-handle" x1={handle.x1} y1={handle.y1} x2={handle.x2} y2={handle.y2} /><circle class="path-handle-point control-handle" cx={handle.x2} cy={handle.y2} r={nodeRadius(activePath, 5)} role="button" tabindex="0" aria-label={`Control handle ${handle.key}`} onpointerdown={(event) => beginPathHandle(event, handle)} onpointermove={movePathHandle} onpointerup={finishPathHandle} onpointercancel={finishPathHandle} />{/each}{/if}
           {#each pathNodes(activePath) as node (node.key)}<circle
               class:control={node.control}
               class:selected={selectedNodeKeys.has(node.key)}
               cx={node.x}
               cy={node.y}
-              r={node.control ? 0.018 : 0.025}
+              r={nodeRadius(activePath, node.control ? 5 : 7)}
               role="button"
               tabindex="0"
               aria-label={`${node.control ? 'Control' : 'Anchor'} point ${node.key}`}
