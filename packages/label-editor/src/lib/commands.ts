@@ -2,7 +2,7 @@
 import type { Bounds, ElementBase, Id, LabelDocument, LabelElement, Point, Transform } from './model.js';
 import { documentsEqual, indexDocument, invalidateDocumentIndex, isEffectivelyLocked, uuid } from './model.js';
 import { elementRootBounds, elementRootOffset } from './zones.js';
-import { breakPathAt, joinPathSubpaths, offsetPath, rebasePathCommands, reversePath, setPathNodeKind, simplifyPath } from './path-operations.js';
+import { breakPathAt, closePathSubpaths, joinPathSubpaths, offsetPath, openPathSubpaths, rebasePathCommands, reversePath, setPathNodeKind, simplifyPath } from './path-operations.js';
 import { box3dPathCommands, dipPenPathCommands, spiralPathCommands } from './canvas-geometry.js';
 
 export interface Command {
@@ -217,7 +217,7 @@ export const pathOperation = (
   operation:
     | { kind: 'simplify'; toleranceMm: number }
     | { kind: 'offset' | 'inset'; distanceMm: number }
-    | { kind: 'reverse' | 'join' }
+    | { kind: 'reverse' | 'join' | 'close' | 'open' }
     | { kind: 'corner' | 'smooth' | 'symmetric'; commandIndex: number }
     | { kind: 'break'; commandIndex: number },
 ): Command => ({
@@ -231,6 +231,10 @@ export const pathOperation = (
         ? { commands: reversePath(element.commands) }
         : operation.kind === 'join'
           ? { commands: joinPathSubpaths(element.commands) }
+          : operation.kind === 'close'
+            ? { commands: closePathSubpaths(element.commands) }
+            : operation.kind === 'open'
+              ? { commands: openPathSubpaths(element.commands) }
           : operation.kind === 'break'
             ? { commands: breakPathAt(element.commands, operation.commandIndex) }
             : operation.kind === 'corner' || operation.kind === 'smooth' || operation.kind === 'symmetric'

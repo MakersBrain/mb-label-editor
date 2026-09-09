@@ -96,6 +96,8 @@
       <button type="button" onclick={() => nodeAction('break')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Break</button>
       <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'reverse' }))} disabled={!selectedNodePath}>Reverse</button>
       <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'join' }))} disabled={!selectedNodePath}>Join subpaths</button>
+      <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'close' }))} disabled={!selectedNodePath}>Close</button>
+      <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'open' }))} disabled={!selectedNodePath}>Open</button>
       <label>X <input type="number" step="0.1" disabled={!selectedNodePoint} value={selectedNodePoint?.x ?? ''} oninput={(event) => setNodeCoordinate('x', number(event.currentTarget.value))} /><span>mm</span></label>
       <label>Y <input type="number" step="0.1" disabled={!selectedNodePoint} value={selectedNodePoint?.y ?? ''} oninput={(event) => setNodeCoordinate('y', number(event.currentTarget.value))} /><span>mm</span></label>
       <label><input type="checkbox" checked={editor.toolDefaults.showNodeHandles} onchange={(event) => (editor.toolDefaults.showNodeHandles = event.currentTarget.checked)} /> Handles</label>

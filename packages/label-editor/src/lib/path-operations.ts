@@ -88,6 +88,21 @@ export function joinPathSubpaths(commands: PathCommand[]): PathCommand[] {
   return result;
 }
 
+export function closePathSubpaths(commands: PathCommand[]): PathCommand[] {
+  const result: PathCommand[] = [];
+  for (let index = 0; index < commands.length; index += 1) {
+    const command = commands[index];
+    if (command.kind === 'M' && result.length && result.at(-1)?.kind !== 'Z') result.push({ kind: 'Z', values: [] });
+    result.push(structuredClone(command));
+  }
+  if (result.length && result.at(-1)?.kind !== 'Z') result.push({ kind: 'Z', values: [] });
+  return result;
+}
+
+export function openPathSubpaths(commands: PathCommand[]): PathCommand[] {
+  return commands.filter((command) => command.kind !== 'Z').map((command) => structuredClone(command));
+}
+
 export function breakPathAt(commands: PathCommand[], commandIndex: number): PathCommand[] {
   const index = Math.round(commandIndex);
   const command = commands[index];
