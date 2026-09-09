@@ -150,6 +150,67 @@ export const patchElement = (id: Id, patch: Partial<LabelElement>): Command => (
       Object.assign(elementById(copy, id), structuredClone(patch));
     }),
 });
+export const joinLineElements = (ids: Iterable<Id>): Command => {
+  const selected = [...new Set(ids)];
+  return {
+    label: 'Join lines into path',
+    coalesceKey: `join-lines:${selected.sort().join(',')}`,
+    apply: (doc) =>
+      changed(doc, (copy) => {
+        const lines = copy.elements.filter(
+          (element): element is LabelElement & { type: 'line' } => selected.includes(element.id) && element.type === 'line',
+        );
+        if (lines.length < 2) return;
+        const first = lines[0];
+        const segments = lines.map((line) => {
+          const root = elementRootBounds(copy, line);
+          const radians = (line.transform.rotation * Math.PI) / 180;
+          const center = { x: root.x + root.width / 2, y: root.y + root.height / 2 };
+          return [
+            { x: center.x - Math.cos(radians) * line.transform.width / 2, y: center.y - Math.sin(radians) * line.transform.width / 2 },
+            { x: center.x + Math.cos(radians) * line.transform.width / 2, y: center.y + Math.sin(radians) * line.transform.width / 2 },
+          ] as [Point, Point];
+        });
+        const ordered: [Point, Point][] = [segments.shift()!];
+        while (segments.length) {
+          const tail = ordered[ordered.length - 1][1];
+          let best = 0;
+          let reverse = false;
+          let distance = Number.POSITIVE_INFINITY;
+          segments.forEach((segment, index) => {
+            const startDistance = Math.hypot(segment[0].x - tail.x, segment[0].y - tail.y);
+            const endDistance = Math.hypot(segment[1].x - tail.x, segment[1].y - tail.y);
+            if (startDistance < distance) { best = index; reverse = false; distance = startDistance; }
+            if (endDistance < distance) { best = index; reverse = true; distance = endDistance; }
+          });
+          const next = segments.splice(best, 1)[0];
+          ordered.push(reverse ? [next[1], next[0]] : next);
+        }
+        const points = ordered.flat();
+        const x = Math.min(...points.map((point) => point.x));
+        const y = Math.min(...points.map((point) => point.y));
+        const right = Math.max(...points.map((point) => point.x));
+        const bottom = Math.max(...points.map((point) => point.y));
+        const normalized = (point: Point): [number, number] => [
+          (point.x - x) / Math.max(0.1, right - x),
+          (point.y - y) / Math.max(0.1, bottom - y),
+        ];
+        const path = {
+          ...first,
+          type: 'path' as const,
+          transform: { x, y, width: Math.max(0.1, right - x), height: Math.max(0.1, bottom - y), rotation: 0 },
+          commands: ordered.flatMap((segment, index) => [
+            { kind: index === 0 ? 'M' as const : 'L' as const, values: normalized(segment[0]) },
+            { kind: 'L' as const, values: normalized(segment[1]) },
+          ]),
+          filled: false,
+          strokeJoin: first.strokeJoin ?? 'round',
+        };
+        copy.elements = copy.elements.filter((element) => !selected.includes(element.id) || element.id === first.id);
+        copy.elements[copy.elements.findIndex((element) => element.id === first.id)] = path;
+      }),
+  };
+};
 export const pathOperation = (
   id: Id,
   operation:
@@ -303,6 +364,30 @@ export const resizeElements = (ids: Iterable<Id>, bounds: Bounds): Command => {
 };
 export const rotateElements = (ids: Iterable<Id>, degrees: number): Command =>
   transformElements(ids, (current) => ({ ...current, rotation: ((degrees % 360) + 360) % 360 }), 'rotate');
+export const rotateSelection = (ids: Iterable<Id>, center: Point, degrees: number): Command => {
+  const selected = new Set(ids);
+  return {
+    label: 'Rotate selection',
+    coalesceKey: `rotate:${[...selected].sort().join(',')}`,
+    apply: (doc) =>
+      changed(doc, (copy) => {
+        copy.elements.forEach((element) => {
+          if (!selected.has(element.id) || element.type === 'group' || isEffectivelyLocked(copy, element)) return;
+          const root = elementRootBounds(copy, element);
+          const radians = (degrees * Math.PI) / 180;
+          const itemCenter = { x: root.x + root.width / 2, y: root.y + root.height / 2 };
+          const rotated = {
+            x: center.x + Math.cos(radians) * (itemCenter.x - center.x) - Math.sin(radians) * (itemCenter.y - center.y),
+            y: center.y + Math.sin(radians) * (itemCenter.x - center.x) + Math.cos(radians) * (itemCenter.y - center.y),
+          };
+          const offset = elementRootOffset(copy, element);
+          element.transform.x = rotated.x - element.transform.width / 2 - offset.x;
+          element.transform.y = rotated.y - element.transform.height / 2 - offset.y;
+          element.transform.rotation = ((element.transform.rotation + degrees) % 360 + 360) % 360;
+        });
+      }),
+  };
+};
 export const duplicateElements = (ids: Iterable<Id>, offset: Point = { x: 1, y: 1 }): Command => {
   const selected = new Set(ids);
   return {

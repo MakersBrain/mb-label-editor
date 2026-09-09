@@ -85,6 +85,7 @@
     openByLayout[layout] = open;
   }
   let dialog = $state('');
+  let previewMode = $state<'svg' | 'thermal'>('svg');
   const activeResourceProvider = $derived(resourceProvider ?? assetCatalog);
   const selectedPrinter = $derived(printers.find((item) => item.id === printerId));
   const dialogTitles: Record<string, string> = {
@@ -365,7 +366,19 @@
     {:else}
       <nav class="menubar" aria-label="Editor menus">{@render menus()}</nav>
     {/if}
-    <div class="appbar-actions">{@render actions?.()}</div>
+    <div class="appbar-actions">
+      <div class="preview-mode" role="group" aria-label="Rendering mode">
+        <button type="button" class:active={previewMode === 'svg'} onclick={() => (previewMode = 'svg')}>SVG editor</button>
+        <button
+          type="button"
+          class:active={previewMode === 'thermal'}
+          disabled={!sdk}
+          title={sdk ? 'Show the selected printer output' : 'Select a printer to enable thermal preview'}
+          onclick={() => (previewMode = 'thermal')}>Thermal preview</button
+        >
+      </div>
+      {@render actions?.()}
+    </div>
   </header>
   <main
     class:sidebar-closed={!sidebarOpen}
@@ -376,7 +389,7 @@
     <ToolRail {editor} orientation={narrow.current ? 'horizontal' : 'vertical'} />
     <div class="canvas">
       <div class="canvas-area">
-        <Canvas {editor} {sdk} {materializer} printer={selectedPrinter} compact={narrow.current} />
+        <Canvas {editor} {sdk} {materializer} printer={selectedPrinter} compact={narrow.current} {previewMode} />
       </div>
       {#if sheetOpen && !narrow.current}
         <section class="sheet-dock" aria-label="Data records">

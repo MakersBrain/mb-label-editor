@@ -27,8 +27,9 @@
     materializer?: Pick<DocumentMaterializer, 'materializeRecord'>;
     /** Folds the selection bar's alignment tools into a menu on narrow screens. */
     compact?: boolean;
+    previewMode?: 'svg' | 'thermal';
   }
-  let { editor, sdk, printer, materializer, compact = false }: Props = $props();
+  let { editor, sdk, printer, materializer, compact = false, previewMode = 'svg' }: Props = $props();
   let previewDocument = $state.raw<LabelDocument | undefined>();
   let previewError = $state('');
   let previewWarning = $state('');
@@ -109,9 +110,24 @@
     interactions.beginResize(event, selectionBounds, handle);
     event.stopPropagation();
   }
-  function startRotate(event: PointerEvent, element: LabelElement) {
+  function startLineEndpoint(event: PointerEvent, endpoint: 'start' | 'end') {
+    const line = activeLine as Extract<LabelElement, { type: 'line' }> | undefined;
+    if (!line || isEffectivelyLocked(editor.document, line)) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    interactions.beginRotate(event, element);
+    interactions.beginLineEndpoint(event, line, endpoint);
+    event.stopPropagation();
+  }
+  function startRotate(event: PointerEvent) {
+    if (!selectionBounds) return;
+    const elements = editor.selectedElements.filter((item) => item.type !== 'group' && !isEffectivelyLocked(editor.document, item));
+    if (!elements.length) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    interactions.beginRotate(
+      event,
+      elements.map((item) => item.id),
+      { x: selectionBounds.x + selectionBounds.width / 2, y: selectionBounds.y + selectionBounds.height / 2 },
+      elements[0].transform.rotation,
+    );
     event.stopPropagation();
   }
   function gestureStart(event: PointerEvent) {
@@ -215,7 +231,7 @@
     const visual = shape
       ? `--mb-fill:${shape.filled ? fillPaint(shape) : 'transparent'};--mb-stroke:${shape.strokeColor ?? 'black'};--mb-stroke-width:${shape.strokeWidth}px;--mb-stroke-style:${shape.strokeDash === 'dashed' ? 'dashed' : shape.strokeDash === 'dotted' ? 'dotted' : 'solid'};--mb-stroke-cap:${shape.strokeCap ?? 'butt'};--mb-stroke-join:${shape.strokeJoin ?? 'miter'};--mb-radius:${Math.max(0, ('cornerRadius' in shape ? shape.cornerRadius : 0) ?? 0) * pxPerMm}px;--mb-polygon:${polygonClip(shape)};`
       : '';
-    return `${visual}left:${(element.transform.x + offset.x + delta.x) * pxPerMm}px;top:${(element.transform.y + offset.y + delta.y) * pxPerMm}px;width:${element.transform.width * pxPerMm}px;height:${element.transform.height * pxPerMm}px;transform:rotate(${element.transform.rotation}deg);opacity:${element.opacity ?? 1};z-index:${rank}${element.type === 'line' ? ';height:1px;transform-origin:0 50%' : ''}`;
+    return `${visual}left:${(element.transform.x + offset.x + delta.x) * pxPerMm}px;top:${(element.transform.y + offset.y + delta.y) * pxPerMm}px;width:${element.transform.width * pxPerMm}px;height:${element.transform.height * pxPerMm}px;transform:rotate(${element.transform.rotation}deg);opacity:${element.opacity ?? 1};z-index:${rank}${element.type === 'line' ? ';height:1px;transform-origin:50% 50%' : ''}`;
   };
   function fillPaint(element: Extract<LabelElement, { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }>): string {
     const pattern = element.fillPattern;
@@ -242,6 +258,16 @@
       return `${(50 + Math.cos(angle) * radius * 50).toFixed(2)}% ${(50 + Math.sin(angle) * radius * 50).toFixed(2)}%`;
     });
     return `polygon(${points.join(',')})`;
+  }
+  function polygonPoints(element: LabelElement): string {
+    const shape = element as LabelElement & { type: 'triangle' | 'polygon' | 'star' };
+    const sides = shape.type === 'triangle' ? 3 : Math.max(3, Math.min(24, Math.round(shape.sides ?? (shape.type === 'star' ? 5 : 6))));
+    const count = shape.type === 'star' ? sides * 2 : sides;
+    return Array.from({ length: count }, (_, index) => {
+      const radius = shape.type === 'star' && index % 2 ? Math.max(0.1, Math.min(0.9, shape.innerRadius ?? 0.45)) : 1;
+      const angle = shape.type === 'triangle' ? -Math.PI / 2 + (index * Math.PI * 2) / 3 : -Math.PI / 2 + (index * Math.PI * 2) / count;
+      return `${50 + Math.cos(angle) * radius * 50},${50 + Math.sin(angle) * radius * 50}`;
+    }).join(' ');
   }
   function pathD(element: Extract<LabelElement, { type: 'path' }>): string {
     return element.commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');
@@ -298,6 +324,11 @@
   }
   const activePath = $derived(
     editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path'
+      ? editor.selectedElements[0]
+      : undefined,
+  );
+  const activeLine = $derived(
+    editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'line'
       ? editor.selectedElements[0]
       : undefined,
   );
@@ -385,6 +416,36 @@
     const delta = preview ?? { x: 0, y: 0 };
     return `left:${(bounds.x + delta.x) * pxPerMm}px;top:${(bounds.y + delta.y) * pxPerMm}px;width:${bounds.width * pxPerMm}px;height:${bounds.height * pxPerMm}px`;
   };
+  function drawPreviewStyle(band: { at: Point; current: Point }, tool: string | undefined): string {
+    const dx = band.current.x - band.at.x;
+    const dy = band.current.y - band.at.y;
+    if (tool === 'ellipse') {
+      const radiusX = Math.max(1, Math.abs(dx));
+      const radiusY = Math.max(1, Math.abs(dy));
+      return `left:${band.at.x - radiusX}px;top:${band.at.y - radiusY}px;width:${radiusX * 2}px;height:${radiusY * 2}px`;
+    }
+    if (tool === 'polygon' || tool === 'star') {
+      const radius = Math.max(1, Math.hypot(dx, dy));
+      return `left:${band.at.x - radius}px;top:${band.at.y - radius}px;width:${radius * 2}px;height:${radius * 2}px`;
+    }
+    if (tool === 'line')
+      return `left:${band.at.x}px;top:${band.at.y}px;width:${Math.max(1, Math.hypot(dx, dy))}px;height:2px;transform:rotate(${(Math.atan2(dy, dx) * 180) / Math.PI}deg);transform-origin:0 50%`;
+    return `left:${Math.min(band.at.x, band.current.x)}px;top:${Math.min(band.at.y, band.current.y)}px;width:${Math.max(1, Math.abs(dx))}px;height:${Math.max(1, Math.abs(dy))}px`;
+  }
+  function drawPreviewPath(band: { at: Point; current: Point }): string {
+    const minX = Math.min(band.at.x, band.current.x);
+    const minY = Math.min(band.at.y, band.current.y);
+    const width = Math.max(0.5, Math.abs(band.current.x - band.at.x));
+    const height = Math.max(0.5, Math.abs(band.current.y - band.at.y));
+    const start = { x: ((band.at.x - minX) / width) * 100, y: ((band.at.y - minY) / height) * 100 };
+    const end = { x: ((band.current.x - minX) / width) * 100, y: ((band.current.y - minY) / height) * 100 };
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const clamp = (value: number) => Math.max(0, Math.min(100, value));
+    const c1 = { x: clamp(start.x + dx * 0.33 - dy * 0.2), y: clamp(start.y + dy * 0.33 + dx * 0.2) };
+    const c2 = { x: clamp(start.x + dx * 0.67 - dy * 0.2), y: clamp(start.y + dy * 0.67 + dx * 0.2) };
+    return `M ${start.x} ${start.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${end.x} ${end.y}`;
+  }
   const displayDocument = $derived(dragPreview ?? editor.document);
   const resourcesById = $derived(new Map(editor.document.resources.map((item) => [item.id, item])));
   /** Data URLs are built once per resource object; rebuilding a base64 string per render made every element re-render pay for embedded images. */
@@ -487,10 +548,8 @@
         .map((item) => item.id),
     ),
   );
-  const rotateElement = $derived(
-    editor.selectedElements.length === 1 && editor.selectedElements[0].type !== 'group'
-      ? editor.selectedElements[0]
-      : undefined,
+  const rotateSelection = $derived(
+    editor.selectedElements.some((item) => item.type !== 'group' && !isEffectivelyLocked(editor.document, item)),
   );
   const rollSettings = $derived(continuousSettings(editor.document));
   // The SDK preview depends on the document, printer and SDK only; selection, pan and zoom must not re-run it.
@@ -657,6 +716,7 @@
 <div
   bind:this={viewportElement}
   class="viewport"
+  class:thermal-mode={previewMode === 'thermal'}
   class:with-rulers={editor.view.showRulers}
   class:armed={!!editor.tool}
   onclick={clearSelection}
@@ -711,8 +771,9 @@
       class:grid={editor.view.showGrid}
       class:continuous={editor.document.media.shape === 'continuous'}
       class:round={editor.document.media.shape === 'round'}
+      class:has-bleed={(editor.document.media.bleedMm ?? 0) > 0}
       class="media"
-      style={`width:${editor.document.media.width * pxPerMm}px;height:${displayHeight * pxPerMm}px;--grid:${editor.view.gridSize * pxPerMm}px`}
+      style={`width:${editor.document.media.width * pxPerMm}px;height:${displayHeight * pxPerMm}px;--grid:${editor.view.gridSize * pxPerMm}px;--bleed-size:${(editor.document.media.bleedMm ?? 0) * pxPerMm}px`}
     >
       {#if (editor.document.media.bleedMm ?? 0) > 0}<div
           class="bleed-boundary"
@@ -731,7 +792,8 @@
         ></div>
         <div class="safe-margin trailing" style={`height:${rollSettings.trailingMarginMm * pxPerMm}px`}></div>
         <div class="cut-line"><span class="visually-hidden">Cut at {displayHeight.toFixed(2)} mm</span></div>{/if}
-      {#if sdk && previewDocument}<ThermalPreview {sdk} document={previewDocument} zoom={editor.view.zoom} />{/if}
+      {#if previewMode === 'thermal' && sdk && previewDocument}<ThermalPreview {sdk} document={previewDocument} zoom={editor.view.zoom} />{/if}
+      {#if previewMode === 'thermal' && !sdk}<div class="thermal-empty">Select a printer to load its thermal preview.</div>{/if}
       <div class="elements">
         {#each sortedElements as element, rank (element.id)}
           {#if element.type !== 'group' && isEffectivelyVisible(displayDocument, element)}
@@ -739,7 +801,7 @@
               type="button"
               class:selected={editor.selection.has(element.id)}
               class:locked={isEffectivelyLocked(displayDocument, element)}
-              class:exact={!!sdk}
+              class:exact={previewMode === 'thermal' && !!sdk}
               class="element {element.type}"
               data-id={element.id}
               style={styleFor(
@@ -761,9 +823,8 @@
               {:else if element.type === 'qr'}<span class="placeholder">▦</span>
               {:else if element.type === 'rectangle'}<span class="shape-preview rectangle-preview"></span>
               {:else if element.type === 'ellipse'}<span class="shape-preview ellipse-preview"></span>
-              {:else if element.type === 'triangle'}<span class="shape-preview triangle-preview"></span>
-              {:else if element.type === 'polygon'}<span class="shape-preview polygon-preview"></span>
-              {:else if element.type === 'star'}<span class="shape-preview star-preview"></span>
+              {:else if element.type === 'triangle' || element.type === 'polygon' || element.type === 'star'}
+                <span class="shape-preview {element.type}-preview"></span><svg class="shape-outline" viewBox="0 0 100 100" aria-hidden="true"><polygon points={polygonPoints(element)} fill="none" stroke={element.strokeColor ?? 'black'} stroke-width={(element.strokeWidth / Math.max(element.transform.width, element.transform.height)) * 100} stroke-linecap={element.strokeCap ?? 'butt'} stroke-linejoin={element.strokeJoin ?? 'miter'} /></svg>
               {:else if element.type === 'line'}<span class="shape-preview line-preview"></span>
               {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"><defs>{#if element.fillGradient}<linearGradient id={`gradient-${element.id}`} x1="0" y1="0" x2="1" y2="0" gradientTransform={`rotate(${element.fillGradient.angle} .5 .5)`}>{#each element.fillGradient.stops as stop}<stop offset={stop.offset} stop-color={stop.color} stop-opacity={stop.opacity ?? 1} />{/each}</linearGradient>{/if}</defs><path d={pathD(element)} fill={element.filled ? element.fillGradient ? `url(#gradient-${element.id})` : element.fillColor ?? 'black' : 'none'} fill-rule={element.fillRule ?? 'nonzero'} stroke={element.strokeColor ?? 'black'} stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)} stroke-linecap={element.strokeCap ?? 'butt'} stroke-linejoin={element.strokeJoin ?? 'miter'} ondblclick={(event) => insertPathNodeAt(event, element)} /></svg>
               {:else if element.type === 'image' || element.type === 'svg'}
@@ -785,7 +846,7 @@
       </svg>
       {#if selectionBounds}<div
           class="selection-box"
-          style={`${boundsStyle(selectionBounds, drag?.kind === 'move' ? dragPreviewDelta : undefined)};--inverse-zoom:${1 / editor.view.zoom}`}
+          style={`${boundsStyle(selectionBounds, drag?.kind === 'move' ? dragPreviewDelta : undefined)};${activeLine ? `transform:rotate(${activeLine.transform.rotation}deg);transform-origin:center` : ''};--inverse-zoom:${1 / editor.view.zoom}`}
         >
           {#if selectionHasEllipse}<span class="ellipse-center" aria-label="Ellipse center" title="Ellipse center"></span>{/if}
           {#if selectionHasGroup}<div
@@ -795,17 +856,29 @@
               onpointerdown={startSelectionDrag}
               onpointerup={finishDrag}
               ondblclick={enterUnderPointer}
-            ></div>{/if}{#each resizeHandles as handle}<i
+            ></div>{/if}{#if activeLine}<i
+              class="handle line-endpoint line-start"
+              role="presentation"
+              title="Drag to edit the line start"
+              onpointerdown={(event) => startLineEndpoint(event, 'start')}
+              onpointerup={finishDrag}
+            ></i><i
+              class="handle line-endpoint line-end"
+              role="presentation"
+              title="Drag to edit the line end"
+              onpointerdown={(event) => startLineEndpoint(event, 'end')}
+              onpointerup={finishDrag}
+            ></i>{:else}{#each resizeHandles as handle}<i
               class="handle resize {handle}"
               role="presentation"
               title={`Resize ${handle}; hold Alt/Option to resize from center; Shift toggles aspect ratio`}
               onpointerdown={(event) => startResize(event, handle)}
               onpointerup={finishDrag}
-            ></i>{/each}{#if rotateElement}<i
+            ></i>{/each}{/if}{#if rotateSelection && !activeLine}<i
               class="handle rotate"
               role="presentation"
               title="Rotate; hold Shift for 15° increments"
-              onpointerdown={(event) => startRotate(event, rotateElement!)}
+              onpointerdown={startRotate}
               onpointerup={finishDrag}>↻</i
             >{/if}
         </div>{/if}
@@ -840,10 +913,19 @@
         style={`left:${Math.min(marquee.at.x, marquee.current.x)}px;top:${Math.min(marquee.at.y, marquee.current.y)}px;width:${Math.abs(marquee.current.x - marquee.at.x)}px;height:${Math.abs(marquee.current.y - marquee.at.y)}px`}
       ></span>{/if}
     {#if draw}
-      <span
-        class="draw-preview"
-        style={`left:${Math.min(draw.at.x, draw.current.x)}px;top:${Math.min(draw.at.y, draw.current.y)}px;width:${Math.abs(draw.current.x - draw.at.x)}px;height:${Math.abs(draw.current.y - draw.at.y)}px`}
-      ></span>
+      {#if editor.tool === 'path'}
+        <svg class="draw-preview path" viewBox="0 0 100 100" preserveAspectRatio="none" style={drawPreviewStyle(draw, editor.tool)} aria-hidden="true">
+          <path d={drawPreviewPath(draw)} />
+        </svg>
+      {:else}
+        <span
+          class="draw-preview"
+          class:line={editor.tool === 'line'}
+          class:ellipse={editor.tool === 'ellipse'}
+          class:radial={editor.tool === 'polygon' || editor.tool === 'star'}
+          style={drawPreviewStyle(draw, editor.tool)}
+        ></span>
+      {/if}
     {/if}
     {#if editor.document.media.shape === 'continuous'}
       {@const cut = chromeAt({ x: editor.document.media.width, y: displayHeight })}
@@ -911,8 +993,31 @@
     overflow: hidden;
     min-width: 0;
     min-height: 0;
-    background: var(--mble-surface-sunken);
+    background: var(--mble-paper);
     touch-action: none;
+  }
+  .viewport.thermal-mode .ruler,
+  .viewport.thermal-mode .chrome,
+  .viewport.thermal-mode .selection-box,
+  .viewport.thermal-mode .elements,
+  .viewport.thermal-mode .text-path-layer,
+  .viewport.thermal-mode .safe-area-boundary,
+  .viewport.thermal-mode .bleed-boundary,
+  .viewport.thermal-mode .trim-boundary,
+  .viewport.thermal-mode .safe-margin,
+  .viewport.thermal-mode .cut-line,
+  .viewport.thermal-mode .roll-continuation {
+    display: none;
+  }
+  .thermal-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    color: var(--mble-text-muted);
+    text-align: center;
+    pointer-events: none;
   }
   .pan {
     position: absolute;
@@ -926,6 +1031,12 @@
     border-radius: 0;
     background: var(--mble-paper);
     overflow: hidden;
+  }
+  .media.has-bleed {
+    overflow: visible;
+    outline: 3px dashed var(--mble-warning);
+    outline-offset: var(--bleed-size);
+    box-shadow: 0 0 0 var(--bleed-size) color-mix(in srgb, var(--mble-warning) 28%, transparent);
   }
   .media.grid {
     background-image:
@@ -981,6 +1092,9 @@
     width: 100%;
     height: auto;
     overflow: hidden;
+    color: var(--mble-ink);
+    position: relative;
+    z-index: 1;
   }
   .shape-preview {
     box-sizing: border-box;
@@ -990,13 +1104,25 @@
     border-width: var(--mb-stroke-width, 1px);
     border-style: var(--mb-stroke-style, solid);
     border-color: var(--mb-stroke, black);
-    background: var(--mb-fill, transparent);
+    background: var(--mb-fill, transparent) !important;
   }
   .rectangle-preview { border-radius: var(--mb-radius, 0); }
   .ellipse-preview { border-radius: 50%; }
   .triangle-preview { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
   .polygon-preview,
   .star-preview { clip-path: var(--mb-polygon); }
+  .triangle-preview,
+  .polygon-preview,
+  .star-preview { border: 0; }
+  .shape-outline {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
   .line-preview {
     height: var(--mb-stroke-width, 1px) !important;
     margin-top: calc(50% - var(--mb-stroke-width, 1px) / 2);
@@ -1012,8 +1138,13 @@
     z-index: calc(var(--mble-z-canvas-chrome) - 1);
   }
   .bleed-boundary {
-    border: 1px dashed var(--mble-warning);
-    opacity: 0.55;
+    border: 2px dashed var(--mble-warning);
+    opacity: 0.9;
+    background: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--mble-warning) 20%, transparent) 0 5px,
+      color-mix(in srgb, var(--mble-warning) 5%, transparent) 5px 10px
+    );
   }
   .trim-boundary {
     inset: 0;
@@ -1140,13 +1271,26 @@
     cursor: ew-resize;
   }
   .handle.rotate {
-    top: -18px;
-    left: calc(50% - 5px);
+    top: calc(50% - 9px);
+    left: -26px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
     cursor: grab;
-    font-size: var(--mble-text-micro);
-    line-height: 8px;
-    color: var(--mble-text);
+    font-size: 14px;
+    line-height: 16px;
+    text-align: center;
+    color: var(--mble-primary);
   }
+  .handle.line-endpoint {
+    top: calc(50% - 8px);
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    cursor: crosshair;
+  }
+  .handle.line-start { left: -8px; }
+  .handle.line-end { right: -8px; }
   .rectangle,
   .ellipse,
   .triangle {
@@ -1342,6 +1486,30 @@
     box-sizing: border-box;
     border: 1px dashed var(--mble-primary);
     background: color-mix(in srgb, var(--mble-primary) 12%, transparent);
+  }
+  .draw-preview.line {
+    height: 3px !important;
+    border: 0;
+    background: var(--mble-primary);
+  }
+  .draw-preview.ellipse,
+  .draw-preview.radial {
+    background: color-mix(in srgb, var(--mble-primary) 12%, transparent);
+  }
+  .draw-preview.ellipse { border-radius: 50%; }
+  .draw-preview.radial { border-radius: 50%; }
+  .draw-preview.path {
+    position: absolute;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+  .draw-preview.path path {
+    fill: none;
+    stroke: var(--mble-primary);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+    stroke-dasharray: 5 3;
   }
   .chrome > span {
     position: absolute;

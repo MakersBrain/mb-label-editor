@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Bounds, Point } from './model.js';
+import type { Bounds, PathCommand, Point } from './model.js';
 
 export type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 // Preserve the Canvas scale constant used by pointer calculations and rendering.
@@ -78,8 +78,9 @@ export function drawnLinePlacement(a: Point, b: Point) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const length = Math.max(0.5, Math.hypot(dx, dy));
+  const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   return {
-    at: { x: round(a.x), y: round(a.y) },
+    at: { x: round(center.x - length / 2), y: round(center.y - 0.25) },
     size: { width: round(length), height: 0.5 },
     rotation: (Math.atan2(dy, dx) * 180) / Math.PI,
   };
@@ -99,10 +100,19 @@ export function drawnEllipsePlacement(center: Point, edge: Point) {
 /** Gives a dragged Bézier path a real bounding box even when the drag is mostly horizontal or vertical. */
 export function drawnPathPlacement(a: Point, b: Point) {
   const round = (value: number) => Math.round(value * 10) / 10;
-  return {
-    at: { x: round(Math.min(a.x, b.x)), y: round(Math.min(a.y, b.y)) },
-    size: { width: round(Math.max(0.5, Math.abs(b.x - a.x))), height: round(Math.max(0.5, Math.abs(b.y - a.y))) },
-  };
+  const at = { x: round(Math.min(a.x, b.x)), y: round(Math.min(a.y, b.y)) };
+  const size = { width: round(Math.max(0.5, Math.abs(b.x - a.x))), height: round(Math.max(0.5, Math.abs(b.y - a.y))) };
+  const start: Point = { x: (a.x - at.x) / size.width, y: (a.y - at.y) / size.height };
+  const end: Point = { x: (b.x - at.x) / size.width, y: (b.y - at.y) / size.height };
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const c1: Point = { x: Math.max(0, Math.min(1, start.x + dx * 0.33 - dy * 0.2)), y: Math.max(0, Math.min(1, start.y + dy * 0.33 + dx * 0.2)) };
+  const c2: Point = { x: Math.max(0, Math.min(1, start.x + dx * 0.67 - dy * 0.2)), y: Math.max(0, Math.min(1, start.y + dy * 0.67 + dx * 0.2)) };
+  const commands: PathCommand[] = [
+    { kind: 'M', values: [start.x, start.y] },
+    { kind: 'C', values: [c1.x, c1.y, c2.x, c2.y, end.x, end.y] },
+  ];
+  return { at, size, commands };
 }
 
 /** Uses the first pointer as a radial shape's centre and the second as its radius/angle. */

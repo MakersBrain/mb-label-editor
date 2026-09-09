@@ -9,8 +9,8 @@ import {
   snapWithTargets,
   type SnapTargets,
 } from './snapping.js';
-import { elementRootBounds } from './zones.js';
 import { screenToLabel } from './view.js';
+import { elementRootBounds, elementRootOffset } from './zones.js';
 import { insertElement } from './insert.js';
 import { GestureTracker } from './gestures.js';
 import {
@@ -35,7 +35,8 @@ type DragBase = { at: Point; current: Point; ids: string[] };
 export type CanvasDrag =
   | (DragBase & { kind: 'move'; targets?: SnapTargets })
   | (DragBase & { kind: 'resize'; bounds: Bounds; handle: ResizeHandle })
-  | (DragBase & { kind: 'rotate'; element: LabelElement });
+  | (DragBase & { kind: 'rotate'; center: Point; startAngle: number; startRotation: number })
+  | (DragBase & { kind: 'line-endpoint'; element: LabelElement & { type: 'line' }; endpoint: 'start' | 'end' });
 export type CanvasMarquee = { kind: 'marquee'; at: Point; current: Point };
 
 const CLICK_TOLERANCE_PX = 4;
@@ -192,21 +193,55 @@ export function createCanvasInteractions(options: {
         bounds: resizedBounds(drag.bounds, raw, preserve, drag.handle, event.altKey),
       });
     }
+    if (drag.kind === 'line-endpoint') {
+      const media = { width: options.editor.document.media.width, height: options.displayHeight };
+      const point = screenToLabel(options.viewportPoint(event), options.editor.view, media);
+      const offset = elementRootOffset(options.editor.document, drag.element);
+      const line = drag.element.transform;
+      const radians = (line.rotation * Math.PI) / 180;
+      const center = { x: line.x + offset.x + line.width / 2, y: line.y + offset.y + line.height / 2 };
+      const start = { x: center.x - Math.cos(radians) * line.width / 2, y: center.y - Math.sin(radians) * line.width / 2 };
+      const end = { x: center.x + Math.cos(radians) * line.width / 2, y: center.y + Math.sin(radians) * line.width / 2 };
+      const fixed = drag.endpoint === 'start' ? end : start;
+      const width = Math.max(0.1, Math.hypot(point.x - fixed.x, point.y - fixed.y));
+      const angle = (Math.atan2(point.y - fixed.y, point.x - fixed.x) * 180) / Math.PI;
+      const nextCenter = { x: (point.x + fixed.x) / 2, y: (point.y + fixed.y) / 2 };
+      return {
+        label: 'Edit line endpoint',
+        coalesceKey: `line-endpoint:${drag.element.id}`,
+        apply: (doc) => {
+          const copy = structuredClone(doc);
+          const target = copy.elements.find((item) => item.id === drag.element.id);
+          if (!target || target.type !== 'line') return copy;
+          const targetOffset = elementRootOffset(copy, target);
+          target.transform = {
+            ...target.transform,
+            x: nextCenter.x - width / 2 - targetOffset.x,
+            y: nextCenter.y - target.transform.height / 2 - targetOffset.y,
+            width,
+            rotation: angle,
+          };
+          return copy;
+        },
+      };
+    }
     if (drag.kind === 'rotate') {
       const page = options.mediaOrigin();
       if (!page) return;
-      const root = elementRootBounds(options.editor.document, drag.element);
-      const center = { x: root.x + root.width / 2, y: root.y + root.height / 2 };
+      const currentAngle = pointerRotation(
+        { x: event.clientX, y: event.clientY },
+        page,
+        drag.center,
+        options.editor.view.zoom,
+        false,
+      );
+      const rawDegrees = drag.ids.length === 1 ? currentAngle : drag.startRotation + currentAngle - drag.startAngle;
+      const degrees = event.shiftKey ? Math.round(rawDegrees / 15) * 15 : rawDegrees;
       return selectionTransformCommand({
         kind: 'rotate',
-        ids: [drag.element.id],
-        degrees: pointerRotation(
-          { x: event.clientX, y: event.clientY },
-          page,
-          center,
-          options.editor.view.zoom,
-          event.shiftKey,
-        ),
+        ids: drag.ids,
+        center: drag.center,
+        degrees: degrees - drag.startRotation,
       });
     }
     return;
@@ -288,13 +323,45 @@ export function createCanvasInteractions(options: {
         handle,
       };
     },
-    beginRotate(event: CanvasPointer, element: LabelElement) {
+    beginLineEndpoint(event: CanvasPointer, element: LabelElement & { type: 'line' }, endpoint: 'start' | 'end') {
       interaction = {
-        kind: 'rotate',
+        kind: 'line-endpoint',
         at: { x: event.clientX, y: event.clientY },
         current: { x: event.clientX, y: event.clientY },
         ids: [element.id],
         element: structuredClone(element),
+        endpoint,
+      };
+    },
+    beginRotate(
+      event: CanvasPointer,
+      idsOrElement: string[] | LabelElement,
+      center?: Point,
+      startRotation?: number,
+    ) {
+      const page = options.mediaOrigin();
+      if (!page) return;
+      const element = Array.isArray(idsOrElement) ? undefined : idsOrElement;
+      const ids = Array.isArray(idsOrElement) ? idsOrElement : [idsOrElement.id];
+      const rotationCenter = center ?? (() => {
+        const root = elementRootBounds(options.editor.document, element!);
+        return { x: root.x + root.width / 2, y: root.y + root.height / 2 };
+      })();
+      const initialRotation = startRotation ?? element?.transform.rotation ?? 0;
+      interaction = {
+        kind: 'rotate',
+        at: { x: event.clientX, y: event.clientY },
+        current: { x: event.clientX, y: event.clientY },
+        ids,
+        center: rotationCenter,
+        startRotation: initialRotation,
+        startAngle: pointerRotation(
+          { x: event.clientX, y: event.clientY },
+          page,
+          rotationCenter,
+          options.editor.view.zoom,
+          false,
+        ),
       };
     },
     gestureStart(event: CanvasPointer, canDraw = false) {

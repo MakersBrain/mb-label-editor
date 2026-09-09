@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { groupElements, moveElements, resizeElements, rotateElements, ungroup, type Command } from './commands.js';
+import { groupElements, moveElements, resizeElements, rotateElements, rotateSelection, ungroup, type Command } from './commands.js';
 import { booleanElements } from './boolean-operations.js';
 import type { Bounds, Point } from './model.js';
 import type { EditorStore } from './store.svelte.js';
@@ -7,7 +7,7 @@ import type { EditorStore } from './store.svelte.js';
 export type SelectionTransformRequest =
   | { kind: 'move'; ids: Iterable<string>; delta: Point }
   | { kind: 'resize'; ids: Iterable<string>; bounds: Bounds }
-  | { kind: 'rotate'; ids: Iterable<string>; degrees: number };
+  | { kind: 'rotate'; ids: Iterable<string>; degrees: number; center?: Point };
 export type SelectionRequest =
   | SelectionTransformRequest
   | { kind: 'group'; ids: Iterable<string> }
@@ -22,7 +22,7 @@ export function selectionTransformCommand(request: SelectionTransformRequest): C
     case 'resize':
       return resizeElements(request.ids, request.bounds);
     case 'rotate':
-      return rotateElements(request.ids, request.degrees);
+      return request.center ? rotateSelection(request.ids, request.center, request.degrees) : rotateElements(request.ids, request.degrees);
   }
 }
 

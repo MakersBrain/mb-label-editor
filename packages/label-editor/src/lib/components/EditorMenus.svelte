@@ -4,6 +4,7 @@
     alignElements,
     distributeElements,
     groupElements,
+    joinLineElements,
     removeElements,
     reorderElement,
     pathOperation,
@@ -61,6 +62,9 @@
   }
   const selectedPath = $derived(
     editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined,
+  );
+  const selectedLines = $derived(
+    editor.selectedElements.filter((element) => element.type === 'line' && !element.locked),
   );
   function pathAction(kind: 'simplify' | 'offset' | 'inset' | 'reverse' | 'join' | 'break' | 'corner' | 'smooth') {
     if (!selectedPath) return;
@@ -147,6 +151,12 @@
   <button onclick={() => pathAction('break')} disabled={!selectedPath}>Break selected path…</button>
   <button onclick={() => pathAction('corner')} disabled={!selectedPath}>Make path node corner…</button>
   <button onclick={() => pathAction('smooth')} disabled={!selectedPath}>Make path node smooth…</button>
+  <button
+    onclick={() => {
+      editor.execute(joinLineElements(selectedLines.map((element) => element.id)));
+      editor.select([selectedLines[0].id]);
+    }}
+    disabled={selectedLines.length < 2}>Join selected lines into path</button>
 </Menu>
 <Menu label="View">
   <label class="check"

@@ -304,6 +304,7 @@
       /> Registration marks</label
     >
   </div>
+  <p class="hint">Bleed extends artwork past the trim edge; the dashed tinted boundary appears on the canvas when the value is above 0.</p>
   {#if editor.document.media.shape === 'continuous'}
     <fieldset class="continuous">
       <legend>Continuous roll</legend>

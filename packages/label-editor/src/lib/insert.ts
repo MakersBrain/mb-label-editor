@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { addElement } from './commands.js';
-import { uuid, type Bounds, type LabelElement, type Point } from './model.js';
+import { uuid, type Bounds, type LabelElement, type PathCommand, type Point } from './model.js';
 import type { EditorStore } from './store.svelte.js';
 import { visibleLabelArea } from './view.js';
 
@@ -22,8 +22,8 @@ export const insertLabels: Record<InsertType, string> = {
   barcode: 'Barcode',
   qr: 'QR',
 };
-/** Tools whose geometry is defined by a canvas gesture rather than a default-size insert. */
-export const drawOnlyTypes: InsertType[] = ['ellipse', 'path', 'line'];
+/** Geometry tools arm the canvas by default; click-drag creates their geometry. */
+export const drawOnlyTypes: InsertType[] = ['rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'path', 'line'];
 
 export interface InsertSize {
   width: number;
@@ -75,7 +75,7 @@ const defaultSize = (type: InsertType): InsertSize => ({
 export function insertElement(
   editor: EditorStore,
   type: InsertType,
-  options: { at?: Point; size?: InsertSize; rotation?: number } = {},
+  options: { at?: Point; size?: InsertSize; rotation?: number; commands?: PathCommand[] } = {},
 ): LabelElement {
   const size = options.size ?? defaultSize(type);
   const at =
@@ -113,7 +113,7 @@ export function insertElement(
   else if (type === 'qr') element = { ...base, type, value: 'https://makersbrain.com', errorCorrection: 'M' };
   else if (type === 'polygon') element = { ...base, type, strokeWidth: 0.3, filled: false, sides: 6 };
   else if (type === 'star') element = { ...base, type, strokeWidth: 0.3, filled: false, sides: 5, innerRadius: 0.45 };
-  else if (type === 'path') element = { ...base, type, strokeWidth: 0.3, filled: false, commands: [{ kind: 'M', values: [0.05, 0.8] }, { kind: 'C', values: [0.25, 0.05, 0.75, 0.95, 0.95, 0.2] }] };
+  else if (type === 'path') element = { ...base, type, strokeWidth: 0.3, filled: false, commands: options.commands ?? [{ kind: 'M', values: [0.05, 0.8] }, { kind: 'C', values: [0.25, 0.05, 0.75, 0.95, 0.95, 0.2] }] };
   else element = { ...base, type, strokeWidth: 0.3, filled: false };
   editor.execute(addElement(element));
   editor.select([element.id]);
