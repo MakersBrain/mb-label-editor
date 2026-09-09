@@ -52,8 +52,12 @@
 {#if editor.tool}
   <div class="tool-settings" role="toolbar" aria-label={`${editor.tool} settings`}>
     <strong>{editor.tool === 'dipPen' ? 'Dip pen' : editor.tool}</strong>
-    {#if ['path', 'pen', 'pencil', 'dipPen', 'polygon', 'star', 'spiral'].includes(editor.tool)}
+    {#if ['rectangle', 'ellipse', 'triangle', 'path', 'pen', 'pencil', 'dipPen', 'polygon', 'star', 'spiral'].includes(editor.tool)}
       <label>Stroke <input type="number" min="0.05" step="0.05" value={editor.toolDefaults.strokeWidth} aria-label="Stroke width in millimetres" oninput={(event) => (editor.toolDefaults.strokeWidth = Math.max(0.05, number(event.currentTarget.value)))} /><span>mm</span></label>
+    {/if}
+    {#if ['rectangle', 'ellipse', 'triangle'].includes(editor.tool)}
+      <label><input type="checkbox" checked={editor.toolDefaults.fillDefault} onchange={(event) => (editor.toolDefaults.fillDefault = event.currentTarget.checked)} /> Fill</label>
+      <label>Fill color <input type="color" value={editor.toolDefaults.fillColor} aria-label="Fill color" onchange={(event) => (editor.toolDefaults.fillColor = event.currentTarget.value)} /></label>
     {/if}
     {#if selectedGenerated}<button type="button" onclick={applyGeneratorDefaults}>Apply settings to selected generated path</button>{/if}
     {#if editor.tool === 'polygon' || editor.tool === 'star'}
