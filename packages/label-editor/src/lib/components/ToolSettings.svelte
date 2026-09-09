@@ -37,6 +37,8 @@
     {/if}
     {#if selectedGenerated}<button type="button" onclick={applyGeneratorDefaults}>Apply settings to selected generated path</button>{/if}
     {#if editor.tool === 'polygon' || editor.tool === 'star'}
+      <label><input type="checkbox" checked={editor.toolDefaults.fillDefault} onchange={(event) => (editor.toolDefaults.fillDefault = event.currentTarget.checked)} /> Fill</label>
+      <label>Fill color <input type="color" value={editor.toolDefaults.fillColor} aria-label="Fill color" onchange={(event) => (editor.toolDefaults.fillColor = event.currentTarget.value)} /></label>
       {#if editor.tool === 'polygon'}<label>Mode <select aria-label="Shape mode" value={editor.toolDefaults.shapeMode} onchange={(event) => (editor.toolDefaults.shapeMode = event.currentTarget.value as 'polygon' | 'star')}><option value="polygon">Polygon</option><option value="star">Star</option></select></label>{/if}
       <label>Sides <input type="number" min="3" max="24" step="1" value={editor.toolDefaults.sides} oninput={(event) => (editor.toolDefaults.sides = Math.max(3, Math.min(24, Math.round(number(event.currentTarget.value)))))} /></label>
     {/if}
