@@ -9,7 +9,7 @@
   import type { DocumentMaterializer } from '../materialization.js';
   import type { AssetCatalogClient } from '../asset-catalog/client.js';
   import type { ExternalResourceProvider } from '../external-resources/types.js';
-  import { addElement, removeElements } from '../commands.js';
+  import { addElement, deletePathNode, removeElements } from '../commands.js';
   import { isEffectivelyLocked } from '../model.js';
   import { selectionBounds } from '../zones.js';
   import { copyElements, pasteElements } from '../clipboard.js';
@@ -295,8 +295,14 @@
       dialog = dialog === 'shortcuts' ? '' : 'shortcuts';
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
-      editor.execute(removeElements(editor.selection));
-      editor.clearSelection();
+      const path = editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined;
+      if (path) {
+        const index = [...path.commands].map((command, index) => ({ command, index })).reverse().find(({ command }) => command.kind !== 'M' && command.kind !== 'Z')?.index;
+        if (index !== undefined) editor.execute(deletePathNode(path.id, index));
+      } else {
+        editor.execute(removeElements(editor.selection));
+        editor.clearSelection();
+      }
     } else if (editor.selection.size && (event.key === '[' || event.key === ']')) {
       event.preventDefault();
       rotateSelection((event.key === ']' ? 1 : -1) * (event.shiftKey ? 1 : 15));
