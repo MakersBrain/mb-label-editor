@@ -25,7 +25,7 @@
     editor.execute(pathOperation(selectedNodePath.id, { kind, commandIndex: selectedNodeCommand }));
   }
   function resetShapeSettings() {
-    Object.assign(editor.toolDefaults, { sides: 6, innerRadius: 0.45, rounded: 0, randomAmount: 0, randomSeed: 1, shapeMode: 'polygon', fillDefault: false, fillColor: '#000000' });
+    Object.assign(editor.toolDefaults, { sides: 6, innerRadius: 0.45, rounded: 0, randomAmount: 0, randomSeed: 1, shapeMode: 'polygon', fillDefault: false });
   }
 </script>
 
