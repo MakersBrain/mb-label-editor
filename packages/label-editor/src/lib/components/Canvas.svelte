@@ -1730,6 +1730,11 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     pointer-events: auto;
     cursor: grab;
   }
+  .path-editor circle:not(.control):not(.box-handle) {
+    fill: var(--mble-primary);
+    stroke: var(--mble-paper);
+    stroke-width: 0.012;
+  }
   .path-editor circle.control { fill: color-mix(in srgb, var(--mble-primary) 25%, var(--mble-paper)); }
   .path-editor circle.selected { fill: var(--mble-primary); stroke: var(--mble-paper); stroke-width: .008; }
   .path-editor circle.box-handle { fill: var(--mble-warning); stroke: var(--mble-paper); stroke-width: .01; cursor: grab; }
