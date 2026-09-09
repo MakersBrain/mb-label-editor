@@ -243,6 +243,41 @@
     const target = event.target as HTMLElement;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
     const modifier = event.ctrlKey || event.metaKey;
+    if (editor.tool === 'nodes') {
+      const path = editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined;
+      if (modifier && event.key.toLowerCase() === 'a') {
+        event.preventDefault();
+        if (path) {
+          const keys = path.commands.flatMap((command, commandIndex) => command.kind === 'M' || command.kind === 'L' ? [`${commandIndex}:0`] : command.kind === 'C' || command.kind === 'Q' ? [`${commandIndex}:0`, `${commandIndex}:2`, ...(command.kind === 'C' ? [`${commandIndex}:4`] : [])] : []);
+          editor.setNodeSelection(path.id, keys);
+        }
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (editor.nodeSelection.keys.size) editor.clearNodeSelection(); else editor.setTool(undefined);
+        return;
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        if (path && editor.nodeSelection.pathId === path.id && editor.nodeSelection.keys.size) {
+          const indices = [...editor.nodeSelection.keys].map((key) => Number(key.split(':', 1)[0])).filter(Number.isInteger).sort((a, b) => b - a);
+          for (const index of [...new Set(indices)]) editor.execute(deletePathNode(path.id, index));
+          editor.clearNodeSelection();
+        }
+        return;
+      }
+      if (editor.nodeSelection.pathId && editor.nodeSelection.keys.size && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+        event.preventDefault();
+        const selectedPath = editor.document.elements.find((item) => item.id === editor.nodeSelection.pathId);
+        if (selectedPath?.type === 'path') {
+          const nodes = [...editor.nodeSelection.keys].map((key) => { const [commandIndex, valueOffset] = key.split(':').map(Number); return { commandIndex, valueOffset }; });
+          const step = event.shiftKey ? 1 : 0.1;
+          editor.execute(movePathNodes(selectedPath.id, nodes, { x: event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0, y: event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0 }));
+        }
+        return;
+      }
+    }
     if (modifier && event.key.toLowerCase() === 'z') {
       event.preventDefault();
       event.shiftKey ? editor.redo() : editor.undo();

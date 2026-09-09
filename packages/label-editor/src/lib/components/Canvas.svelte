@@ -350,8 +350,11 @@
       : undefined,
   );
   let selectedNodeKeys = $state<Set<string>>(new Set());
+  let selectedNodePathId = $state<string | undefined>();
   $effect(() => {
-    activePath?.id;
+    const pathId = activePath?.id;
+    if (pathId === selectedNodePathId) return;
+    selectedNodePathId = pathId;
     selectedNodeKeys = new Set();
     editor.clearNodeSelection();
   });
@@ -508,6 +511,10 @@
   }
   function drawBox3dPreviewPath(): string {
     return box3dPathCommands(editor.toolDefaults.boxVanishingX, editor.toolDefaults.boxVanishingY, editor.toolDefaults.boxDepth, editor.toolDefaults.boxPerspective, editor.toolDefaults.boxSecondVanishingX, editor.toolDefaults.boxSecondVanishingY).map((command) => command.kind === 'Z' ? 'Z' : `${command.kind} ${(command.values as [number, number])[0] * 100} ${(command.values as [number, number])[1] * 100}`).join(' ');
+  }
+  function drawShapePreviewPoints(tool: 'polygon' | 'star'): string {
+    return shapeVertices({ type: tool, sides: editor.toolDefaults.sides, innerRadius: editor.toolDefaults.innerRadius, rounded: editor.toolDefaults.rounded, randomAmount: editor.toolDefaults.randomAmount, randomSeed: editor.toolDefaults.randomSeed })
+      .map(([x, y]) => `${x * 100},${y * 100}`).join(' ');
   }
   const displayDocument = $derived(dragPreview ?? editor.document);
   const resourcesById = $derived(new Map(editor.document.resources.map((item) => [item.id, item])));
@@ -997,12 +1004,16 @@
         <svg class="draw-preview path" viewBox="0 0 100 100" preserveAspectRatio="none" style={drawPreviewStyle(draw, editor.tool)} aria-hidden="true">
           <path d={drawBox3dPreviewPath()} />
         </svg>
+      {:else if editor.tool === 'polygon' || editor.tool === 'star'}
+        <svg class="draw-preview shape-draft" viewBox="0 0 100 100" preserveAspectRatio="none" style={drawPreviewStyle(draw, editor.tool)} aria-hidden="true">
+          <polygon points={drawShapePreviewPoints(editor.tool)} />
+        </svg>
       {:else}
         <span
           class="draw-preview"
           class:line={editor.tool === 'line'}
           class:ellipse={editor.tool === 'ellipse'}
-          class:radial={editor.tool === 'polygon' || editor.tool === 'star'}
+          class:radial={editor.tool === 'triangle'}
           style={drawPreviewStyle(draw, editor.tool)}
         ></span>
       {/if}
@@ -1220,6 +1231,8 @@
     border: 0;
   }
   .path-preview { display: block; width: 100%; height: 100%; overflow: visible; }
+  .shape-draft { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .shape-draft polygon { fill: color-mix(in srgb, var(--mble-primary) 12%, transparent); stroke: var(--mble-primary); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
   .text-path-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
   .bleed-boundary,
   .trim-boundary,
