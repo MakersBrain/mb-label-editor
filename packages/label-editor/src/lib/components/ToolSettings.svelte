@@ -49,6 +49,7 @@
       <label>Turns <input type="number" min="0.25" max="32" step="0.25" value={editor.toolDefaults.turns} oninput={(event) => (editor.toolDefaults.turns = Math.max(0.25, Math.min(32, number(event.currentTarget.value))))} /></label>
       <label>Divergence <input type="number" min="0.05" max="8" step="0.05" value={editor.toolDefaults.divergence} oninput={(event) => (editor.toolDefaults.divergence = Math.max(0.05, Math.min(8, number(event.currentTarget.value))))} /></label>
       <label>Inner radius <input type="number" min="0" max="0.95" step="0.05" value={editor.toolDefaults.spiralInnerRadius} oninput={(event) => (editor.toolDefaults.spiralInnerRadius = Math.max(0, Math.min(0.95, number(event.currentTarget.value))))} /></label>
+      <label><input type="checkbox" checked={editor.toolDefaults.spiralReverse} onchange={(event) => (editor.toolDefaults.spiralReverse = event.currentTarget.checked)} /> Reverse direction</label>
     {/if}
     {#if editor.tool === 'dipPen'}
       <label>Width <input type="number" min="0.5" max="20" step="0.5" value={editor.toolDefaults.dipWidth} oninput={(event) => (editor.toolDefaults.dipWidth = Math.max(0.5, Math.min(20, number(event.currentTarget.value))))} /><span>mm</span></label>

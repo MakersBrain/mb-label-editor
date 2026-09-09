@@ -568,7 +568,7 @@
     return `M ${start.x} ${start.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${end.x} ${end.y}`;
   }
   function drawSpiralPreviewPath(): string {
-    return spiralPathCommands(editor.toolDefaults.turns, editor.toolDefaults.divergence, editor.toolDefaults.spiralInnerRadius).map((command) => { const [x, y] = command.values as [number, number]; return `${command.kind === 'M' ? 'M' : 'L'} ${x * 100} ${y * 100}`; }).join(' ');
+    return spiralPathCommands(editor.toolDefaults.turns, editor.toolDefaults.divergence, editor.toolDefaults.spiralInnerRadius, editor.toolDefaults.spiralReverse).map((command) => { const [x, y] = command.values as [number, number]; return `${command.kind === 'M' ? 'M' : 'L'} ${x * 100} ${y * 100}`; }).join(' ');
   }
   function drawBox3dPreviewPath(): string {
     return box3dPathCommands(editor.toolDefaults.boxVanishingX, editor.toolDefaults.boxVanishingY, editor.toolDefaults.boxDepth, editor.toolDefaults.boxPerspective, editor.toolDefaults.boxSecondVanishingX, editor.toolDefaults.boxSecondVanishingY).map((command) => command.kind === 'Z' ? 'Z' : `${command.kind} ${(command.values as [number, number])[0] * 100} ${(command.values as [number, number])[1] * 100}`).join(' ');
