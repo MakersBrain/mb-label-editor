@@ -1040,6 +1040,11 @@
               onpointercancel={finishPathNode}
               onclick={(event) => event.stopPropagation()}
             />{/each}{/if}
+          {#if editor.tool === 'box3d' && activePath.generator?.kind === 'box3d'}
+            <line class="box-guide" x1="0.2" y1="0.25" x2={activePath.generator.vanishingX} y2={activePath.generator.vanishingY} />
+            <line class="box-guide" x1="0.8" y1="0.25" x2={activePath.generator.vanishingX} y2={activePath.generator.vanishingY} />
+            {#if activePath.generator.perspective === 'two-point'}<line class="box-guide secondary" x1="0.2" y1="0.25" x2={activePath.generator.secondVanishingX} y2={activePath.generator.secondVanishingY} /><line class="box-guide secondary" x1="0.2" y1="0.75" x2={activePath.generator.secondVanishingX} y2={activePath.generator.secondVanishingY} />{/if}
+          {/if}
           {#if activePath.generator?.kind === 'box3d'}
             <circle class="box-handle" cx={activePath.generator.vanishingX} cy={activePath.generator.vanishingY} r="0.035" role="button" tabindex="0" aria-label="Primary vanishing point" onpointerdown={(event) => beginBoxHandle(event, 'primary')} onpointermove={moveBoxHandle} onpointerup={finishBoxHandle} onpointercancel={finishBoxHandle} />
             {#if activePath.generator.perspective === 'two-point'}<circle class="box-handle secondary" cx={activePath.generator.secondVanishingX} cy={activePath.generator.secondVanishingY} r="0.035" role="button" tabindex="0" aria-label="Secondary vanishing point" onpointerdown={(event) => beginBoxHandle(event, 'secondary')} onpointermove={moveBoxHandle} onpointerup={finishBoxHandle} onpointercancel={finishBoxHandle} />{/if}
@@ -1637,6 +1642,8 @@
     vector-effect: non-scaling-stroke;
     pointer-events: none;
   }
+  .box-guide { stroke: var(--mble-warning); stroke-width: 0.004; stroke-dasharray: 0.02 0.015; vector-effect: non-scaling-stroke; pointer-events: none; opacity: .75; }
+  .box-guide.secondary { stroke: var(--mble-accent); }
   .path-editor circle {
     fill: var(--mble-paper);
     stroke: var(--mble-primary);
