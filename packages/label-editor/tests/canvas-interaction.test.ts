@@ -159,3 +159,17 @@ it('cancelling a drawing discards the band without inserting an element', () => 
   expect(f.execute).not.toHaveBeenCalled();
   expect(f.controller.consumeDrawClick()).toBe(false);
 });
+
+it('keeps successive pen clicks and emits a cubic segment after a dragged node', () => {
+  const f = fixture();
+  f.editor.setTool('pen');
+  f.controller.gestureStart(pointer(2, 2), true);
+  f.controller.move(pointer(3, 3));
+  f.controller.gestureEnd(pointer(3, 3));
+  f.controller.gestureStart(pointer(5, 4), true);
+  f.controller.gestureEnd(pointer(5, 4));
+  f.controller.finishPen();
+  const path = f.editor.selectedElements.at(-1);
+  expect(path?.type).toBe('path');
+  expect(path?.type === 'path' && path.commands.map((command) => command.kind)).toEqual(['M', 'C', 'L']);
+});

@@ -44,7 +44,7 @@ export type CanvasDrag =
   | (DragBase & { kind: 'rotate'; center: Point; startAngle: number; startRotation: number })
   | (DragBase & { kind: 'line-endpoint'; element: LabelElement & { type: 'line' }; endpoint: 'start' | 'end' });
 export type CanvasMarquee = { kind: 'marquee'; at: Point; current: Point };
-export type DraftPoint = Point & { pressure?: number };
+export type DraftPoint = Point & { pressure?: number; dragged?: boolean };
 export type PenDraft = { points: DraftPoint[]; current?: DraftPoint };
 
 const CLICK_TOLERANCE_PX = 4;
@@ -108,7 +108,7 @@ export function createCanvasInteractions(options: {
       const draft = pen ?? pencil!;
       const current = options.viewportPoint(event);
       if (pencil && Math.hypot(current.x - (draft.points.at(-1)?.x ?? current.x), current.y - (draft.points.at(-1)?.y ?? current.y)) < 1.5) return;
-      const sampled = { ...current, pressure: (event as CanvasPointerWithPressure).pressure && (event as CanvasPointerWithPressure).pressure! > 0 ? (event as CanvasPointerWithPressure).pressure : 0.5 };
+      const sampled = { ...current, pressure: (event as CanvasPointerWithPressure).pressure && (event as CanvasPointerWithPressure).pressure! > 0 ? (event as CanvasPointerWithPressure).pressure : 0.5, dragged: !!pen };
       interaction = { kind: pen ? 'pen' : 'pencil', draft: { ...draft, points: pencil ? [...draft.points, sampled] : draft.points, current: sampled } };
       return;
     }
@@ -307,7 +307,21 @@ export function createCanvasInteractions(options: {
     const pressure = options.editor.toolDefaults.pressureSensitive && pencil === draft;
     const commands: PathCommand[] = pressure
       ? pressureOutlineCommands(labelPoints, width, height, options.editor.toolDefaults.minWidth, options.editor.toolDefaults.maxWidth)
-      : labelPoints.map((point, index) => ({ kind: index ? 'L' as const : 'M' as const, values: [(point.x - left) / width, (point.y - top) / height] as [number, number] }));
+      : labelPoints.flatMap<PathCommand>((point, index) => {
+        const x = (point.x - left) / width, y = (point.y - top) / height;
+        if (!index) return [{ kind: 'M' as const, values: [x, y] as [number, number] }];
+        if (!points[index].dragged) return [{ kind: 'L' as const, values: [x, y] as [number, number] }];
+        const previous = labelPoints[index - 1];
+        const dx = point.x - previous.x, dy = point.y - previous.y;
+        const bend = Math.min(0.35, Math.hypot(dx, dy) * 0.15);
+        return [{ kind: 'C' as const, values: [
+          (previous.x + dx * 0.28 - dy * bend - left) / width,
+          (previous.y + dy * 0.28 + dx * bend - top) / height,
+          (point.x - dx * 0.28 - dy * bend - left) / width,
+          (point.y - dy * 0.28 + dx * bend - top) / height,
+          x, y,
+        ] as [number, number, number, number, number, number] }];
+      });
     if (close) commands.push({ kind: 'Z', values: [] });
     insertElement(options.editor, 'path', { at: { x: left, y: top }, size: { width, height }, commands, filled: pressure, strokeCap: pencil === draft ? options.editor.toolDefaults.pencilCap : undefined });
     interaction = undefined;
