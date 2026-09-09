@@ -2,7 +2,7 @@
 import type { Bounds, ElementBase, Id, LabelDocument, LabelElement, Point, Transform } from './model.js';
 import { documentsEqual, indexDocument, invalidateDocumentIndex, isEffectivelyLocked, uuid } from './model.js';
 import { elementRootBounds, elementRootOffset } from './zones.js';
-import { breakPathAt, closePathSubpaths, joinPathSubpaths, offsetPath, openPathSubpaths, rebasePathCommands, reversePath, setPathNodeKind, simplifyPath } from './path-operations.js';
+import { breakPathAt, closePathSubpaths, joinPathSubpaths, offsetPath, openPathSubpaths, rebasePathCommands, reversePath, setPathNodeKind, setPathSegmentKind, simplifyPath } from './path-operations.js';
 import { box3dPathCommands, dipPenPathCommands, spiralPathCommands } from './canvas-geometry.js';
 
 export interface Command {
@@ -219,6 +219,7 @@ export const pathOperation = (
     | { kind: 'offset' | 'inset'; distanceMm: number }
     | { kind: 'reverse' | 'join' | 'close' | 'open' }
     | { kind: 'corner' | 'smooth' | 'symmetric'; commandIndex: number }
+    | { kind: 'line' | 'curve'; commandIndex: number }
     | { kind: 'break'; commandIndex: number },
 ): Command => ({
   label: operation.kind === 'simplify' ? 'Simplify path' : operation.kind === 'offset' ? 'Offset path' : operation.kind === 'inset' ? 'Inset path' : operation.kind === 'reverse' ? 'Reverse path' : operation.kind === 'join' ? 'Join path subpaths' : operation.kind === 'break' ? 'Break path' : `${operation.kind[0].toUpperCase()}${operation.kind.slice(1)} path node`,
@@ -237,7 +238,9 @@ export const pathOperation = (
               ? { commands: openPathSubpaths(element.commands) }
           : operation.kind === 'break'
             ? { commands: breakPathAt(element.commands, operation.commandIndex) }
-            : operation.kind === 'corner' || operation.kind === 'smooth' || operation.kind === 'symmetric'
+          : operation.kind === 'line' || operation.kind === 'curve'
+            ? { commands: setPathSegmentKind(element.commands, operation.commandIndex, operation.kind) }
+          : operation.kind === 'corner' || operation.kind === 'smooth' || operation.kind === 'symmetric'
               ? { commands: setPathNodeKind(element.commands, operation.commandIndex, operation.kind) }
         : operation.kind === 'simplify'
         ? simplifyPath(element.commands, element.transform.width, element.transform.height, operation.toleranceMm)

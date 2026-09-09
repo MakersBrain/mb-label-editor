@@ -5,12 +5,12 @@
   import Icon from './Icon.svelte';
   /** `orientation` lays the rail out as a column beside the canvas or a row above it on narrow screens. */
   let { editor, orientation = 'vertical' }: { editor: EditorStore; orientation?: 'vertical' | 'horizontal' } = $props();
-  /** Ordinary clicks insert the default element; Shift-click arms a draw-only tool. */
+  /** Geometry tools insert a usable default and remain armed for the next draw. */
   function activate(event: MouseEvent, type: InsertType) {
     if (drawOnlyTypes.includes(type)) {
       if (event.shiftKey) editor.setTool(editor.tool === type ? undefined : type);
       else if (type === 'nodes') editor.setTool(editor.tool === type ? undefined : type);
-      else insertElement(editor, type);
+      else { insertElement(editor, type); editor.setTool(type); }
     }
     else insertElement(editor, type);
   }

@@ -31,7 +31,7 @@
         : { kind: 'dipPen' as const, widthMm: editor.toolDefaults.dipWidth, thinning: editor.toolDefaults.dipThinning, angle: editor.toolDefaults.dipAngle, mass: editor.toolDefaults.dipMass, fixation: editor.toolDefaults.dipFixation, pressureSensitive: editor.toolDefaults.pressureSensitive, minWidth: editor.toolDefaults.minWidth, maxWidth: editor.toolDefaults.maxWidth };
     editor.execute(updateGeneratedPath(selectedGenerated.id, generator));
   }
-  function nodeAction(kind: 'corner' | 'smooth' | 'symmetric' | 'break') {
+  function nodeAction(kind: 'corner' | 'smooth' | 'symmetric' | 'break' | 'line' | 'curve') {
     if (!selectedNodePath || selectedNodeCommand === undefined) return;
     editor.execute(pathOperation(selectedNodePath.id, { kind, commandIndex: selectedNodeCommand }));
   }
@@ -94,6 +94,8 @@
       <button type="button" onclick={() => nodeAction('smooth')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Smooth</button>
       <button type="button" onclick={() => nodeAction('symmetric')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Symmetric</button>
       <button type="button" onclick={() => nodeAction('break')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Break</button>
+      <button type="button" onclick={() => nodeAction('line')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Straight segment</button>
+      <button type="button" onclick={() => nodeAction('curve')} disabled={!selectedNodePath || selectedNodeCommand === undefined}>Curve segment</button>
       <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'reverse' }))} disabled={!selectedNodePath}>Reverse</button>
       <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'join' }))} disabled={!selectedNodePath}>Join subpaths</button>
       <button type="button" onclick={() => selectedNodePath && editor.execute(pathOperation(selectedNodePath.id, { kind: 'close' }))} disabled={!selectedNodePath}>Close</button>

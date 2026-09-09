@@ -163,6 +163,29 @@ export function setPathNodeKind(commands: PathCommand[], commandIndex: number, k
   return result;
 }
 
+/** Converts one segment while preserving its endpoints and, for curves, its shape as far as the target kind permits. */
+export function setPathSegmentKind(commands: PathCommand[], commandIndex: number, kind: 'line' | 'curve'): PathCommand[] {
+  const index = Math.round(commandIndex);
+  const command = commands[index];
+  if (!command || (command.kind !== 'L' && command.kind !== 'C' && command.kind !== 'Q'))
+    throw new Error('Segment conversion requires a line or curve segment.');
+  const result = structuredClone(commands);
+  if (kind === 'line') {
+    const endpoint: [number, number] = command.kind === 'L' ? [command.values[0]!, command.values[1]!] : command.kind === 'C' ? [command.values[4]!, command.values[5]!] : [command.values[2]!, command.values[3]!];
+    result[index] = { kind: 'L', values: endpoint };
+    return result;
+  }
+  if (command.kind === 'C') return result;
+  const previous = previousAnchor(commands, index);
+  const endpoint: [number, number] = command.kind === 'L' ? [command.values[0]!, command.values[1]!] : [command.values[2]!, command.values[3]!];
+  const control: [number, number] = command.kind === 'Q' ? [command.values[0]!, command.values[1]!] : [previous[0] + (endpoint[0] - previous[0]) / 3, previous[1] + (endpoint[1] - previous[1]) / 3];
+  const second: [number, number] = command.kind === 'Q'
+    ? [endpoint[0] + (control[0] - endpoint[0]) * 2 / 3, endpoint[1] + (control[1] - endpoint[1]) * 2 / 3]
+    : [previous[0] + (endpoint[0] - previous[0]) * 2 / 3, previous[1] + (endpoint[1] - previous[1]) * 2 / 3];
+  result[index] = { kind: 'C', values: [control[0], control[1], second[0], second[1], endpoint[0], endpoint[1]] };
+  return result;
+}
+
 function previousAnchor(commands: PathCommand[], index: number): [number, number] {
   for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
     const command = commands[cursor];

@@ -330,7 +330,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
     }).join(' ');
   }
   type PathNode = { key: string; commandIndex: number; valueOffset: number; x: number; y: number; control: boolean };
-  type PathHandle = { key: string; x1: number; y1: number; x2: number; y2: number };
+  type PathHandle = { key: string; commandIndex: number; valueOffset: number; x1: number; y1: number; x2: number; y2: number };
   function pathNodes(element: Extract<LabelElement, { type: 'path' }>): PathNode[] {
     const nodes: PathNode[] = [];
     element.commands.forEach((command, commandIndex) => {
@@ -354,13 +354,12 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
       if (command.kind === 'M' || command.kind === 'L') previous = { x: command.values[0], y: command.values[1] };
       else if (command.kind === 'C') {
         const [x1, y1, x2, y2, x, y] = command.values;
-        if (previous) handles.push({ key: `${commandIndex}:a`, x1: previous.x, y1: previous.y, x2: x1, y2: y1 });
-        handles.push({ key: `${commandIndex}:b`, x1: x2, y1: y2, x2: x, y2: y });
+        if (previous) handles.push({ key: `${commandIndex}:a`, commandIndex, valueOffset: 0, x1: previous.x, y1: previous.y, x2: x1, y2: y1 });
+        handles.push({ key: `${commandIndex}:b`, commandIndex, valueOffset: 2, x1: x2, y1: y2, x2: x, y2: y });
         previous = { x, y };
       } else if (command.kind === 'Q') {
         const [cx, cy, x, y] = command.values;
-        if (previous) handles.push({ key: `${commandIndex}:q`, x1: previous.x, y1: previous.y, x2: cx, y2: cy });
-        handles.push({ key: `${commandIndex}:qe`, x1: cx, y1: cy, x2: x, y2: y });
+        if (previous) handles.push({ key: `${commandIndex}:q`, commandIndex, valueOffset: 0, x1: previous.x, y1: previous.y, x2: cx, y2: cy });
         previous = { x, y };
       }
     });
@@ -451,6 +450,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
     if (segment >= 0 && nearest < 0.08) editor.execute(insertPathNode(element.id, segment, point));
   }
   let pathDrag: { elementId: string; commandIndex: number; valueOffset: number; pointerId: number } | undefined;
+  let handleDrag: { elementId: string; commandIndex: number; valueOffset: number; pointerId: number } | undefined;
   let nodeMarquee = $state<{ start: Point; current: Point; pointerId: number; additive: boolean } | undefined>();
   let pathEditorElement = $state.raw<HTMLElement | undefined>();
   let boxHandleDrag: { elementId: string; which: 'primary' | 'secondary'; pointerId: number } | undefined;
@@ -509,6 +509,30 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
   function finishPathNode(event: PointerEvent) {
     event.stopPropagation();
     if (pathDrag?.pointerId === event.pointerId) pathDrag = undefined;
+  }
+  function beginPathHandle(event: PointerEvent, handle: PathHandle) {
+    if (!activePath || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    handleDrag = { elementId: activePath.id, commandIndex: handle.commandIndex, valueOffset: handle.valueOffset, pointerId: event.pointerId };
+  }
+  function movePathHandle(event: PointerEvent) {
+    if (!handleDrag || handleDrag.pointerId !== event.pointerId) return;
+    event.stopPropagation();
+    const element = editor.document.elements.find((item) => item.id === handleDrag!.elementId);
+    if (!element || element.type !== 'path') return;
+    const point = pathPoint(event, element);
+    const commands = structuredClone(element.commands);
+    const command = commands[handleDrag.commandIndex];
+    if (!command || command.kind === 'L' || command.kind === 'M' || command.kind === 'Z') return;
+    command.values[handleDrag.valueOffset] = point.x;
+    command.values[handleDrag.valueOffset + 1] = point.y;
+    const rebased = rebasePathCommands(commands, element.transform);
+    editor.execute(patchElement(element.id, { commands: rebased.commands, transform: rebased.transform }));
+  }
+  function finishPathHandle(event: PointerEvent) {
+    if (handleDrag?.pointerId === event.pointerId) handleDrag = undefined;
   }
   function beginNodeMarquee(event: PointerEvent) {
     if (editor.tool !== 'nodes' || !activePath || event.button !== 0 || (event.target as Element).closest('circle')) return;
@@ -1031,7 +1055,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
   <div class="chrome" aria-live="polite">
     {#if activePath}<div bind:this={pathEditorElement} class="path-editor" class:node-active={editor.tool === 'nodes'} style={pathEditorStyle(activePath)} role="group" aria-label="Path nodes" onpointerdown={beginNodeMarquee} onpointermove={moveNodeMarquee} onpointerup={finishNodeMarquee} onpointercancel={() => (nodeMarquee = undefined)}>
         <svg viewBox="0 0 1 1" preserveAspectRatio="none">
-          {#if editor.tool === 'nodes'}{#if editor.toolDefaults.showNodeHandles}{#each pathHandles(activePath) as handle (handle.key)}<line class="path-handle" x1={handle.x1} y1={handle.y1} x2={handle.x2} y2={handle.y2} />{/each}{/if}
+          {#if editor.tool === 'nodes'}{#if editor.toolDefaults.showNodeHandles}{#each pathHandles(activePath) as handle (handle.key)}<line class="path-handle" x1={handle.x1} y1={handle.y1} x2={handle.x2} y2={handle.y2} /><circle class="path-handle-point" cx={handle.x2} cy={handle.y2} r="0.014" role="button" tabindex="0" aria-label={`Control handle ${handle.key}`} onpointerdown={(event) => beginPathHandle(event, handle)} onpointermove={movePathHandle} onpointerup={finishPathHandle} onpointercancel={finishPathHandle} />{/each}{/if}
           {#each pathNodes(activePath) as node (node.key)}<circle
               class:control={node.control}
               class:selected={selectedNodeKeys.has(node.key)}
@@ -1649,6 +1673,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, smoothFreehandPoin
     vector-effect: non-scaling-stroke;
     pointer-events: none;
   }
+  .path-handle-point { fill: var(--mble-paper); stroke: var(--mble-primary); stroke-width: .008; cursor: grab; pointer-events: auto; }
   .box-guide { stroke: var(--mble-warning); stroke-width: 0.004; stroke-dasharray: 0.02 0.015; vector-effect: non-scaling-stroke; pointer-events: none; opacity: .75; }
   .box-guide.secondary { stroke: var(--mble-accent); }
   .path-editor circle {

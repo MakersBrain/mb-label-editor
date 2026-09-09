@@ -31,6 +31,7 @@ import {
   type LabelDocument,
   type LabelElement,
 } from '../src/index.js';
+import { setPathSegmentKind } from '../src/lib/path-operations.js';
 const shape = (id: string, x: number): LabelElement => ({
   id,
   name: id,
@@ -41,6 +42,13 @@ const shape = (id: string, x: number): LabelElement => ({
   locked: false,
   strokeWidth: 0.2,
   filled: false,
+});
+
+it('converts path segments between straight and cubic geometry', () => {
+  const line = [{ kind: 'M' as const, values: [0, 0] as [number, number] }, { kind: 'L' as const, values: [1, 1] as [number, number] }];
+  const curve = setPathSegmentKind(line, 1, 'curve');
+  expect(curve[1]).toMatchObject({ kind: 'C', values: [0.3333333333333333, 0.3333333333333333, 0.6666666666666666, 0.6666666666666666, 1, 1] });
+  expect(setPathSegmentKind(curve, 1, 'line')).toEqual(line);
 });
 
 it('rebases edited path bounds without clamping horizontal geometry', () => {
