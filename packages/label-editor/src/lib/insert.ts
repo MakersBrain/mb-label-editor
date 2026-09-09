@@ -3,8 +3,9 @@ import { addElement } from './commands.js';
 import { uuid, type Bounds, type LabelElement, type PathCommand, type Point } from './model.js';
 import type { EditorStore } from './store.svelte.js';
 import { visibleLabelArea } from './view.js';
+import { spiralPathCommands } from './canvas-geometry.js';
 
-export const insertTypes = ['text', 'rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'pen', 'pencil', 'path', 'line', 'barcode', 'qr'] as const;
+export const insertTypes = ['text', 'rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'spiral', 'pen', 'pencil', 'path', 'line', 'barcode', 'qr'] as const;
 export type InsertType = (typeof insertTypes)[number];
 /** Letter keys that arm a drawing tool from the keyboard. */
 export const toolKeys: Partial<Record<InsertType, string>> = { rectangle: 'R', ellipse: 'E', text: 'T', line: 'L' };
@@ -17,6 +18,7 @@ export const insertLabels: Record<InsertType, string> = {
   triangle: 'Triangle',
   polygon: 'Polygon',
   star: 'Star',
+  spiral: 'Spiral',
   path: 'Bezier path',
   pen: 'Pen',
   pencil: 'Pencil',
@@ -25,7 +27,7 @@ export const insertLabels: Record<InsertType, string> = {
   qr: 'QR',
 };
 /** Geometry tools arm the canvas by default; click-drag creates their geometry. */
-export const drawOnlyTypes: InsertType[] = ['rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'pen', 'pencil', 'path', 'line'];
+export const drawOnlyTypes: InsertType[] = ['rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'spiral', 'pen', 'pencil', 'path', 'line'];
 
 export interface InsertSize {
   width: number;
@@ -115,7 +117,7 @@ export function insertElement(
   else if (type === 'qr') element = { ...base, type, value: 'https://makersbrain.com', errorCorrection: 'M' };
   else if (type === 'polygon') element = { ...base, type, strokeWidth: 0.3, filled: false, sides: 6 };
   else if (type === 'star') element = { ...base, type, strokeWidth: 0.3, filled: false, sides: 5, innerRadius: 0.45 };
-  else if (type === 'path' || type === 'pen' || type === 'pencil') element = { ...base, type: 'path', strokeWidth: 0.3, filled: false, commands: options.commands ?? [{ kind: 'M', values: [0.05, 0.8] }, { kind: 'C', values: [0.25, 0.05, 0.75, 0.95, 0.95, 0.2] }] };
+  else if (type === 'path' || type === 'pen' || type === 'pencil' || type === 'spiral') element = { ...base, type: 'path', strokeWidth: 0.3, filled: false, commands: options.commands ?? (type === 'spiral' ? spiralPathCommands() : [{ kind: 'M', values: [0.05, 0.8] }, { kind: 'C', values: [0.25, 0.05, 0.75, 0.95, 0.95, 0.2] }]) };
   else element = { ...base, type, strokeWidth: 0.3, filled: false };
   editor.execute(addElement(element));
   editor.select([element.id]);

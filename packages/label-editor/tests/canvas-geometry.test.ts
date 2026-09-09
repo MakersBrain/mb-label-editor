@@ -8,6 +8,7 @@ import {
   drawnRadialPlacement,
   drawnPlacement,
   hitTestElement,
+  spiralPathCommands,
   pointerDelta,
   pointerRotation,
   resizedBounds,
@@ -71,4 +72,17 @@ it('hit-tests strokes instead of the rectangular bounds, including rotation', ()
   const path = { ...base, type: 'path' as const, transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 }, strokeWidth: 0.2, filled: false, commands: [{ kind: 'M' as const, values: [0, 0] as [number, number] }, { kind: 'C' as const, values: [0.25, 0, 0.75, 1, 1, 1] as [number, number, number, number, number, number] }] };
   expect(hitTestElement(path, { x: 5, y: 5 }, 0.5)).toBe(true);
   expect(hitTestElement(path, { x: 5, y: 0 }, 0.2)).toBe(false);
+});
+
+it('generates bounded spiral commands with stable parameter effects', () => {
+  const defaultSpiral = spiralPathCommands();
+  const tighter = spiralPathCommands(5, 2, 0.2, true);
+  expect(defaultSpiral[0]).toMatchObject({ kind: 'M', values: [0.5, 0.5] });
+  expect(defaultSpiral.length).toBeGreaterThan(100);
+  expect(tighter.length).toBeGreaterThan(defaultSpiral.length);
+  expect(tighter.at(-1)?.kind).toBe('L');
+  for (const command of tighter) for (const value of command.values) {
+    expect(value).toBeGreaterThanOrEqual(0);
+    expect(value).toBeLessThanOrEqual(1);
+  }
 });

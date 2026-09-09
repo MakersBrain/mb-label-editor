@@ -6,6 +6,23 @@ export type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 // Preserve the Canvas scale constant used by pointer calculations and rendering.
 export const CANVAS_PX_PER_MM = 3.7795275591;
 
+/** Generates bounded normalized spiral geometry shared by preview and commit. */
+export function spiralPathCommands(turns = 3, divergence = 1, innerRadius = 0, reverse = false): PathCommand[] {
+  const safeTurns = Math.max(0.25, Math.min(32, Number.isFinite(turns) ? turns : 3));
+  const safeDivergence = Math.max(0.05, Math.min(8, Number.isFinite(divergence) ? divergence : 1));
+  const safeInner = Math.max(0, Math.min(0.95, Number.isFinite(innerRadius) ? innerRadius : 0));
+  const samples = Math.min(1024, Math.max(32, Math.ceil(safeTurns * 64)));
+  const commands: PathCommand[] = [];
+  for (let index = 0; index <= samples; index += 1) {
+    const progress = index / samples;
+    const radius = safeInner + (1 - safeInner) * progress ** safeDivergence;
+    const angle = (reverse ? -1 : 1) * progress * safeTurns * Math.PI * 2 - Math.PI / 2;
+    const point: [number, number] = [0.5 + Math.cos(angle) * radius * 0.5, 0.5 + Math.sin(angle) * radius * 0.5];
+    commands.push({ kind: index ? 'L' : 'M', values: point });
+  }
+  return commands;
+}
+
 /** Hit-tests artwork in the element's unrotated local millimetre coordinates. */
 export function hitTestElement(element: LabelElement, point: Point, toleranceMm: number): boolean {
   const t = element.transform;

@@ -21,6 +21,7 @@ import {
   drawnLinePlacement,
   drawnPathPlacement,
   drawnRadialPlacement,
+  spiralPathCommands,
   drawnPlacement,
   type ResizeHandle,
 } from './canvas-geometry.js';
@@ -270,7 +271,7 @@ export function createCanvasInteractions(options: {
     const a = screenToLabel(band.at, options.editor.view, media);
     const b = screenToLabel(band.current, options.editor.view, media);
     const distance = Math.hypot(b.x - a.x, b.y - a.y);
-    if ((tool === 'line' || tool === 'path' || tool === 'ellipse' || tool === 'polygon' || tool === 'star') && distance < 0.5) return;
+    if ((tool === 'line' || tool === 'path' || tool === 'ellipse' || tool === 'polygon' || tool === 'star' || tool === 'spiral') && distance < 0.5) return;
     const placement =
       tool === 'line'
         ? drawnLinePlacement(a, b)
@@ -278,10 +279,10 @@ export function createCanvasInteractions(options: {
           ? drawnEllipsePlacement(a, b)
           : tool === 'path'
             ? drawnPathPlacement(a, b)
-            : tool === 'polygon' || tool === 'star'
+          : tool === 'polygon' || tool === 'star' || tool === 'spiral'
               ? drawnRadialPlacement(a, b)
           : drawnPlacement(a, b);
-    insertElement(options.editor, tool, placement);
+    insertElement(options.editor, tool, tool === 'spiral' ? { ...placement, commands: spiralPathCommands() } : placement);
     options.editor.setTool(undefined);
     drewJustNow = true;
   }

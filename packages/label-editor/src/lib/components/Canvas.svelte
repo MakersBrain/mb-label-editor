@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { createCanvasInteractions } from '../canvas-interaction.svelte.js';
-  import { CANVAS_PX_PER_MM, hitTestElement, type ResizeHandle } from '../canvas-geometry.js';
+  import { CANVAS_PX_PER_MM, hitTestElement, spiralPathCommands, type ResizeHandle } from '../canvas-geometry.js';
   import { assetDrag } from '../asset-drag.svelte.js';
   import { evaluateTemplate } from '../template/evaluate.js';
   import { elementRootBounds, elementRootOffset, selectionBounds as rootSelectionBounds } from '../zones.js';
@@ -457,7 +457,7 @@
       const radiusY = Math.max(1, Math.abs(dy));
       return `left:${band.at.x - radiusX}px;top:${band.at.y - radiusY}px;width:${radiusX * 2}px;height:${radiusY * 2}px`;
     }
-    if (tool === 'polygon' || tool === 'star') {
+    if (tool === 'polygon' || tool === 'star' || tool === 'spiral') {
       const radius = Math.max(1, Math.hypot(dx, dy));
       return `left:${band.at.x - radius}px;top:${band.at.y - radius}px;width:${radius * 2}px;height:${radius * 2}px`;
     }
@@ -478,6 +478,9 @@
     const c1 = { x: clamp(start.x + dx * 0.33 - dy * 0.2), y: clamp(start.y + dy * 0.33 + dx * 0.2) };
     const c2 = { x: clamp(start.x + dx * 0.67 - dy * 0.2), y: clamp(start.y + dy * 0.67 + dx * 0.2) };
     return `M ${start.x} ${start.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${end.x} ${end.y}`;
+  }
+  function drawSpiralPreviewPath(): string {
+    return spiralPathCommands().map((command) => { const [x, y] = command.values as [number, number]; return `${command.kind === 'M' ? 'M' : 'L'} ${x * 100} ${y * 100}`; }).join(' ');
   }
   const displayDocument = $derived(dragPreview ?? editor.document);
   const resourcesById = $derived(new Map(editor.document.resources.map((item) => [item.id, item])));
@@ -951,6 +954,10 @@
       {#if editor.tool === 'path'}
         <svg class="draw-preview path" viewBox="0 0 100 100" preserveAspectRatio="none" style={drawPreviewStyle(draw, editor.tool)} aria-hidden="true">
           <path d={drawPreviewPath(draw)} />
+        </svg>
+      {:else if editor.tool === 'spiral'}
+        <svg class="draw-preview path" viewBox="0 0 100 100" preserveAspectRatio="none" style={drawPreviewStyle(draw, editor.tool)} aria-hidden="true">
+          <path d={drawSpiralPreviewPath()} />
         </svg>
       {:else}
         <span
