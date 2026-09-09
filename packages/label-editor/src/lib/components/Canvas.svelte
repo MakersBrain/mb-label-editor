@@ -426,8 +426,8 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
       : undefined,
   );
   const pathEditorStyle = (element: Extract<LabelElement, { type: 'path' }>) => {
-    const offset = elementRootOffset(editor.document, element);
-    const origin = labelToScreen(offset, editor.view, { width: editor.document.media.width, height: displayHeight });
+    const bounds = elementRootBounds(editor.document, element);
+    const origin = labelToScreen({ x: bounds.x, y: bounds.y }, editor.view, { width: editor.document.media.width, height: displayHeight });
     return `left:${origin.x}px;top:${origin.y}px;width:${element.transform.width * pxPerMm * editor.view.zoom}px;height:${element.transform.height * pxPerMm * editor.view.zoom}px;transform:rotate(${element.transform.rotation}deg)`;
   };
   const nodeRadius = (element: Extract<LabelElement, { type: 'path' }>, pixels: number) =>
@@ -437,8 +437,8 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     const scale = pxPerMm * editor.view.zoom;
     const offset = elementRootOffset(editor.document, element);
     const raw = {
-      x: (event.clientX - (rect?.left ?? 0)) / scale - offset.x,
-      y: (event.clientY - (rect?.top ?? 0)) / scale - offset.y,
+      x: (event.clientX - (rect?.left ?? 0)) / scale - offset.x - element.transform.x,
+      y: (event.clientY - (rect?.top ?? 0)) / scale - offset.y - element.transform.y,
     };
     const angle = (element.transform.rotation * Math.PI) / 180;
     const dx = raw.x - element.transform.width / 2;
