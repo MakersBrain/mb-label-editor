@@ -7,10 +7,13 @@ import {
   drawnPathPlacement,
   drawnRadialPlacement,
   drawnPlacement,
+  hitTestElement,
   pointerDelta,
   pointerRotation,
   resizedBounds,
 } from '../src/lib/canvas-geometry.js';
+
+const base = { id: 'x', name: 'x', zIndex: 0, visible: true, locked: false } as const;
 
 it('preserves the opposite resize edge and centers aspect-constrained side handles', () => {
   const bounds = { x: 10, y: 20, width: 10, height: 5 };
@@ -59,4 +62,13 @@ it('draws lines from endpoints and ellipses from their centre', () => {
     size: { width: 6, height: 6 },
     rotation: 90,
   });
+});
+
+it('hit-tests strokes instead of the rectangular bounds, including rotation', () => {
+  const line = { ...base, type: 'line' as const, transform: { x: 10, y: 10, width: 10, height: 0.5, rotation: 45 }, strokeWidth: 0.3, filled: false };
+  expect(hitTestElement(line, { x: 15, y: 10.25 }, 0.4)).toBe(true);
+  expect(hitTestElement(line, { x: 15, y: 8 }, 0.4)).toBe(false);
+  const path = { ...base, type: 'path' as const, transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 }, strokeWidth: 0.2, filled: false, commands: [{ kind: 'M' as const, values: [0, 0] as [number, number] }, { kind: 'C' as const, values: [0.25, 0, 0.75, 1, 1, 1] as [number, number, number, number, number, number] }] };
+  expect(hitTestElement(path, { x: 5, y: 5 }, 0.5)).toBe(true);
+  expect(hitTestElement(path, { x: 5, y: 0 }, 0.2)).toBe(false);
 });

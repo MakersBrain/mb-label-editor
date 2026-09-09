@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { createCanvasInteractions } from '../canvas-interaction.svelte.js';
-  import { CANVAS_PX_PER_MM, type ResizeHandle } from '../canvas-geometry.js';
+  import { CANVAS_PX_PER_MM, hitTestElement, type ResizeHandle } from '../canvas-geometry.js';
   import { assetDrag } from '../asset-drag.svelte.js';
   import { evaluateTemplate } from '../template/evaluate.js';
   import { elementRootBounds, elementRootOffset, selectionBounds as rootSelectionBounds } from '../zones.js';
@@ -10,7 +10,7 @@
   import type { DocumentMaterializer } from '../materialization.js';
   import { onDestroy, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { fitToView, labelToScreen, rulerTicks, PX_PER_MM, RULER_SIZE } from '../view.js';
+  import { fitToView, labelToScreen, rulerTicks, screenToLabel, PX_PER_MM, RULER_SIZE } from '../view.js';
   import { fontStack } from '../fonts.js';
   import { currentResolvedRecord } from '../template/derived.js';
   import { deletePathNode, insertPathNode, patchElement } from '../commands.js';
@@ -64,6 +64,23 @@
     return chain.find((item) => selected.has(item.id)) ?? chain[chain.length - 1];
   }
   function startDrag(event: PointerEvent, element: LabelElement) {
+    const viewportRect = viewportElement?.getBoundingClientRect();
+    if (viewportRect) {
+      const point = screenToLabel(
+        { x: event.clientX - viewportRect.left, y: event.clientY - viewportRect.top },
+        editor.view,
+        { width: editor.document.media.width, height: displayHeight },
+      );
+      const tolerance = Math.max(1.5 / editor.view.zoom, 0.35);
+      if (!hitTestElement(element, point, tolerance)) {
+        const underlying = document
+          .elementsFromPoint(event.clientX, event.clientY)
+          .find((node) => node.classList.contains('element') && node !== event.currentTarget) as HTMLElement | undefined;
+        const id = underlying?.dataset.id;
+        if (id) editor.select([id], event.shiftKey);
+        return;
+      }
+    }
     const target = dragTargetFor(element, event.ctrlKey || event.metaKey);
     if (isEffectivelyLocked(editor.document, target)) return;
     const handle = event.currentTarget as HTMLElement;

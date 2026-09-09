@@ -1,9 +1,77 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Bounds, PathCommand, Point } from './model.js';
+import type { LabelElement } from './model.js';
 
 export type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 // Preserve the Canvas scale constant used by pointer calculations and rendering.
 export const CANVAS_PX_PER_MM = 3.7795275591;
+
+/** Hit-tests artwork in the element's unrotated local millimetre coordinates. */
+export function hitTestElement(element: LabelElement, point: Point, toleranceMm: number): boolean {
+  const t = element.transform;
+  const dx = point.x - (t.x + t.width / 2);
+  const dy = point.y - (t.y + t.height / 2);
+  const angle = (t.rotation * Math.PI) / 180;
+  const local = {
+    x: Math.cos(angle) * dx + Math.sin(angle) * dy + t.width / 2,
+    y: -Math.sin(angle) * dx + Math.cos(angle) * dy + t.height / 2,
+  };
+  const inside = local.x >= 0 && local.x <= t.width && local.y >= 0 && local.y <= t.height;
+  if (element.type === 'line') return Math.abs(local.y - t.height / 2) <= Math.max(toleranceMm, element.strokeWidth / 2);
+  if (element.type === 'path') {
+    const points: Point[] = [];
+    let previous: Point | undefined;
+    for (const command of element.commands) {
+      if (command.kind === 'M' || command.kind === 'L') {
+        previous = { x: command.values[0] * t.width, y: command.values[1] * t.height };
+        points.push(previous);
+      } else if (command.kind === 'C' && previous) {
+        const end = { x: command.values[4] * t.width, y: command.values[5] * t.height };
+        for (let step = 1; step <= 16; step += 1) {
+          const u = step / 16, v = 1 - u;
+          points.push({
+            x: v ** 3 * previous.x + 3 * v ** 2 * u * (command.values[0] * t.width) + 3 * v * u ** 2 * (command.values[2] * t.width) + u ** 3 * end.x,
+            y: v ** 3 * previous.y + 3 * v ** 2 * u * (command.values[1] * t.height) + 3 * v * u ** 2 * (command.values[3] * t.height) + u ** 3 * end.y,
+          });
+        }
+        previous = end;
+      }
+    }
+    const world = local;
+    for (let i = 1; i < points.length; i += 1) {
+      const a = points[i - 1], b = points[i], vx = b.x - a.x, vy = b.y - a.y;
+      const q = Math.max(0, Math.min(1, ((world.x - a.x) * vx + (world.y - a.y) * vy) / (vx * vx + vy * vy || 1)));
+      if (Math.hypot(world.x - a.x - q * vx, world.y - a.y - q * vy) <= Math.max(toleranceMm, element.strokeWidth / 2)) return true;
+    }
+    return Boolean(element.filled && inside);
+  }
+  if ('filled' in element && !element.filled) {
+    const stroke = Math.max(toleranceMm, element.strokeWidth / 2);
+    if (element.type === 'rectangle') return local.x <= stroke || local.y <= stroke || t.width - local.x <= stroke || t.height - local.y <= stroke;
+    if (element.type === 'ellipse') {
+      const rx = Math.max(0.001, t.width / 2), ry = Math.max(0.001, t.height / 2);
+      return Math.abs(Math.hypot((local.x - rx) / rx, (local.y - ry) / ry) - 1) * Math.min(rx, ry) <= stroke;
+    }
+    if (element.type === 'triangle' || element.type === 'polygon' || element.type === 'star') {
+      const sides = element.type === 'triangle' ? 3 : Math.max(3, Math.round(element.sides ?? 5));
+      const count = element.type === 'star' ? sides * 2 : sides;
+      const center = { x: t.width / 2, y: t.height / 2 };
+      const radius = Math.min(t.width, t.height) / 2;
+      const vertices = Array.from({ length: count }, (_, index) => {
+        const r = element.type === 'star' && index % 2 ? radius * Math.max(0.1, Math.min(0.9, element.innerRadius ?? 0.45)) : radius;
+        const a = -Math.PI / 2 + (index * Math.PI * 2) / count;
+        return { x: center.x + Math.cos(a) * r, y: center.y + Math.sin(a) * r };
+      });
+      for (let index = 0; index < vertices.length; index += 1) {
+        const a = vertices[index], b = vertices[(index + 1) % vertices.length], vx = b.x - a.x, vy = b.y - a.y;
+        const q = Math.max(0, Math.min(1, ((local.x - a.x) * vx + (local.y - a.y) * vy) / (vx * vx + vy * vy || 1)));
+        if (Math.hypot(local.x - a.x - q * vx, local.y - a.y - q * vy) <= stroke) return true;
+      }
+    }
+    return false;
+  }
+  return inside;
+}
 
 export function resizedBounds(
   bounds: Bounds,
