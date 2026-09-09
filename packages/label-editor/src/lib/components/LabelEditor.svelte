@@ -28,6 +28,7 @@
   import GuidesPanel from './GuidesPanel.svelte';
   import ToolRail from './ToolRail.svelte';
   import ToolSettings from './ToolSettings.svelte';
+  import SelectionBar from './SelectionBar.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
   import DocumentTitle from './DocumentTitle.svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -436,6 +437,7 @@
     <ToolRail {editor} orientation={narrow.current ? 'horizontal' : 'vertical'} />
     <div class="canvas">
       <ToolSettings {editor} />
+      {#if editor.selection.size}<SelectionBar {editor} floating={false} compact={narrow.current} />{/if}
       <div class="canvas-area">
         <Canvas {editor} {sdk} {materializer} printer={selectedPrinter} compact={narrow.current} {previewMode} />
       </div>

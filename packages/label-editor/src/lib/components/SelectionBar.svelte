@@ -15,14 +15,15 @@
   interface Props {
     editor: EditorStore;
     /** Screen position (viewport pixels) of the selection's top centre and bottom centre. */
-    above: Point;
-    below: Point;
+    above?: Point;
+    below?: Point;
     /** Viewport size in pixels, for clamping. */
-    viewport: { width: number; height: number };
+    viewport?: { width: number; height: number };
+    floating?: boolean;
     /** Below about 64rem the alignment and ordering controls fold into a More menu. */
     compact?: boolean;
   }
-  let { editor, above, below, viewport, compact = false }: Props = $props();
+  let { editor, above = { x: 0, y: 0 }, below = { x: 0, y: 0 }, viewport = { width: 0, height: 0 }, floating = true, compact = false }: Props = $props();
   let alignmentTarget = $state('root');
   let width = $state(0);
   let height = $state(0);
@@ -85,10 +86,11 @@
 
 <div
   class="selection-bar"
+  class:static={!floating}
   class:flipped
   role="toolbar"
   aria-label="Selection"
-  style={`left:${left}px;top:${top}px`}
+  style={floating ? `left:${left}px;top:${top}px` : undefined}
   bind:clientWidth={width}
   bind:clientHeight={height}
 >
@@ -171,6 +173,16 @@
     box-shadow: var(--mble-shadow);
     font-size: var(--mble-text-small);
     white-space: nowrap;
+  }
+  .selection-bar.static {
+    position: relative;
+    z-index: auto;
+    transform: none;
+    width: 100%;
+    overflow-x: auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
   .selection-bar > button,
   .group > button {

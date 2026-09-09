@@ -15,7 +15,6 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   import { currentResolvedRecord } from '../template/derived.js';
   import { deletePathNode, insertPathNode, patchElement, updateGeneratedPath } from '../commands.js';
   import ZoomControl from './ZoomControl.svelte';
-  import SelectionBar from './SelectionBar.svelte';
   import type { PrinterDefinition, PrinterSdk } from '../print/types.js';
   import ThermalPreview from './ThermalPreview.svelte';
   import type { Bounds, FontResource, LabelDocument, LabelElement, Point, Resource } from '../model.js';
@@ -792,15 +791,6 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   const horizontalTicks = $derived(
     rulerTicks(editor.view.zoom, rulerOrigin.x - RULER_SIZE, Math.max(0, editor.view.viewport.width - RULER_SIZE)),
   );
-  /** Where the floating selection bar sits: above the selection, clear of the handles that overhang the top edge. */
-  const selectionAnchor = $derived.by(() => {
-    const bounds = selectionBounds ?? { x: 0, y: 0, width: 0, height: 0 };
-    const media = { width: editor.document.media.width, height: displayHeight };
-    const clearance = 6 * editor.view.zoom + 8;
-    const top = labelToScreen({ x: bounds.x + bounds.width / 2, y: bounds.y }, editor.view, media);
-    const bottom = labelToScreen({ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height }, editor.view, media);
-    return { above: { x: top.x, y: top.y - clearance }, below: { x: bottom.x, y: bottom.y + clearance } };
-  });
   /** Text element being edited in place, with its draft. The textarea lives in the unscaled chrome layer over the element. */
   let editingText = $state<string | undefined>();
   let textDraft = $state('');
@@ -1221,15 +1211,6 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
         onkeydown={textEditKeys}></textarea>
     {/if}
   </div>
-  {#if selectionBounds && !drag}
-    <SelectionBar
-      {editor}
-      above={selectionAnchor.above}
-      below={selectionAnchor.below}
-      viewport={editor.view.viewport}
-      {compact}
-    />
-  {/if}
   <ZoomControl {editor} />
 </div>
 
