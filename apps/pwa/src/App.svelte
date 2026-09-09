@@ -83,6 +83,14 @@
   let status = $state('Ready');
   let newFileOpen = $state(false);
   let newFileTab = $state<'print' | 'label'>('print');
+  let newLabelWidth = $state(103);
+  let newLabelHeight = $state(164);
+  let newLabelDpi = $state(300);
+  let newLabelShape = $state<'rectangle' | 'round' | 'continuous'>('rectangle');
+  let newLabelBleed = $state(0);
+  let newLabelSafe = $state(0);
+  let newLabelCut = $state(false);
+  let newLabelMarks = $state(false);
   const newFileFormats = {
     print: [
       ['A4 Portrait', 210, 297], ['A4 Landscape', 297, 210], ['US Letter', 215.9, 279.4], ['A3', 297, 420], ['A5', 148, 210], ['Business Card', 89, 51],
@@ -224,7 +232,8 @@
   function chooseNewFile(title: string, width: number, height: number) {
     const document = defaultDocument();
     document.title = title;
-    document.media = { ...document.media, width, height, shape: title === 'Round Label' ? 'round' : 'rectangle' };
+    const inset = Math.max(0, Math.min(newLabelSafe, Math.min(width, height) / 2));
+    document.media = { ...document.media, width, height, dpi: newFileTab === 'label' ? newLabelDpi : document.media.dpi, shape: newFileTab === 'label' ? newLabelShape : title === 'Round Label' ? 'round' : 'rectangle', bleedMm: newFileTab === 'label' ? Math.max(0, newLabelBleed) : 0, safeArea: { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2 }, showCutLine: newFileTab === 'label' ? newLabelCut : false, registrationMarks: newFileTab === 'label' ? newLabelMarks : false };
     editor.replace(document);
     newFileOpen = false;
     status = `Created ${title}.`;
@@ -655,7 +664,13 @@
   <Modal open={newFileOpen} title="Create a new document" size="lg" onClose={() => (newFileOpen = false)}
     ><div class="new-file-picker">
       <nav class="new-file-tabs" aria-label="Document type"><button class:active={newFileTab === 'print'} onclick={() => (newFileTab = 'print')}>Print</button><button class:active={newFileTab === 'label'} onclick={() => (newFileTab = 'label')}>Label</button></nav>
-      <div class="new-file-grid">{#each newFileFormats[newFileTab] as format}<button class="new-file-card" onclick={() => chooseNewFile(format[0], format[1], format[2])}><span class="format-icon" class:round={format[0] === 'Round Label'}><span></span></span><strong>{format[0]}</strong><small>{format[1]} × {format[2]} mm</small></button>{/each}</div>
+      {#if newFileTab === 'print'}<div class="new-file-grid">{#each newFileFormats.print as format}<button class="new-file-card" onclick={() => chooseNewFile(format[0], format[1], format[2])}><span class="format-icon"><span></span></span><strong>{format[0]}</strong><small>{format[1]} × {format[2]} mm</small></button>{/each}</div>
+      {:else}<form class="new-label-form" onsubmit={(event) => { event.preventDefault(); chooseNewFile('Label', newLabelWidth, newLabelHeight); }}>
+        <p class="form-help">Set the stock size and print behavior for the new label.</p>
+        <div class="new-label-fields"><label>Width (mm)<input type="number" min="1" step="0.1" bind:value={newLabelWidth} /></label><label>Height (mm)<input type="number" min="1" step="0.1" bind:value={newLabelHeight} /></label><label>DPI<input type="number" min="1" step="1" bind:value={newLabelDpi} /></label><label>Shape<select bind:value={newLabelShape}><option value="rectangle">Rectangle</option><option value="round">Round</option><option value="continuous">Continuous</option></select></label><label>Bleed (mm)<input type="number" min="0" step="0.1" bind:value={newLabelBleed} /></label><label>Safe inset (mm)<input type="number" min="0" step="0.1" bind:value={newLabelSafe} /></label></div>
+        <label class="new-label-check"><input type="checkbox" bind:checked={newLabelCut} /> Show cut line</label><label class="new-label-check"><input type="checkbox" bind:checked={newLabelMarks} /> Registration marks</label>
+        <button class="new-label-create" type="submit">Create label</button>
+      </form>{/if}
     </div></Modal
   >
   <Modal open={dialog === 'service'} title="Local service" onClose={() => (dialog = '')}
@@ -753,6 +768,13 @@
   .new-file-card small { color: var(--mb-text-muted); }
   .format-icon { width: 4rem; height: 5rem; display: block; border: 2px solid var(--mb-border-strong); background: linear-gradient(#d9d9d9 0 18%, transparent 18% 24%, #bdbdbd 24% 28%, transparent 28% 34%, #bdbdbd 34% 38%, transparent 38% 44%, #bdbdbd 44% 48%, transparent 48%); box-shadow: 0.25rem 0.25rem 0 color-mix(in srgb, var(--mb-border) 60%, transparent); }
   .format-icon.round { border-radius: 50%; width: 4.5rem; height: 4.5rem; }
+  .new-label-form { display: grid; gap: 0.8rem; }
+  .form-help { margin: 0; color: var(--mb-text-muted); }
+  .new-label-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+  .new-label-fields label { display: grid; gap: 0.25rem; color: var(--mb-text-muted); font-size: 0.8rem; }
+  .new-label-fields input, .new-label-fields select { width: 100%; box-sizing: border-box; }
+  .new-label-check { display: inline-flex; gap: 0.4rem; align-items: center; color: var(--mb-text-muted); }
+  .new-label-create { justify-self: end; }
   .app {
     height: 100dvh;
     min-width: 0;
