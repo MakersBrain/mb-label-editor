@@ -11,3 +11,8 @@ release-artifacts/
 .worktrees/
 /label.json
 /*.mb-label.json
+.agents/
+.claude/
+.direnv/
+.envrc
+skills-lock.json
