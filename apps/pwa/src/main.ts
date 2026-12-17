@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { mount } from 'svelte';
 import App from './App.svelte';
+import GoogleSheets from './google-sheets/GoogleSheets.svelte';
 import './theme.css';
-mount(App, { target: document.getElementById('app')! });
+mount(location.hash === '#google-sheets' ? GoogleSheets : App, { target: document.getElementById('app')! });
 if ('serviceWorker' in navigator) {
   if (import.meta.env.PROD || import.meta.env.MODE === 'test')
     window.addEventListener(

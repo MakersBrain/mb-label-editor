@@ -41,6 +41,10 @@ Operational documentation is in [docs/user-guide.md](docs/user-guide.md),
 [docs/device-guide.md](docs/device-guide.md), and
 [docs/deployment-guide.md](docs/deployment-guide.md).
 
+The optional [Google Sheets preview pilot](integrations/google-sheets/README.md)
+imports selected inventory rows into an isolated tab for offline M110 previews.
+Receipt is disabled until the PWA build specifies approved dialog origins.
+
 The External resources manager starts with an `mbprint-asset-catalog`
 connection at `http://127.0.0.1:8766`. Users can add, edit, test, enable, and
 select named connections from the File menu. Connection metadata is remembered

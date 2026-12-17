@@ -11,7 +11,8 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "check": "npm run check --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "test": "node --test scripts/google-sheets-pilot.test.mjs && npm run test --workspaces --if-present",
+    "sheets:pilot": "node scripts/google-sheets-pilot.mjs",
     "check:licenses": "node scripts/check-license-policy.mjs",
     "check:runes": "node scripts/check-runes.mjs",
     "check:breakpoints": "node scripts/check-breakpoints.mjs",
@@ -34,6 +35,7 @@
   "devDependencies": {
     "eslint": "^10.10.0",
     "eslint-plugin-svelte": "^3.23.0",
+    "jsqr": "^1.4.0",
     "postcss-html": "^2.0.0",
     "prettier": "^3.9.6",
     "prettier-plugin-svelte": "^4.1.1",

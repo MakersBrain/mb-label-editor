@@ -53,6 +53,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY mb-label-editor ./
 ARG VITE_ASSET_CATALOG_URL=http://127.0.0.1:8766
 ENV VITE_ASSET_CATALOG_URL=$VITE_ASSET_CATALOG_URL
+ARG VITE_GOOGLE_SHEETS_ORIGINS=
 ARG MB_BUILD_TAG=
 ENV MB_BUILD_TAG=$MB_BUILD_TAG
 RUN npm run build --workspace @makersbrain/label-editor \
