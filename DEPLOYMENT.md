@@ -21,3 +21,29 @@ Access-authenticated user needs no session token in the editor. Requests without
 the Access header, or an image started without the key, still reach the
 catalogue unauthenticated and receive its 401. Cloudflare Access protects network delivery but does not erase
 an already installed offline shell or browser-local documents.
+
+## Optional Google Drive access
+
+Leave all three browser values empty to disable Drive. To enable it, supply
+`VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_PICKER_API_KEY` and
+`VITE_GOOGLE_CLOUD_PROJECT_NUMBER` together to Vite or as Docker build
+arguments, then rebuild. Use a web client registered for this exact editor
+origin, a website and API restricted Picker key, and the same project's
+decimal number. These values are public. Keep deployment credentials and
+OAuth client secrets outside the build. Sheets frame approvals remain separate.
+
+In **File**, choose **Connecter Google Drive** to load Google Identity Services
+and grant `drive.file` in this tab. Choose files and folders through Picker.
+**Enregistrer dans Drive** updates the linked file or asks for a folder on
+first save. **Enregistrer une copie Drive** switches to the new copy.
+**Créer un modèle Drive sans données** exports a separate layout with empty
+records and leaves the current document linked to its original file.
+Use **Importer un logo Drive** for PNG and SVG artwork.
+
+Autosave stays in the browser. Closing the tab, disconnecting or an expired
+grant clears the link. Reconnect and save a copy to preserve local edits.
+If creation is uncertain, check the selected folder before trying again.
+Drive updates compare the opened version to the latest editable version.
+An edit between this check and the write can still be lost. Avoid concurrent
+editing. On a conflict, save a copy or explicitly confirm reloading.
+Use only a disposable file for an approved live check.

@@ -61,7 +61,7 @@ export function validSnapshot(data: unknown, requestId: string): data is Snapsho
 }
 
 const timeout = 45_000;
-const retry = 'Start a new preview from Sheets or use CSV import.';
+const retry = 'Relancez l’aperçu depuis Sheets ou utilisez l’import CSV.';
 
 export function receiveSnapshot(
   approvedOrigins: string,
@@ -74,11 +74,11 @@ export function receiveSnapshot(
     .map((origin) => origin.trim())
     .filter((origin) => /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(origin));
   if (!origins.length) {
-    failed('This editor has no approved Sheets dialog origins. Use CSV import.');
+    failed('Aucune origine Sheets approuvée. Utilisez l’import CSV.');
     return;
   }
   if (!opener || opener === window || window.top !== window) {
-    failed('This preview needs a connection to its Sheets dialog. ' + retry);
+    failed('Ouvrez cet aperçu depuis la boîte de dialogue Sheets. ' + retry);
     return;
   }
 
@@ -91,7 +91,7 @@ export function receiveSnapshot(
   }
   function expire() {
     stop();
-    failed('The Sheets connection expired. ' + retry);
+    failed('La connexion à Sheets a expiré. ' + retry);
   }
   function receive(event: MessageEvent<unknown>) {
     if (event.source !== opener || !origins.includes(event.origin)) return;
@@ -120,7 +120,7 @@ export function receiveSnapshot(
     stop();
     if (!validSnapshot(data, session.requestId)) {
       reply('inventory.rejected');
-      failed('Invalid or oversized inventory snapshot. ' + retry);
+      failed('Données de stock invalides ou trop volumineuses. ' + retry);
       return;
     }
     reply('inventory.received');

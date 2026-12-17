@@ -46,6 +46,8 @@
     type SheetPreferencesV1,
   } from '@makersbrain/label-editor';
   import { createDocumentFileService } from './document-files.js';
+  import { configuredDrive } from './google-drive/index.js';
+  import { createDriveSession } from './google-drive/session.svelte.js';
   import { createDocumentSession } from './document-session.svelte.js';
   import { createPreferencePersistence } from './preference-persistence.svelte.js';
   import { loadPrinterSdk, sdkBuildLabel } from './sdk.js';
@@ -153,13 +155,16 @@
   const primaryPrintLabel = $derived(
     selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? 'Queue print' : 'Print',
   );
-  const session = createDocumentSession({
+  const persistence = {
     editor,
     database,
     files: createDocumentFileService(ensureSdk),
-    prepare: (document) => prepareCurrent(true, selectedPrinterDefinition, document),
-    status: (value) => (status = value),
-  });
+    prepare: (document: typeof editor.document) => prepareCurrent(true, selectedPrinterDefinition, document),
+    status: (value: string) => (status = value),
+  };
+  const session = createDocumentSession(persistence);
+  const service = configuredDrive();
+  const drive = service && createDriveSession(service, persistence);
   const preferencePersistence = createPreferencePersistence({
     database,
     read: preferences,
@@ -177,6 +182,7 @@
     });
     return () => {
       disposed = true;
+      drive?.disconnect();
       preferencePersistence.dispose();
       window.removeEventListener('mb-pwa-update', update);
       void session.dispose();
@@ -219,7 +225,7 @@
   function persistPreferences() {
     void preferencePersistence.save();
   }
-  const saveState = $derived(session.saveState);
+  const saveState = $derived(drive?.saveState || (drive?.connected ? 'Local · ' + session.saveState : session.saveState));
   async function start() {
     await preferencePersistence.restore();
     await session.start();
@@ -555,6 +561,21 @@
         <button onclick={exportJson} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
           >Export JSON</button
         >
+        {#if drive}
+          <hr />
+          {#if drive.connected}
+            <button disabled={drive.busy} onclick={() => drive.open()}>Ouvrir depuis Drive</button>
+            <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('save')}>Enregistrer dans Drive</button>
+            <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('copy')}>Enregistrer une copie Drive</button>
+            <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('template')}>Créer un modèle Drive sans données</button>
+            <button disabled={drive.busy} onclick={drive.logo}>Importer un logo Drive</button>
+          {:else if !drive.busy}
+            <button disabled={!session.ready} onclick={drive.connect}>Connecter Google Drive</button>
+          {/if}
+          {#if drive.connected || drive.busy}
+            <button onclick={() => { drive.disconnect(); status = 'Drive déconnecté.'; }}>Déconnecter Drive</button>
+          {/if}
+        {/if}
         <hr />
         <button onclick={preview} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
           >Thermal preview</button
@@ -661,6 +682,16 @@
         >{:else}<span title="Printer SDK (WebAssembly)">sdk-loading</span>{/if}</span
     >
   </footer>
+  {#if drive}
+    <Modal open={drive.conflict} title="Fichier modifié dans Drive" onClose={drive.dismiss}>
+      <section class="cloud-connect">
+        <p>La version dans Drive a changé. Recharger remplacera vos modifications locales.</p>
+        <button onclick={drive.reload}>Confirmer le rechargement</button>
+        <button onclick={() => { drive.dismiss(); return drive.save('copy'); }}>Enregistrer une copie Drive</button>
+        <button onclick={drive.dismiss}>Garder les modifications locales</button>
+      </section>
+    </Modal>
+  {/if}
   <Modal open={newFileOpen} title="Create a new document" size="lg" onClose={() => (newFileOpen = false)}
     ><div class="new-file-picker">
       <nav class="new-file-tabs" aria-label="Document type"><button class:active={newFileTab === 'print'} onclick={() => (newFileTab = 'print')}>Print</button><button class:active={newFileTab === 'label'} onclick={() => (newFileTab = 'label')}>Label</button></nav>
@@ -783,6 +814,10 @@
   }
   .app :global(.mb-lockup) {
     white-space: nowrap;
+  }
+  .app :global(.menu > .sheet) {
+    max-height: calc(100dvh - 5rem);
+    overflow-y: auto;
   }
   .file {
     display: flex;

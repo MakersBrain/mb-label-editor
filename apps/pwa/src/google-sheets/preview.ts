@@ -24,13 +24,13 @@ export async function preparePreviews(
   signal: AbortSignal,
 ) {
   if (review.error) throw new Error(review.error);
-  if (!stockMatches(template)) throw new Error('Choose a rectangular 30 × 20 mm template at 203 dpi.');
+  if (!stockMatches(template)) throw new Error('Choisissez un modèle rectangulaire de 30 × 20 mm à 203 dpi.');
   // Keep the entire set within the SDK wire budget, even though we send one row at a time to WASM.
   const size = new TextEncoder().encode(JSON.stringify(template)).length;
   if (size > maxTemplateBytes || size * review.printable.length > 16 * 1024 * 1024)
-    throw new Error('Template too large for this selection. Reduce the artwork size or select fewer rows.');
+    throw new Error('Modèle trop volumineux. Réduisez les images ou sélectionnez moins de lignes.');
   const printer = (await sdk.printerDefinitions()).find((item) => item.id === 'm110');
-  if (!printer) throw new Error('The M110 is unavailable in this SDK.');
+  if (!printer) throw new Error('Le SDK ne prend pas en charge la M110.');
   const previews: Record<number, Preview> = {};
   for (const { row, copies, record } of review.printable) {
     signal.throwIfAborted();
@@ -45,7 +45,7 @@ export async function preparePreviews(
       previews[row] = { row, copies, document, raster };
     } catch {
       signal.throwIfAborted();
-      throw new Error(`Could not prepare row ${row} for the M110. Check the template and field values.`);
+      throw new Error(`Aperçu M110 impossible pour la ligne ${row}. Vérifiez le modèle et les champs.`);
     }
   }
   return previews;

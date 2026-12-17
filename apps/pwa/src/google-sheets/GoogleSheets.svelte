@@ -6,7 +6,7 @@
   import Review from './Review.svelte';
 
   let snapshot = $state.raw<Snapshot>();
-  let message = $state('Waiting for the Google Sheets dialog…');
+  let message = $state('En attente de Google Sheets…');
   let stop: (() => void) | undefined;
 
   onMount(() => {
@@ -20,20 +20,20 @@
   function discard() {
     stop?.();
     snapshot = undefined;
-    message = 'Preview closed. Start a new import from Google Sheets to review more rows.';
+    message = 'Aperçu fermé. Pour vérifier d’autres lignes, recommencez depuis Google Sheets.';
   }
 </script>
 
-<svelte:head><title>Inventory labels · MakersBrain</title></svelte:head>
+<svelte:head><title>Étiquettes de stock · MakersBrain</title></svelte:head>
 <svelte:window onpagehide={discard} onhashchange={discard} />
 
-<main>
+<main lang="fr">
   <header>
     <BrandLockup product="Label Editor" />
-    <span class="mb-badge busy">Preview only</span>
-    {#if snapshot}<button onclick={discard}>Discard preview</button>{/if}
+    <span class="mb-badge busy">Aperçu uniquement</span>
+    {#if snapshot}<button onclick={discard}>Fermer l’aperçu</button>{/if}
   </header>
-  <h1>Inventory labels</h1>
+  <h1>Étiquettes de stock</h1>
   {#if snapshot}
     <Review {snapshot} />
   {:else}

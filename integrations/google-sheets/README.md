@@ -7,6 +7,13 @@ It renders the labels and checks each job against the M110 model offline.
 It has no Connect or Print action. Keep the production workbook on its existing
 workflow until the checks below pass in a private copy.
 
+For a managed workspace use the approved inventory installer on the mapped
+`Inventory` workbook. It reads `Code.gs`, `Dialog.html` and `appsscript.json`
+from this directory. Skip the standalone provisioning steps below, which
+create a separate spreadsheet. Verify the dialog origin for each account.
+The [Drive browser settings](../../DEPLOYMENT.md#optional-google-drive-access)
+are independent of the approved Sheets origins.
+
 ## Deploy a private pilot automatically
 
 The local `sheets:pilot` command creates one private spreadsheet with nine
@@ -46,7 +53,7 @@ before granting it. Neither credential is sent to the editor. The bound script
 has its own narrower consent screen.
 
 Open the printed workbook link, reload Sheets, and choose **MakersBrain >
-Preview current sheet**. Complete [the browser checks](#verify-the-dialog-and-configure-the-editor)
+Aperçu de la feuille entière**. Complete [the browser checks](#verify-the-dialog-and-configure-the-editor)
 before opening the preview. The seeded inventory totals 20 labels from stock
 or 15 from the alternate quantity column.
 
@@ -96,7 +103,7 @@ creates a separate pilot.
    The pilot expects a lowercase DNS name, default HTTPS port and the editor
    served at the origin root. Omit the trailing slash. Never put this in a cell.
 4. Save, add the [sample inventory](#prepare-the-sheet-and-template), reload
-   the workbook and open **MakersBrain > Preview current sheet**.
+   the workbook and open **MakersBrain > Aperçu de la feuille entière**.
 
 ## Verify the dialog and configure the editor
 
@@ -139,29 +146,35 @@ order can vary. Enter SKUs as text or use a number format that displays the zero
 | Tasse bleue | 0007 | 30 | 5 | 2 |
 | Petit bol | 0008 | 12.50 | 0 | 1 |
 
-Select cells in the desired rows and choose **Preview selected rows**, or
-choose **Preview current sheet** to include the whole tab. Both include hidden
-and filtered rows within the scope. Empty inventory rows and row 1 are omitted.
-Repeated selections of the same row count once. Check the tab, row count and
-destination. **Cancel** shares nothing with the editor. **Open preview** sends
-the snapshot once. Start again from the menu to pick up any sheet edits.
+### Vérifier les étiquettes
 
-Use **Open template** with [example-label.json](example-label.json) for the pilot.
-You can also load your own local v3 or v4 JSON label for rectangular
-30 × 20 mm stock at 203 dpi. **Save to Library** saves a separate copy of the
-layout in this browser without the sheet rows. Future previews can select it
-from **Template**. The editor session, recent files and job journal are untouched.
+1. Dans **MakersBrain**, choisissez **Aperçu des lignes sélectionnées** ou
+   **Aperçu de la feuille entière**. Les lignes masquées et filtrées sont
+   incluses. Les titres, les lignes vides et les sélections répétées sont exclus.
+2. Vérifiez la feuille, le nombre de lignes et la destination. **Annuler**
+   ferme la fenêtre sans envoi. **Ouvrir l’aperçu** transmet les données une
+   seule fois. Relancez l’import après toute correction dans Sheets.
+3. Choisissez **Ouvrir un modèle Drive** et autorisez uniquement l’accès aux
+   fichiers sélectionnés. Choisissez le fichier JSON dans votre compte.
+   Si Drive est désactivé, si l’accès est refusé ou si la connexion expire,
+   utilisez **Ouvrir un fichier** avec [example-label.json](example-label.json)
+   ou choisissez un modèle dans la bibliothèque. Utilisez une étiquette JSON
+   v3 ou v4 rectangulaire de 30 × 20 mm à 203 dpi.
+4. Dans **Quantité à utiliser**, sélectionnez `Quantity On Hand` pour voir
+   20 étiquettes sur neuf produits ou `Qté d'étiquettes` pour en voir 15 sur
+   huit produits avec les données de démonstration. Vérifiez le prix et la
+   référence. **Lot** est facultatif. Corrigez les lignes invalides dans la
+   feuille et recommencez.
+5. **Enregistrer dans la bibliothèque** conserve uniquement le modèle vide
+   dans ce navigateur. La sélection, le lot et les aperçus restent en mémoire.
+   **Fermer l’aperçu** les efface sans modifier Drive, le stock ou le journal.
+   Aucune impression n’est lancée.
 
 The ceramics preset supplies `{{name}}`, `{{sku}}`, `{{ref}}`, `{{price}}`,
 `{{price_short}}`, `{{batch}}` and `{{qr}}`. The template supplies the currency
-symbol. A price of 12.50 becomes `12,50` or `12,5`. **QR settings** controls the
+symbol. A price of 12.50 becomes `12,50` or `12,5`. **Réglages du QR code** controls the
 prefix. The editor appends the displayed SKU and adds `/` and the literal batch
 only when one is provided. Changes to these settings last for this preview.
-
-Choose the quantity column and check discrepancies. Zero copies skip a row.
-Correct invalid counts, missing product fields or ambiguous prices in Sheets
-and import again. Only valid rows contribute to the total. **Discard preview**
-clears the rows and images from the view.
 
 The pilot limits each snapshot to 100 populated rows, 1,024 characters per
 field and 256 KiB of UTF-8 JSON. Allow up to 100 copies per row and 1,000 labels

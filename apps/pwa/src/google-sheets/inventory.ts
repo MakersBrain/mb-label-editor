@@ -32,11 +32,11 @@ export function reviewInventory(rows: InventoryRow[], column: CopyColumn, batch:
     const mismatch =
       source.labelQuantity !== undefined && copies(source.quantityOnHand) !== copies(source.labelQuantity);
     const errors: string[] = [];
-    if (count === undefined) errors.push('Copies must be a whole number from 0 to 100.');
+    if (count === undefined) errors.push('Saisissez un nombre entier de 0 à 100 exemplaires.');
     else if (count > 0) {
-      if (!source.name.trim()) errors.push('Missing name.');
-      if (!source.sku.trim()) errors.push('Missing internal reference.');
-      if (!amount) errors.push('Enter an unambiguous price with up to two decimals.');
+      if (!source.name.trim()) errors.push('Nom manquant.');
+      if (!source.sku.trim()) errors.push('Référence interne manquante.');
+      if (!amount) errors.push('Saisissez un prix sans ambiguïté avec deux décimales au maximum.');
     }
     const record = {
       name: source.name,
@@ -53,7 +53,12 @@ export function reviewInventory(rows: InventoryRow[], column: CopyColumn, batch:
   const printable = items.flatMap(({ source, count, record, errors }) =>
     count && !errors.length ? [{ row: source.row, copies: count, record }] : [],
   );
-  const error = total > 1000 ? 'Select at most 1,000 labels per preview.' : !total ? 'No labels to preview.' : '';
+  const error =
+    total > 1000
+      ? 'Sélectionnez au maximum 1 000 étiquettes par aperçu.'
+      : !total
+        ? 'Aucune étiquette à prévisualiser.'
+        : '';
   return { items, printable, total, error };
 }
 export type Review = ReturnType<typeof reviewInventory>;

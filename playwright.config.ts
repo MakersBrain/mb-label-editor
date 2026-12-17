@@ -23,7 +23,12 @@ export default defineConfig({
     : {
         webServer: {
           command: `npm run dev --workspace @makersbrain/label-editor-pwa -- --host 127.0.0.1 --port ${port} --mode test`,
-          env: { VITE_GOOGLE_SHEETS_ORIGINS: 'https://dialog.example.test' },
+          env: {
+            VITE_GOOGLE_SHEETS_ORIGINS: 'https://dialog.example.test',
+            VITE_GOOGLE_CLIENT_ID: '123456789012-demo.apps.googleusercontent.com',
+            VITE_GOOGLE_PICKER_API_KEY: 'AIza' + 'x'.repeat(35),
+            VITE_GOOGLE_CLOUD_PROJECT_NUMBER: '123456789012',
+          },
           url: origin,
           reuseExistingServer: false,
         },
