@@ -23,6 +23,7 @@ export default defineConfig({
     : {
         webServer: {
           command: `npm run dev --workspace @makersbrain/label-editor-pwa -- --host 127.0.0.1 --port ${port} --mode test`,
+          env: { VITE_GOOGLE_SHEETS_ORIGINS: 'https://dialog.example.test' },
           url: origin,
           reuseExistingServer: false,
         },

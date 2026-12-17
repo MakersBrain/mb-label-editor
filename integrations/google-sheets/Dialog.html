@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        font:
+          15px/1.45 system-ui,
+          sans-serif;
+        margin: 1rem;
+        overflow-wrap: anywhere;
+      }
+      button {
+        font: inherit;
+        padding: 0.4rem 0.8rem;
+      }
+      #source {
+        display: block;
+        font-size: 0.8rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div hidden id="transfer"><?= transfer ?></div>
+    <strong id="summary"></strong>
+    <p id="scope"></p>
+    <p>
+      Share product names, references, prices, quantities and row numbers with<br /><strong id="destination"></strong>
+    </p>
+    <p>Check this destination before continuing. Opening a preview never prints labels.</p>
+    <button id="open">Open preview</button>
+    <button id="cancel">Cancel</button>
+    <p role="status" id="status"></p>
+    <small id="source"></small>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      // The template uses an escaped text node. Cell text is never executable markup or script.
+      const { origin: destination, snapshot } = JSON.parse(byId('transfer').textContent);
+      byId('transfer').remove();
+      byId('summary').textContent = snapshot.tab + ' · ' + snapshot.rows.length + ' populated rows';
+      byId('scope').textContent =
+        snapshot.scope === 'sheet'
+          ? 'Entire tab, including hidden and filtered rows.'
+          : 'Selected rows, including hidden and filtered rows in the selection.';
+      byId('destination').textContent = destination;
+      byId('source').textContent = 'Dialog origin for setup: ' + location.origin;
+      const openButton = byId('open');
+      const cancel = byId('cancel');
+      const status = byId('status');
+      const fallback =
+        ' Check popup permissions, sign in to the editor and start again from Sheets, or use CSV import.';
+      let stop = () => {};
+      cancel.onclick = () => {
+        stop();
+        google.script.host.close();
+      };
+      window.addEventListener('pagehide', () => stop());
+      openButton.onclick = () => {
+        if (openButton.disabled) return;
+        openButton.disabled = true;
+        const requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+          n.toString(16).padStart(2, '0'),
+        ).join('');
+        const expiresAt = Date.now() + 45000;
+        const editor = window.open(destination + '/#google-sheets', '_blank');
+        if (!editor) {
+          status.textContent = 'The preview window was blocked.' + fallback;
+          openButton.disabled = false;
+          return;
+        }
+        status.textContent = 'Waiting for the editor…';
+        let sent = false;
+        function finish(message) {
+          stop();
+          status.textContent = message;
+          cancel.textContent = 'Close';
+        }
+        function hello() {
+          if (editor.closed || Date.now() >= expiresAt) {
+            finish('The editor could not confirm the import.' + fallback);
+          } else if (!sent) {
+            editor.postMessage({ version: 1, type: 'inventory.hello', requestId, expiresAt }, destination);
+          }
+        }
+        function receive(event) {
+          const data = event.data;
+          if (
+            event.origin !== destination ||
+            event.source !== editor ||
+            !data ||
+            data.version !== 1 ||
+            data.requestId !== requestId ||
+            Date.now() >= expiresAt
+          )
+            return;
+          if (!sent && data.type === 'inventory.ready') {
+            sent = true;
+            cancel.textContent = 'Close';
+            status.textContent = 'Waiting for receipt…';
+            editor.postMessage({ ...snapshot, requestId }, destination);
+          } else if (sent && data.type === 'inventory.received') {
+            finish('Rows received. Review your labels in the editor.');
+          } else if (sent && data.type === 'inventory.rejected') {
+            finish('The editor rejected these rows. Check the sheet and try again or use CSV import.');
+          }
+        }
+        const timer = setInterval(hello, 500);
+        stop = () => {
+          clearInterval(timer);
+          window.removeEventListener('message', receive);
+        };
+        window.addEventListener('message', receive);
+        hello();
+      };
+    </script>
+  </body>
+</html>

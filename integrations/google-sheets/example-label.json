@@ -1,0 +1,15 @@
+{
+  "version": 3,
+  "name": "Workshop template",
+  "widthMm": 30,
+  "heightMm": 20,
+  "dotsPerMm": 8,
+  "fields": [{ "key": "qr" }, { "key": "name" }, { "key": "ref" }, { "key": "price_short" }, { "key": "batch" }],
+  "elements": [
+    { "type": "qr", "x": 4, "y": 2, "width": 132, "height": 132, "qrData": "{{qr}}" },
+    { "type": "text", "x": 140, "y": 12, "width": 96, "height": 24, "fontSize": 16, "text": "{{ref}}" },
+    { "type": "text", "x": 140, "y": 52, "width": 96, "height": 28, "fontSize": 18, "text": "{{price_short}}€" },
+    { "type": "text", "x": 140, "y": 96, "width": 96, "height": 20, "fontSize": 12, "text": "{{batch}}" },
+    { "type": "text", "x": 6, "y": 136, "width": 228, "height": 22, "fontSize": 14, "text": "{{name}}" }
+  ]
+}
