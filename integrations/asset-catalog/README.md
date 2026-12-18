@@ -1,0 +1,217 @@
+# MakersBrain font library
+
+Open `dist/concepts/font-catalog/index.html` in Chromium. The page works
+offline. Search names, collection names, catalog IDs, subsets, or review tags.
+Select **More filters** to see failed loads or browse Google's original tags.
+The Google filter sorts by the highest matching score across variations.
+Select a font to see each score and its axes separately.
+
+## Single Inspector font picker
+
+Open `dist/concepts/single-inspector.html`, select a text object, then open
+**Font**. Both the quick picker and **Browse library** use the reviewed
+catalog. The same search logic also runs in the specimen gallery. It ignores
+spacing, punctuation and accents and recognizes initials such as `RHD`.
+When literal matches run out it checks for missing, extra, swapped and
+mistyped letters. The style filter still applies. For example, Red Hat
+Display is a sans serif. Choose **Search all styles** if the current filter
+hides the family.
+
+The local prototype keeps its original 18 bundled previews and loads
+additional faces from the adjacent `font-catalog/faces` directory as needed.
+Only browser-compatible entries appear. The four rejected files remain in
+the specimen gallery. The generated stylesheets include the actual font
+binaries, including private PrintMaster fonts. Keep the prototype directory
+private. Do not deploy it or include it in a public release.
+
+On first use of the font picker, the standalone prototype reads the last
+Google family list from IndexedDB. If missing or at least 24 hours old, it
+checks the [Fontsource Google Fonts list][list] without credentials. A
+visible session checks for expiry hourly and when returning to the tab.
+Offline and incomplete responses keep the last good list. After a failed
+request, the picker retries when connectivity returns or at the next hourly
+check. No background job runs while the prototype is closed.
+
+The refresh adds family metadata alongside the pinned reviews. It leaves
+reviewed files and tags intact. Select an **Online** family for a preview
+of its default subset from the [Fontsource CDN][cdn]. **Save offline**
+stores that download in this browser. Searches and label text stay local.
+The standalone gallery and JSON export remain fixed review snapshots.
+
+[list]: https://fontsource.org/docs/api/fonts
+[cdn]: https://fontsource.org/docs/getting-started/cdn
+
+## Reviewed collections
+
+| Collection | Entries | Coverage |
+| --- | ---: | --- |
+| Google Fonts | 1,962 | One face per family, including variable fonts at their defaults |
+| Nerd Fonts | 72 | One patched regular face per release archive |
+| PrintMaster | 564 | Every font file in the private export |
+| CLI bundles | 58 | All TTF files in the local font packages |
+| Editor bundle | 26 | All TTF files in the editor font directory |
+
+The 2,682 entries resolve to 2,648 distinct files. Files with identical
+SHA-256 hashes share one review and keep all source identifiers. Different
+versions of the same family can appear more than once. Chromium loaded 2,644.
+Two pictogram families have metadata only. The other 2,646 reviews used
+rendered specimens. These cover the visible samples, including native scripts
+where available. They do not assess every glyph or every weight.
+
+The agents extended the original PrintMaster vocabulary to 12 styles, 63
+traits and 39 uses. The new traits include guidelines, dotted lettering,
+typewriter and barcode. The **Christmas** chip, for example, searches the
+reviewed uses. The separate Google filter includes all of Google's scores,
+even very low ones. Eleven families have no Google tag records.
+
+The source files for this snapshot are as follows.
+
+- `font-sources.csv` records each public or bundled source, the file digest,
+  sample text and retrieval location. The snapshot combines the
+  [Google directory](https://fonts.google.com/metadata/fonts) with the
+  [family tag table][google-tags]. YouTube Marquee appeared only in the
+  latter. Files came from the pinned Google Fonts repository or Google Fonts
+  CSS. Nerd Fonts uses [release v3.5.1][nerd] and its patched font tree.
+- `font-reviews.csv` adds 2,094 unique reviews to the 554 in
+  `printmaster-font-tags.csv`. Within each CSV cell, pipes separate tags.
+  Update the review once for all sources of a file. New terms in the review
+  automatically appear in the filters.
+- `dist/concepts/font-catalog/fonts.json` contains the merged records and
+  vocabulary. Each record has a `sha256`, review `tags`, search `aliases`,
+  source-specific `ids` and an `origin`. Google records keep the complete
+  35,230 entries under `sources[].google_tags`, including axes and scores.
+  Hosted family IDs follow the MakersBrain asset catalog convention. Check
+  the file hash before treating a different face as individually reviewed.
+
+[google-tags]: https://github.com/google/fonts/blob/f8656d9819bfc7754f09a597410c58825a5efcfc/tags/all/families.csv
+[nerd]: https://github.com/ryanoasis/nerd-fonts/releases/tag/v3.5.1
+
+## Classify additions
+
+Choose **Import fonts** to compare local TTF, OTF, WOFF or WOFF2 files.
+The browser stores previews and metadata in IndexedDB. It does not upload
+files or save font binaries. Select a new font to edit and confirm its tags,
+or remove the import. A known file keeps its shared review.
+
+For new files, the browser compares the shapes, spacing and ink coverage of
+ten Latin characters with up to seven reviewed neighbors. Suggestions use
+distance-weighted voting within the same spacing class. Fonts without a
+usable comparison sample need manual tags. Suggestions are provisional,
+especially for scripts that share similar Latin letters and for seasonal uses.
+
+For a batch of new downloads, run the same classifier on a directory after
+building the gallery. The JSON report groups relative paths by SHA-256.
+Inspect `suggested` and `pending` results before adding reviews. The command
+does not modify the source directory, review tables or live catalog.
+
+```sh
+nix develop --no-write-lock-file \
+  "path:$HOME/projects-caddy/nix-dev-shells/web" -c \
+  node integrations/asset-catalog/measure-fonts.mjs --classify ./incoming
+```
+
+## Rebuild the combined library
+
+Run these commands from the editor project root with the private PrintMaster
+export and sibling `mb-cli-printer` checkout present. The snapshot includes
+two DejaVu Sans editor files from the local bundle. For missing local font
+files, place the exact file in the cache using its SHA-256 digest from
+`font-sources.csv` as its filename. The cache defaults to
+`~/.cache/mbprint/font-review`. Add `--download` to the first Python call on
+an empty cache to fetch missing public files. Downloads must match the pinned
+digests. Keep the temporary path list private.
+
+```sh
+profile="path:$HOME/projects-caddy/nix-dev-shells"
+src=../mb-print-asset-catalog/research/printmaster/remote-assets
+dir=integrations/asset-catalog
+work=$(nix develop --no-write-lock-file "$profile/makersbrain" -c mktemp -d)
+nix develop --no-write-lock-file "$profile/makersbrain" -c \
+  python3 -B "$dir/build_library.py" "$src" --paths > "$work/paths.json"
+nix develop --no-write-lock-file "$profile/web" -c \
+  node "$dir/measure-fonts.mjs" < "$work/paths.json" > "$work/browser.json"
+nix develop --no-write-lock-file "$profile/makersbrain" -c \
+  python3 -B "$dir/build_library.py" "$src" --measurements "$work/browser.json"
+nix develop --no-write-lock-file "$profile/web" -c \
+  node "$dir/test-library.mjs"
+```
+
+To build the private picker and standalone prototype, use the same path
+manifest and the project's installed Node dependencies. This adds about
+2.55 GiB under `dist/concepts/font-catalog`. The prototype builder writes
+`dist/concepts/single-inspector.html`. Pass a different HTML filename to
+both Node commands to preserve a local prototype. Browser checks use a
+stubbed network for repeatable cache and failure tests.
+
+```sh
+nix develop --no-write-lock-file "$profile/makersbrain" -c \
+  python3 -B "$dir/build_picker.py" "$work/paths.json"
+nix develop --no-write-lock-file "$profile/web" -c \
+  node "$dir/build-inspector.mjs"
+nix develop --no-write-lock-file "$profile/web" -c \
+  node "$dir/test-picker.mjs"
+```
+
+## PrintMaster review
+
+The review covers the PrintMaster font assets in MakersBrain catalog revision
+`41a38a392a2b981c`. `printmaster-font-tags.csv` holds one row per distinct
+SHA-256 digest and all associated catalog IDs. The source export contained 569
+entries, of which five were PNG images. The remaining 564 files represented
+554 distinct fonts.
+
+### How to read the tags
+
+Three agents inspected numbered specimens rendered from the actual fonts. One
+agent defined the shared vocabulary. Each font received one primary style, a
+set of visual traits, and suggested uses. A second pass checked seasonal
+matches, symbol fonts and unusual glyphs. The resulting vocabulary contains 12
+styles, 51 visual traits and 38 uses. These are editorial judgments for
+discovering fonts. They do not measure print quality.
+
+The CSV uses a pipe to separate values within a cell. `weight` and `italic`
+come from font metadata. `digit_outlines` records whether all ten ASCII digits
+had outlines. Four faces lack numeral outlines. The notes identify those faces
+and other observed issues. `chromium` records whether Chromium 156.0.8078.47
+could load the embedded face using the editor's import and canvas registration
+path. A successful load does not verify every glyph, language or printer.
+
+### Rebuild the PrintMaster results
+
+Run from the editor project root with the matching private PrintMaster export
+available.
+
+```sh
+nix develop --no-write-lock-file \
+  "path:$HOME/projects-caddy/nix-dev-shells/makersbrain" -c \
+  python3 -B integrations/asset-catalog/build_font_catalog.py \
+  ../mb-print-asset-catalog/research/printmaster/remote-assets
+```
+
+The builder checks IDs and font digests against the review. Changed files need
+a new review. The script regenerates the outputs from existing annotations. It
+makes no model calls.
+
+The output directory is `dist/concepts/printmaster-fonts/`.
+
+- `index.html` is a self-contained, offline specimen browser. The default view
+  shows the 550 distinct faces that loaded in Chromium. Select a specimen for
+  its tags, notes and asset IDs.
+- `fonts.json` contains all 554 records, tag counts, aliases and the list of
+  excluded images.
+- `printmaster-font-classifications.json` contains 560 compatible asset
+  records keyed by original PrintMaster URL. Ten files duplicate other
+  entries, so their IDs share the same visual tags.
+
+### Catalog integration
+
+The classification file is an addition to the PrintMaster export. Merge its
+`classifications` entries by URL with the existing graphics classifications
+during the private export process. Preserve existing records and regenerate
+the export manifest. The catalog reads those entries via its asset index with
+provider `printmaster` and category `font`. Search aliases include `xmas` and
+`signage`. No live server settings or existing exports are changed by this
+builder.
+
+Keep the generated URL mappings and specimen page local. The outputs contain
+no font binaries.

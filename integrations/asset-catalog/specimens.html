@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'"
+    />
+    <title>PrintMaster fonts · MakersBrain</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light dark;
+        --paper: light-dark(#fffefd, #211e1c);
+        --desk: light-dark(#f5f4f1, #171614);
+        --ink: light-dark(#25211e, #f9f4ed);
+        --sub: light-dark(#71685e, #c0b5ac);
+        --line: light-dark(#dedbd5, #46403b);
+        --accent: light-dark(#ac431b, #ffa983);
+        --soft: light-dark(#fae9df, #452c20);
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: var(--desk);
+      }
+      body,
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      header {
+        background: var(--paper);
+        border-bottom: 1px solid var(--line);
+      }
+      main,
+      header > section {
+        width: min(1450px, 93%);
+        margin: auto;
+      }
+      header > section {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-height: 64px;
+        flex-wrap: wrap;
+        padding: 10px 0;
+      }
+      .brand {
+        font:
+          600 19px/1.1 Georgia,
+          serif;
+        letter-spacing: -0.6px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .mark {
+        width: 20px;
+        height: 20px;
+        border: 5px solid var(--ink);
+        border-right-color: #ce653d;
+        border-bottom-color: #ce653d;
+      }
+      .dim,
+      small {
+        color: var(--sub);
+      }
+      header .dim {
+        padding-left: 14px;
+        border-left: 1px solid var(--line);
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+        min-width: 0;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px 13px;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--accent);
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      h1 {
+        font-size: clamp(24px, 3vw, 34px);
+        letter-spacing: -0.045em;
+        line-height: 1.15;
+        font-weight: 650;
+      }
+      h2 {
+        font-size: 22px;
+        letter-spacing: -0.035em;
+        overflow-wrap: anywhere;
+      }
+      .heading {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        margin: 33px 0 23px;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .heading p {
+        margin-top: 7px;
+      }
+      .filters {
+        display: grid;
+        grid-template-columns: 2fr repeat(3, minmax(130px, 1fr));
+        gap: 10px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .actions,
+      #extra {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .primary {
+        background: var(--accent);
+        color: var(--paper);
+        border-color: var(--accent);
+        font-weight: 600;
+      }
+      .primary:hover {
+        filter: brightness(1.1);
+      }
+      #extra {
+        margin-top: 12px;
+      }
+      #extra select {
+        max-width: 100%;
+      }
+      #moreFilters {
+        margin-left: auto;
+      }
+      #notice {
+        margin: 10px 0;
+        overflow-wrap: anywhere;
+      }
+      #more {
+        margin: 18px auto;
+        display: block;
+      }
+      .provider {
+        color: var(--accent);
+        font-size: 12px;
+        line-height: 1.55;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .no-preview {
+        width: 100%;
+        aspect-ratio: 4;
+        display: grid;
+        place-items: center;
+        color: var(--sub);
+      }
+      dialog details {
+        margin: 16px 0;
+        font-size: 13px;
+      }
+      dialog summary {
+        cursor: pointer;
+        color: var(--accent);
+      }
+      .score {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 4px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .edit {
+        display: grid;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .edit label {
+        display: grid;
+        gap: 4px;
+      }
+      .edit input {
+        width: 100%;
+      }
+      .edit button {
+        justify-self: start;
+      }
+      .heading select {
+        max-width: 100%;
+      }
+      input[type='search']::placeholder {
+        color: var(--sub);
+      }
+      .tags {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+      }
+      .tags button,
+      .tags span {
+        font-size: 13px;
+        border-radius: 20px;
+        padding: 6px 13px;
+      }
+      .tags span {
+        background: var(--desk);
+      }
+      .tags button[aria-pressed='true'],
+      button.reset:hover {
+        background: var(--soft);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      .summary {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 15px 0 12px;
+        min-height: 36px;
+        font-size: 13px;
+      }
+      .reset {
+        color: var(--accent);
+        background: none;
+        border-color: transparent;
+        padding: 6px 10px;
+      }
+      #results {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(292px, 100%), 1fr));
+        gap: 15px;
+      }
+      .face {
+        display: flex;
+        flex-direction: column;
+        border-radius: 13px;
+        overflow: hidden;
+        padding: 0;
+        text-align: left;
+        transition: border-color 0.15s;
+      }
+      .face > img,
+      dialog img {
+        width: 100%;
+        height: auto;
+        object-fit: contain;
+        display: block;
+        background: white;
+        padding: 13px 10px;
+      }
+      .face .meta {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 12px 15px 14px;
+        border-top: 1px solid var(--line);
+        width: 100%;
+      }
+      .face .name {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+      }
+      .face strong,
+      .face .uses {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .face small {
+        white-space: nowrap;
+        text-transform: capitalize;
+        font-size: 12px;
+      }
+      .uses {
+        font-size: 13px;
+        color: var(--sub);
+      }
+      .uses:first-letter {
+        text-transform: uppercase;
+      }
+      .error {
+        color: var(--accent);
+        font-size: 12px;
+      }
+      footer {
+        padding: 24px 0 40px;
+        color: var(--sub);
+        font-size: 13px;
+        max-width: 92ch;
+      }
+      dialog {
+        background: var(--paper);
+        color: inherit;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        width: min(620px, 93vw);
+        padding: 24px;
+      }
+      dialog::backdrop {
+        background: #16131070;
+      }
+      dialog img {
+        border-radius: 9px;
+        margin: 17px 0;
+      }
+      dialog form {
+        float: right;
+        margin-left: 10px;
+      }
+      dialog h3 {
+        margin: 16px 0 6px;
+        font-size: 13px;
+      }
+      dialog .tags {
+        margin: 0;
+      }
+      dialog .dim {
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      .detail-note {
+        margin-top: 16px;
+      }
+      code {
+        overflow-wrap: anywhere;
+        font-size: 12px;
+      }
+      @media (max-width: 850px) {
+        .filters {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        input {
+          grid-column: 1/-1;
+        }
+      }
+      @media (max-width: 550px) {
+        .heading {
+          margin: 24px 0 16px;
+        }
+        .actions {
+          width: 100%;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+        }
+        #suggestions {
+          gap: 5px;
+        }
+        #suggestions button {
+          padding: 5px 10px;
+        }
+        #moreFilters {
+          margin-left: 0;
+        }
+        #clear {
+          flex-shrink: 0;
+        }
+        header .dim {
+          font-size: 12px;
+        }
+        input,
+        select {
+          font-size: 16px;
+          padding-inline: 8px;
+        }
+        .tags button {
+          min-height: 42px;
+        }
+        .face .meta {
+          padding: 12px;
+        }
+        dialog {
+          padding: 15px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <section>
+        <span class="brand"><i class="mark"></i>MakersBrain</span><span class="dim">Asset catalog</span>
+      </section>
+    </header>
+    <main>
+      <section class="heading">
+        <div>
+          <h1>PrintMaster fonts</h1>
+          <p class="dim" id="overview"></p>
+        </div>
+        <div class="actions">
+          <select id="provider" hidden aria-label="Collection"></select>
+          <button type="button" class="primary" id="import" hidden>Import fonts</button>
+          <input type="file" id="files" multiple hidden accept=".ttf,.otf,.woff,.woff2" />
+        </div>
+      </section>
+      <section class="filters" aria-label="Search and filter">
+        <input
+          type="search"
+          id="query"
+          aria-label="Search fonts and tags"
+          placeholder="Search names or tags"
+          autocomplete="off"
+        />
+        <select id="style" aria-label="Style"></select>
+        <select id="traits" aria-label="Character"></select>
+        <select id="uses" aria-label="Use"></select>
+      </section>
+      <div class="tags" id="suggestions" role="group" aria-label="Common uses"></div>
+      <div id="extra">
+        <select id="status" aria-label="Browser compatibility"></select>
+        <select id="google" aria-label="Google tag" hidden></select>
+        <select id="minimum" aria-label="Minimum Google score" hidden>
+          <option value="0">All scores</option>
+          <option value="50">Score 50 and above</option>
+          <option value="80">Score 80 and above</option>
+        </select>
+      </div>
+      <p class="dim" id="notice" role="status" hidden></p>
+      <div class="summary">
+        <strong role="status" id="count"></strong><button class="reset" id="clear" type="button">Clear filters</button>
+      </div>
+      <div id="results"></div>
+      <button id="more" type="button" hidden>Show more</button>
+      <footer>
+        Specimens come from the original files. Style and use tags are suggestions for discovery. Browser status records
+        a font loading test. Print quality and licensing require separate checks.
+        <p id="privacy" hidden>
+          Imports stay in this browser. Only previews, tags and identifying details are saved. Compare original Google
+          scores under More filters.
+        </p>
+        <details>
+          <summary id="omitted"></summary>
+          <p id="reasons"></p>
+        </details>
+      </footer>
+    </main>
+    <dialog id="details" aria-labelledby="name">
+      <form method="dialog"><button>Close</button></form>
+      <h2 id="name"></h2>
+      <p class="dim" id="facts"></p>
+      <img id="large" alt="Lettering specimen" />
+      <div id="description"></div>
+      <p class="detail-note error" id="warning"></p>
+      <h3>Source identifiers</h3>
+      <code id="ids"></code>
+    </dialog>
+    <script>
+      const data = /* FONT_DATA */ null;
+      const el = (id) => document.getElementById(id);
+      const cap = (s) => s[0].toUpperCase() + s.slice(1);
+      /* font-search */
+      const img = (row) => 'data:image/png;base64,' + row.preview;
+      /* font-similarity */
+      /* font-import */
+      /* gallery */
+    </script>
+  </body>
+</html>
