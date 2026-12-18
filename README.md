@@ -61,6 +61,11 @@ but bearer tokens remain in memory. `VITE_ASSET_CATALOG_URL` changes the first
 connection's build-time default. Its typed client is generated from the pinned
 OpenAPI contract with `npm run generate:asset-catalog -w @makersbrain/label-editor`.
 
+In a Drive-enabled build, [choose a folder in My Drive](docs/user-guide.md#choosing-a-folder-in-my-drive)
+to reuse artwork, fonts and links across devices. Settings backup has its own
+opt-in permission. See the [Drive library plan](docs/google-drive-asset-library-plan.md)
+for the design and pilot checklist.
+
 Cloud printing connects to the standalone `mb-print-cloud` JSON API. The PWA
 remembers only its service URL, tenant, and selected printer; the print-only
 bearer token remains in memory for the current page session. The typed client

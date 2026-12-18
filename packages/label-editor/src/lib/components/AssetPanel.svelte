@@ -1,4 +1,24 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<script module lang="ts">
+  import type { Snippet } from 'svelte';
+  import type { Point, Resource } from '../model.js';
+  import type { CatalogueAsset } from '../catalogue.js';
+
+  export interface PersonalAssetContext {
+    active: boolean;
+    selected?: CatalogueAsset;
+    saved: Resource[];
+    keep(item: CatalogueAsset): Promise<void>;
+    useBrowser(): void;
+    drag(event: DragEvent, label: string, place: (point: Point) => Promise<void> | void): void;
+    endDrag(): void;
+  }
+  export interface PersonalAssetPanel {
+    label: string;
+    saveLabel: string;
+  }
+</script>
+
 <script lang="ts">
   import { createAssetPlacement } from '../asset-placement.js';
   import { createAssetLibrary } from '../asset-library.svelte.js';
@@ -7,30 +27,49 @@
   import { onMount, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
   import type { PrinterSdk } from '../print/types.js';
-  import { AssetCatalogue, type CatalogueAsset } from '../catalogue.js';
+  import { AssetCatalogue } from '../catalogue.js';
   import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from '../external-resources/types.js';
   import { EditorDatabase } from '../persistence/database.js';
   import RemoteAssetPreview from './RemoteAssetPreview.svelte';
   import { assetDrag, ASSET_DRAG_TYPE } from '../asset-drag.svelte.js';
-  import type { Point } from '../model.js';
   import manifest from '../../../assets/public-catalogue.json';
   import { bundledFonts, bundledFontName as bundledName } from '../bundled-fonts.js';
 
   interface Props {
+    personalAssets?: PersonalAssetPanel;
+    personalPanel?: Snippet<[PersonalAssetContext]>;
     editor: EditorStore;
     sdk?: PrinterSdk;
     resourceProvider?: ExternalResourceProvider;
     /** False while the panel sits in a hidden tab, so it does not query the catalogue in the background. */ active?: boolean;
   }
-  let { editor, sdk, resourceProvider, active = true }: Props = $props();
+  let { editor, sdk, resourceProvider, personalAssets, personalPanel, active = true }: Props = $props();
 
   const library = createAssetLibrary(new EditorDatabase());
   const { favorite, isRemoteFavorite, favoriteRemote } = library;
   const pageSize = 24;
-  let query = $state('');
-  let category = $state('');
   let status = $state('');
-  let source = $state<'service' | 'browser'>(untrack(() => resourceProvider) ? 'service' : 'browser');
+  let source = $state<'service' | 'browser' | 'personal'>(untrack(() => resourceProvider) ? 'service' : 'browser');
+  let toUpload = $state.raw<CatalogueAsset>();
+  const personalContext = $derived<PersonalAssetContext>({
+    active,
+    selected: toUpload,
+    saved: library.savedResources,
+    keep: async (item) => {
+      await library.importCollection([item]);
+    },
+    useBrowser: () => {
+      source = 'browser';
+      page = 0;
+    },
+    drag: dragTile,
+    endDrag: () => endDrag(),
+  });
+  const filters = $state({
+    browser: { query: '', category: '' },
+    service: { query: '', category: '' },
+  });
+  const filter = $derived(filters[source === 'service' ? 'service' : 'browser']);
   let remoteKind = $state<'assets' | 'fonts'>('assets');
   const privateAssets = $derived(library.privateAssets);
   const favorites = $derived(library.favorites);
@@ -49,8 +88,9 @@
   let importOpen = $state(false);
 
   const queries = createAssetQueryController({
-    query: () => query,
-    category: () => category,
+    // Both search and facet requests must only see terms entered in the catalogue.
+    query: () => filters.service.query,
+    category: () => filters.service.category,
     kind: () => remoteKind,
     providerFilter: () => providerFilter,
     provider: () => resourceProvider,
@@ -93,21 +133,25 @@
   );
   const all = $derived(
     catalogue
-      .search({ query, category: category || undefined })
+      .search({ query: filters.browser.query, category: filters.browser.category || undefined })
       .filter((item) => !onlyFavorites || favorites.has(item.id))
       .sort((a, b) => recents.indexOf(b.id) - recents.indexOf(a.id)),
   );
-  const matchesQuery = (text: string) => !query.trim() || text.toLowerCase().includes(query.trim().toLowerCase());
+  function matchesFavorite(text: string, category: string) {
+    const search = filters.service;
+    return (
+      (!search.category || search.category === category) &&
+      text.toLowerCase().includes(search.query.trim().toLowerCase())
+    );
+  }
   const favoriteAssets = $derived(
-    Object.values(library.remoteFavorites.assets).filter(
-      (item) =>
-        matchesQuery(`${item.title} ${item.category} ${item.provider}`) && (!category || item.category === category),
+    Object.values(library.remoteFavorites.assets).filter((item) =>
+      matchesFavorite(`${item.title} ${item.category} ${item.provider}`, item.category),
     ),
   );
   const favoriteFonts = $derived(
-    Object.values(library.remoteFavorites.fonts).filter(
-      (item) =>
-        matchesQuery(`${item.family} ${item.category} ${item.provider}`) && (!category || item.category === category),
+    Object.values(library.remoteFavorites.fonts).filter((item) =>
+      matchesFavorite(`${item.family} ${item.category} ${item.provider}`, item.category),
     ),
   );
   const shownAssets = $derived(onlyFavorites ? favoriteAssets : queries.remoteAssets);
@@ -123,7 +167,8 @@
   const pages = $derived(Math.max(1, Math.ceil(all.length / pageSize)));
   const localCategories = $derived.by(() => {
     const counts: Record<string, number> = {};
-    for (const asset of catalogue.search({ query })) counts[asset.category] = (counts[asset.category] ?? 0) + 1;
+    for (const asset of catalogue.search({ query: filters.browser.query }))
+      counts[asset.category] = (counts[asset.category] ?? 0) + 1;
     return Object.keys(counts)
       .sort()
       .map((value) => ({ value, count: counts[value] }));
@@ -147,7 +192,7 @@
   });
 
   function toggleCategory(value: string) {
-    category = category === value ? '' : value;
+    filter.category = filter.category === value ? '' : value;
     page = 0;
   }
   function placeSelected() {
@@ -202,6 +247,18 @@
     if (file) await placement.font(file);
   }
   const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+  const imageURL = (item: CatalogueAsset) =>
+    item.dataBase64 && ['image/svg+xml', 'image/png', 'image/jpeg'].includes(item.mediaType)
+      ? `data:${item.mediaType};base64,${item.dataBase64}`
+      : undefined;
+  async function removeLocalCopy(id: string) {
+    try {
+      await library.removeLocal(id);
+      selected = undefined;
+    } catch (error) {
+      status = message(error);
+    }
+  }
 </script>
 
 <section class="assets">
@@ -216,6 +273,17 @@
           page = 0;
         }}>This browser</button
       >
+      {#if personalAssets && personalPanel}
+        <button
+          type="button"
+          class:active={source === 'personal'}
+          aria-pressed={source === 'personal'}
+          onclick={() => {
+            if (source !== 'personal') toUpload = undefined;
+            source = 'personal';
+          }}>{personalAssets.label}</button
+        >
+      {/if}
       <button
         type="button"
         class:active={source === 'service'}
@@ -226,6 +294,16 @@
         }}>{resourceProvider?.displayName ?? 'External resources'}</button
       >
     </div>
+  </div>
+  {#if source === 'personal' && personalAssets && personalPanel}
+    {@render personalPanel(personalContext)}
+  {:else}
+    {@render cataloguePanel()}
+  {/if}
+</section>
+
+{#snippet cataloguePanel()}
+  <div class="toolbar">
     {#if source === 'service'}
       <div class="segmented" role="group" aria-label="Asset kind">
         <button
@@ -234,7 +312,7 @@
           aria-pressed={remoteKind === 'assets'}
           onclick={() => {
             remoteKind = 'assets';
-            category = '';
+            filters.service.category = '';
           }}>Graphics</button
         >
         <button
@@ -243,7 +321,7 @@
           aria-pressed={remoteKind === 'fonts'}
           onclick={() => {
             remoteKind = 'fonts';
-            category = '';
+            filters.service.category = '';
           }}>Fonts</button
         >
       </div>
@@ -251,7 +329,7 @@
     <div class="search-row">
       <input
         type="search"
-        bind:value={query}
+        bind:value={filter.query}
         oninput={() => (page = 0)}
         placeholder={source === 'service' ? `Search ${remoteKind}` : 'Search this browser'}
         aria-label="Search assets"
@@ -282,18 +360,18 @@
       <button
         type="button"
         class="chip"
-        class:active={!category}
-        aria-pressed={!category}
+        class:active={!filter.category}
+        aria-pressed={!filter.category}
         onclick={() => {
-          category = '';
+          filter.category = '';
           page = 0;
         }}>All</button
       >
       {#each chips as item (item.value)}<button
           type="button"
           class="chip"
-          class:active={category === item.value}
-          aria-pressed={category === item.value}
+          class:active={filter.category === item.value}
+          aria-pressed={filter.category === item.value}
           onclick={() => toggleCategory(item.value)}>{item.value}<span class="count">{item.count}</span></button
         >{/each}
     </div>
@@ -310,10 +388,10 @@
   {#if selected}
     <div class="detail" class:font={selected.kind === 'font'} aria-label="Selected asset">
       <span class="preview">
-        {#if selected.kind === 'local'}{#if selected.item.dataBase64 && selected.item.mediaType === 'image/svg+xml'}<img
-              alt=""
-              src={`data:image/svg+xml;base64,${selected.item.dataBase64}`}
-            />{:else}<span class="glyph" aria-hidden="true">{selected.item.kind === 'font' ? 'Aa' : '▧'}</span>{/if}
+        {#if selected.kind === 'local'}
+          {@const src = imageURL(selected.item)}
+          {#if src}<img alt="" {src} />
+          {:else}<span class="glyph" aria-hidden="true">{selected.item.kind === 'font' ? 'Aa' : '▧'}</span>{/if}
         {:else if selected.kind === 'font' && resourceProvider}{#key selected.item.id}<RemoteAssetPreview
               provider={resourceProvider}
               path={fontSample(selected.item, 'The quick brown fox jumps over 0123', 48)}
@@ -364,6 +442,21 @@
               if (selected) toggleFavoriteFor(selected);
             }}>{isFavoriteEntry(selected) ? '★ Favourite' : '☆ Favourite'}</button
           >
+          {#if selected.kind === 'local' && selected.item.dataBase64}
+            {@const item = selected.item}
+            {#if personalAssets && personalPanel}
+              <button
+                type="button"
+                onclick={() => {
+                  toUpload = item;
+                  source = 'personal';
+                }}>{personalAssets.saveLabel}</button
+              >
+            {/if}
+            {#if item.visibility === 'private' && item.id.startsWith('local-copy-')}
+              <button type="button" onclick={() => removeLocalCopy(item.id)}>Remove local copy</button>
+            {/if}
+          {/if}
           <button type="button" onclick={() => (selected = undefined)}>Close</button>
         </div>
       </div>
@@ -492,6 +585,7 @@
   {:else}
     <div class="grid" role="group" aria-label="Browser assets">
       {#each results as item (item.id)}
+        {@const src = imageURL(item)}
         <div class="tile-wrap">
           <button
             type="button"
@@ -506,10 +600,7 @@
             ondragend={endDrag}
           >
             <span class="thumb"
-              >{#if item.dataBase64 && item.mediaType === 'image/svg+xml'}<img
-                  alt=""
-                  src={`data:image/svg+xml;base64,${item.dataBase64}`}
-                />{:else}<span class="glyph" aria-hidden="true"
+              >{#if src}<img alt="" {src} />{:else}<span class="glyph" aria-hidden="true"
                   >{item.kind === 'font' ? 'Aa' : item.kind === 'template' ? '▤' : '▧'}</span
                 >{/if}</span
             >
@@ -567,7 +658,7 @@
       ></label
     >
   </details>
-</section>
+{/snippet}
 
 <style>
   .assets {

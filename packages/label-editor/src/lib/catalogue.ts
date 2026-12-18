@@ -16,6 +16,7 @@ export interface CatalogueAsset {
   redistributionStatus: RedistributionStatus;
   mediaType: string;
   dataBase64?: string;
+  font?: { family: string; weight: number; style: 'normal' | 'italic' };
 }
 const PUBLIC_LICENSES = new Set(['AGPL-3.0-or-later', 'CC0-1.0', 'MIT', 'OFL-1.1', 'Apache-2.0']);
 export function validateCatalogue(assets: CatalogueAsset[]): string[] {
@@ -25,6 +26,17 @@ export function validateCatalogue(assets: CatalogueAsset[]): string[] {
     if (!asset.id || ids.has(asset.id)) errors.push(`duplicate or missing id: ${asset.id}`);
     ids.add(asset.id);
     if (!/^[0-9a-f]{64}$/.test(asset.sha256)) errors.push(`${asset.id}: invalid content hash`);
+    if (
+      asset.font !== undefined &&
+      (asset.kind !== 'font' ||
+        typeof asset.font?.family !== 'string' ||
+        !asset.font.family.trim() ||
+        !Number.isInteger(asset.font.weight) ||
+        asset.font.weight < 1 ||
+        asset.font.weight > 1000 ||
+        !['normal', 'italic'].includes(asset.font.style))
+    )
+      errors.push(`${asset.id}: invalid font details`);
     if (asset.visibility === 'public') {
       if (asset.redistributionStatus !== 'verified') errors.push(`${asset.id}: public asset is not verified`);
       if (!PUBLIC_LICENSES.has(asset.license)) errors.push(`${asset.id}: public license is not allowlisted`);

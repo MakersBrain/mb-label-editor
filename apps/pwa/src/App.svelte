@@ -41,6 +41,7 @@
     type CloudPrinter,
     continuousLimitsForPrinter,
     type EditorPreferences,
+    type PersonalAssetContext,
     type ContinuousPrintOptions,
     type ExternalResourceConnection,
     type ExternalResourceProvider,
@@ -56,6 +57,9 @@
   import { dataFileAccept, openDataFile } from './data/files.js';
   import { configuredDrive } from './google-drive/index.js';
   import { createDriveSession } from './google-drive/session.svelte.js';
+  import DriveAssets from './google-drive/DriveAssets.svelte';
+  import DriveSettings from './google-drive/DriveSettings.svelte';
+  import { libraryText } from './locale.js';
   import { createDocumentSession } from './document-session.svelte.js';
   import { createPreferencePersistence } from './preference-persistence.svelte.js';
   import { loadPrinterSdk, sdkBuildLabel } from './sdk.js';
@@ -221,6 +225,15 @@
   const session = createDocumentSession(persistence);
   const service = configuredDrive();
   const drive = service && createDriveSession(service, persistence);
+  const settingsService = service?.settings?.();
+  async function restorePortable(next: EditorPreferences) {
+    await database.savePreferences(next);
+    const { gridSize, showGrid, showRulers, snapping } = next;
+    editor.setView({ gridSize, showGrid, showRulers, snapping });
+    theme = next.theme;
+    sheet = next.sheet;
+    applyTheme();
+  }
   const preferencePersistence = createPreferencePersistence({
     database,
     read: preferences,
@@ -647,6 +660,10 @@
     {sdk}
     materializer={sdk}
     {resourceProvider}
+    personalAssets={drive?.library && !temporary ? {
+      label: libraryText('My Drive', 'Mon Drive'),
+      saveLabel: libraryText('Save to My Drive', 'Enregistrer dans Mon Drive'),
+    } : undefined}
     {printers}
     {printerId}
     onPrinter={selectPrinter}
@@ -656,6 +673,11 @@
     onChooseData={chooseData}
   >
     {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
+    {#snippet personalPanel(context: PersonalAssetContext)}
+      {#if drive?.library}
+        <DriveAssets {drive} library={drive.library} {editor} {context} />
+      {/if}
+    {/snippet}
     {#snippet menuStart()}<Menu label="File">
         {#if temporary}
           <button onclick={() => saveCopy(false)}>Save template</button>
@@ -678,12 +700,26 @@
             <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('save')}>Enregistrer dans Drive</button>
             <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('copy')}>Enregistrer une copie Drive</button>
             <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('template')}>Créer un modèle Drive sans données</button>
+            {#if drive.library?.current}
+              {#if !drive.linked}
+                <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('save', true)}
+                  >{libraryText('Save label in another folder', 'Enregistrer l’étiquette dans un autre dossier')}</button>
+              {/if}
+              <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('copy', true)}
+                >{libraryText('Save a copy in another folder', 'Enregistrer une copie dans un autre dossier')}</button>
+              <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('template', true)}
+                >{libraryText('Save template in another folder', 'Enregistrer un modèle dans un autre dossier')}</button>
+            {/if}
             <button disabled={drive.busy} onclick={drive.logo}>Importer un logo Drive</button>
           {:else if !drive.busy}
-            <button disabled={!session.ready} onclick={drive.connect}>Connecter Google Drive</button>
+            <button disabled={!session.ready} onclick={() => drive.connect()}>Connecter Google Drive</button>
           {/if}
           {#if drive.connected || drive.busy}
             <button onclick={() => { drive.disconnect(); status = 'Drive déconnecté.'; }}>Déconnecter Drive</button>
+          {/if}
+          {#if settingsService}
+            <button disabled={drive.busy || !session.ready} onclick={() => dialog = 'drive-settings'}
+              >{libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}</button>
           {/if}
         {/if}
         {/if}
@@ -803,6 +839,11 @@
     <p class="pending" role="alert">{printFailure}</p>
   </Modal>
   {#if drive}
+    {#if settingsService && dialog === 'drive-settings'}
+      <Modal open title={libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')} onClose={() => dialog = ''}>
+        <DriveSettings {drive} service={settingsService} {preferences} apply={restorePortable} />
+      </Modal>
+    {/if}
     <Modal open={drive.conflict} title="Fichier modifié dans Drive" onClose={drive.dismiss}>
       <section class="cloud-connect">
         <p>La version dans Drive a changé. Recharger remplacera vos modifications locales.</p>

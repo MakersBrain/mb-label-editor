@@ -2,12 +2,26 @@
 import type { DataSource } from '@makersbrain/label-editor';
 import { tr } from '../locale.js';
 import { driveConfig, type DriveConfig } from './config.js';
-import { authorize, DriveError, folderType, select, spreadsheetType, type Selection } from './google.js';
+import {
+  authorize,
+  DriveError,
+  fileScope,
+  folderType,
+  select,
+  selectFiles,
+  settingsScope,
+  spreadsheetType,
+  type Selection,
+} from './google.js';
+import { createStorage, DriveHttpError, type StorageFile } from './storage.js';
 import { sheetSource } from './sheets.js';
 
 export { DriveError };
 export type DriveFile = { id: string; name: string; version: string; mimeType?: string; size?: string };
 export interface GoogleDriveService {
+  storage?: ReturnType<typeof createStorage>;
+  settings?: () => GoogleDriveService;
+  onExpired?(listener: () => void): () => void;
   connect(signal?: AbortSignal): Promise<void>;
   disconnect(): void;
   pickFile(kind: Selection, signal?: AbortSignal): Promise<DriveFile | null>;
@@ -47,12 +61,9 @@ export function driveMessage(reason: unknown) {
       );
 }
 
-type Metadata = DriveFile & {
-  mimeType: string;
-  trashed?: boolean;
-  capabilities?: { canEdit?: boolean; canAddChildren?: boolean };
-};
-const fields = 'id,name,version,mimeType,size,trashed,capabilities(canEdit,canAddChildren)';
+type Metadata = StorageFile;
+const fields =
+  'id,name,version,mimeType,size,trashed,ownedByMe,parents,shared,driveId,webViewLink,modifiedTime,sha256Checksum,appProperties,capabilities(canEdit,canAddChildren,canDownload)';
 const files = '/drive/v3/files';
 const tooLarge = () => new DriveError(tr('Choose a smaller file.', 'Choisissez un fichier plus petit.'));
 function checkedId(id: string) {
@@ -60,8 +71,7 @@ function checkedId(id: string) {
     throw new DriveError(tr('Invalid Drive file.', 'Fichier Drive invalide.'));
   return id;
 }
-async function metadata(response: Response, expectedId?: string): Promise<Metadata> {
-  const file: Metadata = await response.json();
+function validateFile(file: Metadata, expectedId?: string): Metadata {
   if (
     file.trashed ||
     typeof file.name !== 'string' ||
@@ -72,6 +82,9 @@ async function metadata(response: Response, expectedId?: string): Promise<Metada
   )
     throw new DriveError(tr('Drive file unavailable.', 'Fichier Drive indisponible.'));
   return file;
+}
+async function metadata(response: Response, expectedId?: string) {
+  return validateFile(await response.json(), expectedId);
 }
 async function download(response: Response, file: DriveFile, limit: number) {
   if (!response.body) throw new DriveError(tr('Empty Drive file.', 'Fichier Drive vide.'));
@@ -100,14 +113,24 @@ export function configuredDrive() {
   return config ? createDrive(config) : undefined;
 }
 
-export function createDrive(config: DriveConfig): GoogleDriveService {
+export function createDrive(
+  config: DriveConfig,
+  scope: typeof fileScope | typeof settingsScope = fileScope,
+): GoogleDriveService {
   let session = new AbortController();
   let grant: Awaited<ReturnType<typeof authorize>> | undefined;
   let writing = false;
+  let expires: ReturnType<typeof setTimeout> | undefined;
+  const listeners = new Set<() => void>();
   function disconnect() {
+    clearTimeout(expires);
     session.abort();
     session = new AbortController();
     grant = undefined;
+  }
+  function expire() {
+    disconnect();
+    for (const listener of listeners) listener();
   }
   function operationSignal(signal?: AbortSignal) {
     return signal ? AbortSignal.any([session.signal, signal]) : session.signal;
@@ -115,12 +138,18 @@ export function createDrive(config: DriveConfig): GoogleDriveService {
   function access(signal: AbortSignal) {
     signal.throwIfAborted();
     if (!grant || grant.until <= Date.now()) {
-      disconnect();
+      expire();
       throw new DriveExpired();
     }
     return grant.token;
   }
-  async function request(signal: AbortSignal, path: string, method = 'GET', body?: Blob) {
+  async function request(
+    signal: AbortSignal,
+    path: string,
+    method = 'GET',
+    body?: Blob,
+    headers: Record<string, string> = {},
+  ) {
     const token = access(signal);
     const sheets = path.startsWith('/v4/spreadsheets/');
     const response = await fetch((sheets ? 'https://sheets.googleapis.com' : 'https://www.googleapis.com') + path, {
@@ -130,11 +159,11 @@ export function createDrive(config: DriveConfig): GoogleDriveService {
       cache: 'no-store',
       credentials: 'omit',
       redirect: 'error',
-      headers: { Authorization: 'Bearer ' + token },
+      headers: { ...headers, Authorization: 'Bearer ' + token },
     });
     signal.throwIfAborted();
     if (response.status === 401) {
-      disconnect();
+      expire();
       throw new DriveExpired();
     }
     if (sheets && response.status === 400)
@@ -146,17 +175,17 @@ export function createDrive(config: DriveConfig): GoogleDriveService {
           'Vérifiez vos droits sur la feuille et l’activation de l’API Google Sheets.',
         ),
       );
-    if (!response.ok)
-      throw new DriveError(
-        tr(
-          'Drive request failed. Check your permissions and connection.',
-          'Échec de la requête Drive. Vérifiez vos droits et la connexion.',
-        ),
-      );
+    if (!response.ok) {
+      const error = await response.json().catch(() => undefined);
+      throw new DriveHttpError(response.status, error?.error?.errors?.[0]?.reason);
+    }
     return response;
   }
   async function inspect(signal: AbortSignal, id: string) {
-    return metadata(await request(signal, files + '/' + checkedId(id) + '?fields=' + fields), id);
+    return metadata(
+      await request(signal, files + '/' + checkedId(id) + '?fields=' + fields),
+      id === 'root' ? undefined : id,
+    );
   }
   async function checkVersion(signal: AbortSignal, file: DriveFile) {
     const current = await inspect(signal, file.id);
@@ -166,7 +195,7 @@ export function createDrive(config: DriveConfig): GoogleDriveService {
         tr('The file changed while loading. Open it again.', 'Fichier modifié pendant la lecture. Rouvrez-le.'),
       );
   }
-  async function write(operation: (signal: AbortSignal) => Promise<DriveFile>) {
+  async function write<T>(operation: (signal: AbortSignal) => Promise<T>) {
     if (writing) throw new DriveError(tr('A save is already in progress.', 'Un enregistrement est déjà en cours.'));
     writing = true;
     try {
@@ -176,13 +205,37 @@ export function createDrive(config: DriveConfig): GoogleDriveService {
     }
   }
   return {
+    onExpired(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    settings: scope === fileScope ? () => createDrive(config, settingsScope) : undefined,
+    storage: createStorage({
+      project: config.appId,
+      privateSpace: scope === settingsScope,
+      fields,
+      checkedId,
+      validateFile,
+      signal: operationSignal,
+      request,
+      inspect,
+      write,
+      pick: (signal) => selectFiles(config, access(signal), 'assets', signal),
+    }),
     async connect(cancel) {
       cancel?.throwIfAborted();
       disconnect();
       const signal = operationSignal(cancel);
-      const next = await authorize(config, signal);
+      const next = await authorize(config, signal, scope);
       signal.throwIfAborted();
       grant = next;
+      if (typeof window !== 'undefined')
+        expires = setTimeout(
+          () => {
+            if (grant === next) expire();
+          },
+          Math.max(0, next.until - Date.now()),
+        );
     },
     disconnect,
     inspectFile(id, cancel) {

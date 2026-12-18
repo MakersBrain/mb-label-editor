@@ -23,3 +23,6 @@ Bitstream Vera and Arev notices.
 The batch PDF exporter uses `pdf-lib` (MIT, copyright 2019 Andrew Dillon)
 to assemble pages rendered by the printer SDK. Its license is included in
 the `pdf-lib` package.
+
+The SVG importer uses `saxes` and `xmlchars` to read XML. Their packages
+include the license texts and copyright notices.

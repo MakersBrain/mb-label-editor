@@ -22,7 +22,7 @@
   import DataSheet from './DataSheet.svelte';
   import StatusBar from './StatusBar.svelte';
   import { toolForKey } from '../insert.js';
-  import AssetPanel from './AssetPanel.svelte';
+  import AssetPanel, { type PersonalAssetPanel, type PersonalAssetContext } from './AssetPanel.svelte';
   import MediaPanel from './MediaPanel.svelte';
   import LibraryPanel from './LibraryPanel.svelte';
   import GuidesPanel from './GuidesPanel.svelte';
@@ -39,6 +39,8 @@
     sdk?: PrinterSdk;
     materializer?: Pick<DocumentMaterializer, 'materializeRecord'>;
     resourceProvider?: ExternalResourceProvider;
+    personalAssets?: PersonalAssetPanel;
+    personalPanel?: Snippet<[PersonalAssetContext]>;
     /** @deprecated Pass resourceProvider instead. */
     assetCatalog?: AssetCatalogClient;
     printers?: PrinterDefinition[];
@@ -62,6 +64,8 @@
     sdk,
     materializer,
     resourceProvider,
+    personalAssets,
+    personalPanel,
     assetCatalog,
     printers = [],
     printerId = '',
@@ -542,7 +546,8 @@
         aria-labelledby="sidebar-tab-assets"
         hidden={activeTab !== 'assets'}
       >
-        <AssetPanel {editor} {sdk} resourceProvider={activeResourceProvider} active={activeTab === 'assets'} />
+        <AssetPanel {editor} {sdk} {personalAssets} {personalPanel}
+          resourceProvider={activeResourceProvider} active={activeTab === 'assets'} />
       </div>
       <div id="sidebar-panel-data" role="tabpanel" aria-labelledby="sidebar-tab-data" hidden={activeTab !== 'data'}>
         <DataPanel

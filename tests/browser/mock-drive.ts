@@ -10,11 +10,12 @@ export const input = readFileSync(
 );
 const identity = `
 window.google = { accounts: { oauth2: { initTokenClient(options) {
-  if (options.include_granted_scopes !== false || options.scope !== 'https://www.googleapis.com/auth/drive.file' ||
+  const settings = window.allowSettings && options.scope === 'https://www.googleapis.com/auth/drive.appdata';
+  if (options.include_granted_scopes !== false || (!settings && options.scope !== 'https://www.googleapis.com/auth/drive.file') ||
       options.client_id !== '123456789012-demo.apps.googleusercontent.com') throw Error('Unexpected OAuth request');
   return { requestAccessToken() {
-    options.callback(window.denyDrive ? {error:'access_denied'} :
-      { access_token:'${testToken}', expires_in:3600, scope: window.grantedScope ?? options.scope });
+    options.callback(window.denyDrive || (settings && window.denySettings) ? {error:'access_denied'} :
+      { access_token:settings ? 'fixture-appdata' : '${testToken}', expires_in:3600, scope: window.grantedScope ?? options.scope });
   } };
 } } } };
 `;
@@ -22,6 +23,7 @@ const picker = `
 window.gapi = { load(name, {callback}) {
   if (name !== 'picker') throw Error('Unexpected API');
   window.google.picker = {
+    Feature: {MULTISELECT_ENABLED:'multi'},
     Action: { CANCEL:'cancel', PICKED:'picked', ERROR:'error' },
     DocsView: class {
       setIncludeFolders() { return this }
@@ -29,6 +31,7 @@ window.gapi = { load(name, {callback}) {
       setMimeTypes(types) { this.types = types; return this }
     },
     PickerBuilder: class {
+      enableFeature(feature) { this.multiple = feature === 'multi'; return this }
       setOAuthToken(value) { this.token = value; return this }
       setDeveloperKey(value) { this.key = value; return this }
       setLocale() { return this }
@@ -38,11 +41,11 @@ window.gapi = { load(name, {callback}) {
       build() {
         if (this.token !== '${testToken}' || this.key !== 'AIza' + 'x'.repeat(35) || this.id !== '123456789012')
           throw Error('Unexpected Picker settings');
-        const id = this.view.folder ? 'folder' : this.view.types.includes('image/png') ? 'logo'
+        const id = this.view.folder ? (window.driveFolder || 'folder') : this.view.types.includes('image/png') ? 'logo'
           : this.view.types === 'application/vnd.google-apps.spreadsheet' ? 'sheet'
           : this.view.types.includes('text/csv') ? 'data' : 'label';
         return {
-          setVisible: () => this.cb(window.cancelDrive ? {action:'cancel'} : {action:'picked', docs:[{id}]}),
+          setVisible: () => this.cb(window.cancelDrive ? {action:'cancel'} : {action:'picked', docs:this.multiple ? window.driveAssets.map(id=>({id})) : [{id}]}),
           dispose() {}
         };
       }

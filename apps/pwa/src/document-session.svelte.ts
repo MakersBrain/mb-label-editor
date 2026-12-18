@@ -19,6 +19,7 @@ export function createDocumentSession({ editor, database, files, prepare, status
   let handleSession = -1;
   let savedDocument = $state.raw<LabelDocument | undefined>();
   let armed = $state(false);
+  let lastTemplateId: string | undefined;
   let lastTemplate: LabelDocument['template'];
   const report = (label: string) => (error: unknown) => status(`${label}: ${message(error)}`);
   const autosave = createAutosaver(database, 1500, report('Autosave unavailable'), 5000, (document) => {
@@ -36,7 +37,8 @@ export function createDocumentSession({ editor, database, files, prepare, status
     if (!armed) return;
     const id = editor.document.id;
     const template = editor.document.template;
-    if (template && template !== lastTemplate) {
+    if (template && (id !== lastTemplateId || template !== lastTemplate)) {
+      lastTemplateId = id;
       lastTemplate = template;
       untrack(() => templateSaver(id, template));
     }

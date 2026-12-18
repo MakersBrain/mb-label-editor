@@ -55,6 +55,22 @@ first save. **Enregistrer une copie Drive** switches to the new copy.
 records and leaves the current document linked to its original file.
 Use **Importer un logo Drive** for PNG and SVG artwork.
 
+**Assets → My Drive** uses the same per-file permission. Test the
+[three folder layouts](docs/user-guide.md#choosing-a-folder-in-my-drive)
+with writable folders owned by a test account. Verify a nested parent,
+file selection through Picker and rediscovery on a second device using
+the same Cloud project. An active library offers Labels and Templates as
+destinations. Existing files in a selected folder may need individual
+authorization through **Add from Drive**.
+
+For optional settings backup, configure
+`https://www.googleapis.com/auth/drive.appdata` on the Google consent
+screen. The settings dialog requests this [app data permission][drive-appdata]
+separately. Verify accepting and declining it independently of file access.
+No server credentials or additional Vite keys are needed. See the
+[pilot checklist](docs/google-drive-asset-library-plan.md#pilot-and-rollback)
+before deploying to users.
+
 Autosave stays in the browser. Closing the tab, disconnecting or an expired
 grant clears the link. Reconnect and save a copy to preserve local edits.
 If creation is uncertain, check the selected folder before trying again.
@@ -64,5 +80,6 @@ editing. On a conflict, save a copy or explicitly confirm reloading.
 Use only a disposable file for an approved live check.
 
 [drive-file]: https://developers.google.com/workspace/drive/api/guides/api-specific-auth
+[drive-appdata]: https://developers.google.com/workspace/drive/api/guides/appdata
 [tabs]: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/get
 [values]: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/get

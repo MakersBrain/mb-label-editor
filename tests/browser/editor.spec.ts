@@ -1423,6 +1423,7 @@ test('the thermal preview resamples the printer raster to the size it is shown a
   await page.getByTitle('Zoom presets').click();
   await page.getByRole('button', { name: /^100%/ }).click();
   await page.getByLabel('Printer model').focus();
+  await page.getByRole('group', { name: 'Rendering mode' }).getByRole('button', { name: 'Thermal preview' }).click();
   const raster = page.locator('canvas[aria-label="Exact thermal SDK preview"]');
   await expect(raster).toBeAttached({ timeout: 10000 });
   await expect
@@ -1490,6 +1491,7 @@ test('webp imports transcode to a printable halftone png', async ({ page }) => {
   expect(tones.black).toBeGreaterThan(0);
   expect(tones.white).toBeGreaterThan(0);
   await page.getByLabel('Printer model').focus();
+  await page.getByRole('group', { name: 'Rendering mode' }).getByRole('button', { name: 'Thermal preview' }).click();
   await expect(page.locator('.media canvas')).toBeAttached({ timeout: 10000 });
   await expect(page.locator('.media ~ .error, .error')).toHaveCount(0);
 });

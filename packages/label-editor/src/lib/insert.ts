@@ -46,7 +46,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
  */
 export function insertPlacement(
   existing: LabelElement[],
-  type: InsertType,
+  type: InsertType | 'svg' | 'image',
   size: InsertSize,
   area: Bounds,
   step: number,

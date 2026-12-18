@@ -172,6 +172,8 @@ export function createAutosaver(
   };
   const autosaver = ((document: LabelDocument) => {
     if (disposed) return;
+    // A quick switch to a new document must not discard the previous draft.
+    if (pending && pending.id !== document.id) void queue().catch(onError);
     pending = document;
     const now = Date.now();
     firstPendingAt ??= now;

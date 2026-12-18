@@ -42,7 +42,7 @@ const defaultView = (): ViewState => ({
  */
 export class EditorStore {
   /** Changes when another document is opened, including another copy with the same ID. */
-  #documentSession = 0;
+  #documentSession = $state(0);
   get documentSession(): number {
     return this.#documentSession;
   }
@@ -80,6 +80,13 @@ export class EditorStore {
   }
   redo(): void {
     this.#sync(this.#history.redo());
+  }
+  /** Return the saved snapshot in the new session, keeping edits made during the save. */
+  fork(id: Id, snapshot: LabelDocument): LabelDocument {
+    const saved = this.#history.fork(id, snapshot);
+    this.#documentSession += 1;
+    this.#sync(this.#history.state);
+    return saved;
   }
   replace(next: LabelDocument): void {
     this.#documentSession += 1;

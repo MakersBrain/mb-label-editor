@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { SaxesParser } from 'saxes';
+import { encodeBarcode } from './encoders.js';
 import { sha256 } from './files.js';
 import { uuid, type BarcodeElement, type FontResource, type PathCommand, type QrElement, type Resource } from './model.js';
 import type { PrinterSdk } from './print/types.js';
@@ -70,7 +72,7 @@ export async function importAsset(
   file: File,
   sdk?: PrinterSdk,
   dpi = 300,
-  options?: { halftone?: boolean },
+  options?: { halftone?: boolean; preserveSvg?: boolean },
 ): Promise<{
   resource: Resource;
   widthMm?: number;
@@ -97,7 +99,7 @@ export async function importAsset(
     const source = new TextDecoder().decode(data);
     if (/(?:href|src)\s*=\s*["'](?:https?:|\/\/)/i.test(source) || /<script\b/i.test(source))
       throw new Error('SVG must not contain scripts or external resources.');
-    editableElement = importedSvgElementFromSvg(source);
+    if (!options?.preserveSvg) editableElement = importedSvgElementFromSvg(source);
     if (editableElement?.type === 'path') editablePath = editableElement.commands;
   }
   if (!mimeType.startsWith('image/')) throw new Error(`Unsupported asset type: ${mimeType}`);
@@ -183,38 +185,120 @@ export function parseSvgPathData(source: string): PathCommand[] {
   })) as PathCommand[];
 }
 
-/** Extracts the first self-contained editable path from an SVG asset. */
-export function editablePathFromSvg(source: string): PathCommand[] | undefined {
-  const paths = [...source.matchAll(/<path\b[^>]*\bd\s*=\s*["']([^"']+)["'][^>]*>/gi)];
-  if (paths.length !== 1 || /<(?:rect|circle|ellipse|polygon|polyline|line|text|image|use)\b/i.test(source)) return undefined;
-  const d = paths[0][1];
-  if (!d) return undefined;
-  try { return parseSvgPathData(d); } catch { return undefined; }
+interface SvgNode {
+  name: string;
+  attributes: Record<string, string>;
+  children: SvgNode[];
+  text: string;
 }
 
-/** Recovers semantic elements from SVGs produced by the editor before falling back to a path. */
+function hasOnlyAttributes(node: SvgNode, allowed: string[]) {
+  return Object.keys(node.attributes).every((key) => allowed.includes(key));
+}
+
+/** Recognize only one complete graphic. XML parsing decodes attribute entities exactly once. */
+function singleGraphic(source: string): SvgNode | undefined {
+  const parser = new SaxesParser();
+  const stack: SvgNode[] = [];
+  let root: SvgNode | undefined;
+  let count = 0;
+  parser.on('doctype', () => {
+    throw new Error('Unsupported SVG document type');
+  });
+  parser.on('opentag', ({ name, attributes }) => {
+    // At most svg, empty defs, outer group, code group, path and human-readable text.
+    if (++count > 6) throw new Error('Composite artwork');
+    const node: SvgNode = { name, attributes, children: [], text: '' };
+    if (stack.length) stack[stack.length - 1].children.push(node);
+    else root = node;
+    stack.push(node);
+  });
+  parser.on('closetag', () => stack.pop());
+  function append(text: string) {
+    if (stack.length) stack[stack.length - 1].text += text;
+  }
+  parser.on('text', append);
+  parser.on('cdata', append);
+  try {
+    parser.write(source).close();
+  } catch {
+    return undefined;
+  }
+  if (
+    root?.name !== 'svg' ||
+    !hasOnlyAttributes(root, ['xmlns', 'xmlns:xlink', 'width', 'height', 'viewBox', 'id', 'version'])
+  )
+    return undefined;
+  const items = root.children.filter((node) => node.name !== 'defs' || node.children.length);
+  if (items.length !== 1) return undefined;
+  const item = items[0];
+  if (item.name === 'g' && !Object.keys(item.attributes).length && item.children.length === 1) return item.children[0];
+  return item;
+}
+
+function plainPath(node: SvgNode): PathCommand[] | undefined {
+  if (node.name !== 'path' || node.children.length || !node.attributes.d) return undefined;
+  if (!hasOnlyAttributes(node, ['d', 'id'])) return undefined;
+  try {
+    return parseSvgPathData(node.attributes.d);
+  } catch {
+    return undefined;
+  }
+}
+
+export function editablePathFromSvg(source: string): PathCommand[] | undefined {
+  const node = singleGraphic(source);
+  return node && plainPath(node);
+}
+
 export function importedSvgElementFromSvg(source: string): ImportedSvgElement | undefined {
-  const tag = (type: 'qr' | 'barcode') => source.match(new RegExp(`<g\\b[^>]*data-mb=["']${type}["'][^>]*>`, 'i'))?.[0];
-  const attribute = (value: string, name: string) => value.match(new RegExp(`\\b${name}=["']([^"']*)["']`, 'i'))?.[1];
-  const qr = tag('qr');
-  if (qr) {
-    const value = attribute(qr, 'data-mb-data');
-    const errorCorrection = attribute(qr, 'data-mb-error-correction');
-    if (value && (errorCorrection === 'L' || errorCorrection === 'M' || errorCorrection === 'Q' || errorCorrection === 'H')) {
-      const quietZone = Number(attribute(qr, 'data-mb-quiet-zone'));
-      return { type: 'qr', value, errorCorrection, ...(Number.isFinite(quietZone) ? { quietZone } : {}),
-        ...(attribute(qr, 'data-mb-fit-to-box') === 'true' ? { fitToBox: true } : {}) };
+  const node = singleGraphic(source);
+  if (!node) return undefined;
+  const commands = plainPath(node);
+  if (commands) return { type: 'path', commands };
+  if (node.name !== 'g') return undefined;
+  const { attributes, children } = node;
+  const [path, label] = children;
+  if (path?.name !== 'path' || !path.attributes.d || path.children.length) return undefined;
+  if (!hasOnlyAttributes(path, ['d', 'id', 'fill']) || (path.attributes.fill && path.attributes.fill !== 'black'))
+    return undefined;
+  if (
+    Object.keys(attributes).some((key) => !key.startsWith('data-mb') && !['id', 'opacity', 'transform'].includes(key))
+  )
+    return undefined;
+  if (attributes.transform && !/^rotate\(0(?:\s+[-\d.]+\s+[-\d.]+)?\)$/.test(attributes.transform)) return undefined;
+  if (attributes.opacity && attributes.opacity !== '1') return undefined;
+  const value = attributes['data-mb-data'];
+  if (!value) return undefined;
+  if (attributes['data-mb'] === 'qr' && children.length === 1) {
+    const errorCorrection = attributes['data-mb-error-correction'];
+    if (errorCorrection === 'L' || errorCorrection === 'M' || errorCorrection === 'Q' || errorCorrection === 'H') {
+      const quietZone = Number(attributes['data-mb-quiet-zone']);
+      return {
+        type: 'qr',
+        value,
+        errorCorrection,
+        ...(Number.isInteger(quietZone) && quietZone >= 0 && quietZone <= 16 ? { quietZone } : {}),
+        ...(attributes['data-mb-fit-to-box'] === 'true' ? { fitToBox: true } : {}),
+      };
     }
   }
-  const barcode = tag('barcode');
-  if (barcode) {
-    const value = attribute(barcode, 'data-mb-data');
-    const symbology = attribute(barcode, 'data-mb-symbology');
-    if (value && (symbology === 'code128' || symbology === 'ean13' || symbology === 'upca' || symbology === 'code39'))
-      return { type: 'barcode', value, symbology, showText: attribute(barcode, 'data-mb-human-readable') === 'true' };
+  if (attributes['data-mb'] === 'barcode') {
+    const symbology = attributes['data-mb-symbology'];
+    const showText = attributes['data-mb-human-readable'] === 'true';
+    if (children.length !== (showText ? 2 : 1)) return undefined;
+    if (symbology === 'code128' || symbology === 'ean13' || symbology === 'upca' || symbology === 'code39') {
+      try {
+        const encoded = encodeBarcode(value, symbology);
+        if (showText && (label.name !== 'text' || label.children.length || label.text !== encoded.text))
+          return undefined;
+        return { type: 'barcode', value, symbology, showText };
+      } catch {
+        return undefined;
+      }
+    }
   }
-  const commands = editablePathFromSvg(source);
-  return commands ? { type: 'path', commands } : undefined;
+  return undefined;
 }
 const fontTypes = ['font/woff', 'font/woff2', 'font/ttf', 'font/otf', 'font/collection', 'application/font-sfnt'];
 /** Catalogues commonly serve font files as `application/octet-stream`, so fall back to the name and then to the sfnt signature. */

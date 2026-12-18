@@ -2,7 +2,8 @@
 import { language, tr } from '../locale.js';
 import type { DriveConfig } from './config.js';
 
-const scope = 'https://www.googleapis.com/auth/drive.file';
+export const fileScope = 'https://www.googleapis.com/auth/drive.file';
+export const settingsScope = 'https://www.googleapis.com/auth/drive.appdata';
 export const folderType = 'application/vnd.google-apps.folder';
 export const spreadsheetType = 'application/vnd.google-apps.spreadsheet';
 export type Selection = 'label' | 'logo' | 'folder' | 'data' | 'spreadsheet';
@@ -28,6 +29,7 @@ interface DocsView {
   setMimeTypes(types: string): DocsView;
 }
 interface PickerBuilder {
+  enableFeature(feature: string): PickerBuilder;
   setAppId(value: string): PickerBuilder;
   setDeveloperKey(value: string): PickerBuilder;
   setOAuthToken(value: string): PickerBuilder;
@@ -37,6 +39,7 @@ interface PickerBuilder {
   build(): { setVisible(value: boolean): void; dispose(): void };
 }
 interface Picker {
+  Feature: { MULTISELECT_ENABLED: string };
   DocsView: new () => DocsView;
   PickerBuilder: new () => PickerBuilder;
   Action: { CANCEL: string; PICKED: string; ERROR?: string };
@@ -77,7 +80,7 @@ function loadScript(src: string) {
   });
 }
 
-export async function authorize(config: DriveConfig, signal: AbortSignal) {
+export async function authorize(config: DriveConfig, signal: AbortSignal, scope = fileScope) {
   if (!browser.google?.accounts?.oauth2) await loadScript('https://accounts.google.com/gsi/client');
   signal.throwIfAborted();
   const identity = browser.google?.accounts?.oauth2;
@@ -124,7 +127,16 @@ export async function authorize(config: DriveConfig, signal: AbortSignal) {
   });
 }
 
-export async function select(config: DriveConfig, token: string, kind: Selection, signal: AbortSignal) {
+export async function select(
+  config: DriveConfig,
+  token: string,
+  kind: Selection,
+  signal: AbortSignal,
+): Promise<string | null> {
+  return (await selectFiles(config, token, kind, signal))[0] ?? null;
+}
+
+export async function selectFiles(config: DriveConfig, token: string, kind: Selection | 'assets', signal: AbortSignal) {
   if (!browser.gapi) await loadScript('https://apis.google.com/js/api.js');
   const gapi = browser.gapi;
   if (!gapi) throw loadError();
@@ -138,6 +150,8 @@ export async function select(config: DriveConfig, token: string, kind: Selection
   const picker = browser.google?.picker;
   if (!picker) throw loadError();
   const mimeTypes = {
+    assets:
+      'image/png,image/jpeg,image/svg+xml,application/json,application/octet-stream,font/woff,font/woff2,font/ttf,font/otf,font/collection,application/font-sfnt',
     logo: 'image/png,image/svg+xml',
     label: 'application/json,text/plain,application/octet-stream',
     folder: folderType,
@@ -161,28 +175,32 @@ export async function select(config: DriveConfig, token: string, kind: Selection
       'application/octet-stream',
     ].join(','),
   };
-  return new Promise<string | null>((resolve, reject) => {
+  return new Promise<string[]>((resolve, reject) => {
+    const previous = document.activeElement;
     const view = new picker.DocsView()
       .setIncludeFolders(true)
       .setSelectFolderEnabled(kind === 'folder')
       .setMimeTypes(mimeTypes[kind]);
-    const dialog = new picker.PickerBuilder()
+    const builder = new picker.PickerBuilder()
       .setAppId(config.appId)
       .setDeveloperKey(config.key)
       .setOAuthToken(token)
       .setLocale(language)
       .addView(view)
       .setCallback(({ action, docs }) => {
-        if (action === picker.Action.CANCEL) resolve(null);
-        else if (action === picker.Action.PICKED && docs?.[0]?.id) resolve(docs[0].id);
+        if (action === picker.Action.CANCEL) resolve([]);
+        else if (action === picker.Action.PICKED && docs?.length && docs.every((doc) => doc.id))
+          resolve(docs.map((doc) => doc.id));
         else if (action === picker.Action.ERROR || action === picker.Action.PICKED) reject(loadError());
         else return;
         close();
-      })
-      .build();
+      });
+    if (kind === 'assets') builder.enableFeature(picker.Feature.MULTISELECT_ENABLED);
+    const dialog = builder.build();
     function close() {
       signal.removeEventListener('abort', cancel);
       dialog.dispose();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     }
     function cancel() {
       close();

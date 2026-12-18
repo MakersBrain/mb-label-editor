@@ -99,6 +99,24 @@ describe('PWA document session', () => {
     expect(f.files.save).toHaveBeenLastCalledWith(f.editor.document, undefined);
   });
 
+  it('persists records under a new copy ID even when the template object is unchanged', async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    await f.session.start();
+    f.editor.execute(updateDocument({ template: { fields: ['name'], records: [{ name: 'one' }], currentRecord: 0 } }));
+    const original = f.editor.document;
+    flushSync();
+    await vi.advanceTimersByTimeAsync(1500);
+    f.editor.fork('copy', original);
+    flushSync();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(f.database.saveTemplate.mock.calls).toEqual([
+      [original.id, original.template],
+      ['copy', original.template],
+    ]);
+    expect(f.database.autosave).toHaveBeenLastCalledWith(f.editor.document);
+  });
+
   it('cancels a pending template write when disposed', async () => {
     vi.useFakeTimers();
     const f = fixture();

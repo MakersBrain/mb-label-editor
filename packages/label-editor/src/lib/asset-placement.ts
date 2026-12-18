@@ -76,7 +76,7 @@ export function createAssetPlacement(options: {
     const data = await verifiedBytes(item);
     const font = item.kind === 'font' ? fontMimeType(data, item.name, item.mediaType) : undefined;
     if (font) {
-      const imported = await importFont(new File([data as BlobPart], item.name, { type: font }));
+      const imported = await importFont(new File([data as BlobPart], item.name, { type: font }), item.font);
       options.editor.execute(addFont(imported));
       await saveResource(imported);
       await remember(item.id);
@@ -111,8 +111,8 @@ export function createAssetPlacement(options: {
         options.editor.execute(addFont(imported));
         await saveResource(imported);
       } else {
-        const imported = await importAsset(file, options.sdk, options.editor.document.media.dpi);
-        place(imported.resource, imported.widthMm ?? 20, imported.heightMm ?? 20, at, imported.editableElement);
+        const imported = await importAsset(file, options.sdk, options.editor.document.media.dpi, { preserveSvg: true });
+        place(imported.resource, imported.widthMm ?? 20, imported.heightMm ?? 20, at);
         await saveResource(imported.resource);
       }
       await remember(`remote:${item.id}`);

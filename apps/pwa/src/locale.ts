@@ -9,3 +9,9 @@ export const language = sheetsReview && hash.endsWith('/en') ? 'en' : 'fr';
 export function tr(english: string, french: string) {
   return language === 'en' ? english : french;
 }
+
+/** Match the browser for the standalone library. Embedded Sheets keeps its launch language. */
+export function libraryText(english: string, french: string) {
+  if (sheetsReview) return tr(english, french);
+  return typeof navigator !== 'undefined' && navigator.language?.startsWith('fr') ? french : english;
+}

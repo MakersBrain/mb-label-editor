@@ -53,6 +53,28 @@ for (const change of ['kind', 'provider'] as const) {
   });
 }
 
+test('browser searches and categories never reach catalogue search or facets', async ({ page }) => {
+  const panel = page.locator('#asset-query-test');
+  const search = panel.getByLabel('Search assets');
+  await search.fill('public');
+  await panel.getByRole('button', { name: 'This browser' }).click();
+  await expect(search).toHaveValue('');
+  await panel.getByRole('button', { name: /^interface/ }).click();
+  await search.fill('private-customer');
+  await panel.getByRole('button', { name: 'first', exact: true }).click();
+  await expect(search).toHaveValue('public');
+  await page.clock.runFor(300);
+  const calls = await requests(page);
+  expect(calls.map(({ query }) => query)).not.toContain('private-customer');
+  expect(calls.slice(-2).map(({ kind, query }) => [kind, query])).toEqual([
+    ['asset-facets', 'public'],
+    ['assets', 'public'],
+  ]);
+  expect(calls.at(-1)?.categories).toBeUndefined();
+  await panel.getByRole('button', { name: 'This browser' }).click();
+  await expect(search).toHaveValue('private-customer');
+});
+
 test('deactivation cancels the scheduled search and reactivation searches once', async ({ page }) => {
   await page.evaluate(() => window.assetTest.setActive(false));
   await page.clock.runFor(300);

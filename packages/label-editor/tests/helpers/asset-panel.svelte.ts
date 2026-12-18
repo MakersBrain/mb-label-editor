@@ -10,6 +10,7 @@ export function mountAssetPanel(target: HTMLElement) {
     provider: string;
     kind: string;
     query?: string;
+    categories?: string[];
     reads: number;
     resolve(label: string): void;
     reject(error: Error): void;
@@ -19,12 +20,14 @@ export function mountAssetPanel(target: HTMLElement) {
     kind: string,
     query: string | undefined,
     value: (label: string, read: () => void) => T,
+    categories?: string[],
   ) {
     return new Promise<T>((resolve, reject) => {
       const entry = {
         provider: name,
         kind,
         query,
+        categories,
         reads: 0,
         resolve: (label: string) =>
           resolve(
@@ -43,39 +46,51 @@ export function mountAssetPanel(target: HTMLElement) {
       kind: 'test',
       displayName: name,
       searchAssets: (options) =>
-        request(name, 'assets', options?.query, (label, read) => ({
-          page: 1,
-          pages: 1,
-          total: 1,
-          get items() {
-            read();
-            return [
-              { id: label, title: label, category: '', provider: name, kinds: [], previewUrl: '', contentUrl: '' },
-            ];
-          },
-        })),
+        request(
+          name,
+          'assets',
+          options?.query,
+          (label, read) => ({
+            page: 1,
+            pages: 1,
+            total: 1,
+            get items() {
+              read();
+              return [
+                { id: label, title: label, category: '', provider: name, kinds: [], previewUrl: '', contentUrl: '' },
+              ];
+            },
+          }),
+          options?.categories,
+        ),
       searchFonts: (options) =>
-        request(name, 'fonts', options?.query, (label, read) => ({
-          page: 1,
-          pages: 1,
-          total: 1,
-          get items() {
-            read();
-            return [
-              {
-                id: label,
-                family: label,
-                category: '',
-                provider: name,
-                availability: 'cached',
-                license: '',
-                variants: [],
-                faces: [],
-                previewUrl: '',
-              },
-            ];
-          },
-        })),
+        request(
+          name,
+          'fonts',
+          options?.query,
+          (label, read) => ({
+            page: 1,
+            pages: 1,
+            total: 1,
+            get items() {
+              read();
+              return [
+                {
+                  id: label,
+                  family: label,
+                  category: '',
+                  provider: name,
+                  availability: 'cached',
+                  license: '',
+                  variants: [],
+                  faces: [],
+                  previewUrl: '',
+                },
+              ];
+            },
+          }),
+          options?.categories,
+        ),
       assetFacets: (query) =>
         request(name, 'asset-facets', query, (label, read) => ({
           providers: [],
@@ -111,7 +126,15 @@ export function mountAssetPanel(target: HTMLElement) {
   });
   flushSync();
   return {
-    requests: () => pending.map(({ provider, kind, query, reads }, index) => ({ provider, kind, query, reads, index })),
+    requests: () =>
+      pending.map(({ provider, kind, query, categories, reads }, index) => ({
+        provider,
+        kind,
+        query,
+        categories,
+        reads,
+        index,
+      })),
     async settle(index: number, label: string, fail = false) {
       if (fail) pending[index].reject(new Error(label));
       else pending[index].resolve(label);

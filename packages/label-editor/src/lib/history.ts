@@ -77,6 +77,24 @@ export class DocumentHistory {
     }
     return this.state;
   }
+  /** Follow a saved copy without letting undo or redo switch back to the original ID. */
+  fork(id: string, snapshot: LabelDocument) {
+    const copies = new Map<LabelDocument, LabelDocument>();
+    const copy = (doc: LabelDocument) => {
+      let next = copies.get(doc);
+      if (!next) {
+        next = freezeDocument({ ...doc, id });
+        copies.set(doc, next);
+      }
+      return next;
+    };
+    for (const entry of [...this.#undo, ...this.#redo]) {
+      entry.before = copy(entry.before);
+      entry.after = copy(entry.after);
+    }
+    this.#document = copy(this.#document);
+    return copy(snapshot);
+  }
   replace(document: LabelDocument) {
     this.#document = freezeDocument(cloneDocument(document));
     this.#undo = [];

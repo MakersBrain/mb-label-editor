@@ -7,7 +7,7 @@ import type { ExternalAsset, ExternalFont } from './external-resources/types.js'
 
 /** Browser-library state and its existing persistence keys. */
 export function createAssetLibrary(
-  database: Pick<EditorDatabase, 'entries' | 'get' | 'put' | 'saveRecent' | 'saveAsset'>,
+  database: Pick<EditorDatabase, 'entries' | 'get' | 'put' | 'delete' | 'saveRecent' | 'saveAsset'>,
 ) {
   let privateAssets = $state.raw<CatalogueAsset[]>([]);
   let savedResources = $state.raw<Resource[]>([]);
@@ -61,6 +61,10 @@ export function createAssetLibrary(
     await database.saveAsset(resource);
     savedResources = [resource, ...savedResources.filter((value) => value.sha256 !== resource.sha256)];
   }
+  async function removeLocal(id: string) {
+    await database.delete('assets', 'catalogue:' + id);
+    privateAssets = privateAssets.filter((item) => item.id !== id);
+  }
   async function importCollection(value: CatalogueAsset[] | { assets: CatalogueAsset[] }) {
     const imported = (Array.isArray(value) ? value : value.assets).map((item) => ({
       ...item,
@@ -93,6 +97,7 @@ export function createAssetLibrary(
     isRemoteFavorite,
     favoriteRemote,
     saveResource,
+    removeLocal,
     importCollection,
   };
 }

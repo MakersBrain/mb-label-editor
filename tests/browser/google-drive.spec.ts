@@ -49,6 +49,8 @@ test('open v3, import a logo, create a canonical v4 copy, reopen and update with
   const mock = await start(page);
   await fileAction(page, open);
   await expect(title(page)).toHaveValue('Workshop template');
+  mock.logo =
+    '<svg xmlns="http://www.w3.org/2000/svg"><g data-mb="qr" data-mb-data="a" data-mb-error-correction="H"><path d="M0 0L1 1"/></g><text>Store</text></svg>';
   await fileAction(page, 'Importer un logo Drive');
   await expect(page.locator('footer')).toContainText('Logo Drive ajouté');
   await expect(page.locator('.save-state')).toHaveText('Drive à enregistrer');
@@ -58,6 +60,10 @@ test('open v3, import a logo, create a canonical v4 copy, reopen and update with
   const data = JSON.parse(mock.data);
   expect(data.version).toBe(4);
   expect(data.resources[0].mediaType).toBe('image/svg+xml');
+  expect(atob(data.resources[0].dataBase64)).toBe(mock.logo);
+  expect(data.elements.at(-1)).toMatchObject({ type: 'svg', resource: data.resources[0].id });
+  const copyId = data.extensions['makersbrain.editor:state'].id;
+  data.extensions['vendor:cache'] = { previousRow: 'private-cache' };
   data.extensions['makersbrain.editor:state'].template.records = [
     {
       qr: '0007',
@@ -76,10 +82,15 @@ test('open v3, import a logo, create a canonical v4 copy, reopen and update with
   await expect(page.locator('footer')).toContainText('Enregistré dans Drive');
   expect(mock.writes).toEqual(['POST', 'PATCH']);
   expect(JSON.parse(mock.data).name).toBe('Nouvelle étiquette');
+  expect(JSON.parse(mock.data).extensions['makersbrain.editor:state'].id).toBe(copyId);
   expect(mock.data).toContain('private-123');
+  expect(mock.data).toContain('private-cache');
   await fileAction(page, 'Créer un modèle Drive sans données');
   await expect(page.locator('footer')).toContainText('Modèle sans données enregistré');
   expect(mock.data).not.toContain('private-123');
+  expect(mock.data).not.toContain('private-cache');
+  expect(JSON.parse(mock.data).extensions['makersbrain.editor:state'].id).not.toBe(copyId);
+  expect(JSON.parse(mock.data).resources[0]).toEqual(data.resources[0]);
   expect(JSON.parse(mock.data).extensions['makersbrain.editor:state'].template.currentRecord).toBe(0);
   await fileAction(page, 'Déconnecter Drive');
   await expect(page.locator('footer')).toContainText('Drive déconnecté');

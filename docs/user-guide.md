@@ -15,9 +15,10 @@ For a batch, choose **Print → Batch printing → Export batch PDF**.
 The download contains up to 1,000 pages including copies. Each page uses
 the physical dimensions of its label.
 
-Documents, autosaves, preferences, templates, recents, favorites, and private
-assets stay in browser storage. `.mb-label.json` files are portable v4
-documents. `.mb-assets` collections are private imports and are excluded from
+By default, the browser stores documents, autosaves, preferences, templates,
+recents, favorites and private assets locally. Saving to Drive and backing
+up settings each require an explicit action. `.mb-label.json` files are
+portable v4 documents. `.mb-assets` collections are private imports excluded from
 public build output. Ambiguous interrupted print jobs require an explicit retry
 after inspecting the physical printer.
 
@@ -33,6 +34,86 @@ deletion, and private asset collections can be exported back to `.mb-assets`.
 
 The app works offline after its first successful load. Device permission and
 local-service pairing cannot be completed offline.
+
+## Choosing a folder in My Drive
+
+With [Google access enabled][google-setup], open **Assets → My Drive →
+Set up My Drive**. Check the account, then open a previous library or
+choose a folder you own and can edit. Shared Drives are unsupported.
+
+| Folder layout | If you select a folder named Workshop |
+| --- | --- |
+| **Create MakersBrain folder** | Click **Choose parent folder** to put files in `Workshop/MakersBrain/Assets`. Choose **Top of My Drive** to create MakersBrain at the top level instead. |
+| **Use this folder as the library** | Use `Workshop/Assets` or click **Choose existing Assets subfolder** to reuse a direct child with any name. |
+| **Use this folder for assets only** | Save directly in `Workshop`. Choose separate folders for Labels and Templates on first use. |
+
+Use **Show in Drive** to check the folder, especially when names repeat.
+Uploads use your quota and may inherit sharing permissions. Choose
+**Confirm destination** to create or mark the folders. **Change folder**
+redirects future uploads and leaves existing files and linked labels in
+place. Cancelling leaves the current destination unchanged.
+
+Choose **Upload from device** to review images or fonts before uploading.
+Use **New link** for an HTTP or HTTPS address you want to insert as a QR
+code or text. Only upload fonts you have the right to store and embed.
+You can save to category subfolders or directly into your chosen folder.
+If an upload is unconfirmed, check that folder before retrying.
+If setup stops after creating the main folder, confirm the remaining
+Assets folder or use **Finish setup** when reconnecting.
+
+The library accepts PNG and JPEG files up to 16 MiB and 24 megapixels,
+static SVG artwork up to 2 MiB and supported fonts up to 16 MiB. A label
+or template can be up to 8 MiB including embedded files. If a photo is
+too large for the label, you can insert a smaller copy while preserving
+the original in Drive.
+
+After adding files outside the editor, click **Refresh**. If a file is
+missing, select it with **Add from Drive**. Google may require you to
+authorize each file even when you selected its folder. For files elsewhere,
+choose **Use once** or **Save a copy to Assets**. Both leave the original
+in place. On another device, reconnect with the same account to find your
+library.
+
+Select an item and insert it, or drag artwork onto the canvas. Labels keep
+their own copy, so later Drive edits do not affect them. **Keep a local
+copy** makes artwork or a font available under **This browser** to anyone
+using that browser profile. **Disconnect Drive** clears cached Drive files
+and leaves local copies and labels intact. On an offline start, use those
+local copies or reopen a saved label.
+
+## Saving labels and templates in Google Drive
+
+Use **File → Connecter Google Drive** if you have not connected yet.
+**Enregistrer dans Drive** updates a linked file. For a new file, pick a
+folder or confirm the active library's Labels destination. You can also
+choose **Save label in another folder**. **Enregistrer une copie Drive**
+creates and switches to a new copy. To put the copy elsewhere, choose
+**Save a copy in another folder**. Edits made during the upload stay in
+the editor and need another save.
+
+Choose **Créer un modèle Drive sans données** to save a reusable layout in
+a folder of your choice. The original label stays open and linked as before.
+Templates omit records, unused images and fonts, and third-party extensions.
+They keep formulas, text, codes and artwork, including hidden layers. Review
+those before sharing. A full label can include customer records.
+
+In **Assets**, a search under **This browser** stays local when you switch
+to the online catalogue. SVG logos imported from Drive or the catalogue
+stay intact. Opening a standalone editor-generated QR code or barcode SVG
+from your device can restore it as an editable code.
+
+## Backing up settings in Drive
+
+Open **File → Drive settings backup → Connect settings backup**. This
+requests separate access to the editor's private app data in Drive. Use
+the same account as your files. **Back up settings** saves theme, grid,
+rulers, snapping, sheet layout and the current library's favorites. It
+excludes printer settings, credentials, labels, records and print jobs.
+
+Use **Preview** to choose which settings to restore. You can undo preference
+changes while the dialog is open. Favorites merge when you connect the matching
+library. After a verified backup, you may keep all snapshots or permanently
+delete selected older ones. Clearing app data in Drive can remove backups.
 
 ## Gestion inventory labels
 

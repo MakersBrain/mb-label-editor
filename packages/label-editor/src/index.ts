@@ -60,6 +60,7 @@ export { default as DirectPrintPanel } from './lib/components/DirectPrintPanel.s
 export { default as LocalServicePanel } from './lib/components/LocalServicePanel.svelte';
 export { default as MediaPanel } from './lib/components/MediaPanel.svelte';
 export { default as AssetPanel } from './lib/components/AssetPanel.svelte';
+export type { PersonalAssetContext, PersonalAssetPanel } from './lib/components/AssetPanel.svelte';
 export { default as JobRecoveryPanel } from './lib/components/JobRecoveryPanel.svelte';
 export { default as CloudPrintPanel } from './lib/components/CloudPrintPanel.svelte';
 export { default as ExternalResourceConnectionsPanel } from './lib/components/ExternalResourceConnectionsPanel.svelte';
