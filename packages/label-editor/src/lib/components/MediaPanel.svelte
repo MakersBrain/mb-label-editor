@@ -8,6 +8,7 @@
     continuousSettings,
     defaultContinuousSettings,
     printableBoundsForResizedMedia,
+    safeAreaForResizedMedia,
   } from '../continuous-media.js';
   import { continuousLimitsForPrinter } from '../continuous-media.js';
   import { prepareDocumentForOutput } from '../output-preparation.js';
@@ -55,6 +56,7 @@
   const selectedStock = $derived(
     stock.find(
       (item) =>
+        item.shape === editor.document.media.shape &&
         Math.abs(item.widthMm - editor.document.media.width) < 0.01 &&
         (item.shape === 'continuous' || Math.abs(item.heightMm - editor.document.media.height) < 0.01),
     )?.id ?? '',
@@ -128,7 +130,8 @@
       next.continuousSettings = defaultContinuousSettings({ ...editor.document, media: next });
     if (patch.width !== undefined || patch.height !== undefined) {
       next.printableBounds = printableBoundsForResizedMedia(editor.document.media, next.width, next.height);
-      if (patch.safeArea === undefined) next.safeArea = next.printableBounds;
+      if (patch.safeArea === undefined)
+        next.safeArea = safeAreaForResizedMedia(editor.document.media, next.width, next.height);
     }
     editor.execute(updateDocument({ media: next }));
   }

@@ -63,6 +63,7 @@ export interface BluetoothOptions {
   service: string;
   writeCharacteristic: string;
   notifyCharacteristic?: string;
+  flowControl?: 'phomemo-credit';
   filters?: unknown[];
   physicalWriteLimit?: number;
 }
@@ -73,7 +74,11 @@ const isPayloadTooLarge = (error: unknown) =>
   error instanceof Error && /too long|exceed|maximum|not supported|unknown reason/i.test(error.message);
 export class WebBluetoothTransport implements DirectTransport {
   readonly kind = 'bluetooth' as const;
-  readonly physicalWriteLimit: number;
+  get physicalWriteLimit() {
+    return this.options.flowControl === 'phomemo-credit'
+      ? this.fragment
+      : (this.options.physicalWriteLimit ?? BLE_WRITE_LIMIT);
+  }
   private device?: BleDevice;
   private server?: BleServer;
   private writer?: BleCharacteristic;
@@ -83,12 +88,13 @@ export class WebBluetoothTransport implements DirectTransport {
   private replies: Uint8Array[] = [];
   private waiters: ((value: Uint8Array) => void)[] = [];
   private fragment: number;
+  private credits = 0;
+  private creditWaiter?: (error?: Error) => void;
   constructor(
     private options: BluetoothOptions,
     private bluetooth: BluetoothApi | undefined = (navigator as Navigator & { bluetooth?: BluetoothApi }).bluetooth,
   ) {
-    this.physicalWriteLimit = options.physicalWriteLimit ?? BLE_WRITE_LIMIT;
-    this.fragment = this.physicalWriteLimit;
+    this.fragment = options.physicalWriteLimit ?? BLE_WRITE_LIMIT;
   }
   async connect() {
     if (!isSecureContext) throw new DeviceError('insecure-context', 'Web Bluetooth requires HTTPS or localhost.');
@@ -104,6 +110,11 @@ export class WebBluetoothTransport implements DirectTransport {
       this.writer = await service.getCharacteristic(this.options.writeCharacteristic);
       if (this.options.notifyCharacteristic)
         this.notifier = await service.getCharacteristic(this.options.notifyCharacteristic);
+      if (this.options.flowControl === 'phomemo-credit') {
+        if (!this.writer.writeValueWithoutResponse) throw new Error('This printer requires write without response.');
+        // The printer can grant its initial credits as soon as notifications start.
+        await this.subscribe('printer');
+      }
     } catch (error) {
       throw classify(error, 'Bluetooth connection', 'connect');
     }
@@ -117,6 +128,19 @@ export class WebBluetoothTransport implements DirectTransport {
       if (this.notificationListener !== listener) return;
       const view = (event.target as EventTarget & { value?: DataView }).value;
       if (!view) return;
+      // FF03 multiplexes write credits and the little-endian payload limit with status replies.
+      if (this.options.flowControl === 'phomemo-credit') {
+        if (view.byteLength === 2 && view.getUint8(0) === 0x01) {
+          this.credits += view.getUint8(1);
+          if (this.credits) this.creditWaiter?.();
+          return;
+        }
+        if (view.byteLength === 3 && view.getUint8(0) === 0x02) {
+          const limit = view.getUint16(1, true);
+          if (limit) this.fragment = Math.min(this.options.physicalWriteLimit ?? BLE_WRITE_LIMIT, limit);
+          return;
+        }
+      }
       const data = new Uint8Array(view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength));
       const waiter = this.waiters.shift();
       waiter ? waiter(data) : this.replies.push(data);
@@ -136,8 +160,56 @@ export class WebBluetoothTransport implements DirectTransport {
       throw error;
     }
   }
-  async write(data: Uint8Array) {
+  /** DirectPrintRoute serializes writes. A missing grant must not stall the entire route indefinitely. */
+  private async waitForCredit(signal?: AbortSignal) {
+    if (signal?.aborted) throw new DOMException('Print cancelled.', 'AbortError');
+    if (!this.credits) {
+      if (this.creditWaiter) throw new Error('Another Bluetooth write is waiting for credit.');
+      await new Promise<void>((resolve, reject) => {
+        const finish = (error?: Error) => {
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', abort);
+          this.creditWaiter = undefined;
+          if (error) reject(error);
+          else resolve();
+        };
+        const abort = () => finish(new DOMException('Print cancelled.', 'AbortError'));
+        const timer = setTimeout(
+          () =>
+            finish(
+              new DeviceError(
+                'response-timeout',
+                'Printer did not grant Bluetooth write credit. Check the printer and reconnect.',
+              ),
+            ),
+          5000,
+        );
+        this.creditWaiter = finish;
+        signal?.addEventListener('abort', abort, { once: true });
+      });
+    }
+  }
+  async write(data: Uint8Array, signal?: AbortSignal) {
     if (!this.writer) throw new DeviceError('device-disconnected', 'Bluetooth printer is not connected.');
+    if (this.options.flowControl === 'phomemo-credit') {
+      // The SDK chunks the raster to physicalWriteLimit. Never replay a possibly accepted write.
+      const writer = this.writer;
+      await this.waitForCredit(signal);
+      if (signal?.aborted) throw new DOMException('Print cancelled.', 'AbortError');
+      if (this.writer !== writer || !this.credits)
+        throw new DeviceError(
+          'device-disconnected',
+          'Bluetooth write credit is no longer valid. Reconnect the printer.',
+        );
+      if (data.length > this.fragment)
+        throw new DeviceError('transport-failure', 'Bluetooth payload exceeds the printer limit.');
+      this.credits--;
+      try {
+        return await this.send(data);
+      } catch (error) {
+        throw classify(error, 'Bluetooth write');
+      }
+    }
     // The browser never reports the negotiated ATT MTU, so write optimistically
     // and halve on rejection, retrying the same bytes and remembering the size
     // the link accepted. A 20-byte floor costs a fragment per 20 bytes.
@@ -200,6 +272,9 @@ export class WebBluetoothTransport implements DirectTransport {
       this.notifier?.removeEventListener?.('characteristicvaluechanged', this.notificationListener);
     this.notificationListener = undefined;
     this.notificationSubscription = undefined;
+    this.creditWaiter?.(new DeviceError('device-disconnected', 'Bluetooth printer disconnected.'));
+    this.credits = 0;
+    this.fragment = this.options.physicalWriteLimit ?? BLE_WRITE_LIMIT;
     this.replies = [];
     this.device?.gatt?.disconnect();
     this.device = undefined;

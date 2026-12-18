@@ -23,9 +23,9 @@ const requestId = 'a'.repeat(32);
 const snapshot = { version: 1, type: 'inventory.preview', requestId, scope: 'selection', tab: 'Stock', rows: [row] };
 
 // Execute the actual bound script with only the read-only Sheets methods the dialog needs.
-function capture(data: unknown[][], selection?: number[][], origin = 'https://labels.example.test') {
+function capture(data: unknown[][], selection?: number[][], origin = 'https://labels.example.test', requested = false) {
   const sheet = {
-    getName: () => 'Stock',
+    getName: () => (requested ? 'INVENTAIRE' : 'Stock'),
     getLastRow: () => data.length,
     getLastColumn: () => data[0].length,
     getRange(first: number, col: number, count: number, width: number) {
@@ -52,18 +52,41 @@ function capture(data: unknown[][], selection?: number[][], origin = 'https://la
     transfer: '',
     evaluate: () => ({ setWidth: () => ({ setHeight: vi.fn() }) }),
   };
-  runInNewContext(script + (selection ? '\npreviewSelectedRows()' : '\npreviewCurrentSheet()'), {
-    SpreadsheetApp: { getUi: () => ui, getActiveSpreadsheet: () => ({ getSelection: () => selected }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: () => origin }) },
-    Utilities: { newBlob: (text: string) => ({ getBytes: () => Buffer.from(text) }) },
-    HtmlService: { createTemplateFromFile: () => dialog },
-  });
+  runInNewContext(
+    script +
+      (requested
+        ? "\nshowPreview_('sheet','requested')"
+        : selection
+          ? '\npreviewSelectedRows()'
+          : '\npreviewCurrentSheet()'),
+    {
+      SpreadsheetApp: { getUi: () => ui, getActiveSpreadsheet: () => ({ getSelection: () => selected }) },
+      PropertiesService: { getScriptProperties: () => ({ getProperty: () => origin }) },
+      Utilities: { newBlob: (text: string) => ({ getBytes: () => Buffer.from(text) }) },
+      HtmlService: { createTemplateFromFile: () => dialog },
+    },
+  );
   if (error) return { error };
   expect(ui.showModalDialog).toHaveBeenCalledOnce();
   return JSON.parse(dialog.transfer);
 }
 
 describe('bound Sheets menu', () => {
+  it('filters blank and zero requests before applying limits, retaining invalid counts', () => {
+    const data = [
+      headers,
+      ...Array(145).fill([...product.slice(0, 5), '']),
+      [...product.slice(0, 5), '0,00'],
+      product,
+      [...product.slice(0, 5), -1],
+    ];
+    const result = capture(data, undefined, undefined, true).snapshot;
+    expect(result.rows.map((r: InventoryRow) => r.row)).toEqual([148, 149]);
+    expect(validSnapshot({ ...result, requestId }, requestId)).toBe(true);
+    expect(validSnapshot({ ...result, requestId, tab: 'Other' }, requestId)).toBe(false);
+    expect(validSnapshot({ ...result, requestId, scope: 'selection' }, requestId)).toBe(false);
+    expect(capture([headers.slice(0, 5), product], undefined, undefined, true).error).toMatch(/manquante/);
+  });
   const empty = ['note only', '', '', '', '', ''];
   const data = [headers, product, product, empty, product, product];
   it('merges overlapping ranges, sorts disjoint ranges and exports only the mapped fields', () => {
@@ -86,18 +109,18 @@ describe('bound Sheets menu', () => {
     expect(whole.rows.map((r: InventoryRow) => r.row)).toEqual([2, 3, 5, 6]);
     expect(capture(data, [[1, 1000000]]).snapshot.rows).toEqual(whole.rows);
     for (const ranges of [[], [[1, 1]], [[4, 4]], [[7, 9]]])
-      expect(capture(data, ranges).error).toMatch(/No inventory/);
-    expect(capture([]).error).toMatch(/No inventory/);
-    expect(capture([headers]).error).toMatch(/No inventory/);
+      expect(capture(data, ranges).error).toMatch(/Aucune ligne de stock/);
+    expect(capture([]).error).toMatch(/Aucune ligne de stock/);
+    expect(capture([headers]).error).toMatch(/Aucune ligne de stock/);
   });
   it('rejects missing and ambiguous headers, invalid destinations and excessive selections', () => {
     expect(capture([headers.slice(0, 4), product]).error).toContain('Quantity On Hand');
-    expect(capture([[...headers, ' Name '], product]).error).toContain('Duplicate header');
+    expect(capture([[...headers, ' Name '], product]).error).toContain('Titre en double');
     expect(capture([headers.slice(0, 5), product]).snapshot.rows[0]).not.toHaveProperty('labelQuantity');
     expect(capture(data, [[2, 2]], 'http://example.test').error).toContain('EDITOR_ORIGIN');
     expect(capture(data, [[2, 2]], 'https://example.test/path').error).toContain('EDITOR_ORIGIN');
     expect(capture([headers, ...Array(101).fill(product)]).error).toMatch(/100/);
-    expect(capture([headers, ...Array(100).fill(['', 7, 30, '界'.repeat(1024), 1, 1])]).error).toMatch(/256 KiB/);
+    expect(capture([headers, ...Array(100).fill(['', 7, 30, '界'.repeat(1024), 1, 1])]).error).toMatch(/256 Kio/);
     const result = capture([headers, ['secret', 'https://other.example', 10, '</script>', 1, 1]]);
     expect(result.origin).toBe('https://labels.example.test');
     expect(result.snapshot.rows[0].name).toBe('</script>');
@@ -160,12 +183,12 @@ describe('ceramics review', () => {
     for (const quantityOnHand of [5, '5.00', '5,00', ' 5 ']) expect(review({ quantityOnHand }).total).toBe(5);
     for (const quantityOnHand of ['', ' ', null, -1, 101, 2.5, '1,5', '2e1', 'five', '1.00000000000000001'])
       expect(review({ quantityOnHand }).items[0].errors).toHaveLength(1);
-    for (const salesPrice of ['1,000', '1.234,56', '', null, -1, '1 €'])
+    for (const salesPrice of ['1 000', '1.234,56', '', null, -1, '1 €'])
       expect(review({ salesPrice }).items[0].errors).toHaveLength(1);
     expect(review({ name: '', sku: ' ' }).items[0].errors).toHaveLength(2);
     const empty = review({ name: '', sku: '', salesPrice: '', quantityOnHand: 0 });
     expect(empty.items[0].errors).toHaveLength(0);
-    expect(empty.error).toContain('No labels');
+    expect(empty.error).toContain('Aucune étiquette');
   });
 
   function fixture() {
@@ -208,11 +231,11 @@ describe('ceramics review', () => {
     const signal = new AbortController().signal;
     const large = Array.from({ length: 11 }, (_, i) => ({ ...row, row: i + 2, quantityOnHand: 100 }));
     await expect(preparePreviews(template, reviewInventory(large, 'quantityOnHand', ''), sdk, signal)).rejects.toThrow(
-      '1,000',
+      '1 000',
     );
     await expect(preparePreviews(defaultDocument(), input, sdk, signal)).rejects.toThrow('30 × 20');
     const heavy = { ...template, extensions: { artwork: 'a'.repeat(2 * 1024 * 1024) } };
-    await expect(preparePreviews(heavy, input, sdk, signal)).rejects.toThrow('Template too large');
+    await expect(preparePreviews(heavy, input, sdk, signal)).rejects.toThrow('Modèle trop volumineux');
     expect(sdk.materializeRecord).not.toHaveBeenCalled();
   });
   it('drops stale rasters before preflight and reports SDK failures without exposing cell values', async () => {
@@ -228,7 +251,7 @@ describe('ceramics review', () => {
     expect(sdk.plan).not.toHaveBeenCalled();
     sdk.plan.mockRejectedValueOnce(new Error(row.name));
     await expect(preparePreviews(template, input, sdk, new AbortController().signal)).rejects.toThrow(
-      /^Could not prepare row 2 for the M110\. Check the template and field values\.$/,
+      /^Aperçu M110 impossible pour la ligne 2\. Vérifiez le modèle et les champs\.$/,
     );
     expect(sdk.plan).toHaveBeenCalledOnce();
   });

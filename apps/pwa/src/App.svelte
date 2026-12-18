@@ -24,7 +24,9 @@
     exportSvg,
     EditorDatabase,
     prepareDocumentForOutput,
+    printCurrentLabel,
     printableBoundsForResizedMedia,
+    safeAreaForResizedMedia,
     serializeDocument,
     LocalApiPrintRoute,
     Modal,
@@ -46,6 +48,8 @@
     type SheetPreferencesV1,
   } from '@makersbrain/label-editor';
   import { createDocumentFileService } from './document-files.js';
+  import { configuredDrive } from './google-drive/index.js';
+  import { createDriveSession } from './google-drive/session.svelte.js';
   import { createDocumentSession } from './document-session.svelte.js';
   import { createPreferencePersistence } from './preference-persistence.svelte.js';
   import { loadPrinterSdk, sdkBuildLabel } from './sdk.js';
@@ -127,6 +131,7 @@
   });
   let selectedRoute = $state.raw<PrintRoute>(localRoute);
   let printing = $state(false);
+  let printFailure = $state('');
   const defaultContinuousPrint: ContinuousPrintOptions = {
     cutMode: 'after-each',
     extraFeedBeforeMm: 0,
@@ -153,13 +158,16 @@
   const primaryPrintLabel = $derived(
     selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? 'Queue print' : 'Print',
   );
-  const session = createDocumentSession({
+  const persistence = {
     editor,
     database,
     files: createDocumentFileService(ensureSdk),
-    prepare: (document) => prepareCurrent(true, selectedPrinterDefinition, document),
-    status: (value) => (status = value),
-  });
+    prepare: (document: typeof editor.document) => prepareCurrent(true, selectedPrinterDefinition, document),
+    status: (value: string) => (status = value),
+  };
+  const session = createDocumentSession(persistence);
+  const service = configuredDrive();
+  const drive = service && createDriveSession(service, persistence);
   const preferencePersistence = createPreferencePersistence({
     database,
     read: preferences,
@@ -177,6 +185,7 @@
     });
     return () => {
       disposed = true;
+      drive?.disconnect();
       preferencePersistence.dispose();
       window.removeEventListener('mb-pwa-update', update);
       void session.dispose();
@@ -219,7 +228,7 @@
   function persistPreferences() {
     void preferencePersistence.save();
   }
-  const saveState = $derived(session.saveState);
+  const saveState = $derived(drive?.saveState || (drive?.connected ? 'Local · ' + session.saveState : session.saveState));
   async function start() {
     await preferencePersistence.restore();
     await session.start();
@@ -228,12 +237,32 @@
   async function open(event?: Event) {
     await session.open((event?.currentTarget as HTMLInputElement)?.files?.[0]);
   }
-  function newDocument() { newFileOpen = true; }
+  function newDocument() {
+    if (selectedPrinterDefinition) {
+      newLabelDpi = selectedPrinterDefinition.dpi;
+      if (newLabelShape === 'continuous' && !selectedPrinterDefinition.continuousMedia?.supported)
+        newLabelShape = 'rectangle';
+    }
+    newFileOpen = true;
+  }
   function chooseNewFile(title: string, width: number, height: number) {
     const document = defaultDocument();
     document.title = title;
     const inset = Math.max(0, Math.min(newLabelSafe, Math.min(width, height) / 2));
-    document.media = { ...document.media, width, height, dpi: newFileTab === 'label' ? newLabelDpi : document.media.dpi, shape: newFileTab === 'label' ? newLabelShape : title === 'Round Label' ? 'round' : 'rectangle', bleedMm: newFileTab === 'label' ? Math.max(0, newLabelBleed) : 0, safeArea: { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2 }, showCutLine: newFileTab === 'label' ? newLabelCut : false, registrationMarks: newFileTab === 'label' ? newLabelMarks : false };
+    const label = newFileTab === 'label';
+    document.media = {
+      ...document.media,
+      width,
+      height,
+      orientation: width < height ? 'portrait' : 'landscape',
+      printableBounds: { x: 0, y: 0, width, height },
+      dpi: label ? newLabelDpi : document.media.dpi,
+      shape: label ? newLabelShape : 'rectangle',
+      bleedMm: label ? Math.max(0, newLabelBleed) : 0,
+      safeArea: { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2 },
+      showCutLine: label && newLabelCut,
+      registrationMarks: label && newLabelMarks,
+    };
     editor.replace(document);
     newFileOpen = false;
     status = `Created ${title}.`;
@@ -362,21 +391,22 @@
   async function print() {
     if (printing) return;
     printing = true;
+    progress = undefined;
     try {
-      await ensureSdk();
+      const loaded = await ensureSdk();
       const printer = printers.find((item) => item.id === printerId);
       if (!printer) throw new Error('Select a printer model.');
       const prepared = await prepareCurrent(false, printer);
-      status = selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? 'Queueing cloud print…' : 'Printing…';
-      progress = undefined;
+      const route = selectedRoute;
+      status = route.id === 'cloud-api' && !cloudPrinter?.online ? 'Queueing cloud print…' : 'Printing…';
       const modes =
         printer.continuousMedia?.cutModes.filter(
-          (mode) => mode !== 'after-job' || selectedRoute.supportsNativeBatch !== false,
+          (mode) => mode !== 'after-job' || route.supportsNativeBatch !== false,
         ) ?? [];
       const cut = modes.includes(continuousPrint.cutMode)
         ? continuousPrint
         : { ...continuousPrint, cutMode: modes[0] ?? 'none' };
-      const result = await selectedRoute.print({
+      const result = await printCurrentLabel(route, loaded, {
         document: prepared.document,
         printer,
         copies: 1,
@@ -385,10 +415,12 @@
       });
       status =
         result.outcome === 'completed'
-          ? `Printed ${result.bytesSent} bytes`
+          ? `${route.id.startsWith('web-') ? 'Sent' : 'Printed'} ${result.bytesSent} bytes`
           : `${result.outcome}: ${result.error ?? 'Check the printer before retrying.'}`;
+      if (result.outcome !== 'completed' && result.outcome !== 'cancelled-before-send') printFailure = status;
     } catch (error) {
       status = message(error);
+      printFailure = status;
     } finally {
       printing = false;
     }
@@ -514,9 +546,10 @@
       height: media.height,
       shape: media.shape,
       printableBounds: printableBoundsForResizedMedia(editor.document.media, media.width, media.height),
+      safeArea: safeAreaForResizedMedia(editor.document.media, media.width, media.height),
     };
     editor.execute(updateDocument({ media: next }));
-    status = `Label media set to ${media.width} × ${media.height} mm from the printer.`;
+    status = `Label media set to ${media.width} × ${media.height} mm · ${media.shape}.`;
   }
   function rememberSheet(layoutId: string, fillOrder: SheetFillOrder, custom?: NonNullable<SheetLayoutPreset['grid']>) {
     sheet = { version: 1, layoutId, fillOrder, ...(custom ? { lastCustomGrid: custom } : {}) };
@@ -555,6 +588,21 @@
         <button onclick={exportJson} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
           >Export JSON</button
         >
+        {#if drive}
+          <hr />
+          {#if drive.connected}
+            <button disabled={drive.busy} onclick={() => drive.open()}>Ouvrir depuis Drive</button>
+            <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('save')}>Enregistrer dans Drive</button>
+            <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('copy')}>Enregistrer une copie Drive</button>
+            <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('template')}>Créer un modèle Drive sans données</button>
+            <button disabled={drive.busy} onclick={drive.logo}>Importer un logo Drive</button>
+          {:else if !drive.busy}
+            <button disabled={!session.ready} onclick={drive.connect}>Connecter Google Drive</button>
+          {/if}
+          {#if drive.connected || drive.busy}
+            <button onclick={() => { drive.disconnect(); status = 'Drive déconnecté.'; }}>Déconnecter Drive</button>
+          {/if}
+        {/if}
         <hr />
         <button onclick={preview} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
           >Thermal preview</button
@@ -648,6 +696,7 @@
           onConfigureLocal={() => (dialog = 'service')}
           onSelectLocal={() => chooseRoute('local-api')}
           onRoute={acceptRoute}
+          onPrintError={(error) => (printFailure = error)}
           onMedia={applyPrinterMedia}
         />{:else}<p class="pending">Loading printer support…</p>{/if}{/snippet}
   </LabelEditor>
@@ -661,6 +710,19 @@
         >{:else}<span title="Printer SDK (WebAssembly)">sdk-loading</span>{/if}</span
     >
   </footer>
+  <Modal open={!!printFailure} title="Print problem" onClose={() => (printFailure = '')}>
+    <p class="pending" role="alert">{printFailure}</p>
+  </Modal>
+  {#if drive}
+    <Modal open={drive.conflict} title="Fichier modifié dans Drive" onClose={drive.dismiss}>
+      <section class="cloud-connect">
+        <p>La version dans Drive a changé. Recharger remplacera vos modifications locales.</p>
+        <button onclick={drive.reload}>Confirmer le rechargement</button>
+        <button onclick={() => { drive.dismiss(); return drive.save('copy'); }}>Enregistrer une copie Drive</button>
+        <button onclick={drive.dismiss}>Garder les modifications locales</button>
+      </section>
+    </Modal>
+  {/if}
   <Modal open={newFileOpen} title="Create a new document" size="lg" onClose={() => (newFileOpen = false)}
     ><div class="new-file-picker">
       <nav class="new-file-tabs" aria-label="Document type"><button class:active={newFileTab === 'print'} onclick={() => (newFileTab = 'print')}>Print</button><button class:active={newFileTab === 'label'} onclick={() => (newFileTab = 'label')}>Label</button></nav>
@@ -766,7 +828,7 @@
   .new-file-card { display: grid; justify-items: center; gap: 0.3rem; padding: 0.8rem 0.5rem; border: 1px solid var(--mb-border); background: var(--mb-surface); color: var(--mb-text); }
   .new-file-card:hover, .new-file-card:focus-visible { border-color: var(--mb-accent); background: var(--mb-surface-sunken); }
   .new-file-card small { color: var(--mb-text-muted); }
-  .format-icon { width: 4rem; height: 5rem; display: block; border: 2px solid var(--mb-border-strong); background: linear-gradient(#d9d9d9 0 18%, transparent 18% 24%, #bdbdbd 24% 28%, transparent 28% 34%, #bdbdbd 34% 38%, transparent 38% 44%, #bdbdbd 44% 48%, transparent 48%); box-shadow: 0.25rem 0.25rem 0 color-mix(in srgb, var(--mb-border) 60%, transparent); }
+  .format-icon { width: 4rem; height: 5rem; display: block; border: 2px solid var(--mb-border-strong); background: linear-gradient(var(--mb-border) 0 18%, transparent 18% 24%, var(--mb-border-strong) 24% 28%, transparent 28% 34%, var(--mb-border-strong) 34% 38%, transparent 38% 44%, var(--mb-border-strong) 44% 48%, transparent 48%); box-shadow: 0.25rem 0.25rem 0 color-mix(in srgb, var(--mb-border) 60%, transparent); }
   .new-label-form { display: grid; gap: 0.8rem; }
   .form-help { margin: 0; color: var(--mb-text-muted); }
   .new-label-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
@@ -783,6 +845,10 @@
   }
   .app :global(.mb-lockup) {
     white-space: nowrap;
+  }
+  .app :global(.menu > .sheet) {
+    max-height: calc(100dvh - 5rem);
+    overflow-y: auto;
   }
   .file {
     display: flex;

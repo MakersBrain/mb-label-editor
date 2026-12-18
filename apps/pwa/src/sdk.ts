@@ -304,6 +304,9 @@ function adaptSdk(diagnostics?: (event: SheetDiagnostic) => void): BrowserSdk {
         name: string;
         dpi: number;
         protocol: string;
+        widthBytes?: number;
+        rotated?: boolean;
+        ble?: { capabilities?: { flowControl?: 'phomemo-credit' } };
         minRows?: number;
         maxRows?: number;
         continuousMedia?: PrinterDefinition['continuousMedia'];
@@ -317,6 +320,11 @@ function adaptSdk(diagnostics?: (event: SheetDiagnostic) => void): BrowserSdk {
           displayName: item.name,
           dpi: item.dpi,
           protocols: [item.protocol],
+          // Older WASM catalogues omit the M110S credit requirement.
+          bleFlowControl: item.ble?.capabilities?.flowControl ?? (item.id === 'm110s' ? 'phomemo-credit' : undefined),
+          ...(item.protocol === 'm110' && !item.rotated && item.widthBytes
+            ? { printableWidthDots: item.widthBytes * 8 }
+            : {}),
           media: { minWidth: 1, maxWidth: 300, minHeight: minimumLength, maxHeight: maximumLength },
           ...(item.continuousMedia ? { continuousMedia: item.continuousMedia } : {}),
         };

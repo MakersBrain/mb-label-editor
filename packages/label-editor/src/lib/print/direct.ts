@@ -16,6 +16,7 @@ import type { LabelDocument } from '../model.js';
 import type { JobJournal } from '../jobs.js';
 import { assertDocumentReadyForOutput } from '../continuous-media.js';
 import { toSdkDocument } from '../sdk-document.js';
+import { printLock, sharedOutput } from './print-lock.js';
 
 export interface DirectTransport {
   readonly kind: 'bluetooth' | 'usb' | 'serial';
@@ -89,6 +90,12 @@ export class DirectPrintRoute implements PrintRoute {
     if (transport) await transport.disconnect();
   }
   print(request: PrintRequest): Promise<PrintResult> {
+    return this.exclusive(() => sharedOutput(() => this.printExclusive(request)));
+  }
+  /** One reviewed document on an already connected, journal-free route. */
+  printLocked(request: PrintRequest, lock: Lock): Promise<PrintResult> {
+    if (lock.name !== printLock || lock.mode !== 'exclusive' || this.journal || !this.connected)
+      throw new Error('Missing private print session.');
     return this.exclusive(() => this.printExclusive(request));
   }
   private async printExclusive(request: PrintRequest): Promise<PrintResult> {
@@ -123,7 +130,7 @@ export class DirectPrintRoute implements PrintRoute {
   }
 
   printBatch(request: Parameters<NonNullable<PrintRoute['printBatch']>>[0]): Promise<PrintResult> {
-    return this.exclusive(() => this.printBatchExclusive(request));
+    return this.exclusive(() => sharedOutput(() => this.printBatchExclusive(request)));
   }
   private async printBatchExclusive(
     request: Parameters<NonNullable<PrintRoute['printBatch']>>[0],
@@ -273,7 +280,7 @@ export class DirectPrintRoute implements PrintRoute {
   }
   /** Runs the SDK's status-only plan and decodes the reply. Brother printers report media width, type, and errors. */
   queryStatus(printer: PrinterDefinition, options?: { signal?: AbortSignal }): Promise<PrinterStatus> {
-    return this.exclusive(() => this.queryStatusExclusive(printer, options));
+    return this.exclusive(() => sharedOutput(() => this.queryStatusExclusive(printer, options)));
   }
   private async queryStatusExclusive(
     printer: PrinterDefinition,

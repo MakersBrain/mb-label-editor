@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="utf-8" />
     <style>
@@ -26,11 +26,11 @@
     <strong id="summary"></strong>
     <p id="scope"></p>
     <p>
-      Share product names, references, prices, quantities and row numbers with<br /><strong id="destination"></strong>
+      Partager les noms, références, prix, quantités et numéros de ligne avec<br /><strong id="destination"></strong>
     </p>
-    <p>Check this destination before continuing. Opening a preview never prints labels.</p>
-    <button id="open">Open preview</button>
-    <button id="cancel">Cancel</button>
+    <p id="notice">Vérifiez la destination avant de continuer. Aucune étiquette ne sera imprimée.</p>
+    <button id="open">Ouvrir l’aperçu</button>
+    <button id="cancel">Annuler</button>
     <p role="status" id="status"></p>
     <small id="source"></small>
     <script>
@@ -38,18 +38,28 @@
       // The template uses an escaped text node. Cell text is never executable markup or script.
       const { origin: destination, snapshot } = JSON.parse(byId('transfer').textContent);
       byId('transfer').remove();
-      byId('summary').textContent = snapshot.tab + ' · ' + snapshot.rows.length + ' populated rows';
+      byId('summary').textContent =
+        snapshot.tab +
+        ' · ' +
+        snapshot.rows.length +
+        (snapshot.rows.length === 1 ? ' ligne remplie' : ' lignes remplies');
       byId('scope').textContent =
         snapshot.scope === 'sheet'
-          ? 'Entire tab, including hidden and filtered rows.'
-          : 'Selected rows, including hidden and filtered rows in the selection.';
+          ? 'Feuille entière, y compris les lignes masquées et filtrées.'
+          : 'Sélection, y compris les lignes masquées et filtrées de la sélection.';
       byId('destination').textContent = destination;
-      byId('source').textContent = 'Dialog origin for setup: ' + location.origin;
+      byId('source').textContent = 'Origine à vérifier pour la configuration · ' + location.origin;
       const openButton = byId('open');
+      if (snapshot.type !== 'inventory.preview') {
+        openButton.textContent = 'Préparer les étiquettes';
+        byId('notice').textContent = 'Vérifiez le modèle et les quantités dans MakersBrain. Seul le bouton Imprimer enverra les étiquettes.';
+        if (snapshot.type === 'inventory.requested')
+          byId('scope').textContent = 'Quantités demandées uniquement, y compris les lignes masquées et filtrées. Les valeurs vides et les zéros sont ignorés.';
+      }
       const cancel = byId('cancel');
       const status = byId('status');
       const fallback =
-        ' Check popup permissions, sign in to the editor and start again from Sheets, or use CSV import.';
+        ' Autorisez les fenêtres, connectez-vous à l’éditeur puis recommencez depuis Sheets ou utilisez l’import CSV.';
       let stop = () => {};
       cancel.onclick = () => {
         stop();
@@ -65,20 +75,20 @@
         const expiresAt = Date.now() + 45000;
         const editor = window.open(destination + '/#google-sheets', '_blank');
         if (!editor) {
-          status.textContent = 'The preview window was blocked.' + fallback;
+          status.textContent = 'La fenêtre d’aperçu est bloquée.' + fallback;
           openButton.disabled = false;
           return;
         }
-        status.textContent = 'Waiting for the editor…';
+        status.textContent = 'En attente de l’éditeur…';
         let sent = false;
         function finish(message) {
           stop();
           status.textContent = message;
-          cancel.textContent = 'Close';
+          cancel.textContent = 'Fermer';
         }
         function hello() {
           if (editor.closed || Date.now() >= expiresAt) {
-            finish('The editor could not confirm the import.' + fallback);
+            finish('L’éditeur n’a pas confirmé l’import.' + fallback);
           } else if (!sent) {
             editor.postMessage({ version: 1, type: 'inventory.hello', requestId, expiresAt }, destination);
           }
@@ -96,13 +106,13 @@
             return;
           if (!sent && data.type === 'inventory.ready') {
             sent = true;
-            cancel.textContent = 'Close';
-            status.textContent = 'Waiting for receipt…';
+            cancel.textContent = 'Fermer';
+            status.textContent = 'En attente de confirmation…';
             editor.postMessage({ ...snapshot, requestId }, destination);
           } else if (sent && data.type === 'inventory.received') {
-            finish('Rows received. Review your labels in the editor.');
+            finish('Lignes reçues. Vérifiez vos étiquettes dans l’éditeur.');
           } else if (sent && data.type === 'inventory.rejected') {
-            finish('The editor rejected these rows. Check the sheet and try again or use CSV import.');
+            finish('L’éditeur a refusé ces lignes. Vérifiez la feuille et recommencez ou utilisez l’import CSV.');
           }
         }
         const timer = setInterval(hello, 500);

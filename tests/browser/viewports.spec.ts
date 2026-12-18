@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -89,6 +90,30 @@ async function expectNoDocumentScroll(page: Page) {
   expect(overflow.x, 'no horizontal document scroll').toBeLessThanOrEqual(0);
   expect(overflow.y, 'no vertical document scroll').toBeLessThanOrEqual(0);
 }
+
+test('choosing a TTF in the scrolled Assets panel keeps the editor in view', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 650 });
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Assets' }).click();
+  const panel = page.locator('#sidebar-panel-assets');
+  await panel.getByRole('button', { name: 'This browser' }).click();
+  await panel.getByText('Import files', { exact: true }).click();
+
+  // Setting files directly on the hidden input skips the focus scroll triggered by its label.
+  const font = fileURLToPath(new URL('../../packages/label-editor/assets/fonts/inter-400.ttf', import.meta.url));
+  const chooser = page.waitForEvent('filechooser');
+  await panel.getByText('Font', { exact: true }).click();
+  await (await chooser).setFiles(font);
+  await expect(page.getByLabel('Editor menus')).toBeInViewport();
+  await expect(page.locator('.media')).toBeInViewport({ ratio: 1 });
+
+  await page.getByRole('tab', { name: 'Layers' }).click();
+  await page
+    .getByRole('navigation', { name: 'Drawing tools' })
+    .getByRole('button', { name: 'Text', exact: true })
+    .click();
+  await expect(page.locator('optgroup[label="In this label"] option')).toHaveText('inter-400 400');
+});
 
 for (const device of viewports) {
   test.describe(device.name, () => {

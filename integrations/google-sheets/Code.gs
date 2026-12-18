@@ -7,8 +7,8 @@ const pilotEditorOrigin = '';
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('MakersBrain')
-    .addItem('Preview selected rows', 'previewSelectedRows')
-    .addItem('Preview current sheet', 'previewCurrentSheet')
+    .addItem('Aperçu des lignes sélectionnées', 'previewSelectedRows')
+    .addItem('Aperçu de la feuille entière', 'previewCurrentSheet')
     .addToUi();
 }
 
@@ -20,17 +20,17 @@ function previewCurrentSheet() {
   showPreview_('sheet');
 }
 
-function showPreview_(scope) {
+function showPreview_(scope, intent = 'preview') {
   const ui = SpreadsheetApp.getUi();
   const origin = pilotEditorOrigin || PropertiesService.getScriptProperties().getProperty('EDITOR_ORIGIN');
   if (!origin || !/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(origin)) {
-    ui.alert('Set EDITOR_ORIGIN to the approved HTTPS origin in Script Properties, without a path or trailing slash.');
+    ui.alert('Dans les propriétés du script, indiquez pour EDITOR_ORIGIN le site HTTPS approuvé, sans chemin ni barre oblique finale.');
     return;
   }
   const selection = SpreadsheetApp.getActiveSpreadsheet().getSelection();
   const sheet = selection.getActiveSheet();
   const list = scope === 'selection' && selection.getActiveRangeList();
-  const snapshot = capture_(sheet, scope, list ? list.getRanges() : []);
+  const snapshot = capture_(sheet, scope, list ? list.getRanges() : [], intent);
   if (snapshot.error) {
     ui.alert(snapshot.error);
     return;
@@ -38,15 +38,15 @@ function showPreview_(scope) {
   // Reserve space for the request ID that the dialog generates on consent.
   const body = JSON.stringify({ ...snapshot, requestId: '0'.repeat(32) });
   if (Utilities.newBlob(body).getBytes().length > 256 * 1024) {
-    ui.alert('Preview exceeds 256 KiB. Select fewer rows.');
+    ui.alert('Cet aperçu dépasse 256 Kio. Sélectionnez moins de lignes.');
     return;
   }
   const dialog = HtmlService.createTemplateFromFile('Dialog');
   dialog.transfer = JSON.stringify({ origin, snapshot });
-  ui.showModalDialog(dialog.evaluate().setWidth(480).setHeight(420), 'MakersBrain label preview');
+  ui.showModalDialog(dialog.evaluate().setWidth(500).setHeight(465), 'Étiquettes MakersBrain');
 }
 
-function capture_(sheet, scope, ranges) {
+function capture_(sheet, scope, ranges, intent = 'preview') {
   const last = sheet.getLastRow();
   const spans =
     scope === 'sheet'
@@ -60,7 +60,7 @@ function capture_(sheet, scope, ranges) {
     if (previous && start <= previous[1] + 1) previous[1] = Math.max(previous[1], end);
     else blocks.push([start, end]);
   }
-  const empty = { error: 'No inventory rows found. Select data below the header in row 1.' };
+  const empty = { error: 'Aucune ligne de stock. Sélectionnez des données sous les titres de la première ligne.' };
   if (!blocks.length) return empty;
   const headers = sheet
     .getRange(1, 1, 1, sheet.getLastColumn())
@@ -77,12 +77,14 @@ function capture_(sheet, scope, ranges) {
   for (const [key, header] of Object.entries(fields)) {
     const index = headers.indexOf(header);
     if (index < 0 && key === 'labelQuantity') continue;
-    if (index < 0) return { error: 'Missing header in row 1: ' + header };
-    if (headers.lastIndexOf(header) !== index) return { error: 'Duplicate header in row 1: ' + header };
+    if (index < 0) return { error: 'Titre manquant à la ligne 1 pour ' + header };
+    if (headers.lastIndexOf(header) !== index) return { error: 'Titre en double à la ligne 1 pour ' + header };
     columns[key] = index + 1;
   }
 
   const rows = [];
+  if (intent !== 'preview' && !columns.labelQuantity)
+    return { error: "Colonne Qté d'étiquettes manquante." };
   for (const [first, end] of blocks) {
     for (let start = first; start <= end; start += 250) {
       const count = Math.min(250, end - start + 1);
@@ -98,15 +100,19 @@ function capture_(sheet, scope, ranges) {
           const value = cells[offset][0];
           if (typeof value !== 'string' || value.trim()) populated = true;
           if (typeof value === 'string' && value.length > 1024)
-            return { error: 'Cell exceeds 1024 characters in row ' + row.row + '.' };
+            return { error: 'Une cellule dépasse 1 024 caractères à la ligne ' + row.row + '.' };
           // Dates, checkboxes and other unsupported types must never turn into valid numbers.
           row[key] = typeof value === 'string' || typeof value === 'number' ? value : null;
         }
+        // A whole-sheet request only shares explicitly requested rows. Keep
+        // malformed counts for review instead of silently omitting them.
+        if (intent === 'requested' && row.labelQuantity !== null &&
+          /^(?:0+(?:[.,]0+)?)?$/.test(String(row.labelQuantity).trim())) continue;
         if (populated) rows.push(row);
-        if (rows.length > 100) return { error: 'Select at most 100 populated rows per preview.' };
+        if (rows.length > 100) return { error: 'Sélectionnez 100 lignes remplies au maximum par aperçu.' };
       }
     }
   }
-  if (!rows.length) return empty;
-  return { version: 1, type: 'inventory.preview', tab: sheet.getName(), scope, rows };
+  if (!rows.length) return intent === 'requested' ? { error: "Renseignez Qté d'étiquettes avant de continuer." } : empty;
+  return { version: 1, type: 'inventory.' + intent, tab: sheet.getName(), scope, rows };
 }

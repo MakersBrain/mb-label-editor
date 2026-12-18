@@ -10,7 +10,7 @@ export interface InventoryRow {
 }
 export interface Snapshot {
   version: 1;
-  type: 'inventory.preview';
+  type: 'inventory.preview' | 'inventory.print' | 'inventory.requested';
   requestId: string;
   tab: string;
   scope: 'selection' | 'sheet';
@@ -26,7 +26,12 @@ export function validSnapshot(data: unknown, requestId: string): data is Snapsho
   if (
     !isObject(data) ||
     Object.keys(data).length !== 6 ||
-    data.type !== 'inventory.preview' ||
+    !(
+      data.type === 'inventory.preview' ||
+      (data.tab === 'INVENTAIRE' &&
+        ((data.type === 'inventory.print' && data.scope === 'selection') ||
+          (data.type === 'inventory.requested' && data.scope === 'sheet')))
+    ) ||
     data.version !== 1 ||
     data.requestId !== requestId ||
     !text(data.tab) ||
@@ -40,6 +45,7 @@ export function validSnapshot(data: unknown, requestId: string): data is Snapsho
     return false;
   let previous = 1;
   const alternate = Object.hasOwn(data.rows[0] ?? {}, 'labelQuantity');
+  if (data.type !== 'inventory.preview' && !alternate) return false;
   for (const row of data.rows) {
     if (
       !isObject(row) ||
@@ -61,7 +67,7 @@ export function validSnapshot(data: unknown, requestId: string): data is Snapsho
 }
 
 const timeout = 45_000;
-const retry = 'Start a new preview from Sheets or use CSV import.';
+const retry = 'Relancez l’aperçu depuis Sheets ou utilisez l’import CSV.';
 
 export function receiveSnapshot(
   approvedOrigins: string,
@@ -74,11 +80,11 @@ export function receiveSnapshot(
     .map((origin) => origin.trim())
     .filter((origin) => /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(origin));
   if (!origins.length) {
-    failed('This editor has no approved Sheets dialog origins. Use CSV import.');
+    failed('Aucune origine Sheets approuvée. Utilisez l’import CSV.');
     return;
   }
   if (!opener || opener === window || window.top !== window) {
-    failed('This preview needs a connection to its Sheets dialog. ' + retry);
+    failed('Ouvrez cet aperçu depuis la boîte de dialogue Sheets. ' + retry);
     return;
   }
 
@@ -91,7 +97,7 @@ export function receiveSnapshot(
   }
   function expire() {
     stop();
-    failed('The Sheets connection expired. ' + retry);
+    failed('La connexion à Sheets a expiré. ' + retry);
   }
   function receive(event: MessageEvent<unknown>) {
     if (event.source !== opener || !origins.includes(event.origin)) return;
@@ -116,11 +122,12 @@ export function receiveSnapshot(
       reply('inventory.ready');
       return;
     }
-    if (!session || data.type !== 'inventory.preview') return;
+    if (!session || !['inventory.preview', 'inventory.print', 'inventory.requested'].includes(String(data.type)))
+      return;
     stop();
     if (!validSnapshot(data, session.requestId)) {
       reply('inventory.rejected');
-      failed('Invalid or oversized inventory snapshot. ' + retry);
+      failed('Données de stock invalides ou trop volumineuses. ' + retry);
       return;
     }
     reply('inventory.received');

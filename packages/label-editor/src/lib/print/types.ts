@@ -196,7 +196,7 @@ export function validateContinuousPrintOptions(
   if (!capability?.supported)
     throw new ContinuousPrintError(
       'continuous.unsupported_printer',
-      `${printer.displayName} does not support qualified continuous-media jobs.`,
+      `This design uses continuous media, which is unsupported for ${printer.displayName}. For separate stickers, choose rectangle under Label → Media & zones → Shape.`,
     );
   if (
     !Number.isFinite(document.media.height) ||
@@ -233,6 +233,9 @@ export interface PrinterDefinition {
   displayName: string;
   dpi: number;
   protocols: string[];
+  bleFlowControl?: 'phomemo-credit';
+  /** Fixed printable width across the roll, independent of the width of the backing paper. */
+  printableWidthDots?: number;
   media: { minWidth: number; maxWidth: number; minHeight: number; maxHeight: number };
   continuousMedia?: ContinuousMediaCapabilities;
 }

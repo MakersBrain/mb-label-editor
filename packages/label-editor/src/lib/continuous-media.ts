@@ -157,6 +157,35 @@ export function printableBoundsForResizedMedia(media: Media, width: number, heig
   };
 }
 
+/** Keep the designer's safe guide independent of the printer's physical insets. */
+export function safeAreaForResizedMedia(media: Media, width: number, height: number): Bounds {
+  const area = media.safeArea;
+  if (!area) return printableBoundsForResizedMedia(media, width, height);
+  const printable = media.printableBounds;
+  // The old New Label form wrote bleed and registration marks but kept the default
+  // printable bounds. Switching stock then copied the same extra right and bottom
+  // margins into the zero-inset guide. Leave the actual print bounds untouched.
+  if (
+    media.bleedMm !== undefined &&
+    media.registrationMarks !== undefined &&
+    area.x === 0 &&
+    area.y === 0 &&
+    printable.x === 0 &&
+    printable.y === 0 &&
+    area.width === printable.width &&
+    area.height === printable.height &&
+    area.width < media.width &&
+    media.width - area.width === media.height - area.height
+  )
+    return { x: 0, y: 0, width, height };
+  return {
+    x: area.x,
+    y: area.y,
+    width: Math.max(0, width - (media.width - area.width)),
+    height: Math.max(0, height - (media.height - area.height)),
+  };
+}
+
 /** Returns authoritative root-media physical bounds; zone offsets are already applied by the SDK. */
 export function contentBounds(_document: LabelDocument, measurement: DocumentMeasurement): Bounds | undefined {
   return measuredContentBounds(measurement);

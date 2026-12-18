@@ -234,7 +234,9 @@ export async function pilot(args, { dir = directory, auth = gcloud, request = fe
       save();
     }
     log(`Verified pilot https://docs.google.com/spreadsheets/d/${sheet}/edit`);
-    log('Reload Sheets, choose MakersBrain > Preview current sheet and verify the dialog origin before sharing.');
+    log(
+      'Rechargez Sheets, choisissez MakersBrain > Aperçu de la feuille entière puis vérifiez l’origine avant tout partage.',
+    );
   } finally {
     if (values.apply) rmdirSync(lock);
   }

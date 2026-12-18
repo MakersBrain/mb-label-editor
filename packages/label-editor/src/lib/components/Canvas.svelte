@@ -5,7 +5,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   import { assetDrag } from '../asset-drag.svelte.js';
   import { evaluateTemplate } from '../template/evaluate.js';
   import { elementRootBounds, elementRootOffset, selectionBounds as rootSelectionBounds } from '../zones.js';
-  import { continuousSettings } from '../continuous-media.js';
+  import { continuousSettings, safeAreaForResizedMedia } from '../continuous-media.js';
   import { prepareDocumentForOutput } from '../output-preparation.js';
   import type { DocumentMaterializer } from '../materialization.js';
   import { onDestroy, untrack } from 'svelte';
@@ -31,7 +31,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     compact?: boolean;
     previewMode?: 'svg' | 'thermal';
   }
-  let { editor, sdk, printer, materializer, compact = false, previewMode = 'svg' }: Props = $props();
+  let { editor, sdk, printer, materializer, compact: _compact = false, previewMode = 'svg' }: Props = $props();
   let previewDocument = $state.raw<LabelDocument | undefined>();
   let previewError = $state('');
   let previewWarning = $state('');
@@ -345,10 +345,6 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     if (element.type !== 'polygon' && element.type !== 'star') return 'none';
     const points = shapeVertices(element).map(([x, y]) => `${(x * 100).toFixed(2)}% ${(y * 100).toFixed(2)}%`);
     return `polygon(${points.join(',')})`;
-  }
-  function polygonPoints(element: LabelElement): string {
-    const shape = element as LabelElement & { type: 'triangle' | 'polygon' | 'star' };
-    return shapeVertices(shape).map(([x, y]) => `${x * 100},${y * 100}`).join(' ');
   }
   function pathD(element: Extract<LabelElement, { type: 'path' }>): string {
     return element.commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');
@@ -783,7 +779,9 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     interactions.dispose();
   });
   const displayHeight = $derived(previewDocument?.media.height ?? editor.document.media.height);
-  const mediaSafeArea = $derived(editor.document.media.safeArea ?? editor.document.media.printableBounds);
+  const mediaSafeArea = $derived(
+    safeAreaForResizedMedia(editor.document.media, editor.document.media.width, displayHeight),
+  );
   /** Ruler ticks follow the pan and zoom so the scale stays honest; the label origin is where the media's top-left lands on screen. */
   const rulerOrigin = $derived(
     labelToScreen({ x: 0, y: 0 }, editor.view, { width: editor.document.media.width, height: displayHeight }),
@@ -1318,8 +1316,10 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   .element span.text-body {
     display: block;
     width: 100%;
+    min-width: 0;
     height: auto;
-    overflow: hidden;
+    /* A font's strokes can extend past its line height. Only the outer text box should clip them. */
+    overflow: visible;
     color: var(--mble-ink);
     position: relative;
     z-index: 1;

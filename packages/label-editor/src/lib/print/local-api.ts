@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { sharedOutput } from './print-lock.js';
 import {
   validateContinuousPrintOptions,
   type PrintProgress,
@@ -467,7 +468,7 @@ export class LocalApiPrintRoute implements PrintRoute {
         error: 'Cut after job requires negotiated native batch support from the local printer service.',
       };
     const prepared = this.prepare(request);
-    return await this.printPrepared(request.document.id, prepared, request.signal, request.onProgress);
+    return sharedOutput(() => this.printPrepared(request.document.id, prepared, request.signal, request.onProgress));
   }
 
   async printBatch(request: Parameters<NonNullable<PrintRoute['printBatch']>>[0]): Promise<PrintResult> {
@@ -486,14 +487,16 @@ export class LocalApiPrintRoute implements PrintRoute {
         error: 'The local printer service has not negotiated native batch support. Update it and reconnect.',
       };
     const prepared = this.prepareBatch(request);
-    return await this.printPrepared(request.documents[0]?.id ?? 'batch', prepared, request.signal, undefined, (job) =>
-      request.onProgress?.({
-        item: job.item ?? 0,
-        items: job.items ?? request.documents.length,
-        copy: job.copy ?? 0,
-        copies: job.copies ?? request.copies,
-        current: progressOf(job),
-      }),
+    return sharedOutput(() =>
+      this.printPrepared(request.documents[0]?.id ?? 'batch', prepared, request.signal, undefined, (job) =>
+        request.onProgress?.({
+          item: job.item ?? 0,
+          items: job.items ?? request.documents.length,
+          copy: job.copy ?? 0,
+          copies: job.copies ?? request.copies,
+          current: progressOf(job),
+        }),
+      ),
     );
   }
 
