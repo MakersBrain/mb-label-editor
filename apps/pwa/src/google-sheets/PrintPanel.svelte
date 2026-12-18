@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
+  import { tr } from '../locale.js';
+  import { labels, copies } from './counts.js';
   import { onMount, onDestroy } from 'svelte';
   import { loadPrinterSdk, type BrowserSdk } from '../sdk.js';
   import {
@@ -21,7 +23,11 @@
       name: 'Bluetooth LE',
       available: 'bluetooth' in navigator && !!Reflect.get(navigator, 'bluetooth'),
     },
-    { id: 'serial', name: 'Bluetooth classique (SPP)', available: !!Reflect.get(navigator, 'serial') },
+    {
+      id: 'serial',
+      name: tr('Classic Bluetooth (SPP)', 'Bluetooth classique (SPP)'),
+      available: !!Reflect.get(navigator, 'serial'),
+    },
     { id: 'usb', name: 'USB', available: !!Reflect.get(navigator, 'usb') },
   ] as const;
   let method = $state<Method>(methods.find((m) => m.available)?.id ?? 'bluetooth');
@@ -37,23 +43,29 @@
   let abort: AbortController | undefined;
   const inspect = (state: string) =>
     state === 'completed'
-      ? 'envoyée'
+      ? tr('sent', 'envoyée')
       : state === 'unsent' || state === 'cancelled-before-send'
-        ? 'non envoyée'
-        : 'à vérifier';
+        ? tr('unsent', 'non envoyée')
+        : tr('check output', 'à vérifier');
   function refresh() {
     try {
       recovery = interrupted();
     } catch {
       blocked = true;
-      message = 'Historique inaccessible. Vérifiez le stockage du navigateur.';
+      message = tr(
+        'Cannot access print history. Check browser storage.',
+        'Historique inaccessible. Vérifiez le stockage du navigateur.',
+      );
     }
   }
   onMount(() => {
     refresh();
     if (!navigator.locks || !methods.some((m) => m.available)) {
       blocked = true;
-      message = 'Impression directe indisponible. Utilisez Chromium sur ordinateur avec Bluetooth ou USB.';
+      message = tr(
+        'Direct printing unavailable. Use desktop Chromium with Bluetooth or USB.',
+        'Impression directe indisponible. Utilisez Chromium sur ordinateur avec Bluetooth ou USB.',
+      );
       return;
     }
     void loadPrinterSdk()
@@ -62,7 +74,7 @@
         printer = (await sdk.printerDefinitions()).find((d) => d.id === model);
       })
       .catch(() => {
-        message = 'Imprimante indisponible.';
+        message = tr('Printer unavailable.', 'Imprimante indisponible.');
       });
     window.addEventListener('storage', refresh);
     return () => window.removeEventListener('storage', refresh);
@@ -84,7 +96,10 @@
   async function connect() {
     if (!printer || blocked || busy || session || !jobs.length) return;
     setBusy(true);
-    message = 'Sélectionnez l’imprimante dans la fenêtre du navigateur.';
+    message = tr(
+      'Select the printer in the browser window.',
+      'Sélectionnez l’imprimante dans la fenêtre du navigateur.',
+    );
     const next = createSession(sdk, printer, method);
     try {
       await next.route.connect();
@@ -93,9 +108,15 @@
         return;
       }
       session = next;
-      message = 'Connectée. Vérifiez le rouleau de 30 × 20 mm et le nombre d’étiquettes avant de lancer l’impression.';
+      message = tr(
+        'Connected. Check the 30 × 20 mm roll and label count before printing.',
+        'Connectée. Vérifiez le rouleau de 30 × 20 mm et le nombre d’étiquettes avant de lancer l’impression.',
+      );
     } catch {
-      message = 'Connexion annulée ou indisponible. Vérifiez le périphérique et la méthode choisie.';
+      message = tr(
+        'Connection cancelled or unavailable. Check the device and connection method.',
+        'Connexion annulée ou indisponible. Vérifiez le périphérique et la méthode choisie.',
+      );
     } finally {
       setBusy(false);
     }
@@ -107,13 +128,19 @@
     abort = new AbortController();
     sending = true;
     setBusy(true);
-    message = 'Contrôle de toutes les lignes avant envoi…';
+    message = tr('Checking all rows before sending…', 'Contrôle de toutes les lignes avant envoi…');
     try {
       message = await printReviewed(run, list, abort.signal, (row, done) => {
-        message = 'Ligne ' + row + ' · ' + done + ' / ' + total + ' étiquettes envoyées';
+        message = tr(
+          `Row ${row} · ${done} / ${labels(total)} sent`,
+          `Ligne ${row} · ${done} / ${labels(total)} ${total === 1 ? 'envoyée' : 'envoyées'}`,
+        );
       });
     } catch {
-      message = 'Envoi interrompu. Vérifiez la sortie et le stockage avant de reprendre.';
+      message = tr(
+        'Printing interrupted. Check the printed labels and browser storage before resuming.',
+        'Envoi interrompu. Vérifiez la sortie et le stockage avant de reprendre.',
+      );
     } finally {
       await disconnect();
       refresh();
@@ -125,34 +152,40 @@
     if (!recovery) return;
     try {
       message = (await inspectDone(recovery.id))
-        ? 'Sélectionnez uniquement les exemplaires restants dans Sheets puis relancez l’import.'
-        : 'Envoi en cours dans un autre onglet.';
+        ? tr(
+            'Select only the remaining copies in Sheets, then import again.',
+            'Sélectionnez uniquement les exemplaires restants dans Sheets puis relancez l’import.',
+          )
+        : tr('Printing in another tab.', 'Envoi en cours dans un autre onglet.');
       refresh();
     } catch {
-      message = 'Historique inaccessible.';
+      message = tr('Cannot access print history.', 'Historique inaccessible.');
     }
   }
 </script>
 
-<section class="mb-card" aria-label="Impression">
-  <h2 class="mb-panel-title">Impression · Phomemo {model.toUpperCase()}</h2>
+<section class="mb-card" aria-label={tr('Printing', 'Impression')}>
+  <h2 class="mb-panel-title">{tr('Printing', 'Impression')} · Phomemo {model.toUpperCase()}</h2>
   {#if recovery && !sending}
     <p class="mb-notice warn">
-      Envoi précédent à contrôler. Vérifiez la sortie papier et les quantités avant toute reprise.
+      {tr(
+        'Check the previous print job. Verify the printed labels and quantities before resuming.',
+        'Envoi précédent à contrôler. Vérifiez la sortie papier et les quantités avant toute reprise.',
+      )}
     </p>
     <ul>
-      {#each recovery.rows as row}
-        <li>Ligne {row.row} · {row.copies} ex. · {inspect(row.state)}</li>
+      {#each recovery.rows as row (row.row)}
+        <li>{tr('Row', 'Ligne')} {row.row} · {tr(copies(row.copies), row.copies + ' ex.')} · {inspect(row.state)}</li>
       {/each}
     </ul>
-    <button onclick={acknowledge}>J’ai vérifié la sortie papier</button>
+    <button onclick={acknowledge}>{tr('I checked the printed labels', 'J’ai vérifié la sortie papier')}</button>
   {:else}
     <div class="actions">
       <label
-        >Connexion
+        >{tr('Connection', 'Connexion')}
         <select bind:value={method} disabled={busy || !!session || blocked} onchange={() => (message = '')}>
-          {#each methods as item}<option value={item.id} disabled={!item.available}
-              >{item.name}{item.available ? '' : ' · indisponible'}</option
+          {#each methods as item (item.id)}<option value={item.id} disabled={!item.available}
+              >{item.name}{item.available ? '' : tr(' · unavailable', ' · indisponible')}</option
             >{/each}
         </select>
       </label>
@@ -160,25 +193,33 @@
         <button
           onclick={() => {
             abort?.abort();
-            message = 'Annulation en cours. Des étiquettes peuvent encore sortir.';
-          }}>Annuler l’envoi</button
+            message = tr(
+              'Cancelling. Some labels may still print.',
+              'Annulation en cours. Des étiquettes peuvent encore sortir.',
+            );
+          }}>{tr('Cancel print job', 'Annuler l’envoi')}</button
         >
       {:else if session}
         <button
           onclick={() => {
             void disconnect();
-            message = 'Imprimante déconnectée.';
-          }}>Déconnecter</button
+            message = tr('Printer disconnected.', 'Imprimante déconnectée.');
+          }}>{tr('Disconnect', 'Déconnecter')}</button
         >
-        <button class="send" disabled={busy || !total} onclick={send}
-          >Imprimer {total} {total === 1 ? 'étiquette' : 'étiquettes'}</button
-        >
+        <button class="send" disabled={busy || !total} onclick={send}>{tr('Print', 'Imprimer')} {labels(total)}</button>
       {:else}
-        <button disabled={busy || blocked || !printer || !total} onclick={connect}>Connecter l’imprimante</button>
+        <button disabled={busy || blocked || !printer || !total} onclick={connect}
+          >{tr('Connect printer', 'Connecter l’imprimante')}</button
+        >
       {/if}
     </div>
   {/if}
-  {#if !total && !blocked}<p>Terminez les aperçus et corrigez les lignes invalides avant d’imprimer.</p>{/if}
+  {#if !total && !blocked}<p>
+      {tr(
+        'Wait for the previews and fix any invalid rows before printing.',
+        'Terminez les aperçus et corrigez les lignes invalides avant d’imprimer.',
+      )}
+    </p>{/if}
   <p role="status">{message}</p>
 </section>
 

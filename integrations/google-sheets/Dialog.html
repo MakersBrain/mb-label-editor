@@ -25,41 +25,81 @@
     <div hidden id="transfer"><?= transfer ?></div>
     <strong id="summary"></strong>
     <p id="scope"></p>
-    <p>
-      Partager les noms, références, prix, quantités et numéros de ligne avec<br /><strong id="destination"></strong>
-    </p>
-    <p id="notice">Vérifiez la destination avant de continuer. Aucune étiquette ne sera imprimée.</p>
-    <button id="open">Ouvrir l’aperçu</button>
-    <button id="cancel">Annuler</button>
+    <p><span id="sharing"></span><br /><strong id="destination"></strong></p>
+    <p id="notice"></p>
+    <button id="open"></button>
+    <button id="cancel"></button>
     <p role="status" id="status"></p>
     <small id="source"></small>
     <script>
       const byId = (id) => document.getElementById(id);
       // The template uses an escaped text node. Cell text is never executable markup or script.
-      const { origin: destination, snapshot } = JSON.parse(byId('transfer').textContent);
+      const { origin: destination, snapshot, language, sharedHeaders } = JSON.parse(byId('transfer').textContent);
       byId('transfer').remove();
+      const en = language === 'en';
+      document.documentElement.lang = en ? 'en' : 'fr';
+      const tr = (english, french) => (en ? english : french);
+      byId('sharing').textContent = tr(
+        'Share names, references, prices, quantities and row numbers with',
+        'Partager les noms, références, prix, quantités et numéros de ligne avec',
+      );
+      if (snapshot.version === 2) {
+        byId('sharing').textContent =
+          tr('Template', 'Modèle') +
+          ' · ' +
+          snapshot.template.title +
+          ' — ' +
+          tr(
+            'Share the template reference, tab, row numbers and mapped values',
+            'Partager la référence du modèle, l’onglet, les numéros de ligne et les valeurs associées',
+          ) +
+          (sharedHeaders?.length ? ' (' + sharedHeaders.join(', ') + ')' : '') +
+          tr(' with', ' avec');
+      }
+      byId('notice').textContent = tr(
+        'Check the destination before continuing. No labels will be printed.',
+        'Vérifiez la destination avant de continuer. Aucune étiquette ne sera imprimée.',
+      );
+      byId('open').textContent = tr('Open preview', 'Ouvrir l’aperçu');
+      byId('cancel').textContent = tr('Cancel', 'Annuler');
+      const closeLabel = tr('Close', 'Fermer');
       byId('summary').textContent =
         snapshot.tab +
         ' · ' +
         snapshot.rows.length +
-        (snapshot.rows.length === 1 ? ' ligne remplie' : ' lignes remplies');
+        (snapshot.rows.length === 1 ? tr(' filled row', ' ligne remplie') : tr(' filled rows', ' lignes remplies'));
       byId('scope').textContent =
         snapshot.scope === 'sheet'
-          ? 'Feuille entière, y compris les lignes masquées et filtrées.'
-          : 'Sélection, y compris les lignes masquées et filtrées de la sélection.';
+          ? tr(
+              'Entire sheet, including hidden and filtered rows.',
+              'Feuille entière, y compris les lignes masquées et filtrées.',
+            )
+          : tr(
+              'Selected rows, including hidden and filtered rows in the selection.',
+              'Sélection, y compris les lignes masquées et filtrées de la sélection.',
+            );
       byId('destination').textContent = destination;
-      byId('source').textContent = 'Origine à vérifier pour la configuration · ' + location.origin;
+      byId('source').textContent =
+        tr('Origin to verify during setup · ', 'Origine à vérifier pour la configuration · ') + location.origin;
       const openButton = byId('open');
-      if (snapshot.type !== 'inventory.preview') {
-        openButton.textContent = 'Préparer les étiquettes';
-        byId('notice').textContent = 'Vérifiez le modèle et les quantités dans MakersBrain. Seul le bouton Imprimer enverra les étiquettes.';
-        if (snapshot.type === 'inventory.requested')
-          byId('scope').textContent = 'Quantités demandées uniquement, y compris les lignes masquées et filtrées. Les valeurs vides et les zéros sont ignorés.';
+      if (!snapshot.type.endsWith('.preview')) {
+        openButton.textContent = tr('Prepare labels', 'Préparer les étiquettes');
+        byId('notice').textContent = tr(
+          'Check the template and quantities in MakersBrain. Labels are only sent when you press Print.',
+          'Vérifiez le modèle et les quantités dans MakersBrain. Seul le bouton Imprimer enverra les étiquettes.',
+        );
+        if (snapshot.type.endsWith('.requested'))
+          byId('scope').textContent = tr(
+            'Requested quantities only, including hidden and filtered rows. Blank and zero quantities are skipped.',
+            'Quantités demandées uniquement, y compris les lignes masquées et filtrées. Les valeurs vides et les zéros sont ignorés.',
+          );
       }
       const cancel = byId('cancel');
       const status = byId('status');
-      const fallback =
-        ' Autorisez les fenêtres, connectez-vous à l’éditeur puis recommencez depuis Sheets ou utilisez l’import CSV.';
+      const fallback = tr(
+        ' Allow pop-ups, sign in to the editor and try again from Sheets, or import a CSV file.',
+        ' Autorisez les fenêtres, connectez-vous à l’éditeur puis recommencez depuis Sheets ou utilisez l’import CSV.',
+      );
       let stop = () => {};
       cancel.onclick = () => {
         stop();
@@ -73,22 +113,22 @@
           n.toString(16).padStart(2, '0'),
         ).join('');
         const expiresAt = Date.now() + 45000;
-        const editor = window.open(destination + '/#google-sheets', '_blank');
+        const editor = window.open(destination + (en ? '/#google-sheets/en' : '/#google-sheets'), '_blank');
         if (!editor) {
-          status.textContent = 'La fenêtre d’aperçu est bloquée.' + fallback;
+          status.textContent = tr('The preview window was blocked.', 'La fenêtre d’aperçu est bloquée.') + fallback;
           openButton.disabled = false;
           return;
         }
-        status.textContent = 'En attente de l’éditeur…';
+        status.textContent = tr('Waiting for the editor…', 'En attente de l’éditeur…');
         let sent = false;
         function finish(message) {
           stop();
           status.textContent = message;
-          cancel.textContent = 'Fermer';
+          cancel.textContent = closeLabel;
         }
         function hello() {
           if (editor.closed || Date.now() >= expiresAt) {
-            finish('L’éditeur n’a pas confirmé l’import.' + fallback);
+            finish(tr('The editor did not confirm the import.', 'L’éditeur n’a pas confirmé l’import.') + fallback);
           } else if (!sent) {
             editor.postMessage({ version: 1, type: 'inventory.hello', requestId, expiresAt }, destination);
           }
@@ -106,13 +146,23 @@
             return;
           if (!sent && data.type === 'inventory.ready') {
             sent = true;
-            cancel.textContent = 'Fermer';
-            status.textContent = 'En attente de confirmation…';
+            cancel.textContent = closeLabel;
+            status.textContent = tr('Waiting for confirmation…', 'En attente de confirmation…');
             editor.postMessage({ ...snapshot, requestId }, destination);
           } else if (sent && data.type === 'inventory.received') {
-            finish('Lignes reçues. Vérifiez vos étiquettes dans l’éditeur.');
+            finish(
+              tr(
+                'Rows received. Review your labels in the editor.',
+                'Lignes reçues. Vérifiez vos étiquettes dans l’éditeur.',
+              ),
+            );
           } else if (sent && data.type === 'inventory.rejected') {
-            finish('L’éditeur a refusé ces lignes. Vérifiez la feuille et recommencez ou utilisez l’import CSV.');
+            finish(
+              tr(
+                'The editor rejected these rows. Check the sheet and try again, or import a CSV file.',
+                'L’éditeur a refusé ces lignes. Vérifiez la feuille et recommencez ou utilisez l’import CSV.',
+              ),
+            );
           }
         }
         const timer = setInterval(hello, 500);

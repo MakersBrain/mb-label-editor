@@ -13,3 +13,13 @@ under the SIL Open Font License 1.1, and Roboto and Roboto Mono under the
 Apache License 2.0. The files are the static instances served by Google Fonts.
 `assets/fonts/bundled-fonts.json` records each file's family, weight, licence,
 origin and SHA-256; keep this notice with them.
+
+The regular and bold DejaVu Sans files are subsets of the fonts in
+`mb-cli-printer/packages/mbprint-fonts-dejavu` for legacy label rendering.
+They include Latin, Greek, Cyrillic, common punctuation and currency symbols.
+See [the DejaVu font license](assets/fonts/DejaVu-LICENSE.txt) for the
+Bitstream Vera and Arev notices.
+
+The batch PDF exporter uses `pdf-lib` (MIT, copyright 2019 Andrew Dillon)
+to assemble pages rendered by the printer SDK. Its license is included in
+the `pdf-lib` package.

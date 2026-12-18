@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { digest, gcloud, googleApi, googleId, projects } from './google-sheets-api.mjs';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -8,31 +7,12 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const directory = join(homedir(), '.config', 'makersbrain', 'label-editor-pilot');
-const projects = 'https://script.googleapis.com/v1/projects';
 const scopes = ['drive.file', 'script.projects'].map((scope) => 'https://www.googleapis.com/auth/' + scope).join(',');
 const usage = `npm run sheets:pilot -- --login /path/to/desktop-client.json
 npm run sheets:pilot -- [--origin https://labels.example.org] [--apply | --check]
 
 Default is an offline dry run. Supply the verified editor origin on first use.
 --apply creates or updates the dedicated private pilot. --check only reads Google metadata and code.`;
-
-function gcloud(login) {
-  const config = join(directory, 'gcloud');
-  const env = { ...process.env, CLOUDSDK_CONFIG: config };
-  delete env.GOOGLE_APPLICATION_CREDENTIALS;
-  const args = ['auth', 'application-default'];
-  if (login) {
-    mkdirSync(config, { recursive: true, mode: 0o700 });
-    execFileSync('gcloud', [...args, 'login', '--client-id-file', login, '--scopes', scopes], {
-      env,
-      stdio: 'inherit',
-    });
-    return;
-  }
-  env.GOOGLE_APPLICATION_CREDENTIALS = join(config, 'application_default_credentials.json');
-  if (!existsSync(env.GOOGLE_APPLICATION_CREDENTIALS)) throw new Error('Sign in to the pilot first with --login.');
-  return execFileSync('gcloud', [...args, 'print-access-token', '--scopes', scopes], { env, encoding: 'utf8' }).trim();
-}
 
 function spreadsheet() {
   const rows = [
@@ -76,33 +56,10 @@ function bundle(origin) {
   ];
 }
 
-// Ignore server metadata, file order, manifest key order and line-ending normalization.
-function digest(files) {
-  const ordered = files
-    .map(({ name, type, source }) => [
-      name,
-      type,
-      type === 'JSON' ? JSON.parse(source) : source.replaceAll('\r\n', '\n').trimEnd(),
-    ])
-    .sort(([a], [b]) => a.localeCompare(b, 'en'));
-  const text = JSON.stringify(ordered, (_, value) =>
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? Object.fromEntries(
-          Object.keys(value)
-            .sort()
-            .map((key) => [key, value[key]]),
-        )
-      : value,
-  );
-  return createHash('sha256').update(text).digest('hex');
-}
-
-function googleId(value) {
-  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Missing or invalid Google ID.');
-  return value;
-}
-
-export async function pilot(args, { dir = directory, auth = gcloud, request = fetch, log = console.log } = {}) {
+export async function pilot(
+  args,
+  { dir = directory, auth = (login) => gcloud(dir, scopes, login), request = fetch, log = console.log } = {},
+) {
   const { values } = parseArgs({
     args,
     options: {
@@ -147,25 +104,7 @@ export async function pilot(args, { dir = directory, auth = gcloud, request = fe
       return log(`Dry run. ${action}. No Google calls.`);
     }
     if (values.check && !state.scriptId) throw new Error('No deployed pilot to check.');
-    const token = auth();
-    const api = async (label, url, method = 'GET', body) => {
-      if (method !== 'GET' && !values.apply) throw new Error('Writes require --apply.');
-      const response = await request(url, {
-        method,
-        redirect: 'error',
-        signal: AbortSignal.timeout(30000),
-        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!response.ok) {
-        const error = new Error(
-          `${label} failed (HTTP ${response.status}). Check the pilot account, API access and scopes.`,
-        );
-        error.rejected = [400, 401, 403, 404, 429].includes(response.status);
-        throw error;
-      }
-      return response.json();
-    };
+    const api = googleApi(request, auth(), values.apply);
     function save() {
       writeFileSync(path + '.tmp', JSON.stringify(state, null, 2) + '\n', { mode: 0o600 });
       renameSync(path + '.tmp', path);

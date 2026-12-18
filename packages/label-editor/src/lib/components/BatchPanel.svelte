@@ -1,12 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { resolvedRecords } from '../template/derived.js';
   import Panel from './Panel.svelte';
+  import QuantityReview from './QuantityReview.svelte';
   import { onDestroy, untrack } from 'svelte';
+  import { SvelteMap } from 'svelte/reactivity';
   import { downloadBytes } from '../browser-files.js';
   import type { DocumentMaterializer, ZoneBatchPlacement } from '../materialization.js';
   import type { LabelDocument } from '../model.js';
   import { executeBatch } from '../print/batch.js';
+  import { materializeBatchPages, type BatchPage } from '../print/batch-documents.js';
+  import { reviewQuantities } from '../print/quantities.js';
+  import { exportBatchPdf } from '../print/batch-pdf.js';
   import type { ContinuousPrintOptions, PrinterDefinition, PrinterSdk, PrintRoute } from '../print/types.js';
   import {
     continuousSettings,
@@ -25,6 +29,9 @@
     route?: PrintRoute;
     printer?: PrinterDefinition;
     continuous?: ContinuousPrintOptions;
+    /** The editable copies column of a Data view batch. */
+    quantityField?: string;
+    onQuantityChange?: (row: number, value: string) => void;
   }
   let {
     title = 'Batch',
@@ -33,9 +40,16 @@
     materializer,
     route,
     printer,
+    quantityField,
+    onQuantityChange,
     continuous = $bindable({ cutMode: 'after-each', extraFeedBeforeMm: 0, extraFeedAfterMm: 0, chainCopies: false }),
   }: Props = $props();
   let copies = $state(1);
+  const quantities = $derived(
+    quantityField === undefined ? undefined : reviewQuantities(document.template?.records ?? [], quantityField),
+  );
+  let prepared = $state.raw<BatchPage[]>([]);
+  const pendingReview = $derived(!!quantities && (!prepared.length || !!quantities.error));
   let zone = $state('all');
   let status = $state('');
   let busy = $state(false);
@@ -45,14 +59,16 @@
   let calculationTimer: ReturnType<typeof setTimeout> | undefined;
   let placements: ZoneBatchPlacement[] = $state.raw([]);
   let planVersion = 0;
-  let lengthRows: { record: number; length?: number; status: string; valid: boolean }[] = $state.raw([]);
-  const measurementCache = new Map<string, Promise<DocumentMeasurement>>();
+  let lengthRows: { record: number; copies: number; length?: number; status: string; valid: boolean }[] = $state.raw(
+    [],
+  );
+  const measurementCache = new SvelteMap<string, Promise<DocumentMeasurement>>();
   let lengthGeneration = 0;
   const zones = $derived(
     zone === 'all' ? (document.media.zones ?? []) : (document.media.zones ?? []).filter((item) => item.id === zone),
   );
   const planKey = $derived(
-    `${document.id}:${document.modifiedAt}:${document.template?.records.length ?? 0}:${zones.map((item) => item.id).join(',')}`,
+    `${document.id}:${document.modifiedAt}:${quantities?.counts.join(',') ?? document.template?.records.length ?? 0}:${zones.map((item) => item.id).join(',')}`,
   );
   const requiredFeedPerLabel = $derived(
     (printer?.continuousMedia?.requiredFeedBeforeMm ?? 0) + (printer?.continuousMedia?.requiredFeedAfterMm ?? 0),
@@ -62,36 +78,47 @@
   const continuousPrinterUnsupported = $derived(
     document.media.shape === 'continuous' && !printer?.continuousMedia?.supported,
   );
-  const autoCalculationKey = $derived(
-    document.media.shape === 'continuous' && document.template?.records.length
-      ? `${documentLayoutFingerprint(document)}:${printer?.id ?? 'generic'}:${printer?.continuousMedia?.minimumLengthMm ?? ''}:${printer?.continuousMedia?.maximumLengthMm ?? ''}`
-      : '',
-  );
   $effect(() => {
     const key = planKey;
     untrack(() => refreshPlan(key)).catch(() => {});
   });
   $effect(() => {
-    const key = autoCalculationKey;
-    untrack(() => scheduleCalculation(key));
+    const source = { document, zones, printer, quantities };
+    const run =
+      !!source.document.template?.records.length &&
+      !source.quantities?.error &&
+      (!!source.quantities || source.document.media.shape === 'continuous');
+    untrack(() => {
+      prepared = [];
+      lengthRows = [];
+      status = '';
+      cancelCalculation();
+      if (run) calculationTimer = setTimeout(() => calculate().catch((error) => (status = message(error))), 150);
+    });
   });
   onDestroy(() => {
     if (calculationTimer) clearTimeout(calculationTimer);
     calculationController?.abort();
+    controller?.abort();
     lengthGeneration++;
   });
   async function refreshPlan(key: string) {
     const version = ++planVersion;
-    if (!zones.length || !document.template?.records.length) {
+    if (!zones.length || !document.template?.records.length || quantities?.error) {
       placements = [];
       return;
     }
     try {
+      const sample = quantities?.counts.flatMap((count, row) => Array<number>(count).fill(row)).slice(0, 8);
       const plan = await materializer.planZoneBatch(document, {
-        recordCount: document.template.records.length,
+        recordCount: sample?.length ?? document.template.records.length,
         zoneIds: zones.map((item) => item.id),
       });
-      if (version === planVersion && key === planKey) placements = plan.placements;
+      if (version === planVersion && key === planKey)
+        placements = plan.placements.map((item) => ({
+          ...item,
+          record: sample?.[item.record] ?? item.record,
+        }));
     } catch (error) {
       if (version === planVersion) {
         placements = [];
@@ -99,21 +126,20 @@
       }
     }
   }
-  async function documents() {
-    const records = resolvedRecords(document.template);
-    if (!records.length) throw new Error('Import CSV records first.');
-    return zones.length
-      ? materializer.materializeZoneBatch(document, records, { zoneIds: zones.map((item) => item.id) })
-      : Promise.all(records.map((record) => materializer.materializeRecord(document, record)));
-  }
   async function resolvedDocuments(signal?: AbortSignal) {
-    signal?.throwIfAborted();
-    const docs = await documents();
+    const pages = await materializeBatchPages(
+      document,
+      materializer,
+      zones.map((item) => item.id),
+      quantityField,
+      signal,
+    );
     signal?.throwIfAborted();
     if (document.media.shape !== 'continuous') {
       lengthRows = [];
-      return docs;
+      return pages;
     }
+    const docs = pages.map((page) => page.document);
     const settings = continuousSettings(document);
     if (settings.lengthMode === 'fit-content' && !sdk.measure)
       throw new Error('Fit-content batch output requires authoritative SDK measurement.');
@@ -125,11 +151,12 @@
     if (generation !== lengthGeneration) throw new DOMException('Stale batch length calculation.', 'AbortError');
     const limits = continuousLimitsForPrinter(printer);
     const preliminary = docs.map((doc, index) => {
+      const { record, copies } = pages[index];
       try {
         const result = resolveContinuousDocument(doc, measurements[index], limits, index);
-        return { result, row: { record: index, length: result.resolvedLengthMm, status: 'Ready', valid: true } };
+        return { result, row: { record, copies, length: result.resolvedLengthMm, status: 'Ready', valid: true } };
       } catch (error) {
-        return { row: { record: index, status: message(error), valid: false } };
+        return { row: { record, copies, status: message(error), valid: false } };
       }
     });
     lengthRows = preliminary.map((item) => item.row);
@@ -139,12 +166,13 @@
       );
     const resolved = resolveContinuousBatch(docs, measurements, settings.batchLengthMode, limits);
     lengthRows = resolved.map((item, index) => ({
-      record: index,
+      record: pages[index].record,
+      copies: pages[index].copies,
       length: item.resolvedLengthMm,
       status: 'Ready',
       valid: true,
     }));
-    return resolved.map((item) => item.document);
+    return resolved.map((item, index) => ({ ...pages[index], document: item.document }));
   }
   async function measure(doc: LabelDocument) {
     const key = documentLayoutFingerprint(doc);
@@ -157,27 +185,25 @@
     }
     return await pending;
   }
-  function scheduleCalculation(key: string) {
-    if (calculationTimer) clearTimeout(calculationTimer);
-    calculationController?.abort();
-    if (!key) return;
-    calculationTimer = setTimeout(() => void calculate(), 150);
-  }
   function cancelCalculation() {
     if (calculationTimer) clearTimeout(calculationTimer);
     calculationTimer = undefined;
     calculationController?.abort();
     calculationController = undefined;
+    calculating = false;
   }
   async function calculate() {
     if (busy) return;
     cancelCalculation();
     const active = new AbortController();
     calculationController = active;
+    prepared = [];
     calculating = true;
     try {
-      const docs = await resolvedDocuments(active.signal);
-      if (!active.signal.aborted) status = `Calculated ${docs.length} batch label length(s).`;
+      const pages = await resolvedDocuments(active.signal);
+      if (active.signal.aborted) return;
+      if (quantities) prepared = pages;
+      status = document.media.shape === 'continuous' ? `Calculated ${pages.length} batch label length(s).` : '';
     } catch (error) {
       if (!active.signal.aborted) status = message(error);
     } finally {
@@ -188,14 +214,14 @@
     }
   }
   async function pdf() {
-    if (busy) return;
+    if (busy || pendingReview) return;
     cancelCalculation();
     busy = true;
     try {
-      const docs = await resolvedDocuments();
-      const data = await sdk.exportPdf(docs.flatMap((doc) => Array.from({ length: copies }, () => doc)));
+      const jobs = quantities ? prepared : (await resolvedDocuments()).map(({ document }) => ({ document, copies }));
+      const data = await exportBatchPdf(sdk, jobs);
       downloadBytes(data, { filename: 'label-batch.pdf', mimeType: 'application/pdf' });
-      status = `Exported ${docs.length * copies} labels.`;
+      status = `Exported ${jobs.reduce((sum, item) => sum + item.copies, 0)} labels.`;
     } catch (error) {
       status = message(error);
     } finally {
@@ -203,17 +229,17 @@
     }
   }
   async function print() {
-    if (!route || !printer || busy || invalidLengths) return;
+    if (!route || !printer || busy || invalidLengths || pendingReview) return;
     cancelCalculation();
     busy = true;
     controller = new AbortController();
     try {
-      const docs = await resolvedDocuments(controller.signal);
+      const pages = quantities ? prepared : await resolvedDocuments(controller.signal);
       const batch = await executeBatch({
-        documents: docs,
+        documents: pages.map((page) => page.document),
         route,
         printer,
-        copies,
+        ...(quantities ? { copies: pages.map((page) => page.copies) } : { copies }),
         continuous: document.media.shape === 'continuous' ? continuous : undefined,
         signal: controller.signal,
         onProgress: (value) =>
@@ -221,8 +247,10 @@
       });
       status =
         batch.result.outcome === 'completed'
-          ? `Printed ${batch.completed} records.`
-          : `Stopped after ${batch.completed}: ${batch.result.outcome}. Inspect printer before retrying.`;
+          ? quantities
+            ? `Printed ${quantities.total} labels.`
+            : `Printed ${batch.completed} records.`
+          : `Stopped after ${batch.completed} records. ${batch.result.error || batch.result.outcome}. Inspect printer before retrying.`;
     } catch (error) {
       status = message(error);
     } finally {
@@ -234,25 +262,45 @@
 </script>
 
 <Panel {title}>
-  <p>{document.template?.records.length ?? 0} records</p>
-  <label
-    >Batch zone layout<select bind:value={zone} disabled={busy}
-      ><option value="all">Fill all zones by page</option>{#each document.media.zones ?? [] as item}<option
-          value={item.id}>Only {item.name}</option
-        >{/each}</select
-    ></label
-  >{#if placements.length}<p class="placements">
-      {placements
-        .slice(0, 8)
-        .map((item) => `#${item.record + 1}→page ${item.page + 1}/${item.zone}`)
-        .join(' · ')}
-    </p>{:else if document.template?.records.length}<p>Add a media zone to define batch placement.</p>{/if}<label
-    >Copies per record<input type="number" min="1" max="100" bind:value={copies} disabled={busy} /></label
-  >{#if document.media.shape === 'continuous'}{#if continuousPrinterUnsupported}<p class="summary invalid">
+  {#if quantities && document.template && quantityField !== undefined}
+    <QuantityReview
+      template={document.template}
+      field={quantityField}
+      {quantities}
+      pages={prepared}
+      {sdk}
+      {busy}
+      {onQuantityChange}
+    />
+    {#if calculating}<p role="status">Preparing labels…</p>{/if}
+    {#if printer && route}<p>{printer.displayName} · {route.label}</p>{/if}
+  {:else}
+    <p>{document.template?.records.length ?? 0} records</p>
+  {/if}
+  {#if !quantities || document.media.zones?.length}
+    <label
+      >Batch zone layout<select bind:value={zone} disabled={busy}
+        ><option value="all">Fill all zones by page</option>{#each document.media.zones ?? [] as item (item.id)}<option
+            value={item.id}>Only {item.name}</option
+          >{/each}</select
+      ></label
+    >{#if placements.length}<p class="placements">
+        {placements
+          .slice(0, 8)
+          .map((item) => `#${item.record + 1}→page ${item.page + 1}/${item.zone}`)
+          .join(' · ')}
+      </p>{:else if !quantities && document.template?.records.length}<p>
+        Add a media zone to define batch placement.
+      </p>{/if}
+  {/if}
+  {#if !quantities}<label
+      >Copies per record<input type="number" min="1" max="100" bind:value={copies} disabled={busy} /></label
+    >{/if}
+  {#if document.media.shape === 'continuous'}{#if continuousPrinterUnsupported}<p class="summary invalid">
         The selected printer is not qualified for continuous-media printing.
       </p>{/if}{#if printer?.continuousMedia?.automaticCutter}<label
         >Batch cutting<select bind:value={continuous.cutMode} disabled={busy}
-          >{#each printer.continuousMedia.cutModes.filter((mode) => mode !== 'after-job' || (!!route?.printBatch && route.supportsNativeBatch !== false)) as mode}<option
+          >{#each printer.continuousMedia.cutModes.filter((mode) => mode !== 'after-job' || (!!route?.printBatch && route.supportsNativeBatch !== false)) as mode (mode)}<option
               value={mode}
               >{mode === 'after-each'
                 ? 'After each label'
@@ -261,12 +309,14 @@
                   : 'Do not cut'}</option
             >{/each}</select
         ></label
-      >{/if}<button onclick={calculate} disabled={busy || calculating || !document.template?.records.length}
+      >{/if}<button
+      onclick={calculate}
+      disabled={busy || calculating || !!quantities?.error || !document.template?.records.length}
       >{calculating ? 'Calculating…' : 'Calculate roll lengths'}</button
     >{#if lengthRows.length}<div class="mb-table-wrap">
         <table>
           <thead><tr><th>Record</th><th>Length</th><th>Status</th></tr></thead><tbody
-            >{#each lengthRows as row}<tr class:invalid={!row.valid}
+            >{#each lengthRows as row (row)}<tr class:invalid={!row.valid}
                 ><td>{row.record + 1}</td><td>{row.length === undefined ? '—' : `${row.length.toFixed(1)} mm`}</td><td
                   >{row.status}</td
                 ></tr
@@ -274,20 +324,24 @@
           >
         </table>
       </div>
-      {@const valid = lengthRows.filter((row) => row.length !== undefined)}{#if valid.length}{@const mediaLength =
-          valid.reduce((sum, row) => sum + row.length!, 0) * copies}{@const requiredFeedLength =
-          requiredFeedPerLabel * valid.length * copies}{@const operatorFeedLength =
-          operatorFeedPerLabel * valid.length * copies}
+      {@const valid = lengthRows.filter((row) => row.length !== undefined)}{#if valid.length}
+        {@const total = valid.reduce((sum, row) => sum + (quantities ? row.copies : copies), 0)}
+        {@const mediaLength = valid.reduce((sum, row) => sum + row.length! * (quantities ? row.copies : copies), 0)}
+        {@const requiredFeedLength = requiredFeedPerLabel * total}
+        {@const operatorFeedLength = operatorFeedPerLabel * total}
         <p class="summary">
           Min {Math.min(...valid.map((row) => row.length!)).toFixed(1)} mm · max {Math.max(
             ...valid.map((row) => row.length!),
-          ).toFixed(1)} mm · average {(valid.reduce((sum, row) => sum + row.length!, 0) / valid.length).toFixed(1)} mm · media
+          ).toFixed(1)} mm · average {(mediaLength / total).toFixed(1)} mm · media
           {mediaLength.toFixed(1)} mm + required SDK feed {requiredFeedLength.toFixed(1)} mm + extra operator feed {operatorFeedLength.toFixed(
             1,
           )} mm = estimated consumption {(mediaLength + requiredFeedLength + operatorFeedLength).toFixed(1)} mm
-        </p>{/if}{/if}{/if}<button onclick={pdf} disabled={busy || invalidLengths}>Export batch PDF</button><button
+        </p>{/if}{/if}{/if}<button onclick={pdf} disabled={busy || pendingReview || invalidLengths}
+    >Export batch PDF</button
+  ><button
     onclick={print}
     disabled={busy ||
+      pendingReview ||
       invalidLengths ||
       continuousPrinterUnsupported ||
       !route ||

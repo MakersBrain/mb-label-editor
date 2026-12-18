@@ -56,6 +56,7 @@ if (!localAddress || typeof localAddress === 'string') throw new Error('local te
 
 let catalogRequests = 0;
 let catalogAuthorization = '';
+let shellVersion = 1;
 const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url ?? '/', `http://${request.headers.host}`);
@@ -84,6 +85,11 @@ const server = createServer(async (request, response) => {
     let path = join(dist, normalize(relative));
     if (!(await stat(path)).isFile()) path = join(dist, 'index.html');
     response.setHeader('content-type', types[extname(path)] ?? 'application/octet-stream');
+    if (path === join(dist, 'index.html')) {
+      // Simulate a browser still holding fresh HTML from the previous release.
+      response.setHeader('cache-control', 'private, max-age=3600');
+      response.setHeader('x-test-version', String(shellVersion));
+    }
     response.end(await readFile(path));
   } catch {
     response.writeHead(404).end();
@@ -120,6 +126,12 @@ try {
   if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) {
     throw new Error('service worker did not control the release page');
   }
+  shellVersion++;
+  const popup = await context.newPage();
+  const opened = await popup.goto(url + '#google-sheets');
+  if ((await opened?.headerValue('x-test-version')) !== String(shellVersion))
+    throw new Error('Sheets opened a stale editor after deployment');
+  await popup.close();
   if (localRequests.length !== 0) {
     throw new Error('PWA startup probed the local service before a user action');
   }
@@ -205,10 +217,23 @@ try {
     throw new Error('event stream did not reach the active document boundary');
   }
 
+  async function importCsv() {
+    await page.getByRole('button', { name: 'Data', exact: true }).click();
+    await page.getByLabel('Data file', { exact: true }).setInputFiles({
+      name: 'products.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('SKU,Product\n0018,Offline fixture\n'),
+    });
+    await page.getByText('Offline fixture', { exact: true }).waitFor({ timeout: 10000 });
+  }
+  // The reader is fetched on first use. Reload with no network to verify
+  // that the worker can read a new local file under a non-root base URL.
+  await importCsv();
   await context.setOffline(true);
   await page.reload();
   if ((await page.title()) !== 'MakersBrain Label Editor')
     throw new Error('installed non-root PWA failed offline reload');
+  await importCsv();
   await context.close();
   console.log('non-root PWA, API/pairing/SSE cache boundaries, Access redirect, and offline acceptance passed');
 } finally {

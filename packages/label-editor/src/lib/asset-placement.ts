@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { addElement, addFont, addResource } from './commands.js';
 import { fontMimeType, importAsset, importFont, type ImportedSvgElement } from './imports.js';
-import { uuid, type Resource, type FontResource, type Point, type PathCommand } from './model.js';
+import { uuid, type Resource, type FontResource, type Point } from './model.js';
 import type { CatalogueAsset } from './catalogue.js';
 import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from './external-resources/types.js';
 import type { EditorStore } from './store.svelte.js';
@@ -55,7 +55,7 @@ export function createAssetPlacement(options: {
               fillRule: 'nonzero',
             }
           : editableElement?.type === 'qr'
-            ? { ...base, type: 'qr', value: editableElement.value, errorCorrection: editableElement.errorCorrection, quietZone: editableElement.quietZone }
+            ? { ...base, ...editableElement }
             : editableElement?.type === 'barcode'
               ? { ...base, type: 'barcode', value: editableElement.value, symbology: editableElement.symbology, showText: editableElement.showText }
               : resource.mimeType === 'image/svg+xml'

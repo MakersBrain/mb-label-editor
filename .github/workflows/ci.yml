@@ -3,6 +3,21 @@ name: CI
 on: [push, pull_request]
 permissions: { contents: read }
 jobs:
+  sheets-addon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - run: npm run test:sheets
+      - name: Package standalone Sheets add-on
+        run: |
+          for env in dev staging prod; do
+            npm run sheets:addon -- --env "$env" --build
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: sheets-addon, path: dist/sheets-addon/*.json, if-no-files-found: error }
   verify:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mb-label-editor } }

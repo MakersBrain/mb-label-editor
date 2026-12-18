@@ -183,6 +183,8 @@ export interface QrElement extends ElementBase {
   errorCorrection: 'L' | 'M' | 'Q' | 'H';
   /** Blank modules around the symbol; the standard asks for 4. Absent means 4. */
   quietZone?: number;
+  /** Distribute leftover printer dots across the grid, including the quiet zone. */
+  fitToBox?: boolean;
 }
 export const DEFAULT_QR_QUIET_ZONE = 4;
 export interface GroupElement extends ElementBase {
@@ -202,6 +204,8 @@ export interface DerivedField {
 }
 export interface TemplateData {
   fields: string[];
+  /** Editable copies column for a reviewed batch, preserved when explicitly saved with records. */
+  quantityField?: string;
   fieldLabels?: Record<string, string>;
   records: Record<string, string>[];
   currentRecord: number;

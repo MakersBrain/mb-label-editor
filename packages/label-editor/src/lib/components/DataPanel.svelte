@@ -15,12 +15,16 @@
   let {
     title = 'Data',
     editor,
+    persistData = true,
+    onChooseData,
     onSyntaxHelp = () => {},
     docked = false,
     onDock = () => {},
   }: {
     title?: string;
     editor: EditorStore;
+    persistData?: boolean;
+    onChooseData?: () => void;
     onSyntaxHelp?: () => void;
     docked?: boolean;
     onDock?: () => void;
@@ -33,14 +37,17 @@
   let templates: { key: IDBValidKey; value: TemplateData }[] = $state.raw([]);
   onMount(refresh);
   async function refresh() {
+    if (!persistData) return;
     templates = await database.entries<TemplateData>('templates');
   }
   async function apply(template: TemplateData) {
     try {
       editor.execute(updateDocument({ template }));
-      await database.saveTemplate(editor.document.id, template);
-      await database.saveRecent({ id: editor.document.id, kind: 'template', openedAt: new Date().toISOString() });
-      await refresh();
+      if (persistData) {
+        await database.saveTemplate(editor.document.id, template);
+        await database.saveRecent({ id: editor.document.id, kind: 'template', openedAt: new Date().toISOString() });
+        await refresh();
+      }
       error = '';
     } catch (reason) {
       error = reason instanceof Error ? reason.message : String(reason);
@@ -49,7 +56,7 @@
   async function clearData() {
     try {
       editor.execute(updateDocument({ template: undefined }));
-      await database.delete('templates', editor.document.id);
+      if (persistData) await database.delete('templates', editor.document.id);
       await refresh();
       error = '';
     } catch (reason) {
@@ -74,6 +81,7 @@
     void apply({ ...parseCsv(SAMPLE_CSV), currentRecord: 0 });
   }
   async function persist(template: TemplateData) {
+    if (!persistData) return;
     try {
       await database.saveTemplate(editor.document.id, template);
     } catch {
@@ -104,7 +112,11 @@
   }
 </script>
 
-<Panel {title} class="data">
+<Panel title={onChooseData ? 'Records' : title} class="data">
+  {#if onChooseData}
+    <button class="primary" type="button" onclick={onChooseData}>Choose data</button>
+    <p class="help">Filter and select rows from this device, Google Drive or Google Sheets.</p>
+  {/if}
   <p class="help">
     Each record fills the label once. Values such as <code>{'{{'}price | number:2{'}}'}</code> are evaluated per record.
     <button type="button" class="link" onclick={onSyntaxHelp}>Template syntax reference</button>
@@ -122,9 +134,6 @@
             >{/each}</select
         ></label
       >{/if}
-    <button type="button" class="connect" disabled title="Database connections are not available yet"
-      >Connect database…</button
-    >
   </div>
   {#if error}<p class="mb-notice bad" role="alert">{error}</p>{/if}
   {#if editor.document.template}
@@ -217,9 +226,6 @@
     display: flex;
     gap: 0.3rem;
     align-items: center;
-    font-size: var(--mble-text-small);
-  }
-  .connect {
     font-size: var(--mble-text-small);
   }
   .section {

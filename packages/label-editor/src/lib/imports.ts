@@ -11,7 +11,7 @@ const base64 = (bytes: Uint8Array) => {
 const bytes = (buffer: ArrayBuffer) => new Uint8Array(buffer.slice(0));
 const nativeImageTypes = ['image/png', 'image/jpeg', 'image/svg+xml'];
 export type ImportedSvgElement =
-  | Pick<QrElement, 'type' | 'value' | 'errorCorrection' | 'quietZone'>
+  | Pick<QrElement, 'type' | 'value' | 'errorCorrection' | 'quietZone' | 'fitToBox'>
   | Pick<BarcodeElement, 'type' | 'value' | 'symbology' | 'showText'>
   | { type: 'path'; commands: PathCommand[] };
 /** Decodes any format the browser understands and re-encodes it as PNG, optionally as a 1-bit halftone. */
@@ -202,7 +202,8 @@ export function importedSvgElementFromSvg(source: string): ImportedSvgElement | 
     const errorCorrection = attribute(qr, 'data-mb-error-correction');
     if (value && (errorCorrection === 'L' || errorCorrection === 'M' || errorCorrection === 'Q' || errorCorrection === 'H')) {
       const quietZone = Number(attribute(qr, 'data-mb-quiet-zone'));
-      return { type: 'qr', value, errorCorrection, ...(Number.isFinite(quietZone) ? { quietZone } : {}) };
+      return { type: 'qr', value, errorCorrection, ...(Number.isFinite(quietZone) ? { quietZone } : {}),
+        ...(attribute(qr, 'data-mb-fit-to-box') === 'true' ? { fitToBox: true } : {}) };
     }
   }
   const barcode = tag('barcode');

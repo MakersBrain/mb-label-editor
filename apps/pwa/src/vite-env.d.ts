@@ -7,6 +7,7 @@ interface ImportMetaEnv {
   readonly VITE_GOOGLE_PICKER_API_KEY?: string;
   readonly VITE_GOOGLE_CLOUD_PROJECT_NUMBER?: string;
   readonly VITE_GOOGLE_SHEETS_ORIGINS?: string;
+  readonly VITE_GOOGLE_SHEETS_ADDON_ORIGINS?: string;
 }
 /** Present only under `vite --mode test`; see apps/pwa/src/sdk.ts. */
 interface Window {

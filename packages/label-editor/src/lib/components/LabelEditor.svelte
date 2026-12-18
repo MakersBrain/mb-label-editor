@@ -46,6 +46,10 @@
     onPrinter?: (id: string) => void;
     /** What the host knows about persistence, shown under the document title (for example "Saved"). */
     saveState?: string;
+    /** Hosts working with temporary records can opt out of browser data storage. */
+    persistData?: boolean;
+    onChooseData?: () => void;
+    initialTab?: SidebarTab;
     /** Host-provided regions of the shell: brand lockup, extra menus, header actions and the printer tab. */
     brand?: Snippet;
     menuStart?: Snippet;
@@ -63,6 +67,9 @@
     printerId = '',
     onPrinter = () => {},
     saveState = '',
+    persistData = true,
+    onChooseData,
+    initialTab,
     brand,
     menuStart,
     menuEnd,
@@ -105,6 +112,8 @@
   /** The chosen tab survives reloads; storage may be unavailable in private windows. */
   let sidebarTab: SidebarTab = $state(
     (() => {
+      const requested = untrack(() => initialTab);
+      if (requested) return requested;
       try {
         const saved = globalThis.localStorage?.getItem(sidebarTabKey);
         return sidebarTabs.includes(saved as SidebarTab) ? (saved as SidebarTab) : 'layers';
@@ -538,6 +547,8 @@
       <div id="sidebar-panel-data" role="tabpanel" aria-labelledby="sidebar-tab-data" hidden={activeTab !== 'data'}>
         <DataPanel
           {editor}
+          {persistData}
+          {onChooseData}
           onSyntaxHelp={() => (dialog = 'syntax')}
           docked={sheetOpen}
           onDock={() => (sheetDocked = !sheetDocked)}
@@ -575,7 +586,7 @@
     ><MediaPanel title="" {editor} {sdk} {materializer} {printers} {printerId} {onPrinter} /></Modal
   >
   <Modal open={dialog === 'library'} title={dialogTitles.library} onClose={() => (dialog = '')}
-    ><LibraryPanel title="" {editor} /></Modal
+    ><LibraryPanel title="" {editor} {persistData} /></Modal
   >
   <Modal open={dialog === 'guides'} title={dialogTitles.guides} onClose={() => (dialog = '')}
     ><GuidesPanel title="" {editor} /></Modal
@@ -843,7 +854,7 @@
   aside [role='tabpanel'][hidden] {
     display: none;
   }
-  @media (max-width: 48rem) {
+  @media (max-width: 64rem) {
     .appbar {
       flex-wrap: wrap;
       gap: 0.35rem;
@@ -914,7 +925,7 @@
       left: 0;
       right: 0;
       width: auto;
-      height: 70dvh;
+      height: min(70dvh, calc(100% - 3rem));
       border-left: 0;
       border-top: 1px solid var(--mble-border);
       border-radius: var(--mble-radius-md) var(--mble-radius-md) 0 0;

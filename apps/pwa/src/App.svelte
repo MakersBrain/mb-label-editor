@@ -5,6 +5,10 @@
   import { BrandLockup } from '@makersbrain/ui/svelte';
   import {
     BatchPanel,
+    DataView,
+    emptyLayout,
+    reviewQuantities,
+    type DataDraft,
     CloudPrintClient,
     CloudPrintPanel,
     CloudPrintRoute,
@@ -32,6 +36,7 @@
     Modal,
     Menu,
     updateDocument,
+    uuid,
     validateContinuousMedia,
     type CloudPrinter,
     continuousLimitsForPrinter,
@@ -48,6 +53,7 @@
     type SheetPreferencesV1,
   } from '@makersbrain/label-editor';
   import { createDocumentFileService } from './document-files.js';
+  import { dataFileAccept, openDataFile } from './data/files.js';
   import { configuredDrive } from './google-drive/index.js';
   import { createDriveSession } from './google-drive/session.svelte.js';
   import { createDocumentSession } from './document-session.svelte.js';
@@ -82,7 +88,54 @@
   localStorage.removeItem('mb-asset-catalog-token');
   localStorage.removeItem('mb-asset-catalog-url');
   localStorage.setItem(resourceConnectionsKey, JSON.stringify(resourceManager.connections()));
-  const editor = createEditorStore(defaultDocument());
+  const original = createEditorStore(defaultDocument());
+  let temporary = $state.raw<typeof original>();
+  const editor = $derived(temporary ?? original);
+  let browsing = $state(false);
+  let dataStarted = $state(false);
+  const quantityField = $derived(editor.document.template?.quantityField);
+  const reviewCount = $derived(
+    quantityField
+      ? reviewQuantities(editor.document.template?.records ?? [], quantityField).total
+      : (editor.document.template?.records.length ?? 0),
+  );
+  function chooseData() {
+    dataStarted = true;
+    browsing = true;
+  }
+  function useData(draft: DataDraft) {
+    // The original store continues to own the autosave and the linked Drive file.
+    const working = createEditorStore(draft.document);
+    working.setView({ ...editor.view, zoomMode: 'fit' });
+    temporary = working;
+    browsing = false;
+    status = 'Editing a temporary copy. Your original label is still open.';
+  }
+  function endData() {
+    if (!confirm('Close this working copy and return to the original label? Unsaved edits and records will be discarded.')) return;
+    temporary = undefined;
+    dataStarted = false;
+    status = 'Returned to the original label.';
+  }
+  function changeCount(row: number, value: string) {
+    const template = editor.document.template;
+    const field = quantityField;
+    if (!field || !template?.records[row]) return;
+    const records = template.records.slice();
+    records[row] = { ...records[row], [field]: value };
+    editor.execute(updateDocument({template: {...template, records}}, `cell:${row}:${field}`));
+  }
+  async function saveCopy(withRecords: boolean) {
+    const copy = withRecords ? { ...editor.document, id: uuid() } : emptyLayout(editor.document);
+    try {
+      await database.saveDocument(copy);
+      status = withRecords
+        ? 'Saved a copy with records in the browser library.'
+        : 'Saved a template without records in the browser library.';
+    } catch (error) {
+      status = message(error);
+    }
+  }
   const database = new EditorDatabase();
   let status = $state('Ready');
   let newFileOpen = $state(false);
@@ -159,7 +212,7 @@
     selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? 'Queue print' : 'Print',
   );
   const persistence = {
-    editor,
+    editor: original,
     database,
     files: createDocumentFileService(ensureSdk),
     prepare: (document: typeof editor.document) => prepareCurrent(true, selectedPrinterDefinition, document),
@@ -291,6 +344,7 @@
         else if (event.operation === 'export') status = `Sheet PDF built in ${Math.round(event.durationMs)} ms.`;
       });
       printers = await sdk.printerDefinitions();
+      if (status === 'Loading printer SDK…') status = 'Ready';
     }
     return sdk;
   }
@@ -568,6 +622,26 @@
 
 <svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
 <div class="app">
+  {#if dataStarted}
+    <div hidden={!browsing} class="browse">
+      <DataView current={editor.document} accept={dataFileAccept} openFile={openDataFile}
+        openDrive={drive?.openData} pickTemplate={drive?.pickTemplate}
+        openTemplate={async file => (await persistence.files.open(file)).document}
+        onCancel={() => (browsing = false)} onApply={useData} />
+    </div>
+  {/if}
+  {#if !browsing}
+  <div class="design" class:working={!!temporary}>
+  {#if temporary}
+    <nav class="batch-nav mb-label-editor" aria-label="Label workflow">
+      <button onclick={chooseData}>Data</button>
+      <strong aria-current="page">Design</strong>
+      <button class="primary" onclick={() => (dialog = 'batch')}>Review {reviewCount} {reviewCount === 1 ? 'label' : 'labels'}</button>
+      <span>Session only · Autosave off</span>
+      <button onclick={endData}>Return to original</button>
+    </nav>
+  {/if}
+  {#key editor}
   <LabelEditor
     {editor}
     {sdk}
@@ -576,10 +650,19 @@
     {printers}
     {printerId}
     onPrinter={selectPrinter}
-    {saveState}
+    saveState={temporary ? 'Working copy' : saveState}
+    persistData={!temporary}
+    initialTab={temporary ? 'data' : undefined}
+    onChooseData={chooseData}
   >
     {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
     {#snippet menuStart()}<Menu label="File">
+        {#if temporary}
+          <button onclick={() => saveCopy(false)}>Save template</button>
+          <button onclick={() => saveCopy(true)}>Save with records</button>
+          <button onclick={exportJson} disabled={!!outputSettingsError}>Export JSON with records</button>
+          <button onclick={endData}>Return to original</button>
+        {:else}
         <button onclick={newDocument} title="Create a new blank label">New</button>
         <hr />
         <button onclick={() => open()}>Open picker</button>
@@ -602,6 +685,7 @@
           {#if drive.connected || drive.busy}
             <button onclick={() => { drive.disconnect(); status = 'Drive déconnecté.'; }}>Déconnecter Drive</button>
           {/if}
+        {/if}
         {/if}
         <hr />
         <button onclick={preview} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
@@ -641,7 +725,9 @@
         <hr />
         <button onclick={() => (dialog = 'external-resources')}>External resources…</button>
         {#if updateAvailable}<button onclick={() => location.reload()}>Update application</button>{/if}
-      </Menu>{/snippet}
+      </Menu>
+      {#if !temporary}<button class="open-data" disabled={!session.ready} onclick={chooseData}>Data</button>{/if}
+    {/snippet}
     {#snippet menuEnd()}<Menu label="Print">
         <button
           onclick={print}
@@ -700,6 +786,9 @@
           onMedia={applyPrinterMedia}
         />{:else}<p class="pending">Loading printer support…</p>{/if}{/snippet}
   </LabelEditor>
+  {/key}
+  </div>
+  {/if}
   <footer aria-live="polite">
     <span class:offline={!online}>{online ? 'Online' : 'Offline — local editing and export remain available'}</span> · {status}{#if progress}
       · action {progress.action}/{progress.actions}, {progress.bytesSent}/{progress.totalBytes} bytes{/if}<span
@@ -780,12 +869,15 @@
     ><JobRecoveryPanel title="" {database} onRetry={retryRecovered} /></Modal
   >
   <Modal open={dialog === 'batch'} title="Batch printing" size="lg" onClose={() => (dialog = '')}
-    >{#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
+    >{#if temporary}<p class="pending">Review the batch before printing. Printer recovery may retain submitted labels.</p>{/if}
+    {#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
         Cloud batch printing requires the selected printer to be online. Queue only one current label while it is
         offline.
       </p>{/if}{#if sdk}<BatchPanel
         title=""
         document={editor.document}
+        {quantityField}
+        onQuantityChange={changeCount}
         {sdk}
         materializer={sdk}
         route={selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? undefined : selectedRoute}
@@ -820,6 +912,29 @@
 </div>
 
 <style>
+  .design, .browse {
+    min-width: 0;
+    min-height: 0;
+  }
+  .design.working {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .batch-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    padding: 0.3rem 0.7rem;
+    border-bottom: 1px solid var(--mble-border);
+  }
+  .batch-nav span {
+    margin-left: auto;
+    color: var(--mble-text-muted);
+  }
+  .open-data {
+    color: var(--mb-text-muted);
+  }
   .new-file-picker { padding: 0.9rem; }
   .new-file-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--mb-border); margin-bottom: 1rem; }
   .new-file-tabs button { padding: 0.55rem 1rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mb-text-muted); }

@@ -11,8 +11,10 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "check": "npm run check --workspaces --if-present",
-    "test": "node --test scripts/google-sheets-pilot.test.mjs && npm run test --workspaces --if-present",
+    "test": "npm run test:sheets && npm run test --workspaces --if-present",
+    "test:sheets": "node --test scripts/google-sheets-pilot.test.mjs scripts/google-sheets-addon.test.mjs",
     "sheets:pilot": "node scripts/google-sheets-pilot.mjs",
+    "sheets:addon": "node scripts/google-sheets-addon.mjs",
     "check:licenses": "node scripts/check-license-policy.mjs",
     "check:runes": "node scripts/check-runes.mjs",
     "check:breakpoints": "node scripts/check-breakpoints.mjs",

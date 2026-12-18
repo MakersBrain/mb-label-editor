@@ -1,0 +1,191 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        margin: 8px 18px;
+        color: #202c33;
+        overflow-wrap: anywhere;
+      }
+      p {
+        margin: 0 0 16px;
+        color: #485960;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+      }
+      input,
+      select,
+      button {
+        box-sizing: border-box;
+        font: inherit;
+        background: white;
+        border: 1px solid #acb6bd;
+        border-radius: 6px;
+        padding: 9px 12px;
+        color: inherit;
+      }
+      input,
+      select {
+        display: block;
+        width: 100%;
+        margin: 6px 0;
+      }
+      select {
+        margin-bottom: 18px;
+      }
+      button {
+        cursor: pointer;
+        color: #13634f;
+        font-weight: 600;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      #reset {
+        padding: 2px 0;
+        background: none;
+        border: 0;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      #hint {
+        font-size: 13px;
+        margin: 4px 0;
+      }
+      #status {
+        color: #a3291c;
+        margin: 8px 0;
+        min-height: 2.9em;
+      }
+      footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        padding-top: 14px;
+        border-top: 1px solid #d5dce0;
+        margin-top: 14px;
+      }
+      #save {
+        background: #13634f;
+        color: white;
+        border-color: #13634f;
+      }
+    </style>
+  </head>
+  <body>
+    <div hidden id="settings"><?= settings ?></div>
+    <form novalidate>
+      <p
+        data-en="Personal settings for all your spreadsheets."
+        data-fr="Paramètres personnels pour tous vos classeurs."
+      ></p>
+      <label for="language">Language / Langue</label>
+      <select id="language">
+        <option value="auto" data-en="Automatic (Google)" data-fr="Automatique (Google)"></option>
+        <option value="en" lang="en">English</option>
+        <option value="fr" lang="fr">Français</option>
+      </select>
+      <label for="origin" data-en="Editor destination" data-fr="Destination de l’éditeur"></label>
+      <input
+        id="origin"
+        type="url"
+        required
+        autocomplete="off"
+        spellcheck="false"
+        maxlength="270"
+        aria-describedby="hint status"
+        placeholder="https://labels.example.org"
+      />
+      <p
+        id="hint"
+        data-en="Enter the HTTPS address of a trusted MakersBrain editor. It receives the rows you confirm."
+        data-fr="Indiquez l’adresse HTTPS d’un éditeur MakersBrain de confiance. Il recevra les lignes que vous confirmez."
+      ></p>
+      <button
+        type="button"
+        id="reset"
+        data-en="Restore default address"
+        data-fr="Rétablir l’adresse par défaut"
+      ></button>
+      <p id="status" role="alert"></p>
+      <footer>
+        <button type="button" id="cancel" data-en="Cancel" data-fr="Annuler"></button>
+        <button type="submit" id="save" data-en="Save" data-fr="Enregistrer"></button>
+      </footer>
+    </form>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const { preference, googleLanguage, origin, defaultOrigin } = JSON.parse(byId('settings').textContent);
+      byId('settings').remove();
+      const form = document.querySelector('form');
+      const picker = byId('language');
+      const address = byId('origin');
+      const reset = byId('reset');
+      const status = byId('status');
+      const save = byId('save');
+      picker.value = preference;
+      address.value = origin;
+
+      function clearError() {
+        status.textContent = '';
+        address.removeAttribute('aria-invalid');
+        reset.disabled = address.value === defaultOrigin;
+      }
+      function render() {
+        const lang = picker.value === 'auto' ? googleLanguage : picker.value;
+        document.documentElement.lang = lang;
+        for (const element of document.querySelectorAll('[data-en]')) element.textContent = element.dataset[lang];
+        clearError();
+      }
+      render();
+      picker.onchange = render;
+      address.oninput = clearError;
+      reset.onclick = () => {
+        address.value = defaultOrigin;
+        clearError();
+        address.focus();
+      };
+      byId('cancel').onclick = () => google.script.host.close();
+
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        if (save.disabled) return;
+        const changes = {};
+        if (picker.value !== preference) changes.preference = picker.value;
+        if (address.value !== origin || !address.value) changes.origin = address.value;
+        const en = document.documentElement.lang === 'en';
+        for (const control of form.elements) control.disabled = true;
+        save.textContent = en ? 'Saving…' : 'Enregistrement…';
+        status.textContent = '';
+        function finish(saved) {
+          if (saved === true) return google.script.host.close();
+          for (const control of form.elements) control.disabled = false;
+          render();
+          if (saved === false) {
+            status.textContent = en
+              ? 'Enter an HTTPS address without a path, credentials or parameters.'
+              : 'Indiquez une adresse HTTPS sans chemin, identifiant ni paramètres.';
+            address.setAttribute('aria-invalid', 'true');
+            address.focus();
+          } else {
+            status.textContent = en
+              ? 'Could not save your settings. Try again.'
+              : 'Impossible d’enregistrer vos paramètres. Réessayez.';
+          }
+        }
+        google.script.run
+          .withSuccessHandler(finish)
+          .withFailureHandler(() => finish(null))
+          .saveSettings(changes);
+      };
+    </script>
+  </body>
+</html>

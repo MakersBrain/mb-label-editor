@@ -19,6 +19,15 @@ stylesheets for backwards compatibility.
 
 ## Editor composition
 
+Use `exportBatchPdf(sdk, jobs)` to export up to 1,000 pages in one PDF.
+Each job supplies a resolved `document` and a positive integer `copies`.
+The helper renders each document once, preserves its physical dimensions
+and keeps its copies together in input order.
+
+For temporary records, pass `persistData={false}` and `initialTab="data"`
+to `LabelEditor`. The Data panel skips browser storage and Library saves
+a new template with no records. The host manages any separate autosave.
+
 `LabelEditor` renders a menu bar, a drawing toolbar, the canvas, and a sidebar
 holding Layers and Properties. Everything else — Media & zones, Data, Assets,
 Library, Guides — opens as a modal dialog from the `Label` and `View` menus.

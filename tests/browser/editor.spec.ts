@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { PDFDocument } from 'pdf-lib';
 import { labelFileTypes } from '../../packages/label-editor/src/lib/files.js';
 
 /** Opens a menu-bar dialog, e.g. Label > Assets…. */
@@ -220,6 +221,14 @@ test('continuous CSV records resolve to variable lengths and gate batch cutting'
   const lengths = await batch.locator('tbody tr td:nth-child(2)').allTextContents();
   expect(lengths).toHaveLength(2);
   expect(Number.parseFloat(lengths[1])).toBeGreaterThan(Number.parseFloat(lengths[0]));
+  await batch.getByLabel('Copies per record').fill('60');
+  const pending = page.waitForEvent('download');
+  await batch.getByRole('button', { name: 'Export batch PDF' }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe('label-batch.pdf');
+  const pdf = await PDFDocument.load(await readFile(await download.path()));
+  expect(pdf.getPageCount()).toBe(120);
+  expect(pdf.getPage(59).getHeight()).toBeLessThan(pdf.getPage(60).getHeight());
 });
 
 test('selected elements follow the pointer before their move is committed', async ({ page }) => {
@@ -538,7 +547,7 @@ test('the data tab shows an editable sheet of imported records', async ({ page }
   await page.getByRole('button', { name: 'Text', exact: true }).click();
   await page.getByRole('tab', { name: 'Data' }).click();
   const panel = page.locator('#sidebar-panel-data');
-  await expect(panel.getByRole('button', { name: 'Connect database…' })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Choose data' })).toBeEnabled();
   await panel
     .locator('input[type=file]')
     .setInputFiles({ name: 'items.csv', mimeType: 'text/csv', buffer: Buffer.from('name,price\nJam,4.5\nTea,3\n') });
@@ -1381,6 +1390,8 @@ test('File menu exports generated QR and barcode vectors as SVG', async ({ page 
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/');
   await page.locator('button.tool[aria-label="QR"]').click();
+  await page.getByRole('combobox', { name: 'QR size' }).selectOption('full');
+  await expect(page.getByLabel('Quiet zone (modules)')).toHaveValue('0');
   await page.locator('button.tool[aria-label="Barcode"]').click();
   const download = page.waitForEvent('download');
   await page.getByText('File', { exact: true }).click();
@@ -1388,6 +1399,8 @@ test('File menu exports generated QR and barcode vectors as SVG', async ({ page 
   const path = await (await download).path();
   const svg = await readFile(path!, 'utf8');
   expect(svg).toContain('data-mb="qr"');
+  expect(svg).toContain('data-mb-quiet-zone="0"');
+  expect(svg).toContain('data-mb-fit-to-box="true"');
   expect(svg).toContain('data-mb="barcode"');
   expect(svg).toContain('data-mb-symbology="code128"');
   expect(svg).toContain('<path');
@@ -2010,7 +2023,7 @@ test('a bundled face embeds into the label and prints', async ({ page }) => {
   await input.setInputFiles({ name: 'fixture.mb-label.json', mimeType: 'application/json', buffer: fixture });
   await expect(page.locator('footer')).toContainText('Opened SDK compatibility');
   await page.getByText('Assets', { exact: true }).first().click();
-  await expect(page.locator('.bundled-font')).toHaveCount(24);
+  await expect(page.locator('.bundled-font')).toHaveCount(26);
   await page.locator('.bundled-font').filter({ hasText: 'IBM Plex Sans Bold' }).click();
   await page.getByText('Layers', { exact: true }).first().click();
   await page.locator('.element.text[data-id="text-1"]').click({ force: true });

@@ -31,7 +31,7 @@ async function fetchAndCache(request) {
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(CACHE);
   for (const url of SHELL) {
-    const request = new Request(url, { credentials: 'same-origin' });
+    const request = new Request(url, { credentials: 'same-origin', cache: 'no-cache' });
     const response = await fetch(request);
     if (!cacheable(request, response)) throw new Error(`Refusing to cache redirected PWA shell response for ${url}`);
     await cache.put(request, response);
@@ -50,7 +50,7 @@ self.addEventListener('fetch', event => {
   // Also keep authenticated /v1/ and Cloudflare Access traffic out of Cache API.
   if (!applicationRequest(event.request)) return;
   event.respondWith(event.request.mode === 'navigate'
-    ? fetchAndCache(event.request).catch(() => caches.match(ROOT.href))
+    ? fetchAndCache(new Request(event.request, { cache: 'no-cache' })).catch(() => caches.match(ROOT.href))
     : caches.match(event.request).then(hit => hit ?? fetchAndCache(event.request)));
 });
 

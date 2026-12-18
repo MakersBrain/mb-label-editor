@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { language, tr } from '../locale.js';
 import type { DriveConfig } from './config.js';
 
 const scope = 'https://www.googleapis.com/auth/drive.file';
 export const folderType = 'application/vnd.google-apps.folder';
-export type Selection = 'label' | 'logo' | 'folder';
+export const spreadsheetType = 'application/vnd.google-apps.spreadsheet';
+export type Selection = 'label' | 'logo' | 'folder' | 'data' | 'spreadsheet';
 
 interface Grant {
   error?: string;
@@ -48,7 +50,13 @@ const browser = globalThis as typeof globalThis & {
 };
 
 export class DriveError extends Error {}
-const loadError = () => new DriveError('Chargement de Google impossible. Vérifiez la connexion et réessayez.');
+const loadError = () =>
+  new DriveError(
+    tr(
+      'Could not load Google. Check your connection and try again.',
+      'Chargement de Google impossible. Vérifiez la connexion et réessayez.',
+    ),
+  );
 function loadScript(src: string) {
   return new Promise<void>((resolve, reject) => {
     const script = document.createElement('script');
@@ -90,13 +98,27 @@ export async function authorize(config: DriveConfig, signal: AbortSignal) {
             !Number.isFinite(seconds) ||
             seconds <= 0
           ) {
-            reject(new DriveError('Accès à Drive refusé. Vous pouvez continuer en local.'));
+            reject(
+              new DriveError(
+                tr(
+                  'Drive access was denied. You can continue locally.',
+                  'Accès à Drive refusé. Vous pouvez continuer en local.',
+                ),
+              ),
+            );
           } else {
             resolve({ token: response.access_token, until: Date.now() + seconds * 1000 });
           }
         },
         error_callback: () =>
-          reject(new DriveError('Connexion annulée ou fenêtre bloquée. Autorisez les fenêtres puis réessayez.')),
+          reject(
+            new DriveError(
+              tr(
+                'Sign-in cancelled or pop-up blocked. Allow pop-ups and try again.',
+                'Connexion annulée ou fenêtre bloquée. Autorisez les fenêtres puis réessayez.',
+              ),
+            ),
+          ),
       })
       .requestAccessToken();
   });
@@ -119,6 +141,25 @@ export async function select(config: DriveConfig, token: string, kind: Selection
     logo: 'image/png,image/svg+xml',
     label: 'application/json,text/plain,application/octet-stream',
     folder: folderType,
+    spreadsheet: spreadsheetType,
+    data: [
+      spreadsheetType,
+      'text/csv',
+      'application/csv',
+      'text/tab-separated-values',
+      'application/json',
+      'application/jsonl',
+      'application/x-ndjson',
+      'text/plain',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.sqlite3',
+      'application/x-sqlite3',
+      'application/x-sqlite',
+      'application/vnd.apache.parquet',
+      'application/x-parquet',
+      'application/x-duckdb',
+      'application/octet-stream',
+    ].join(','),
   };
   return new Promise<string | null>((resolve, reject) => {
     const view = new picker.DocsView()
@@ -129,7 +170,7 @@ export async function select(config: DriveConfig, token: string, kind: Selection
       .setAppId(config.appId)
       .setDeveloperKey(config.key)
       .setOAuthToken(token)
-      .setLocale('fr')
+      .setLocale(language)
       .addView(view)
       .setCallback(({ action, docs }) => {
         if (action === picker.Action.CANCEL) resolve(null);

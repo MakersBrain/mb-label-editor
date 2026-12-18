@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { tr } from '../locale.js';
 import {
   DirectPrintRoute,
   WebBluetoothTransport,
@@ -10,6 +11,7 @@ import {
   type PrinterSdk,
   type PrintOutcome,
 } from '@makersbrain/label-editor';
+import { labels } from './counts.js';
 import type { Preview } from './preview.js';
 
 export type Method = 'bluetooth' | 'serial' | 'usb';
@@ -75,15 +77,24 @@ export async function printReviewed(
   progress: (row: number, finished: number) => void,
 ) {
   return navigator.locks.request(printLock, { ifAvailable: true }, async (lock) => {
-    if (!lock) return 'Une autre impression est en cours. Réessayez plus tard.';
-    if (interrupted()) return 'Vérifiez le dernier envoi avant de continuer.';
-    if (!jobs.length || !session.route.connected) return 'Connectez l’imprimante et vérifiez les étiquettes.';
+    if (!lock)
+      return tr(
+        'Another print job is in progress. Try again later.',
+        'Une autre impression est en cours. Réessayez plus tard.',
+      );
+    if (interrupted())
+      return tr('Check the last print job before continuing.', 'Vérifiez le dernier envoi avant de continuer.');
+    if (!jobs.length || !session.route.connected)
+      return tr('Connect the printer and check the labels.', 'Connectez l’imprimante et vérifiez les étiquettes.');
     for (const job of jobs) {
-      if (signal.aborted) return 'Annulé avant envoi.';
+      if (signal.aborted) return tr('Cancelled before sending.', 'Annulé avant envoi.');
       try {
         await session.check(job);
       } catch {
-        return 'Impression impossible pour la ligne ' + job.row + '. Vérifiez le modèle et la connexion.';
+        return tr(
+          `Cannot print row ${job.row}. Check the template and connection.`,
+          `Impression impossible pour la ligne ${job.row}. Vérifiez le modèle et la connexion.`,
+        );
       }
     }
     const run: Recovery = {
@@ -94,7 +105,11 @@ export async function printReviewed(
     const save = () => localStorage.setItem(key, JSON.stringify(run));
     let finished = 0;
     for (const [i, job] of jobs.entries()) {
-      if (signal.aborted) return 'Envoi annulé. Vérifiez les étiquettes déjà sorties.';
+      if (signal.aborted)
+        return tr(
+          'Printing cancelled. Check the labels already printed.',
+          'Envoi annulé. Vérifiez les étiquettes déjà sorties.',
+        );
       const entry = run.rows[i];
       entry.state = 'pending';
       save();
@@ -110,11 +125,17 @@ export async function printReviewed(
       }
       save();
       if (entry.state !== 'completed')
-        return 'Arrêt à la ligne ' + job.row + '. Vérifiez l’imprimante avant toute reprise.';
+        return tr(
+          `Stopped at row ${job.row}. Check the printer before resuming.`,
+          `Arrêt à la ligne ${job.row}. Vérifiez l’imprimante avant toute reprise.`,
+        );
       finished += job.copies;
       progress(job.row, finished);
     }
     localStorage.removeItem(key);
-    return 'Envoi terminé · ' + finished + ' étiquette' + (finished > 1 ? 's' : '') + '. Vérifiez la sortie papier.';
+    return tr(
+      `Sent ${labels(finished)}. Check the printed labels.`,
+      `Envoi terminé · ${labels(finished)}. Vérifiez la sortie papier.`,
+    );
   });
 }

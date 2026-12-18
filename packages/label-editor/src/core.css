@@ -19,6 +19,7 @@
   --mble-text-small: 0.75rem;
   --mble-text-body: 0.8125rem;
   --mble-text-h4: 1rem;
+  --mble-text-view-title: clamp(1.35rem, 3vw, 1.85rem);
   --mble-z-canvas-chrome: 10;
   --mble-z-panel-sticky: 20;
   --mble-z-drawer: 30;

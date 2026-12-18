@@ -3,7 +3,9 @@ import { mount } from 'svelte';
 import App from './App.svelte';
 import GoogleSheets from './google-sheets/GoogleSheets.svelte';
 import './theme.css';
-mount(location.hash === '#google-sheets' ? GoogleSheets : App, { target: document.getElementById('app')! });
+import { language, sheetsReview } from './locale.js';
+if (sheetsReview) document.documentElement.lang = language;
+mount(sheetsReview ? GoogleSheets : App, { target: document.getElementById('app')! });
 if ('serviceWorker' in navigator) {
   if (import.meta.env.PROD || import.meta.env.MODE === 'test')
     window.addEventListener(

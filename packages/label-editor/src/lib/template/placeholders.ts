@@ -26,6 +26,21 @@ export function documentFields(document: LabelDocument): string[] {
   );
 }
 
+/** Only inputs to visible expressions and their required formulas belong in a mapping. */
+export function documentInputs(document: LabelDocument) {
+  const required = new Set(documentFields(document));
+  // Fold dependencies in reverse because formulas can refer to earlier formulas.
+  const derived = [...(document.template?.derived ?? [])]
+    .reverse()
+    .filter((field) => {
+      if (!required.delete(field.name)) return false;
+      for (const input of placeholderFields([field.expression])) required.add(input);
+      return true;
+    })
+    .reverse();
+  return { fields: [...required], derived };
+}
+
 /** A small catalogue-style CSV for trying the data features without a file at hand. */
 export const SAMPLE_CSV = `name,price,sku
 Strawberry jam,4.50,JAM-001

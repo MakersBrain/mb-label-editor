@@ -2,6 +2,10 @@
 
 # Inventory labels from Google Sheets
 
+For an account-wide menu, use the
+[MakersBrain Labels Editor add-on](addon/README.md). Its release tooling
+and column mapping are independent of these workbook installations.
+
 The standalone preview pilot opens a frozen copy of selected inventory fields in the label editor.
 It renders the labels and checks each job against the M110 model offline.
 It has no Connect or Print action. Keep the production workbook on its existing

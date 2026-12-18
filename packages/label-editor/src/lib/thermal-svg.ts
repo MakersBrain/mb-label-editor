@@ -26,6 +26,10 @@ export function thermalSvgResource(element: ThermalElement): Resource {
   const pattern = element.fillPattern ? thermalPattern(element) : '';
   const defs = `${gradient}${pattern}`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(width)} ${n(height)}" width="${n(width)}mm" height="${n(height)}mm"><defs>${defs}</defs>${content}</svg>`;
+  return svgResource(element, svg);
+}
+
+export function svgResource(element: LabelElement, svg: string): Resource {
   const bytes = new TextEncoder().encode(svg);
   return {
     id: `thermal-svg-${element.id}`,

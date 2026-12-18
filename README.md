@@ -41,10 +41,18 @@ Operational documentation is in [docs/user-guide.md](docs/user-guide.md),
 [docs/device-guide.md](docs/device-guide.md), and
 [docs/deployment-guide.md](docs/deployment-guide.md).
 
-The optional [Google Sheets integration](integrations/google-sheets/README.md)
+The [MakersBrain Labels Sheets add-on](integrations/google-sheets/addon/README.md)
+maps template fields to spreadsheet columns, suggests matching headers and
+remembers each mapping per user, tab and template.
+The [bound Google Sheets pilot](integrations/google-sheets/README.md)
 imports selected inventory rows into an isolated tab for offline M110 previews.
 Gestion also supports confirmed direct M110 and M110S printing.
 Receipt is disabled until the PWA build specifies approved dialog origins.
+
+Open [Data](docs/user-guide.md#choose-data-for-a-batch) to filter and select
+rows from local files, Google Drive or Google Sheets before choosing a label.
+The [design plan](docs/data-view-plan.md) describes the workflow and the
+[Google setup](DEPLOYMENT.md#optional-google-drive-access) covers API access.
 
 The External resources manager starts with an `mbprint-asset-catalog`
 connection at `http://127.0.0.1:8766`. Users can add, edit, test, enable, and

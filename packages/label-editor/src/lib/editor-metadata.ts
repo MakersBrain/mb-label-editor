@@ -9,9 +9,9 @@ import {
   type FillPattern,
   type FontResource,
   type LabelDocument,
-  type LabelElement,
   type PathElement,
   type ShapeElement,
+  type TextElement,
   type Resource,
 } from './model.js';
 import { allFieldNames, resolvedRecords } from './template/derived.js';
@@ -40,6 +40,7 @@ export interface EditorMetadata {
       textPathId?: string;
       textPathOffset?: number;
       fit?: string;
+      fitToBox?: boolean;
       dither?: DitherSettings;
       invert?: boolean;
       fillGradient?: FillGradient;
@@ -93,6 +94,7 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
           locked: element.locked,
           ...(element.type === 'text' ? { fontFamily: element.fontFamily, fontWeight: element.fontWeight, letterSpacing: element.letterSpacing, lineHeight: element.lineHeight, textPathId: element.textPathId, textPathOffset: element.textPathOffset } : {}),
           ...(element.type === 'image' ? { fit: element.fit, dither: element.dither, invert: element.invert } : {}),
+          ...(element.type === 'qr' && element.fitToBox ? { fitToBox: true } : {}),
           ...('fillGradient' in element && element.fillGradient ? { fillGradient: structuredClone(element.fillGradient) } : {}),
           ...('fillPattern' in element && element.fillPattern ? { fillPattern: structuredClone(element.fillPattern) } : {}),
           ...(['polygon', 'star', 'path'].includes(element.type) ? { fallback: structuredClone(element) as unknown as EditableFallback } : {}),
@@ -142,6 +144,7 @@ export function restoreElementMetadata(
     textPathId: saved.textPathId,
     textPathOffset: saved.textPathOffset,
     fit: saved.fit ?? 'contain',
+    fitToBox: saved.fitToBox,
     dither: saved.dither ?? fallback.dither,
     invert: saved.invert === true || fallback.invert,
     fillGradient: saved.fillGradient,
@@ -150,11 +153,18 @@ export function restoreElementMetadata(
   };
 }
 
+/** Use the same implicit font match for template pruning and SDK output. */
+export function textFontId(document: LabelDocument, element: TextElement) {
+  return element.fontResourceId ??
+    document.fonts.find((font) => font.family === element.fontFamily && font.weight === element.fontWeight)?.id;
+}
+
 export function ditherSetting(value: unknown): DitherSettings | undefined {
-  if (!value || typeof value !== 'object') return undefined;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const setting = value as { algorithm?: unknown; threshold?: unknown };
   if (
-    !['auto', 'threshold', 'bayer', 'floyd-steinberg', 'atkinson'].includes(String(setting.algorithm)) ||
+    typeof setting.algorithm !== 'string' ||
+    !['auto', 'threshold', 'bayer', 'floyd-steinberg', 'atkinson'].includes(setting.algorithm) ||
     !Number.isInteger(setting.threshold) ||
     Number(setting.threshold) < 0 ||
     Number(setting.threshold) > 255
@@ -162,6 +172,7 @@ export function ditherSetting(value: unknown): DitherSettings | undefined {
     return undefined;
   return { algorithm: setting.algorithm as DitherSettings['algorithm'], threshold: Number(setting.threshold) };
 }
+
 export function decodeEditorMetadata(value: unknown): Partial<EditorMetadata> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const raw = value as Partial<EditorMetadata>;
@@ -202,6 +213,8 @@ function isTemplate(value: unknown): value is LabelDocument['template'] {
     !isRecord(value) ||
     !Array.isArray(value.fields) ||
     !value.fields.every((field) => typeof field === 'string') ||
+    (value.quantityField !== undefined &&
+      (typeof value.quantityField !== 'string' || !value.fields.includes(value.quantityField))) ||
     !Array.isArray(value.records) ||
     !Number.isSafeInteger(value.currentRecord)
   )
@@ -292,6 +305,7 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
       ...(typeof item.textPathId === 'string' ? { textPathId: item.textPathId } : {}),
       ...(Number.isFinite(item.textPathOffset) ? { textPathOffset: Math.max(0, Math.min(100, Number(item.textPathOffset))) } : {}),
       ...(['contain', 'cover', 'stretch'].includes(String(item.fit)) ? { fit: String(item.fit) } : {}),
+      ...(item.fitToBox === true ? { fitToBox: true } : {}),
       ...(dither ? { dither } : {}),
       ...(typeof item.invert === 'boolean' ? { invert: item.invert } : {}),
       ...(fillGradient ? { fillGradient } : {}),
@@ -302,7 +316,7 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
   }
   return result;
 }
-function gradientSetting(value: unknown): FillGradient | undefined {
+export function gradientSetting(value: unknown): FillGradient | undefined {
   if (!isRecord(value) || !['linear', 'radial'].includes(String(value.type)) || !Array.isArray(value.stops)) return undefined;
   const stops = value.stops.flatMap((stop) => {
     if (!isRecord(stop) || !Number.isFinite(stop.offset) || typeof stop.color !== 'string') return [];
@@ -316,7 +330,7 @@ function gradientSetting(value: unknown): FillGradient | undefined {
     ? { type: value.type as FillGradient['type'], angle: Number.isFinite(value.angle) ? Number(value.angle) : 0, stops }
     : undefined;
 }
-function patternSetting(value: unknown): FillPattern | undefined {
+export function patternSetting(value: unknown): FillPattern | undefined {
   if (!isRecord(value) || !['dots', 'diagonal', 'grid'].includes(String(value.type)) || typeof value.foreground !== 'string' || typeof value.background !== 'string' || !Number.isFinite(value.scale)) return undefined;
   return {
     type: value.type as FillPattern['type'],

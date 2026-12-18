@@ -19,8 +19,9 @@ nginx injects that bearer token into `/v1/` requests that carry Cloudflare's
 `Cf-Access-Authenticated-User-Email` header and no token of their own, so an
 Access-authenticated user needs no session token in the editor. Requests without
 the Access header, or an image started without the key, still reach the
-catalogue unauthenticated and receive its 401. Cloudflare Access protects network delivery but does not erase
-an already installed offline shell or browser-local documents.
+catalogue unauthenticated and receive its 401. Cloudflare Access protects
+network delivery but does not erase an already installed offline shell or
+browser-local documents.
 
 ## Optional Google Drive access
 
@@ -31,6 +32,20 @@ arguments, then rebuild. Use a web client registered for this exact editor
 origin, a website and API restricted Picker key, and the same project's
 decimal number. These values are public. Keep deployment credentials and
 OAuth client secrets outside the build. Sheets frame approvals remain separate.
+
+Enable Google Picker and the Drive API in that project. For **Data → Open
+Google Sheets**, enable the Sheets API too. The [per-file grant][drive-file]
+also covers reading [worksheet names][tabs] and [formatted values][values].
+If your reverse proxy sets a Content Security Policy, allow connections to
+`https://sheets.googleapis.com` alongside `https://www.googleapis.com`.
+
+**Load from Google Drive** and **Open Google Sheets** prompt for sign-in on
+first use. Both read selected sources without writing to them. A native
+spreadsheet opens the tab and range picker. This path works independently
+of the Sheets add-on. Check it with a test spreadsheet containing a formatted
+identifier such as `0018`, a hidden row and a second tab. Choose a range and
+confirm that the grid includes the hidden row, retains the identifier and
+uses the original row numbers.
 
 In **File**, choose **Connecter Google Drive** to load Google Identity Services
 and grant `drive.file` in this tab. Choose files and folders through Picker.
@@ -47,3 +62,7 @@ Drive updates compare the opened version to the latest editable version.
 An edit between this check and the write can still be lost. Avoid concurrent
 editing. On a conflict, save a copy or explicitly confirm reloading.
 Use only a disposable file for an approved live check.
+
+[drive-file]: https://developers.google.com/workspace/drive/api/guides/api-specific-auth
+[tabs]: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/get
+[values]: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/get

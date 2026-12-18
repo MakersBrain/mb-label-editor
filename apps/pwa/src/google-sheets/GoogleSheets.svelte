@@ -1,17 +1,42 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
+  import { language, tr, sheetsPicker } from '../locale.js';
   import { onMount } from 'svelte';
   import { BrandLockup } from '@makersbrain/ui/svelte';
-  import { receiveSnapshot, type Snapshot } from './handoff.js';
+  import { connectPicker, receiveSnapshot, type Snapshot, type TemplateRef } from './handoff.js';
   import Review from './Review.svelte';
+  import EditLabels from './EditLabels.svelte';
+  import type { SheetDraft } from './editing.js';
+  import TemplatePicker from './TemplatePicker.svelte';
 
+  let send = $state<(ref: TemplateRef) => void>();
   let snapshot = $state.raw<Snapshot>();
-  let message = $state('En attente de Google Sheets…');
+  let editing = $state.raw<{ draft: SheetDraft; apply: (draft: SheetDraft) => void }>();
+  let message = $state(tr('Waiting for Google Sheets…', 'En attente de Google Sheets…'));
   let stop: (() => void) | undefined;
 
+  const title = $derived(
+    sheetsPicker
+      ? tr('Choose template', 'Choisir un modèle')
+      : snapshot?.version === 2
+        ? tr('Labels from Sheets', 'Étiquettes depuis Sheets')
+        : tr('Inventory labels', 'Étiquettes de stock'),
+  );
   onMount(() => {
+    if (sheetsPicker) {
+      stop = connectPicker(
+        import.meta.env.VITE_GOOGLE_SHEETS_ADDON_ORIGINS ?? '',
+        (fn) => (send = fn),
+        (reason) => {
+          send = undefined;
+          message = reason;
+        },
+      );
+      return stop;
+    }
     stop = receiveSnapshot(
       import.meta.env.VITE_GOOGLE_SHEETS_ORIGINS ?? '',
+      import.meta.env.VITE_GOOGLE_SHEETS_ADDON_ORIGINS ?? '',
       (data) => (snapshot = data),
       (reason) => (message = reason),
     );
@@ -19,25 +44,46 @@
   });
   function discard() {
     stop?.();
+    editing = undefined;
     snapshot = undefined;
-    message = 'Aperçu fermé. Pour vérifier d’autres lignes, recommencez depuis Google Sheets.';
+    send = undefined;
+    message = tr(
+      'Preview closed. To review other rows, start again from Google Sheets.',
+      'Aperçu fermé. Pour vérifier d’autres lignes, recommencez depuis Google Sheets.',
+    );
   }
 </script>
 
-<svelte:head><title>Étiquettes de stock · MakersBrain</title></svelte:head>
+<svelte:head><title>{title} · MakersBrain</title></svelte:head>
 <svelte:window onpagehide={discard} onhashchange={discard} />
 
-<main lang="fr">
+{#if editing}
+  <EditLabels
+    draft={editing.draft}
+    onClose={(result) => {
+      if (result) editing?.apply(result);
+      editing = undefined;
+    }}
+  />
+{/if}
+<main lang={language} hidden={!!editing}>
   <header>
-    <BrandLockup product="Label Editor" />
-    <span class="mb-badge busy"
-      >{snapshot && snapshot.type !== 'inventory.preview' ? 'Préparation de l’impression' : 'Aperçu uniquement'}</span
-    >
-    {#if snapshot}<button onclick={discard}>Fermer l’aperçu</button>{/if}
+    <BrandLockup product={tr('Label Editor', 'Éditeur d’étiquettes')} />
+    {#if !sheetsPicker}<span class="mb-badge busy"
+        >{snapshot && !snapshot.type.endsWith('.preview')
+          ? tr('Print review', 'Aperçu avant impression')
+          : snapshot?.type === 'labels.preview'
+            ? tr('Preview and export', 'Aperçu et export')
+            : tr('Preview only', 'Aperçu uniquement')}</span
+      >
+    {/if}
+    {#if snapshot}<button onclick={discard}>{tr('Close preview', 'Fermer l’aperçu')}</button>{/if}
   </header>
-  <h1>Étiquettes de stock</h1>
-  {#if snapshot}
-    <Review {snapshot} />
+  <h1>{title}</h1>
+  {#if send}
+    <TemplatePicker {send} />
+  {:else if snapshot}
+    <Review {snapshot} editing={!!editing} onEdit={(draft, apply) => (editing = { draft, apply })} />
   {:else}
     <p class="mb-notice" role="status">{message}</p>
   {/if}

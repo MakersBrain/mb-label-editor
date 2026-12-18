@@ -11,6 +11,9 @@ Import CSV in **Data & templates**, map each text/barcode/QR element to a field,
 preview records, and use **Batch** to inspect page/zone placement. Template
 expressions use the SDK allowlist only; arbitrary code is never evaluated.
 Export the current label as physical-size PNG or PDF, or export a batch PDF.
+For a batch, choose **Print → Batch printing → Export batch PDF**.
+The download contains up to 1,000 pages including copies. Each page uses
+the physical dimensions of its label.
 
 Documents, autosaves, preferences, templates, recents, favorites, and private
 assets stay in browser storage. `.mb-label.json` files are portable v4
@@ -128,6 +131,76 @@ page can pin either look by setting `data-theme="light"` or
 `data-theme="dark"` on the root element; that choice beats the system
 setting in both directions. People who ask their OS for reduced motion get an
 editor without transitions.
+
+## Choose data for a batch
+
+Open **Data** in the top menu, **Menu → Data** on a phone, or **Choose data**
+in the Data sidebar. You can start from a blank canvas or an existing label.
+
+1. Choose **Import from device**, **Load from Google Drive**, or **Open Google
+   Sheets**. The Google options require [Google setup][google-setup] and ask
+   for access when you use them. The editor reads a spreadsheet directly,
+   without installing the Sheets add-on.
+2. Pick the table, worksheet or array when prompted. For spreadsheets, choose
+   a range such as `A1:F2401` or leave it blank for the whole tab. Count the
+   header from the top of the range. Hidden and filtered rows are included.
+   **Source settings** lets you change the range, header or delimiter.
+3. Enter a search term and press Enter. Under **Filters**, add conditions and
+   choose **Match all** or **Match any**, then **Apply filters**. Numeric
+   comparisons accept a decimal point or comma without grouping. Use
+   `YYYY-MM-DD` dates. Click a heading to sort, then choose the sort type.
+   Filter and sort operations preserve the original display values.
+4. Check the rows to use. The header checkbox selects one page. **Select all**
+   includes all matches across pages. Click a row number to inspect every
+   column. Changing a filter asks before dropping checked rows. Sorting sets
+   the output order.
+5. Choose a template or map the selected rows to the open label. You can pick
+   a local file, a browser library label or a Drive template. On a blank
+   canvas, choose columns and the first four become editable text elements.
+   For an existing layout, match the fields to columns or enter constants.
+6. Choose a fixed number of copies or a quantity column. Blank and zero
+   quantities skip a row. Correct invalid values or exclude those rows.
+   Each row allows up to 100 copies. The batch limit is 1,000 labels after
+   copies. For example, two mugs with stock counts of four and two yield
+   six labels.
+7. Choose **Use rows** to open a working copy. Edit the design or the
+   **Copies** column. Choose **Review** to check the totals and thermal
+   previews, then **Print batch** or **Export batch PDF**. The PDF uses
+   label-sized pages. On standard single-label stock each copy gets one page.
+   Multi-zone media follows the selected zone layout. For A4 or Letter
+   adhesive sheets, see [Printing on label sheets](#printing-on-label-sheets).
+
+### Files and limits
+
+Local and Drive imports support CSV, TSV, JSON arrays, JSON Lines, Excel
+(`.xlsx`), SQLite, DuckDB and Parquet. Use unique, nonempty headers. Excel
+reads cached formula results. JSON object keys become columns. Store
+identifiers such as `0018` as strings. Database imports read individual
+tables. Filters run in the browser. Files can be up to 16 MiB, with up to
+25,000 rows, 256 columns and 500,000 cells per table. Choose a smaller
+range or split a file if it exceeds a limit.
+
+The first use of each local format needs a connection to load the reader.
+DuckDB downloads about 36 MB on first use. Once the installed app has cached
+the reader, local imports can work offline.
+
+### Returning to a batch
+
+**Data** reopens the selection. **Refresh** reads Drive again or asks you to
+reselect a local file. A successful refresh clears the checked rows.
+Check the new results before replacing edited records. The source stays
+unchanged. **Return to original** discards the working copy.
+
+The working copy has autosave off. Closing the tab loses unsaved edits.
+In **File**, **Save template** saves a layout without records and **Save
+with records** saves a separate copy in this browser's library. **Export
+JSON with records** downloads the copy. Printer recovery can retain submitted
+labels. **Remember source on this device** optionally stores the last file
+reference, range, query, mapping and constants. Use **Change source → Forget**
+to clear that setting. On another computer choose the source and template
+again.
+
+[google-setup]: ../DEPLOYMENT.md#optional-google-drive-access
 
 ## Data records
 

@@ -26,9 +26,29 @@ const gitShortHash = (cwd: string): string | undefined => {
 const cacheKey = `mb-label-editor-${Date.now().toString(36)}`;
 export default defineConfig({
   base: './',
+  // Avoid a dev-server reload (and lost unsaved work) when the first import
+  // starts a worker whose dependencies haven't been discovered yet.
+  optimizeDeps: {
+    include: ['@duckdb/duckdb-wasm', 'sql.js', 'fflate', 'saxes', 'ssf', 'hyparquet', 'hyparquet-compressors'],
+  },
   define: { __MB_BUILD_TAG__: JSON.stringify(buildTag()) },
   plugins: [
     svelte(),
+    {
+      name: 'mb-data-reader-notices',
+      apply: 'build',
+      generateBundle() {
+        const source = [
+          'THIRD_PARTY_NOTICES.md',
+          'node_modules/apache-arrow/NOTICE.txt',
+          'node_modules/apache-arrow/LICENSE.txt',
+          'node_modules/qs/LICENSE.md',
+        ]
+          .map((file) => readFileSync(new URL('../../' + file, import.meta.url), 'utf8'))
+          .join('\n\n');
+        this.emitFile({ type: 'asset', fileName: 'THIRD_PARTY_NOTICES.txt', source });
+      },
+    },
     {
       name: 'mb-drive-config',
       apply: 'build',

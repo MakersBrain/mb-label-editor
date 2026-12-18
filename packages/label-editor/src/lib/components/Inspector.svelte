@@ -517,6 +517,21 @@ import { parseSvgPathData } from '../imports.js';
             ><option>L</option><option>M</option><option>Q</option><option>H</option></select
           ></label
         ><label
+          >QR size<select
+            value={element.fitToBox ? (element.quietZone === 0 ? 'full' : 'fit') : 'standard'}
+            onchange={(e) => {
+              const mode = e.currentTarget.value;
+              patch(element.id, {
+                fitToBox: mode !== 'standard',
+                quietZone: mode === 'full' ? 0 : mode === 'fit' ? 1 : DEFAULT_QR_QUIET_ZONE,
+              });
+            }}
+          >
+            <option value="standard">Standard</option>
+            <option value="fit">Fit with margin</option>
+            <option value="full">Full size (no margin)</option>
+          </select></label
+        ><label
           >Quiet zone (modules)<input
             type="number"
             min="0"
@@ -531,7 +546,7 @@ import { parseSvgPathData } from '../imports.js';
           /></label
         >
         {#if (element.quietZone ?? DEFAULT_QR_QUIET_ZONE) < 2}<p class="mb-notice warn">
-            A quiet zone under 2 modules makes the code hard to scan; 4 is the standard.
+            Leave clear space around the box and test a printed label. The standard quiet zone is 4 modules.
           </p>{/if}
         {#each machineReadableWarnings(element).filter((warning) => !warning.includes('quiet zone')) as warning}<p class="mb-notice warn" role="status">{warning}</p>{/each}
       {:else if element.type === 'line' || element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'triangle' || element.type === 'polygon' || element.type === 'star' || element.type === 'path'}<div

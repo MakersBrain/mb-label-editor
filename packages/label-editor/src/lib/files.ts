@@ -32,14 +32,54 @@ export interface CanonicalDocumentValidator {
   importV3Canonical?(value: unknown): Promise<unknown>;
 }
 export async function parseDocumentStrict(text: string, validator: CanonicalDocumentValidator): Promise<LabelDocument> {
-  let canonical = JSON.parse(text) as unknown;
+  const source = JSON.parse(text) as unknown;
+  let canonical = source;
   if (canonical && typeof canonical === 'object' && (canonical as { version?: unknown }).version === 3) {
     if (!validator.importV3Canonical) throw new Error('Canonical v3 import is unavailable.');
     canonical = await validator.importV3Canonical(canonical);
   }
   const result = await validator.validateCanonical(canonical);
   if (!result.valid) throw new Error(`Document validation failed: ${result.errors.join('; ')}`);
-  return fromSdkDocument(canonical);
+  const document = fromSdkDocument(canonical);
+  if (source !== canonical) restoreV3Styles(document, source);
+  return document;
+}
+
+/** Restore font styles, alignment and explicit QR settings omitted by the v3 importer. */
+function restoreV3Styles(document: LabelDocument, source: unknown) {
+  const elements = new Map(document.elements.map((element) => [element.id, element]));
+  function visit(items: unknown, prefix: string) {
+    if (!Array.isArray(items)) return;
+    for (const [index, raw] of items.entries()) {
+      if (!raw || typeof raw !== 'object') continue;
+      const id = typeof raw.id === 'string' ? raw.id : prefix + index;
+      const element = elements.get(id);
+      if (element?.type === 'group') visit(raw.children ?? raw.elements, id + '-child-');
+      if (element?.type === 'qr') {
+        if (Number.isInteger(raw.margin) && raw.margin >= 0 && raw.margin <= 16) {
+          element.quietZone = raw.margin;
+          element.fitToBox = true;
+        }
+        const level = String(raw.errorCorrection).toUpperCase();
+        if (level === 'L' || level === 'M' || level === 'Q' || level === 'H') element.errorCorrection = level;
+      }
+      if (element?.type !== 'text') continue;
+      const family = String(raw.fontFamily || raw.font || 'sans')
+        .split(',')[0]
+        .trim()
+        .replace(/^['"]|['"]$/g, '');
+      if (/^(sans|sans-serif)$/i.test(family)) element.fontFamily = 'DejaVu Sans';
+      else if (/^[\p{L}\p{N} ._-]{1,128}$/u.test(family)) element.fontFamily = family;
+      element.fontWeight =
+        raw.bold || /^(bold|bolder)$/i.test(raw.fontWeight) || Number(raw.fontWeight) >= 600 ? 700 : 400;
+      const align = raw.align || raw.textAlign;
+      if (!align || align === 'center') element.horizontalAlign = 'center';
+      if (align === 'right' || align === 'left') element.horizontalAlign = align;
+      const vertical = raw.verticalAlign || raw.valign;
+      if (!vertical || vertical === 'middle') element.verticalAlign = 'middle';
+    }
+  }
+  visit((source as { elements?: unknown }).elements, 'legacy-');
 }
 /** The File System Access API rejects an extension containing anything but letters, digits, `+` and `.`, so the picker filters on `.json` even though labels are saved as `.mb-label.json`. */
 export const labelFileTypes = [{ description: 'MakersBrain label', accept: { 'application/json': ['.json'] } }];

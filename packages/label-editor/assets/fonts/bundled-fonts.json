@@ -310,5 +310,31 @@
     "license": "OFL-1.1",
     "licenseUrl": "https://openfontlicense.org/open-font-license-official-text/",
     "source": "https://fonts.google.com/specimen/Source+Code+Pro"
+  },
+  {
+    "id": "bundled-dejavu-sans-400",
+    "file": "dejavu-sans-400.ttf",
+    "family": "DejaVu Sans",
+    "weight": 400,
+    "style": "normal",
+    "mediaType": "font/ttf",
+    "sha256": "82f7303b66a763beae9aeddc224aebd03d7837d518940fbcea43df7d1809f771",
+    "bytes": 182600,
+    "license": "Bitstream-Vera AND LicenseRef-Arev",
+    "licenseUrl": "https://dejavu-fonts.github.io/License.html",
+    "source": "https://dejavu-fonts.github.io/"
+  },
+  {
+    "id": "bundled-dejavu-sans-700",
+    "file": "dejavu-sans-700.ttf",
+    "family": "DejaVu Sans",
+    "weight": 700,
+    "style": "normal",
+    "mediaType": "font/ttf",
+    "sha256": "8934b4e8064767bd26a6346ffd8ae2ede9e1abaef09b251a5e4e02bfaeb7e014",
+    "bytes": 160288,
+    "license": "Bitstream-Vera AND LicenseRef-Arev",
+    "licenseUrl": "https://dejavu-fonts.github.io/License.html",
+    "source": "https://dejavu-fonts.github.io/"
   }
 ]

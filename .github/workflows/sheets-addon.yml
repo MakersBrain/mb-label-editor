@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Sheets add-on
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Protected Google environment
+        type: choice
+        options: [dev, staging, prod]
+        required: true
+      operation:
+        description: Verify HEAD, upload HEAD, or snapshot verified HEAD
+        type: choice
+        options: [check, apply, version]
+        required: true
+      previous:
+        description: SHA256 of the previous verified bundle (required for apply)
+        type: string
+        required: false
+permissions: { contents: read }
+concurrency:
+  group: sheets-addon-${{ inputs.target }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    environment: sheets-addon-${{ inputs.target }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - run: npm run test:sheets
+      - name: Deploy dedicated standalone project
+        env:
+          TARGET: ${{ inputs.target }}
+          OPERATION: ${{ inputs.operation }}
+          PREVIOUS: ${{ inputs.previous }}
+          SCRIPT_ID: ${{ vars.SHEETS_ADDON_SCRIPT_ID }}
+          SHEETS_ADDON_ADC: ${{ secrets.SHEETS_ADDON_ADC }}
+        run: |
+          set -euo pipefail
+          args=(--env "$TARGET" --script-id "$SCRIPT_ID")
+          case "$OPERATION" in
+            apply) args+=(--apply --previous "$PREVIOUS") ;;
+            check|version) args+=("--$OPERATION") ;;
+            *) exit 1 ;;
+          esac
+          node scripts/google-sheets-addon.mjs "${args[@]}"

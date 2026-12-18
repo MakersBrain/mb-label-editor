@@ -11,6 +11,7 @@ import {
   sdkPlanExecutor,
   structuredMaterializationError,
   toSdkDocument,
+  toThermalDocument,
   uuid,
   type DocumentMaterializer,
   type DocumentMeasurement,
@@ -22,6 +23,7 @@ import {
   type PrinterSdk,
   type PrinterStatus,
   type RasterPreview,
+  type Resource,
   type SdkPlanAction,
   type SheetDiagnostic,
   type SheetExporter,
@@ -101,7 +103,7 @@ function adaptSdk(diagnostics?: (event: SheetDiagnostic) => void): BrowserSdk {
     buildInfo: parseBuildInfo(wasm.buildInfo()),
     async measure(document) {
       if (perf) perf.measure++;
-      return measurement(JSON.parse(wasm.measureDocument(JSON.stringify(toSdkDocument(document)))) as unknown);
+      return measurement(JSON.parse(wasm.measureDocument(JSON.stringify(toThermalDocument(document)))) as unknown);
     },
     async materializeRecord(document, record, options) {
       if (perf) perf.materialize++;
@@ -114,6 +116,7 @@ function adaptSdk(diagnostics?: (event: SheetDiagnostic) => void): BrowserSdk {
               JSON.stringify(materializeOptions(options)),
             ),
           ) as unknown,
+          document,
         );
       } catch (error) {
         throw structuredMaterializationError(error);
@@ -140,7 +143,7 @@ function adaptSdk(diagnostics?: (event: SheetDiagnostic) => void): BrowserSdk {
           ),
         ) as unknown;
         if (!Array.isArray(pages)) throw new DocumentMaterializationError('request.encode_failed');
-        return pages.map(materializedDocument);
+        return pages.map((page) => materializedDocument(page, document, true));
       } catch (error) {
         throw structuredMaterializationError(error);
       }
@@ -159,15 +162,15 @@ function adaptSdk(diagnostics?: (event: SheetDiagnostic) => void): BrowserSdk {
     async render(document) {
       if (perf) perf.render++;
       assertDocumentReadyForOutput(document);
-      return decodePng(wasm.renderPng(JSON.stringify(toSdkDocument(document))));
+      return decodePng(wasm.renderPng(JSON.stringify(toThermalDocument(document))));
     },
     async exportPng(document) {
       assertDocumentReadyForOutput(document);
-      return wasm.renderPng(JSON.stringify(toSdkDocument(document)));
+      return wasm.renderPng(JSON.stringify(toThermalDocument(document)));
     },
     async exportPdf(documents) {
       documents.forEach(assertDocumentReadyForOutput);
-      return wasm.renderBatchPdf(JSON.stringify(documents.map(toSdkDocument)));
+      return wasm.renderBatchPdf(JSON.stringify(documents.map(toThermalDocument)));
     },
     async planSheet(input, layout, options) {
       const started = performance.now();
@@ -199,7 +202,7 @@ function adaptSdk(diagnostics?: (event: SheetDiagnostic) => void): BrowserSdk {
       const started = performance.now();
       try {
         const data = wasm.buildSheetPdf(
-          JSON.stringify(documents.map(toSdkDocument)),
+          JSON.stringify(documents.map(toThermalDocument)),
           JSON.stringify(layout),
           JSON.stringify(options),
         );
@@ -240,7 +243,7 @@ function adaptSdk(diagnostics?: (event: SheetDiagnostic) => void): BrowserSdk {
           : {}),
       });
       const parsed = JSON.parse(
-        wasm.renderProtocolPlanWithOptions(JSON.stringify(toSdkDocument(document)), printer.id, request),
+        wasm.renderProtocolPlanWithOptions(JSON.stringify(toThermalDocument(document)), printer.id, request),
       ) as { protocol: string; source_commit?: string; actions: SdkPlanAction[] };
       return adaptSdkProtocolPlan(parsed.protocol, parsed.actions, parsed.source_commit);
     },
@@ -263,7 +266,7 @@ function adaptSdk(diagnostics?: (event: SheetDiagnostic) => void): BrowserSdk {
           : {}),
       });
       const parsed = JSON.parse(
-        wasm.renderProtocolBatchPlanWithOptions(JSON.stringify(documents.map(toSdkDocument)), printer.id, request),
+        wasm.renderProtocolBatchPlanWithOptions(JSON.stringify(documents.map(toThermalDocument)), printer.id, request),
       ) as { protocol: string; source_commit?: string; actions: SdkPlanAction[] };
       return adaptSdkProtocolPlan(parsed.protocol, parsed.actions, parsed.source_commit);
     },
@@ -434,7 +437,7 @@ function materializeOptions(options?: MaterializeOptions | ZoneBatchOptions) {
     ...('zoneIds' in (options ?? {}) ? { zoneIds: (options as ZoneBatchOptions).zoneIds } : {}),
   };
 }
-function materializedDocument(value: unknown): LabelDocument {
+function materializedDocument(value: unknown, template: LabelDocument, zoned = false): LabelDocument {
   const canonical = structuredClone(value) as Record<string, unknown>;
   const extensions = canonical.extensions;
   if (extensions && typeof extensions === 'object' && !Array.isArray(extensions)) {
@@ -448,6 +451,16 @@ function materializedDocument(value: unknown): LabelDocument {
     }
   }
   const document = fromSdkDocument(canonical);
+  // The SDK keeps quietZone, but fitToBox lives in the stripped editor metadata.
+  // Zone batches append the record and zone to each copy's original element ID.
+  const fitted = new Set(template.elements.filter((e) => e.type === 'qr' && e.fitToBox).map((e) => e.id));
+  if (fitted.size) {
+    for (const element of document.elements) {
+      if (element.type !== 'qr') continue;
+      const id = zoned ? element.id.replace(/:record:\d+:zone:.*$/, '') : element.id;
+      if (fitted.has(id)) element.fitToBox = true;
+    }
+  }
   delete document.template;
   return document;
 }
@@ -457,7 +470,7 @@ const sdkErrorCode = (error: unknown) =>
     ? (error as { code: string }).code
     : 'sheet.unknown';
 
-async function decodePng(data: Uint8Array): Promise<RasterPreview> {
+export async function decodePng(data: Uint8Array): Promise<RasterPreview> {
   const bitmap = await createImageBitmap(new Blob([new Uint8Array(data).buffer], { type: 'image/png' }));
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const context = canvas.getContext('2d');
@@ -490,13 +503,7 @@ async function grayPng(page: NormalizedPage) {
   );
   return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer());
 }
-async function imageDocument(png: Uint8Array, title: string): Promise<LabelDocument> {
-  const document = defaultDocument();
-  document.title = title;
-  document.media.width = 63.5;
-  document.media.height = 33.9;
-  document.media.printableBounds = { x: 0, y: 0, width: 63.5, height: 33.9 };
-  const id = uuid();
+export async function pngResource(png: Uint8Array, id: string, name: string): Promise<Resource> {
   const input = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer;
   const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', input))]
     .map((value) => value.toString(16).padStart(2, '0'))
@@ -504,7 +511,19 @@ async function imageDocument(png: Uint8Array, title: string): Promise<LabelDocum
   let binary = '';
   for (let offset = 0; offset < png.length; offset += 0x8000)
     binary += String.fromCharCode(...png.subarray(offset, offset + 0x8000));
-  document.resources = [{ id, name: `${title}.png`, mimeType: 'image/png', sha256: digest, data: btoa(binary) }];
+  return { id, name, mimeType: 'image/png', sha256: digest, data: btoa(binary) };
+}
+export async function imageDocument(
+  png: Uint8Array,
+  title: string,
+  { width, height, dpi } = { width: 63.5, height: 33.9, dpi: 203 },
+): Promise<LabelDocument> {
+  const document = defaultDocument();
+  document.title = title;
+  const bounds = { x: 0, y: 0, width, height };
+  Object.assign(document.media, { width, height, dpi, printableBounds: bounds, safeArea: bounds });
+  const id = uuid();
+  document.resources = [await pngResource(png, id, `${title}.png`)];
   document.elements = [
     {
       id: uuid(),
@@ -512,7 +531,7 @@ async function imageDocument(png: Uint8Array, title: string): Promise<LabelDocum
       type: 'image',
       resourceId: id,
       fit: 'stretch',
-      transform: { x: 0, y: 0, width: 63.5, height: 33.9, rotation: 0 },
+      transform: { ...bounds, rotation: 0 },
       zIndex: 0,
       visible: true,
       locked: false,

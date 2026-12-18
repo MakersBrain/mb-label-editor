@@ -69,7 +69,8 @@ function renderElement(document: LabelDocument, element: Exclude<LabelElement, {
     const ox = x + (width - module * side) / 2 + quiet * module;
     const oy = y + (height - module * side) / 2 + quiet * module;
     const path = matrix.data.map((dark, index) => dark ? `M${n(ox + (index % matrix.size) * module)} ${n(oy + Math.floor(index / matrix.size) * module)}h${n(module)}v${n(module)}h-${n(module)}z` : '').join('');
-    return `<g ${transform} data-mb="qr" data-mb-data="${escapeXml(element.value)}"${templateAttribute(source, 'value')} data-mb-error-correction="${element.errorCorrection}" data-mb-quiet-zone="${quiet}"><path d="${path}" fill="black"/></g>`;
+    const fit = element.fitToBox ? ' data-mb-fit-to-box="true"' : '';
+    return `<g ${transform} data-mb="qr" data-mb-data="${escapeXml(element.value)}"${templateAttribute(source)} data-mb-error-correction="${element.errorCorrection}" data-mb-quiet-zone="${quiet}"${fit}><path d="${path}" fill="black"/></g>`;
   }
   if (element.type === 'barcode') {
     const encoded = encodeBarcode(element.value, element.symbology);
@@ -84,7 +85,7 @@ function renderElement(document: LabelDocument, element: Exclude<LabelElement, {
       cursor += barWidth;
     }
     const label = element.showText ? `<text x="${n(x + width / 2)}" y="${n(y + height - 0.4)}" text-anchor="middle" font-family="sans-serif" font-size="${n(Math.max(1, textHeight * 0.7))}" fill="black">${escapeXml(encoded.text)}</text>` : '';
-    return `<g ${transform} data-mb="barcode" data-mb-data="${escapeXml(element.value)}"${templateAttribute(source, 'value')} data-mb-symbology="${element.symbology}" data-mb-human-readable="${element.showText}"><path d="${path}" fill="black"/>${label}</g>`;
+    return `<g ${transform} data-mb="barcode" data-mb-data="${escapeXml(element.value)}"${templateAttribute(source)} data-mb-symbology="${element.symbology}" data-mb-human-readable="${element.showText}"><path d="${path}" fill="black"/>${label}</g>`;
   }
   return '';
 }
@@ -96,7 +97,7 @@ function registrationMarks(width: number, height: number): string {
   return `<g data-mb="registration-marks" fill="none" stroke="black" stroke-width="${n(stroke)}"><path d="M0 ${n(size)}V0H${n(size)}M${n(width - size)} 0H${n(width)}V${n(size)}M0 ${n(height - size)}V${n(height)}H${n(size)}M${n(width - size)} ${n(height)}H${n(width)}V${n(height - size)}"/></g>`;
 }
 function escapeXml(value: string): string { return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character]!); }
-function templateAttribute(source: LabelElement | undefined, key: 'value' | 'text'): string {
+function templateAttribute(source: LabelElement | undefined): string {
   const value = source && (source.type === 'text' ? source.text : source.type === 'barcode' || source.type === 'qr' ? source.value : '');
   return value?.includes('{{') ? ` data-mb-template="${escapeXml(value)}"` : '';
 }

@@ -38,7 +38,9 @@ window.gapi = { load(name, {callback}) {
       build() {
         if (this.token !== '${testToken}' || this.key !== 'AIza' + 'x'.repeat(35) || this.id !== '123456789012')
           throw Error('Unexpected Picker settings');
-        const id = this.view.folder ? 'folder' : this.view.types.includes('image/png') ? 'logo' : 'label';
+        const id = this.view.folder ? 'folder' : this.view.types.includes('image/png') ? 'logo'
+          : this.view.types === 'application/vnd.google-apps.spreadsheet' ? 'sheet'
+          : this.view.types.includes('text/csv') ? 'data' : 'label';
         return {
           setVisible: () => this.cb(window.cancelDrive ? {action:'cancel'} : {action:'picked', docs:[{id}]}),
           dispose() {}
@@ -54,6 +56,7 @@ export async function mockDrive(context: BrowserContext) {
   const mock = {
     version: 1,
     data: input,
+    source: { name: 'Stock.csv', mimeType: 'text/csv', content: 'SKU,Product\n0018,Mug\n0072,Plate' },
     canEdit: true,
     logo: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="8" height="6"/></svg>',
     png: false,
@@ -68,7 +71,9 @@ export async function mockDrive(context: BrowserContext) {
     if (
       request.url().includes(testToken) ||
       request.postData()?.includes(testToken) ||
-      (request.headers().authorization?.includes(testToken) && !request.url().startsWith('https://www.googleapis.com/'))
+      (request.headers().authorization?.includes(testToken) &&
+        !request.url().startsWith('https://www.googleapis.com/') &&
+        !request.url().startsWith('https://sheets.googleapis.com/v4/spreadsheets/'))
     )
       mock.unsafe = true;
   });
@@ -89,6 +94,14 @@ export async function mockDrive(context: BrowserContext) {
     if (req.headers().authorization !== 'Bearer ' + testToken || url.searchParams.has('key')) return route.abort();
     if (mock.status !== 200) return route.fulfill({ status: mock.status, body: 'Failure' });
     const id = method === 'POST' ? 'label' : url.pathname.split('/').pop()!;
+    if (method === 'GET' && (id === 'sheet' || id === 'data')) {
+      const { name, mimeType, content } =
+        id === 'sheet'
+          ? { name: 'Inventory', mimeType: 'application/vnd.google-apps.spreadsheet', content: '' }
+          : mock.source;
+      if (url.searchParams.get('alt') === 'media') return route.fulfill({ contentType: mimeType, body: content });
+      return route.fulfill({ json: { id, mimeType, name, version: String(mock.version) } });
+    }
     const mimeType =
       id === 'folder'
         ? 'application/vnd.google-apps.folder'

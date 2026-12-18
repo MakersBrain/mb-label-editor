@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { normalizePdf } from '@makersbrain/printer-sdk/node';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import jsQR from 'jsqr';
+import { PDFDocument } from 'pdf-lib';
 import { mockDrive, testToken } from './mock-drive.js';
 
 // Only the local Playwright server approves this synthetic origin.
@@ -29,35 +31,645 @@ const template = {
   buffer: readFileSync(resolve(import.meta.dirname, '../../integrations/google-sheets/example-label.json')),
 };
 
-async function loadDialog(page: Page, baseURL: string, input = snapshot) {
-  const transfer = JSON.stringify({ origin: baseURL, snapshot: input })
+async function loadDialog(
+  page: Page,
+  baseURL: string,
+  input: unknown = snapshot,
+  origin = dialogOrigin,
+  language?: 'en' | 'fr',
+) {
+  const transfer = JSON.stringify({ origin: baseURL, snapshot: input, language })
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;');
-  await page.route(dialogOrigin + '/', (route) =>
+  await page.route(origin + '/', (route) =>
     route.fulfill({ contentType: 'text/html', body: dialog.replace('<?= transfer ?>', () => transfer) }),
   );
   await page.route('https://sheet.example.test/', (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: `<iframe sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" src="${dialogOrigin}/"></iframe>`,
+      body: `<iframe sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" src="${origin}/"></iframe>`,
     }),
   );
   await page.goto('https://sheet.example.test/');
   return page.frameLocator('iframe');
 }
 
-test('Gestion confirms reviewed copies, sends ordered jobs and never repeats a failed write', async ({
+test('add-on sidebar maps four unique headers without interpreting sheet text as HTML', async ({ page }) => {
+  const sidebar = readFileSync(
+    resolve(import.meta.dirname, '../../integrations/google-sheets/addon/Columns.html'),
+    'utf8',
+  );
+  const settings = {
+    key: 'tab-id',
+    language: 'fr',
+    tab: '<img src=x>',
+    headers: ['Produit', 'Réf', 'Prix', 'Copies', 'Note', 'Note', ''],
+    fields: {},
+  };
+  await page.setContent(sidebar.replace('<?= settings ?>', JSON.stringify(settings).replaceAll('<', '&lt;')));
+  await page.evaluate(() => {
+    let done: (saved: boolean | string) => void;
+    Object.assign(window, {
+      google: {
+        script: {
+          run: {
+            withSuccessHandler(fn: typeof done) {
+              done = fn;
+              return this;
+            },
+            withFailureHandler() {
+              return this;
+            },
+            saveColumns(key: string, fields: unknown) {
+              Object.assign(window, { saved: { key, fields } });
+              done(true);
+            },
+          },
+        },
+      },
+    });
+  });
+  await expect(page.locator('img')).toHaveCount(0);
+  await expect(page.locator('form select')).toHaveCount(4);
+  await expect(page.locator('#language, #origin, #reset')).toHaveCount(0);
+  await expect(page.locator('option[value=Note]')).toHaveCount(0);
+  await page.getByLabel('Nom du produit').selectOption('Produit');
+  await page.getByLabel('Référence').selectOption('Réf');
+  await page.getByLabel('Prix en euros').selectOption('Prix');
+  await page.getByLabel('Nombre d’étiquettes').selectOption('Prix');
+  await page.getByText('Enregistrer les colonnes').click();
+  await expect(page.locator('#columns-status')).toContainText('différentes');
+  await page.getByLabel('Nombre d’étiquettes').selectOption('Copies');
+  await page.getByText('Enregistrer les colonnes').click();
+  await expect(page.locator('#columns-status')).toContainText('enregistrées');
+  expect(await page.evaluate(() => Reflect.get(window, 'saved'))).toEqual({
+    key: 'tab-id',
+    fields: { name: 'Produit', sku: 'Réf', salesPrice: 'Prix', labelQuantity: 'Copies' },
+  });
+});
+
+test('saved templates keep independent mappings and a missing count needs an explicit choice', async ({ page }) => {
+  const sidebar = readFileSync(
+    resolve(import.meta.dirname, '../../integrations/google-sheets/addon/Columns.html'),
+    'utf8',
+  );
+  const first = { source: 'drive', id: 'one', title: 'Address', fields: ['city', 'state'] };
+  const second = { source: 'library', id: 'two', title: 'Entry', fields: ['ticket', 'qr'] };
+  const settings = {
+    key: 'tab-id',
+    tab: 'Staff',
+    language: 'en',
+    origin: 'https://labels.example.test',
+    headers: ['Place', 'Zone', 'Tag', 'Other', 'Copies'],
+    fields: {},
+    active: true,
+    hasPreset: false,
+    mappings: [
+      { template: first, columns: ['Place', 'Zone'], quantity: 'Copies', active: false },
+      { template: second, columns: ['Tag', 'Tag'], quantity: 'Old count', active: true },
+    ],
+  };
+  await page.setContent(sidebar.replace('<?= settings ?>', JSON.stringify(settings)));
+  await expect(page.getByLabel('{{ticket}}')).toHaveValue('Tag');
+  await expect(page.getByLabel('{{qr}}')).toHaveValue('Tag');
+  await page.getByText('Save columns').click();
+  await expect(page.locator('#columns-status')).toContainText('Choose the number');
+  await page.getByLabel('Label template').selectOption({ label: 'Address · Drive' });
+  await expect(page.getByLabel('{{city}}')).toHaveValue('Place');
+  await expect(page.getByLabel('{{state}}')).toHaveValue('Zone');
+  await expect(page.getByLabel('Number of labels')).toHaveValue('Copies');
+});
+
+test('pasting CLI values sets a blank batch and a QR expression, and reopening keeps both editable', async ({
+  page,
+}) => {
+  const sidebar = readFileSync(
+    resolve(import.meta.dirname, '../../integrations/google-sheets/addon/Columns.html'),
+    'utf8',
+  );
+  const expression = 'https://instagram.com/c_marteau_ceramics/#{{sku}}[[/{{batch}}]]';
+  const template = { source: 'drive', id: 'one', title: 'Price', fields: ['ref', 'qr', 'batch'] };
+  const settings = {
+    key: 'tab-id',
+    tab: 'Test',
+    language: 'en',
+    origin: 'https://labels.example.test',
+    headers: ['Référence', 'Code QR', 'Lot', 'Copies'],
+    fields: {},
+    mappings: [{ template, columns: ['Référence', 'Code QR', 'Lot'], quantity: 'Copies', active: true }],
+  };
+  await page.setContent(sidebar.replace('<?= settings ?>', JSON.stringify(settings)));
+  await page.evaluate(() => {
+    let done: (saved: boolean) => void;
+    Object.assign(window, {
+      google: {
+        script: {
+          run: {
+            withSuccessHandler(fn: typeof done) {
+              done = fn;
+              return this;
+            },
+            withFailureHandler() {
+              return this;
+            },
+            saveColumns(_key: string, mapping: unknown) {
+              Object.assign(window, { saved: mapping });
+              done(true);
+            },
+          },
+        },
+      },
+    });
+  });
+  await page.getByText('Paste --data values').click();
+  await page.locator('#assignments').fill('--data batch="" --data unknown="xx"');
+  await page.getByText('Apply values').click();
+  await expect(page.locator('#import-status')).toContainText('Use one');
+  await expect(page.getByLabel('{{batch}}')).toHaveValue('Lot');
+  await page.locator('#assignments').fill('--data batch="" --data qr="' + expression + '"');
+  await page.getByText('Apply values').click();
+  await expect(page.getByLabel('Custom value for qr')).toHaveValue(expression);
+  await expect(page.getByLabel('Custom value for batch')).toHaveValue('');
+  await page.getByText('Save columns').click();
+  const saved = await page.evaluate(() => Reflect.get(window, 'saved'));
+  expect(saved).toEqual({ template, columns: ['Référence', { expression }, { expression: '' }], quantity: 'Copies' });
+  await page.goto('about:blank');
+  await page.setContent(
+    sidebar.replace('<?= settings ?>', JSON.stringify({ ...settings, mappings: [{ ...saved, active: true }] })),
+  );
+  await expect(page.getByLabel('Custom value for qr')).toHaveValue(expression);
+  await page.getByLabel('{{batch}}').selectOption({ label: 'Lot' });
+  await expect(page.getByLabel('Custom value for batch')).toBeHidden();
+  await expect(page.getByLabel('Custom value for qr')).toHaveValue(expression);
+});
+
+const addonOrigin = 'https://addon.example.test';
+const badge = {
+  ...JSON.parse(template.buffer.toString()),
+  name: 'Ticket',
+  fields: [{ key: 'qr' }, { key: 'color' }, { key: 'department' }],
+  elements: [
+    { ...JSON.parse(template.buffer.toString()).elements[0], qrData: '{{qr}}' },
+    { ...JSON.parse(template.buffer.toString()).elements[1], text: '{{color}}' },
+    { ...JSON.parse(template.buffer.toString()).elements[2], text: '{{department}}' },
+    { ...JSON.parse(template.buffer.toString()).elements[3], text: '€' },
+  ],
+};
+async function chooseTemplate(page: Page, baseURL: string, fromDrive = false) {
+  const sidebar = readFileSync(
+    resolve(import.meta.dirname, '../../integrations/google-sheets/addon/Columns.html'),
+    'utf8',
+  );
+  const settings = {
+    key: 'tab-id',
+    tab: 'Staff',
+    language: 'en',
+    origin: baseURL,
+    hasPreset: false,
+    headers: ['Dept', 'Couleur', 'Code QR', 'Tag', 'Other', 'Other', 'Copies'],
+    fields: {},
+  };
+  await page.route(addonOrigin + '/', (route) =>
+    route.fulfill({ contentType: 'text/html', body: sidebar.replace('<?= settings ?>', JSON.stringify(settings)) }),
+  );
+  await page.route('https://sheet.example.test/', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<iframe sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox" src="${addonOrigin}/"></iframe>`,
+    }),
+  );
+  await page.goto('https://sheet.example.test/');
+  const frame = page.frameLocator('iframe');
+  await expect(frame.locator('form')).toBeHidden();
+  const pending = page.context().waitForEvent('page');
+  await frame.getByRole('button', { name: 'Choose template' }).click();
+  const picker = await pending;
+  await expect(picker).toHaveURL(baseURL + '/#google-sheets/template/en');
+  if (fromDrive) await picker.getByRole('button', { name: 'Open template from Drive' }).click();
+  else
+    await picker.locator('input[type=file]').setInputFiles({ ...template, buffer: Buffer.from(JSON.stringify(badge)) });
+  await expect(picker.getByText('qr · color · department')).toBeVisible();
+  await picker.getByRole('button', { name: 'Use this template' }).click();
+  await expect(frame.getByLabel('{{color}}')).toHaveValue('Couleur');
+  await expect(frame.locator('#quantity')).toHaveValue('');
+  await expect(frame.locator('option[value=Other]')).toHaveCount(0);
+  await expect(frame.getByLabel('{{qr}}')).toHaveValue('Code QR');
+  await frame.getByLabel('{{qr}}').selectOption('Tag');
+  await frame.getByText('Get help from Gemini').click();
+  expect(await frame.locator('#prompt').inputValue()).toContain('["Dept","Couleur","Code QR","Tag","Copies"]');
+  await frame.locator('#reply').fill('["Copies","Dept","private"]');
+  await frame.getByText('Fill unmatched fields').click();
+  await expect(frame.locator('#suggestions')).toContainText('Expected');
+  await expect(frame.getByLabel('{{department}}')).toHaveValue('');
+  await frame.locator('#reply').fill('[null,"Dept","Dept"]');
+  await frame.getByText('Fill unmatched fields').click();
+  await expect(frame.locator('#suggestions')).toContainText('Fields filled · 1');
+  const host = page.frames().find((f) => f.url() === addonOrigin + '/')!;
+  await host.evaluate(() => {
+    let finish: (ok: boolean) => void;
+    Object.assign(window, {
+      google: {
+        script: {
+          run: {
+            withSuccessHandler(done: typeof finish) {
+              finish = done;
+              return this;
+            },
+            withFailureHandler() {
+              return this;
+            },
+            saveColumns(key: string, mapping: unknown, origin: string) {
+              Object.assign(window, { saved: { key, mapping, origin } });
+              finish(true);
+            },
+          },
+        },
+      },
+    });
+  });
+  await frame.getByText('Save columns').click();
+  await expect(frame.locator('#columns-status')).toContainText('Columns saved');
+  const { key, mapping, origin } = await host.evaluate(() => Reflect.get(window, 'saved'));
+  expect(key).toBe('tab-id');
+  expect(origin).toBe(baseURL);
+  expect(mapping).toEqual({
+    template: {
+      source: fromDrive ? 'drive' : 'library',
+      id: fromDrive ? 'label' : expect.any(String),
+      fields: ['qr', 'color', 'department'],
+      title: 'Ticket',
+    },
+    columns: ['Tag', 'Couleur', 'Dept'],
+    quantity: '',
+  });
+  return {
+    version: 2,
+    type: 'labels.print',
+    scope: 'selection',
+    tab: 'Staff',
+    template: mapping.template,
+    rows: [{ row: 2, values: ['007', 'Red', 'R&D'], labelQuantity: 1 }],
+  };
+}
+
+test('choose rows from the received Sheets snapshot and keep the mapped counts when editing', async ({
+  page, context, baseURL,
+}) => {
+  const input = await chooseTemplate(page, baseURL!);
+  const rows = [...input.rows, { row: 8, values: ['0008', 'Blue', 'Private team'], labelQuantity: 2 }];
+  const frame = await loadDialog(page, baseURL!, { ...input, rows }, addonOrigin, 'en');
+  const pending = context.waitForEvent('page');
+  await frame.getByText('Prepare labels').click();
+  const review = await pending;
+  await review.getByRole('button', { name: 'Choose rows' }).click();
+  await review.getByLabel('Select row 2', { exact: true }).uncheck();
+  await review.getByRole('button', { name: 'Use 1 row' }).click();
+  await expect(review.getByRole('heading', { name: '2 labels' })).toBeVisible();
+  await review.getByRole('button', { name: 'Edit in Label Editor' }).click();
+  await expect(review.getByLabel('qr, row 1')).toHaveValue('0008');
+  await expect(review.getByLabel('Copies, row 1')).toHaveValue('2');
+  await expect(review.getByLabel('qr, row 2')).toHaveCount(0);
+});
+
+test('edit a Sheets print selection in the label editor and recheck the local batch without storing records', async ({
   page,
   context,
   baseURL,
 }) => {
-  const frame = await loadDialog(page, baseURL!, {
-    ...snapshot,
-    type: 'inventory.print',
-    tab: 'INVENTAIRE',
-    scope: 'selection',
-    rows: [snapshot.rows[0], { ...snapshot.rows[2], labelQuantity: 2 }, snapshot.rows[3]],
+  const input = await chooseTemplate(page, baseURL!);
+  const rows = [...input.rows, { row: 8, values: ['0008', 'Blue', 'Private team'], labelQuantity: 2 }];
+  const frame = await loadDialog(page, baseURL!, { ...input, rows }, addonOrigin, 'en');
+  await mockUsb(context);
+  const pending = context.waitForEvent('page');
+  await frame.getByText('Prepare labels').click();
+  const review = await pending;
+  const edit = review.getByRole('button', { name: 'Edit in Label Editor' });
+  const exportPdf = review.getByRole('button', { name: 'Export PDF' });
+  await expect(exportPdf).toBeEnabled();
+  const before = await storedLayouts(review);
+  await edit.click();
+  await expect(review.getByLabel('Document title')).toHaveValue('Ticket');
+  await expect(review.getByRole('tab', { name: 'Data' })).toHaveAttribute('aria-selected', 'true');
+  await expect(review.getByLabel('qr, row 1')).toHaveValue('007');
+  await expect(review.getByLabel('qr, row 2')).toHaveValue('0008');
+  await expect(review.getByLabel('Copies, row 2')).toHaveValue('2');
+  await review.getByLabel('Document title').fill('Edited ticket');
+  await review.getByLabel('qr, row 1').fill('00123');
+  await review.getByLabel('Copies, row 1').fill('3');
+  await review.getByRole('button', { name: 'Review changes' }).click();
+  await expect(review.getByText('Edited ticket')).toBeVisible();
+  await expect(review.getByRole('heading', { name: '5 labels' })).toBeVisible();
+  await expect(exportPdf).toBeEnabled();
+  expect(await decodeFirst(review)).toBe('00123');
+  expect(await review.evaluate(() => Reflect.get(window, 'mockPrinter').writes)).toBe(0);
+  await expect(review.getByRole('button', { name: 'Connect printer' })).toBeEnabled();
+  const download = review.waitForEvent('download');
+  await exportPdf.click();
+  const pdf = await PDFDocument.load(readFileSync(await (await download).path()));
+  expect(pdf.getPageCount()).toBe(5);
+  await edit.click();
+  await expect(review.getByLabel('qr, row 1')).toHaveValue('00123');
+  await review.getByLabel('qr, row 1').fill('discard');
+  await review.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(exportPdf).toBeEnabled();
+  expect(await decodeFirst(review)).toBe('00123');
+  await review.getByRole('button', { name: 'Restore original batch' }).click();
+  await expect(review.getByRole('heading', { name: '3 labels' })).toBeVisible();
+  await expect(exportPdf).toBeEnabled();
+  expect(await decodeFirst(review)).toBe('007');
+  const after = await storedLayouts(review);
+  expect(after.count).toBe(before.count);
+  expect(after.data).not.toMatch(/Private team|00123|Edited ticket|discard/);
+  await edit.click();
+  await review.getByLabel('Document title').fill('Ticket copy');
+  await review.getByLabel('Editor menus').getByText('Label', { exact: true }).click();
+  await review.getByRole('button', { name: 'Library…' }).click();
+  await review.getByRole('button', { name: 'Save template without data' }).click();
+  await expect(review.getByText('Saved Ticket copy to this browser.')).toBeVisible();
+  const saved = await storedLayouts(review);
+  expect(saved.data).toContain('Ticket copy');
+  expect(saved.data).toContain('{{qr}}');
+  expect(saved.data).not.toContain('Private team');
+  await review.evaluate(() => (location.hash = 'closed'));
+  await expect(review.getByText(/Preview closed/)).toBeVisible();
+  await expect(review.getByLabel('Document title')).toHaveCount(0);
+});
+
+test('Labels from Sheets exports 1,000 physical pages from reviewed previews without a printer', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const input = await chooseTemplate(page, baseURL!);
+  const rows = [100, 0, '', 1, 99, ...Array(8).fill(100)].map((labelQuantity, i) => ({
+    row: i + 2,
+    values: [String(i).padStart(3, '0'), 'Red', 'R&D'],
+    labelQuantity,
+  }));
+  const frame = await loadDialog(page, baseURL!, { ...input, type: 'labels.preview', rows }, addonOrigin, 'en');
+  const pending = context.waitForEvent('page');
+  await frame.getByText('Open preview').click();
+  const review = await pending;
+  await expect(review.getByText('Connect printer')).toHaveCount(0);
+  await expect(review.getByText('1000 labels', { exact: true })).toBeVisible();
+  const button = review.getByRole('button', { name: 'Export PDF' });
+  await expect(button).toBeEnabled();
+  await context.setOffline(true);
+  const pendingDownload = review.waitForEvent('download');
+  await button.click();
+  const download = await pendingDownload;
+  expect(download.suggestedFilename()).toBe('labels.pdf');
+  const pdf = await PDFDocument.load(readFileSync(await download.path()));
+  expect(pdf.getPageCount()).toBe(1000);
+  // The SDK imports at most 100 pages. Check both sides of the first copy boundary and the last page.
+  const sample = await PDFDocument.create();
+  for (const p of await sample.copyPages(pdf, [0, 99, 100, 101, 999])) sample.addPage(p);
+  const pages = JSON.parse(normalizePdf(await sample.save(), 203, false));
+  const expected = [2, 2, 5, 6, 14];
+  expect(pages).toHaveLength(expected.length);
+  for (const [index, row] of expected.entries()) {
+    const preview = await review.getByLabel(`Preview of row ${row}`, { exact: true }).evaluate((element) => {
+      const canvas = element as HTMLCanvasElement;
+      const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      return Array.from(pixels.filter((_, i) => i % 4 === 0));
+    });
+    expect(pages[index]).toMatchObject({ widthUm: 30000, heightUm: 20000, rasterWidth: 240, rasterHeight: 160 });
+    expect(Buffer.from(pages[index].pixels).equals(Buffer.from(preview))).toBe(true);
+  }
+  await expect(button).toBeEnabled();
+  expect(await review.evaluate(() => localStorage.getItem('makersbrain.sheets.interrupted.v1'))).toBeNull();
+});
+
+test('choose a local template, review suggested mappings, and reopen it in a generic print job', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const input = await chooseTemplate(page, baseURL!);
+  const sidebar = page.frameLocator('iframe');
+  const opened = context.waitForEvent('page');
+  await sidebar.getByRole('button', { name: 'Choose template' }).click();
+  const picker = await opened;
+  await picker.getByLabel('Browser library').selectOption({ label: 'Ticket' });
+  await picker.getByRole('button', { name: 'Use this template' }).click();
+  await expect(sidebar.locator('#picker-status')).toContainText('Check the mapping');
+  await expect(sidebar.getByLabel('{{qr}}')).toHaveValue('Tag');
+  await expect(sidebar.locator('#templates option')).toHaveCount(3);
+  const frame = await loadDialog(page, baseURL!, input, addonOrigin, 'en');
+  await expect(frame.locator('#sharing')).toContainText('Ticket');
+  const pending = context.waitForEvent('page');
+  await frame.getByText('Prepare labels').click();
+  const review = await pending;
+  await expect(review.locator('canvas')).toHaveCount(1);
+  expect(await decodeFirst(review)).toBe('007');
+  // Only the euro sign is in this box. The SDK's default bitmap font silently drops it.
+  const euro = await review.locator('canvas').evaluate((canvas) =>
+    canvas
+      .getContext('2d')!
+      .getImageData(140, 96, 96, 20)
+      .data.some((value, i) => i % 4 === 0 && value === 0),
+  );
+  expect(euro).toBe(true);
+  const size = review.getByLabel('QR size');
+  await expect(size).toHaveValue('template');
+  // The ticket has a 132-dot box. 21 modules don't divide it evenly.
+  for (const [mode, width] of [
+    ['full', 132],
+    ['fit', 120],
+    ['template', 84],
+  ] as const) {
+    await size.selectOption(mode);
+    await expect
+      .poll(() =>
+        review
+          .locator('canvas')
+          .first()
+          .evaluate((canvas) => {
+            const { data } = canvas.getContext('2d')!.getImageData(0, 0, 139, 138);
+            const columns = new Set<number>();
+            for (let i = 0; i < data.length; i += 4) {
+              if (data[i] === 0) columns.add((i / 4) % 139);
+            }
+            return Math.max(...columns) - Math.min(...columns) + 1;
+          }),
+      )
+      .toBe(width);
+    expect(await decodeFirst(review)).toBe('007');
+  }
+  await expect(review.getByText('1 label', { exact: true })).toBeVisible();
+  await expect(review.getByLabel('Batch')).toHaveCount(0);
+  await expect(review.locator('li')).toContainText('R&D');
+  await expect(review.getByText('Connect printer')).toBeVisible();
+  await expect(review.getByRole('button', { name: 'Export PDF' })).toBeEnabled();
+  await review.close();
+  const missing = await loadDialog(
+    page,
+    baseURL!,
+    { ...input, template: { ...input.template, id: 'missing' } },
+    addonOrigin,
+    'en',
+  );
+  const pendingMissing = context.waitForEvent('page');
+  await missing.getByText('Prepare labels').click();
+  const failed = await pendingMissing;
+  await expect(failed.getByText(/Template unavailable in this browser/)).toBeVisible();
+  await expect(failed.locator('canvas')).toHaveCount(0);
+  await expect(failed.getByText('Connect printer')).toBeDisabled();
+  await expect(failed.getByRole('button', { name: 'Export PDF' })).toBeDisabled();
+});
+
+test('saved Drive ID reloads with consent, validates fields and blocks a changed schema', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const mock = await mockDrive(context);
+  mock.data = JSON.stringify(badge);
+  const input = await chooseTemplate(page, baseURL!, true);
+  for (const changed of [false, true]) {
+    const frame = await loadDialog(page, baseURL!, input, addonOrigin, 'en');
+    const pending = context.waitForEvent('page');
+    await frame.getByText('Prepare labels').click();
+    const review = await pending;
+    if (changed) {
+      mock.version++;
+      mock.data = template.buffer.toString();
+    }
+    const before = mock.requests.length;
+    await review.getByRole('button', { name: 'Load saved Drive template' }).click();
+    if (changed) {
+      await expect(review.getByText(/Template fields changed/)).toBeVisible();
+      await expect(review.locator('canvas')).toHaveCount(0);
+      await expect(review.getByText('Connect printer')).toBeDisabled();
+    } else {
+      await expect(review.locator('canvas')).toHaveCount(1);
+      expect(await decodeFirst(review)).toBe('007');
+    }
+    expect(mock.requests.length).toBeGreaterThan(before);
+    await review.close();
+  }
+  expect(mock.unsafe).toBe(false);
+  expect(mock.writes).toEqual([]);
+});
+
+async function loadSettings(page: Page) {
+  const html = readFileSync(
+    resolve(import.meta.dirname, '../../integrations/google-sheets/addon/Settings.html'),
+    'utf8',
+  );
+  const settings = {
+    preference: 'fr',
+    googleLanguage: 'en',
+    origin: 'https://custom.example.test:8443',
+    defaultOrigin: 'https://labels.example.test',
+  };
+  await page.setViewportSize({ width: 480, height: 395 });
+  await page.setContent(html.replace('<?= settings ?>', JSON.stringify(settings)));
+  await page.evaluate(() => {
+    let done: (saved: boolean) => void;
+    let failed: () => void;
+    const calls: unknown[] = [];
+    Object.assign(window, {
+      calls,
+      google: {
+        script: {
+          host: { close: () => calls.push('close') },
+          run: {
+            withSuccessHandler(fn: typeof done) {
+              done = fn;
+              return this;
+            },
+            withFailureHandler(fn: typeof failed) {
+              failed = fn;
+              return this;
+            },
+            saveSettings(changes: { origin?: string }) {
+              calls.push(changes);
+              if (changes.origin === 'https://offline.test') failed();
+              else done(changes.origin !== 'http://invalid.test');
+            },
+          },
+        },
+      },
+    });
   });
+  return () => page.evaluate(() => Reflect.get(window, 'calls'));
+}
+
+test('Settings previews language and default destination without saving on cancel', async ({ page }) => {
+  const calls = await loadSettings(page);
+  await expect(page.locator('select')).toHaveCount(1);
+  await expect(page.getByLabel('Destination de l’éditeur')).toHaveValue('https://custom.example.test:8443');
+  await page.getByLabel('Language / Langue').selectOption('auto');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.getByText('Restore default address').click();
+  await expect(page.getByLabel('Editor destination')).toHaveValue('https://labels.example.test');
+  await page.getByText('Cancel').click();
+  expect(await calls()).toEqual(['close']);
+});
+
+test('Settings handles invalid destinations and retries, then saves changes together', async ({ page }) => {
+  const calls = await loadSettings(page);
+  const address = page.locator('#origin');
+  await address.fill('http://invalid.test');
+  await page.getByText('Enregistrer').click();
+  await expect(page.getByRole('alert')).toContainText('adresse HTTPS');
+  await expect(address).toBeFocused();
+  await expect(page.getByText('Enregistrer')).toBeInViewport({ ratio: 1 });
+  await page.getByLabel('Language / Langue').selectOption('en');
+  await expect(address).toHaveValue('http://invalid.test');
+  await address.fill('https://offline.test');
+  await page.getByText('Save').click();
+  await expect(page.getByRole('alert')).toContainText('Try again');
+  await page.getByText('Restore default address').click();
+  await page.getByText('Save').click();
+  expect(await calls()).toEqual([
+    { origin: 'http://invalid.test' },
+    { preference: 'en', origin: 'https://offline.test' },
+    { preference: 'en', origin: 'https://labels.example.test' },
+    'close',
+  ]);
+});
+
+test('changing only the language leaves the saved destination alone', async ({ page }) => {
+  const calls = await loadSettings(page);
+  await page.getByLabel('Language / Langue').selectOption('auto');
+  await page.getByText('Save').click();
+  expect(await calls()).toEqual([{ preference: 'auto' }, 'close']);
+});
+
+test('only the approved add-on can prepare arbitrary tabs and QR codes default to the SKU', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const input = {
+    ...snapshot,
+    type: 'labels.print',
+    tab: 'Marché',
+    scope: 'selection',
+    rows: [{ ...snapshot.rows[2], quantityOnHand: null }],
+  };
+  for (const origin of [dialogOrigin, 'https://addon.example.test']) {
+    const frame = await loadDialog(page, baseURL!, input, origin);
+    const popup = context.waitForEvent('page');
+    await frame.getByRole('button', { name: 'Préparer les étiquettes' }).click();
+    const editor = await popup;
+    if (origin === dialogOrigin) {
+      await expect(editor.getByText(/Données de stock invalides/)).toBeVisible();
+    } else {
+      await expect(editor.getByText('Marché', { exact: true })).toBeVisible();
+      await expect(editor.getByRole('button', { name: 'Connecter l’imprimante' })).toBeVisible();
+      await expect(editor.locator('canvas')).toHaveCount(1);
+      await expect(editor.getByRole('button', { name: 'Exporter en PDF' })).toBeEnabled();
+      expect(await decodeFirst(editor)).toBe('0009');
+      await expect(editor.getByLabel('Quantité à utiliser')).toHaveCount(0);
+    }
+    await editor.close();
+  }
+});
+
+async function mockUsb(context: BrowserContext) {
   await context.addInitScript(() => {
     // In-memory USB device. Count transfers without a physical printer.
     const state = { writes: 0, fail: false };
@@ -86,11 +698,172 @@ test('Gestion confirms reviewed copies, sends ordered jobs and never repeats a f
       },
     });
   });
+}
+
+test('English add-on localizes consent, review and USB recovery without changing label data', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const frame = await loadDialog(
+    page,
+    baseURL!,
+    {
+      ...snapshot,
+      type: 'labels.requested',
+      tab: 'Marché',
+      rows: [{ ...snapshot.rows[2], quantityOnHand: null }],
+    },
+    'https://addon.example.test',
+    'en',
+  );
+  await expect(frame.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(frame.locator('#summary')).toHaveText('Marché · 1 filled row');
+  await expect(frame.locator('#scope')).toContainText('including hidden and filtered rows');
+  await expect(frame.locator('#sharing')).toContainText('Share names');
+  await mockUsb(context);
+  const popup = context.waitForEvent('page');
+  await frame.getByRole('button', { name: 'Prepare labels' }).click();
+  const editor = await popup;
+  await expect(editor).toHaveURL(baseURL + '/#google-sheets/en');
+  await expect(editor.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(frame.locator('#status')).toContainText('Rows received');
+  await expect(editor.getByRole('heading', { name: '1 label' })).toBeVisible();
+  await expect(editor.getByLabel('Preview of row 6')).toBeVisible();
+  expect(await decodeFirst(editor)).toBe('0009');
+  await expect(editor.getByText('Tasse 2')).toBeVisible();
+  await editor.getByRole('combobox', { name: 'Connection' }).selectOption('usb');
+  await editor.getByRole('button', { name: 'Connect printer' }).click();
+  const print = editor.getByRole('button', { name: 'Print 1 label' });
+  await print.click();
+  await expect(editor.getByText(/Sent 1 label/)).toBeVisible({ timeout: 15000 });
+  await editor.evaluate(() => (Reflect.get(window, 'mockPrinter').fail = true));
+  await editor.getByRole('button', { name: 'Connect printer' }).click();
+  await print.click();
+  await expect(editor.getByText(/Stopped at row 6/)).toBeVisible();
+  await expect(editor.getByText('Row 6 · 1 copy · check output')).toBeVisible();
+  await editor.getByRole('button', { name: 'I checked the printed labels' }).click();
+  await editor.getByRole('button', { name: 'Close preview' }).click();
+  await expect(editor.getByRole('status')).toContainText('Preview closed');
+});
+
+test('English validation explains invalid quantities and keeps printing disabled', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const frame = await loadDialog(
+    page,
+    baseURL!,
+    {
+      ...snapshot,
+      type: 'labels.print',
+      scope: 'selection',
+      rows: [{ ...snapshot.rows[1], quantityOnHand: null, labelQuantity: -1 }],
+    },
+    'https://addon.example.test',
+    'en',
+  );
+  const popup = context.waitForEvent('page');
+  await frame.getByRole('button', { name: 'Prepare labels' }).click();
+  const editor = await popup;
+  await expect(editor.getByText(/Enter a whole number/)).toBeVisible();
+  await expect(editor.getByText('No labels to preview.')).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Connect printer' })).toBeDisabled();
+  await expect(editor.getByRole('button', { name: 'Export PDF' })).toBeDisabled();
+});
+
+test('Sheets reuses large artwork and preserves preview pixels and printer commands', async ({ page }) => {
+  await page.goto('/#google-sheets');
+  const result = await page.evaluate(async () => {
+    const { loadPrinterSdk, imageDocument } = await import('/src/sdk.js');
+    const { sheetRenderer } = await import('/src/google-sheets/thermal.js');
+    const sdk = await loadPrinterSdk();
+    const canvas = new OffscreenCanvas(768, 513);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(51, 40, 260, 120);
+    ctx.fillStyle = '#888';
+    ctx.fillRect(260, 110, 460, 360);
+    const png = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer());
+    const label = await imageDocument(png, 'Logo', { width: 30, height: 20, dpi: 203 });
+    const logo = label.elements[0];
+    logo.fit = 'contain';
+    logo.dither = { algorithm: 'threshold', threshold: 128 };
+    logo.transform = { x: 2, y: 1, width: 12.75, height: 7.25, rotation: 0 };
+    const printer = (await sdk.printerDefinitions()).find((p: { id: string }) => p.id === 'm110s');
+    let renders = 0;
+    const render = sheetRenderer(
+      {
+        exportPng(doc: typeof label) {
+          renders++;
+          return sdk.exportPng(doc);
+        },
+      },
+      2,
+    );
+    const matches = [];
+    for (const copies of [1, 2]) {
+      const source = structuredClone(label);
+      source.elements.push({
+        id: 'qr',
+        name: 'Code',
+        type: 'qr',
+        value: '00' + copies,
+        errorCorrection: 'M',
+        fitToBox: true,
+        quietZone: 0,
+        visible: true,
+        locked: false,
+        zIndex: 1,
+        transform: { x: 16, y: 1, width: 12, height: 12, rotation: 0 },
+      });
+      const original = await sdk.render(source);
+      const { raster, document } = await render(source);
+      matches.push(
+        original.rgba.length === raster.rgba.length &&
+          original.rgba.every((v: number, i: number) => raster.rgba[i] === v),
+      );
+      for (const streaming of [false, true]) {
+        const options = { copies, streaming };
+        const before = await sdk.plan(source, printer, options);
+        const after = await sdk.plan(document, printer, options);
+        matches.push(before.totalBytes > 0 && JSON.stringify(before.actions) === JSON.stringify(after.actions));
+      }
+    }
+    return { matches, renders };
+  });
+  expect(result.renders).toBe(3);
+  expect(result.matches).toEqual([true, true, true, true, true, true]);
+});
+
+test('Gestion confirms reviewed copies, sends ordered jobs and never repeats a failed write', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const frame = await loadDialog(page, baseURL!, {
+    ...snapshot,
+    type: 'inventory.print',
+    tab: 'INVENTAIRE',
+    scope: 'selection',
+    rows: [snapshot.rows[0], { ...snapshot.rows[2], labelQuantity: 2 }, snapshot.rows[3]],
+  });
+  await context.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelectorAll('li canvas').length === 1) {
+        const connect = document.querySelector<HTMLButtonElement>('.actions button');
+        Reflect.set(window, 'blockedWhilePartial', connect?.disabled);
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await mockUsb(context);
   const popup = context.waitForEvent('page');
   await frame.getByRole('button', { name: 'Préparer les étiquettes' }).click();
   const editor = await popup;
   await expect(editor.getByText('3 étiquettes', { exact: true })).toBeVisible();
   await expect(editor.locator('canvas')).toHaveCount(2);
+  expect(await editor.evaluate(() => Reflect.get(window, 'blockedWhilePartial'))).toBe(true);
   const writes = () => editor.evaluate(() => Reflect.get(window, 'mockPrinter').writes);
   await editor.getByRole('combobox', { name: 'Connexion' }).selectOption('usb', { timeout: 3500 });
   const connect = editor.getByRole('button', { name: 'Connecter l’imprimante' });

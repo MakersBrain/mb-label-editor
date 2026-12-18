@@ -2,14 +2,19 @@
 import {
   addElement,
   addResource,
+  emptyLayout,
   importAsset,
   serializeDocument,
   uuid,
+  type DataSource,
   type EditorStore,
   type LabelDocument,
 } from '@makersbrain/label-editor';
+import { maxDataFileBytes, openDataFile } from '../data/files.js';
 import type { DocumentSessionDependencies } from '../document-session.svelte.js';
-import { emptyLayout } from '../document-files.js';
+import { maxTemplateBytes } from '../google-sheets/preview.js';
+import { tr } from '../locale.js';
+import { spreadsheetType } from './google.js';
 import {
   DriveConflict,
   DriveError,
@@ -54,6 +59,65 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
     } finally {
       if (generation === epoch) busy = false;
     }
+  }
+  // Reading data is independent of the linked label, including its save target.
+  async function read<T>(signal: AbortSignal, action: () => Promise<T>) {
+    signal.throwIfAborted();
+    if (busy) throw new DriveError(tr('Drive is busy. Try again.', 'Drive est occupé. Réessayez.'));
+    const generation = epoch;
+    function check() {
+      signal.throwIfAborted();
+      if (generation !== epoch) throw new DOMException('Drive disconnected', 'AbortError');
+    }
+    busy = true;
+    try {
+      if (!connected) {
+        await service.connect(signal);
+        check();
+        connected = true;
+      }
+      const result = await action();
+      check();
+      return result;
+    } catch (reason) {
+      if (generation === epoch && reason instanceof DriveExpired) disconnect();
+      if (reason instanceof TypeError) throw new DriveError(driveMessage(reason));
+      throw reason;
+    } finally {
+      if (generation === epoch) busy = false;
+    }
+  }
+  async function openData(sheetsOnly: boolean, signal: AbortSignal, driveId?: string): Promise<DataSource | undefined> {
+    return read<DataSource | undefined>(signal, async () => {
+      const file = driveId
+        ? await service.inspectFile(driveId, signal)
+        : await service.pickFile(sheetsOnly ? 'spreadsheet' : 'data', signal);
+      if (!file) return;
+      if (file.mimeType === spreadsheetType) {
+        const sheet = await service.openSpreadsheet(file, signal);
+        return {
+          ...sheet,
+          read: (table, options, stop) => read(stop, () => sheet.read(table, options, stop)),
+        };
+      }
+      if (sheetsOnly)
+        throw new DriveError(tr('Choose a Google spreadsheet.', 'Choisissez une feuille de calcul Google.'));
+      const source = await openDataFile(await service.open(file, maxDataFileBytes, signal), signal);
+      return { ...source, driveId: file.id };
+    });
+  }
+  function pickTemplate(signal: AbortSignal) {
+    return read(signal, async () => {
+      const file = await service.pickFile('label', signal);
+      if (!file) return;
+      const data = await service.open(file, maxTemplateBytes, signal);
+      const opened = await files.open(data).catch(() => {
+        throw new DriveError(
+          tr('Choose a valid v3 or v4 JSON label.', 'Choisissez une étiquette JSON v3 ou v4 valide.'),
+        );
+      });
+      return emptyLayout(opened.document);
+    });
   }
   function open(reload?: DriveFile) {
     return run(async (current) => {
@@ -131,6 +195,8 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
       });
     },
     open,
+    openData,
+    pickTemplate,
     save,
     logo() {
       return run(async (current) => {

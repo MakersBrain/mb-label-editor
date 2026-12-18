@@ -1,45 +1,63 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { DataSource } from '@makersbrain/label-editor';
+import { tr } from '../locale.js';
 import { driveConfig, type DriveConfig } from './config.js';
-import { authorize, DriveError, folderType, select, type Selection } from './google.js';
+import { authorize, DriveError, folderType, select, spreadsheetType, type Selection } from './google.js';
+import { sheetSource } from './sheets.js';
 
 export { DriveError };
-export type DriveFile = { id: string; name: string; version: string };
+export type DriveFile = { id: string; name: string; version: string; mimeType?: string; size?: string };
 export interface GoogleDriveService {
-  connect(): Promise<void>;
+  connect(signal?: AbortSignal): Promise<void>;
   disconnect(): void;
-  pickFile(kind: Selection): Promise<DriveFile | null>;
-  open(file: DriveFile, byteLimit?: number): Promise<File>;
+  pickFile(kind: Selection, signal?: AbortSignal): Promise<DriveFile | null>;
+  inspectFile(id: string, signal?: AbortSignal): Promise<DriveFile>;
+  open(file: DriveFile, byteLimit?: number, signal?: AbortSignal): Promise<File>;
+  openSpreadsheet(file: DriveFile, signal: AbortSignal): Promise<DataSource>;
   create(parentId: string, name: string, data: Blob): Promise<DriveFile>;
   update(file: DriveFile, data: Blob): Promise<DriveFile>;
 }
 
 export class DriveConflict extends DriveError {
   constructor(readonly latest: DriveFile) {
-    super('Ce fichier a changé dans Drive. Rechargez-le ou enregistrez une copie.');
+    super(
+      tr(
+        'This file changed in Drive. Reload it or save a copy.',
+        'Ce fichier a changé dans Drive. Rechargez-le ou enregistrez une copie.',
+      ),
+    );
   }
 }
 export class DriveExpired extends DriveError {
   constructor() {
-    super('Accès à Drive expiré. Reconnectez-vous. Vos modifications restent ici.');
+    super(
+      tr(
+        'Drive access expired. Sign in again. Your changes are still here.',
+        'Accès à Drive expiré. Reconnectez-vous. Vos modifications restent ici.',
+      ),
+    );
   }
 }
 export function driveMessage(reason: unknown) {
   return reason instanceof DriveError
     ? reason.message
-    : 'Opération Drive impossible. Vérifiez la connexion et réessayez.';
+    : tr(
+        'Drive operation failed. Check your connection and try again.',
+        'Opération Drive impossible. Vérifiez la connexion et réessayez.',
+      );
 }
 
 type Metadata = DriveFile & {
   mimeType: string;
-  size?: string;
   trashed?: boolean;
   capabilities?: { canEdit?: boolean; canAddChildren?: boolean };
 };
 const fields = 'id,name,version,mimeType,size,trashed,capabilities(canEdit,canAddChildren)';
 const files = '/drive/v3/files';
-const tooLarge = () => new DriveError('Choisissez un fichier plus petit.');
+const tooLarge = () => new DriveError(tr('Choose a smaller file.', 'Choisissez un fichier plus petit.'));
 function checkedId(id: string) {
-  if (typeof id !== 'string' || !/^[\w-]+$/.test(id)) throw new DriveError('Fichier Drive invalide.');
+  if (typeof id !== 'string' || !/^[\w-]+$/.test(id))
+    throw new DriveError(tr('Invalid Drive file.', 'Fichier Drive invalide.'));
   return id;
 }
 async function metadata(response: Response, expectedId?: string): Promise<Metadata> {
@@ -52,11 +70,11 @@ async function metadata(response: Response, expectedId?: string): Promise<Metada
     !checkedId(file.id) ||
     (expectedId && expectedId !== file.id)
   )
-    throw new DriveError('Fichier Drive indisponible.');
+    throw new DriveError(tr('Drive file unavailable.', 'Fichier Drive indisponible.'));
   return file;
 }
 async function download(response: Response, file: DriveFile, limit: number) {
-  if (!response.body) throw new DriveError('Fichier Drive vide.');
+  if (!response.body) throw new DriveError(tr('Empty Drive file.', 'Fichier Drive vide.'));
   const reader = response.body.getReader();
   const parts: BlobPart[] = [];
   let size = 0;
@@ -91,6 +109,9 @@ export function createDrive(config: DriveConfig): GoogleDriveService {
     session = new AbortController();
     grant = undefined;
   }
+  function operationSignal(signal?: AbortSignal) {
+    return signal ? AbortSignal.any([session.signal, signal]) : session.signal;
+  }
   function access(signal: AbortSignal) {
     signal.throwIfAborted();
     if (!grant || grant.until <= Date.now()) {
@@ -101,7 +122,8 @@ export function createDrive(config: DriveConfig): GoogleDriveService {
   }
   async function request(signal: AbortSignal, path: string, method = 'GET', body?: Blob) {
     const token = access(signal);
-    const response = await fetch('https://www.googleapis.com' + path, {
+    const sheets = path.startsWith('/v4/spreadsheets/');
+    const response = await fetch((sheets ? 'https://sheets.googleapis.com' : 'https://www.googleapis.com') + path, {
       method,
       body,
       signal,
@@ -115,14 +137,37 @@ export function createDrive(config: DriveConfig): GoogleDriveService {
       disconnect();
       throw new DriveExpired();
     }
-    if (!response.ok) throw new DriveError('Échec de la requête Drive. Vérifiez vos droits et la connexion.');
+    if (sheets && response.status === 400)
+      throw new DriveError(tr('Check the sheet and range.', 'Vérifiez la feuille et la plage.'));
+    if (sheets && response.status === 403)
+      throw new DriveError(
+        tr(
+          'Check your spreadsheet access and that the Google Sheets API is enabled.',
+          'Vérifiez vos droits sur la feuille et l’activation de l’API Google Sheets.',
+        ),
+      );
+    if (!response.ok)
+      throw new DriveError(
+        tr(
+          'Drive request failed. Check your permissions and connection.',
+          'Échec de la requête Drive. Vérifiez vos droits et la connexion.',
+        ),
+      );
     return response;
   }
   async function inspect(signal: AbortSignal, id: string) {
     return metadata(await request(signal, files + '/' + checkedId(id) + '?fields=' + fields), id);
   }
+  async function checkVersion(signal: AbortSignal, file: DriveFile) {
+    const current = await inspect(signal, file.id);
+    signal.throwIfAborted();
+    if (current.version !== file.version)
+      throw new DriveError(
+        tr('The file changed while loading. Open it again.', 'Fichier modifié pendant la lecture. Rouvrez-le.'),
+      );
+  }
   async function write(operation: (signal: AbortSignal) => Promise<DriveFile>) {
-    if (writing) throw new DriveError('Un enregistrement est déjà en cours.');
+    if (writing) throw new DriveError(tr('A save is already in progress.', 'Un enregistrement est déjà en cours.'));
     writing = true;
     try {
       return await operation(session.signal);
@@ -131,32 +176,54 @@ export function createDrive(config: DriveConfig): GoogleDriveService {
     }
   }
   return {
-    async connect() {
+    async connect(cancel) {
+      cancel?.throwIfAborted();
       disconnect();
-      const { signal } = session;
+      const signal = operationSignal(cancel);
       const next = await authorize(config, signal);
       signal.throwIfAborted();
       grant = next;
     },
     disconnect,
-    async pickFile(kind) {
-      const { signal } = session;
+    inspectFile(id, cancel) {
+      return inspect(operationSignal(cancel), id);
+    },
+    async pickFile(kind, cancel) {
+      const signal = operationSignal(cancel);
       const id = await select(config, access(signal), kind, signal);
       if (!id) return null;
       const file = await inspect(signal, id);
-      if ((kind === 'folder') !== (file.mimeType === folderType)) throw new DriveError('Sélection Drive invalide.');
-      if (kind === 'folder' && !file.capabilities?.canAddChildren) throw new DriveError('Dossier en lecture seule.');
+      if ((kind === 'folder') !== (file.mimeType === folderType))
+        throw new DriveError(tr('Invalid Drive selection.', 'Sélection Drive invalide.'));
+      if (kind === 'folder' && !file.capabilities?.canAddChildren)
+        throw new DriveError(tr('Read-only folder.', 'Dossier en lecture seule.'));
       if (kind === 'logo' && !['image/png', 'image/svg+xml'].includes(file.mimeType))
-        throw new DriveError('Choisissez un logo PNG ou SVG.');
+        throw new DriveError(tr('Choose a PNG or SVG logo.', 'Choisissez un logo PNG ou SVG.'));
+      if (kind === 'spreadsheet' && file.mimeType !== spreadsheetType)
+        throw new DriveError(tr('Choose a Google spreadsheet.', 'Choisissez une feuille de calcul Google.'));
       return file;
     },
-    async open(file, limit = Infinity) {
-      const { signal } = session;
+    async open(file, limit = Infinity, cancel) {
+      const signal = operationSignal(cancel);
+      if (Number(file.size) > limit) throw tooLarge();
       const response = await request(signal, files + '/' + checkedId(file.id) + '?alt=media');
       const data = await download(response, file, limit);
-      const current = await inspect(signal, file.id);
-      if (current.version !== file.version) throw new DriveError('Fichier modifié pendant la lecture. Rouvrez-le.');
+      await checkVersion(signal, file);
       return data;
+    },
+    async openSpreadsheet(file, cancel) {
+      if (file.mimeType !== spreadsheetType)
+        throw new DriveError(tr('Choose a Google spreadsheet.', 'Choisissez une feuille de calcul Google.'));
+      const path = '/v4/spreadsheets/' + checkedId(file.id);
+      return sheetSource(file, cancel, async (suffix, limit, stop) => {
+        const signal = operationSignal(stop);
+        const response = await request(signal, path + suffix);
+        const bytes = await download(response, file, limit);
+        const json: unknown = JSON.parse(await bytes.text());
+        signal.throwIfAborted();
+        if (suffix.startsWith('/values/')) await checkVersion(signal, file);
+        return json;
+      });
     },
     create(parentId, name, data) {
       return write(async (signal) => {
@@ -172,14 +239,20 @@ export function createDrive(config: DriveConfig): GoogleDriveService {
           );
         } catch (reason) {
           if (reason instanceof DriveExpired) throw reason;
-          throw new DriveError('Création non confirmée. Vérifiez le dossier Drive avant de réessayer.');
+          throw new DriveError(
+            tr(
+              'Could not confirm file creation. Check the Drive folder before trying again.',
+              'Création non confirmée. Vérifiez le dossier Drive avant de réessayer.',
+            ),
+          );
         }
       });
     },
     update(file, data) {
       return write(async (signal) => {
         const latest = await inspect(signal, file.id);
-        if (!latest.capabilities?.canEdit) throw new DriveError('Fichier en lecture seule. Enregistrez une copie.');
+        if (!latest.capabilities?.canEdit)
+          throw new DriveError(tr('Read-only file. Save a copy.', 'Fichier en lecture seule. Enregistrez une copie.'));
         if (file.version !== latest.version) throw new DriveConflict(latest);
         // Drive v3 version is a preflight check, not an atomic compare-and-swap.
         const url = '/upload' + files + '/' + checkedId(file.id) + '?uploadType=media&fields=' + fields;

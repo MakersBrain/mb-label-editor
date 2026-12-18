@@ -3,10 +3,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
-import { validSnapshot, type InventoryRow } from '../../../apps/pwa/src/google-sheets/handoff.js';
-import { reviewInventory } from '../../../apps/pwa/src/google-sheets/inventory.js';
+import { validSnapshot, type InventoryRow, type MappedSnapshot } from '../../../apps/pwa/src/google-sheets/handoff.js';
+import { reviewInventory, reviewMapped } from '../../../apps/pwa/src/google-sheets/inventory.js';
+import { reviewDraft, startDraft } from '../../../apps/pwa/src/google-sheets/editing.js';
 import { preparePreviews } from '../../../apps/pwa/src/google-sheets/preview.js';
-import { defaultDocument } from '../src/lib/model.js';
+import { bundledFace, withThermalFallback } from '../src/lib/bundled-fonts.js';
+import { parseDocumentStrict } from '../src/lib/files.js';
+import { toSdkDocument } from '../src/lib/sdk-document.js';
+import { defaultDocument, type TextElement } from '../src/lib/model.js';
 
 const script = readFileSync(resolve(import.meta.dirname, '../../../integrations/google-sheets/Code.gs'), 'utf8');
 const headers = ['Note', 'Internal Reference', 'Sales Price', 'Name', 'Quantity On Hand', "Qté d'étiquettes"];
@@ -128,6 +132,24 @@ describe('bound Sheets menu', () => {
 });
 
 describe('snapshot boundary', () => {
+  it('keeps mapped labels separate from bound inventory and requires an explicit quantity column', () => {
+    const mapped = { ...row, quantityOnHand: null };
+    const input = { ...snapshot, type: 'labels.print', rows: [mapped] };
+    const accepts = (patch: Record<string, unknown>) => validSnapshot({ ...input, ...patch }, requestId, true);
+    expect(accepts({})).toBe(true);
+    expect(accepts({ type: 'labels.preview', scope: 'sheet' })).toBe(true);
+    expect(accepts({ type: 'labels.requested', scope: 'sheet' })).toBe(true);
+    expect(accepts({ type: 'labels.requested' })).toBe(false);
+    expect(accepts({ scope: 'sheet' })).toBe(false);
+    expect(accepts({ rows: [row] })).toBe(false);
+    const missing = { ...mapped };
+    delete missing.labelQuantity;
+    expect(accepts({ rows: [missing] })).toBe(false);
+    expect(validSnapshot(input, requestId)).toBe(false);
+    expect(validSnapshot(snapshot, requestId, true)).toBe(false);
+    expect(validSnapshot({ ...snapshot, type: 'inventory.print' }, requestId)).toBe(false);
+  });
+
   it('rejects wrong versions, IDs, extra commands, malformed cells, mixed columns and reordered rows', () => {
     expect(validSnapshot(snapshot, requestId)).toBe(true);
     expect(validSnapshot(snapshot, 'b'.repeat(32))).toBe(false);
@@ -155,6 +177,88 @@ describe('snapshot boundary', () => {
     expect(validSnapshot({ ...snapshot, rows: [...rows, { ...row, row: 102 }] }, requestId)).toBe(false);
     const large = rows.map((r) => ({ ...r, name: '界'.repeat(1024) }));
     expect(validSnapshot({ ...snapshot, rows: large }, requestId)).toBe(false);
+  });
+});
+
+describe('template mappings', () => {
+  const template = { source: 'drive' as const, id: 'drive-id', title: 'Badge', fields: ['row', 'quantity', 'badge'] };
+  const source = { row: 2, values: ['A-3', '0005', '{{quantity}}'], labelQuantity: 2 };
+  const input: MappedSnapshot = {
+    version: 2,
+    type: 'labels.print',
+    requestId,
+    tab: 'Team',
+    scope: 'selection',
+    template,
+    rows: [source],
+  };
+  it('keeps mapped values and computed fields separate from the editable quantity column', () => {
+    const layout = defaultDocument();
+    layout.template = {
+      fields: ['Exemplaires'],
+      derived: [{ name: 'Exemplaires 2', expression: '{{Exemplaires|upper}}' }],
+      records: [{ Exemplaires: 'old data' }],
+      currentRecord: 0,
+    };
+    const review = reviewMapped({
+      template: { fields: ['Exemplaires'] },
+      rows: [
+        { row: 3, values: ['0007'], labelQuantity: 0 },
+        { row: 8, values: ['{{literal}}'], labelQuantity: 3 },
+      ],
+    });
+    const draft = startDraft(layout, review);
+    expect(draft.quantity).toBe('Exemplaires 3');
+    expect(draft.document.id).not.toBe(layout.id);
+    expect(draft.document.template).toMatchObject({
+      fields: ['Exemplaires', 'Exemplaires 3'],
+      currentRecord: 1,
+      derived: layout.template.derived,
+      records: [
+        { Exemplaires: '0007', 'Exemplaires 3': '0' },
+        { Exemplaires: '{{literal}}', 'Exemplaires 3': '3' },
+      ],
+    });
+    expect(reviewDraft(draft).total).toBe(3);
+    draft.document.template!.records[1][draft.quantity] = '-1';
+    expect(reviewDraft(draft).items[1].errors).toHaveLength(1);
+    expect(layout.template.records).toEqual([{ Exemplaires: 'old data' }]);
+  });
+  it('accepts only approved add-on jobs with exactly the declared field values', () => {
+    const accepts = (patch: Record<string, unknown>) => validSnapshot({ ...input, ...patch }, requestId, true);
+    expect(accepts({})).toBe(true);
+    expect(validSnapshot(input, requestId)).toBe(false);
+    for (const patch of [
+      { type: 'inventory.preview' },
+      { scope: 'sheet' },
+      { version: 1 },
+      { token: 'secret' },
+      { rows: [{ ...source, values: ['extra', ...source.values] }] },
+      { rows: [{ ...source, values: [true, 'A', 'B'] }] },
+      { rows: [{ ...source, values: ['a'.repeat(1025), 'A', 'B'] }] },
+      { rows: [{ ...source, values: new Array(3) }] },
+      { rows: [{ ...source, extra: 'bad' }] },
+      { rows: [{ ...source, labelQuantity: undefined }] },
+      { template: { ...template, fields: ['one', 'one', 'two'] } },
+      { template: { ...template, fields: ['__proto__', 'one', 'two'] } },
+      { template: { ...template, id: 'a?b' } },
+      { template: { ...template, source: 'url' } },
+      { template: { ...template, records: [] } },
+    ])
+      expect(accepts(patch)).toBe(false);
+  });
+  it('preserves displayed strings, skips blanks and rejects invalid quantities without requiring product columns', () => {
+    const result = reviewMapped({
+      ...input,
+      rows: [source, { ...source, row: 3, labelQuantity: ' ' }, { ...source, row: 4, labelQuantity: -2 }],
+    });
+    expect(result.printable).toEqual([
+      { row: 2, copies: 2, record: { row: 'A-3', quantity: '0005', badge: '{{quantity}}' } },
+    ]);
+    expect(result.items[1].count).toBe(0);
+    expect(result.items[2].errors).toHaveLength(1);
+    const rows = Array.from({ length: 11 }, (_, i) => ({ ...source, row: i + 2, labelQuantity: 100 }));
+    expect(reviewMapped({ ...input, rows }).error).toContain('1 000');
   });
 });
 
@@ -191,6 +295,94 @@ describe('ceramics review', () => {
     expect(empty.error).toContain('Aucune étiquette');
   });
 
+  it('keeps the v3 sans weights, anchors and sizes through record materialization for the thermal SDK', async () => {
+    const raw = {
+      version: 3,
+      elements: [{ type: 'text', id: 'ref', font: 'sans', bold: true, align: 'right' }, { type: 'text' }],
+    };
+    const canonical = toSdkDocument(defaultDocument());
+    canonical.extensions = { 'makersbrain:legacy-v3': { dotsPerMm: 8 } };
+    canonical.elements = ['ref', 'legacy-1'].map((id, i) => ({
+      id,
+      type: 'text',
+      text: i ? 'L26' : '0007',
+      transform: { x: 1000, y: 17000, width: 15000, height: 1900, rotationMillidegrees: 0 },
+      zOrder: i,
+      fontSize: i ? 1500 : 2250,
+      horizontalAlign: 'left',
+      verticalAlign: 'top',
+      overflow: 'no-wrap',
+    }));
+    const template = await parseDocumentStrict(JSON.stringify(raw), {
+      importV3Canonical: async () => canonical,
+      validateCanonical: async () => ({ valid: true, errors: [] }),
+    });
+    expect(template.elements[0]).toMatchObject({
+      fontFamily: 'DejaVu Sans',
+      fontWeight: 700,
+      horizontalAlign: 'right',
+    });
+    expect(template.elements[1]).toMatchObject({ fontWeight: 400, horizontalAlign: 'center', verticalAlign: 'middle' });
+    const row = structuredClone(template);
+    for (const el of row.elements)
+      if (el.type === 'text') Object.assign(el, { fontFamily: 'sans-serif', fontWeight: 400 });
+    row.resources = [400, 700].map((weight) => ({
+      id: 'sans-' + weight,
+      name: 'DejaVu Sans',
+      mimeType: 'font/ttf',
+      sha256: bundledFace('DejaVu Sans', weight)!.sha256,
+      data: '',
+    }));
+    const [prepared] = await withThermalFallback([row], template);
+    const output = toSdkDocument(prepared);
+    expect(output.elements[0]).toMatchObject({ fontResource: 'sans-700', fontSize: 2250, transform: { width: 14500 } });
+    expect(output.elements[1]).toMatchObject({ fontResource: 'sans-400', horizontalAlign: 'center' });
+    expect(output.extensions['makersbrain.render:dither']).toMatchObject({ algorithm: 'threshold' });
+    expect(row.elements[0].transform.width).toBe(15);
+  });
+
+  it('uses the same face for all values of an accented field and preserves other text and embedded faces', async () => {
+    const text: TextElement = {
+      id: 'name',
+      name: 'Name',
+      type: 'text',
+      text: 'Bol',
+      visible: true,
+      locked: false,
+      zIndex: 0,
+      transform: { x: 0, y: 0, width: 18, height: 3, rotation: 0 },
+      fontFamily: 'sans-serif',
+      fontWeight: 400,
+      fontSize: 4,
+      horizontalAlign: 'left',
+      verticalAlign: 'top',
+      overflow: 'clip',
+    };
+    const doc = defaultDocument();
+    doc.elements = [
+      text,
+      { ...text, id: 'ref', text: '0007' },
+      { ...text, id: 'custom', text: '€', fontResourceId: 'original' },
+    ];
+    doc.resources.push({
+      id: 'dejavu',
+      name: 'DejaVu Sans',
+      mimeType: 'font/ttf',
+      sha256: bundledFace('DejaVu Sans', 400)!.sha256,
+      data: '',
+    });
+    const second = structuredClone(doc);
+    second.elements[0] = { ...text, text: 'Théière' };
+    const rows = await withThermalFallback([doc, second]);
+    for (const row of rows) {
+      expect(row.elements[0]).toMatchObject({ fontResourceId: 'dejavu', fontSize: 3 });
+      expect(row.elements.slice(1)).toEqual(doc.elements.slice(1));
+      expect(row.resources).toHaveLength(1);
+    }
+    expect(text.fontResourceId).toBeUndefined();
+    expect((await withThermalFallback([doc]))[0]).toBe(doc);
+  });
+
   function fixture() {
     const counts = [5, 5, 1, 1, 2, 2, 2, 1, 1];
     const rows = counts.map((quantityOnHand, i) => ({ ...row, row: i + 2, quantityOnHand }));
@@ -209,20 +401,32 @@ describe('ceramics review', () => {
       ]),
       materializeRecord: vi.fn(async () => structuredClone(template)),
       validate: vi.fn(async () => ({ valid: true, errors: [] })),
-      render: vi.fn(async () => ({ width: 1, height: 1, rgba: new Uint8Array(4) })),
+      renderForPrint: vi.fn(async (source: typeof template) => ({
+        document: { ...source, title: 'Reviewed raster' },
+        raster: { width: 1, height: 1, rgba: new Uint8Array(4) },
+      })),
       plan: vi.fn(async () => ({ protocol: 'm110', actions: [], totalBytes: 1 })),
     };
     return { sdk, template, counts, input };
   }
-  it('preflights the same nine resolved documents as the preview, once each, totaling 20 labels', async () => {
+  it('publishes rows progressively and preflights the exact reviewed rasters for all 20 copies', async () => {
     const { sdk, template, counts, input } = fixture();
-    const result = await preparePreviews(template, input, sdk, new AbortController().signal);
+    const progress: number[] = [];
+    const result = await preparePreviews(template, input, sdk, new AbortController().signal, 'm110', {
+      onPreview(preview, completed) {
+        expect(sdk.plan).toHaveBeenCalledTimes(completed);
+        expect(sdk.renderForPrint).toHaveBeenCalledTimes(completed);
+        progress.push(preview.row);
+      },
+    });
     expect(input.total).toBe(20);
+    expect(progress).toEqual(counts.map((_, i) => i + 2));
     expect(sdk.materializeRecord).toHaveBeenCalledTimes(9);
     expect(sdk.plan).toHaveBeenCalledTimes(9);
     for (const [index, copies] of counts.entries()) {
       const doc = result[index + 2].document;
-      expect(sdk.render).toHaveBeenNthCalledWith(index + 1, doc, { exactThermal: true });
+      expect(doc.title).toBe('Reviewed raster');
+      expect(sdk.renderForPrint).toHaveBeenNthCalledWith(index + 1, template);
       expect(sdk.plan).toHaveBeenNthCalledWith(index + 1, doc, expect.objectContaining({ id: 'm110' }), { copies });
     }
   });
@@ -241,9 +445,9 @@ describe('ceramics review', () => {
   it('drops stale rasters before preflight and reports SDK failures without exposing cell values', async () => {
     const { sdk, template, input } = fixture();
     const controller = new AbortController();
-    sdk.render.mockImplementationOnce(async () => {
+    sdk.renderForPrint.mockImplementationOnce(async (document) => {
       controller.abort();
-      return { width: 1, height: 1, rgba: new Uint8Array(4) };
+      return { document, raster: { width: 1, height: 1, rgba: new Uint8Array(4) } };
     });
     await expect(preparePreviews(template, input, sdk, controller.signal)).rejects.toMatchObject({
       name: 'AbortError',
@@ -254,5 +458,22 @@ describe('ceramics review', () => {
       /^Aperçu M110 impossible pour la ligne 2\. Vérifiez le modèle et les champs\.$/,
     );
     expect(sdk.plan).toHaveBeenCalledOnce();
+  });
+  it('never publishes a stale row or completes a batch cancelled during preflight', async () => {
+    const { sdk, template, input } = fixture();
+    const controller = new AbortController();
+    const onPreview = vi.fn();
+    sdk.plan.mockImplementation(async () => {
+      if (sdk.plan.mock.calls.length === 2) controller.abort();
+      return { protocol: 'm110', actions: [], totalBytes: 1 };
+    });
+    await expect(preparePreviews(template, input, sdk, controller.signal, 'm110', { onPreview })).rejects.toMatchObject(
+      {
+        name: 'AbortError',
+      },
+    );
+    expect(onPreview).toHaveBeenCalledOnce();
+    expect(onPreview).toHaveBeenCalledWith(expect.objectContaining({ row: 2 }), 1);
+    expect(sdk.renderForPrint).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import { downloadBytes } from '../browser-files.js';
   import type { EditorStore } from '../store.svelte.js';
   import { updateDocument } from '../commands.js';
@@ -9,6 +10,8 @@
   let { editor, onChange = () => {} }: { editor: EditorStore; onChange?: (template: TemplateData) => void } = $props();
   let newField = $state('');
   const template = $derived(editor.document.template);
+  const pageSize = $derived(Math.min(50, Math.max(5, Math.floor(1000 / (template?.fields.length || 1)))));
+  const start = $derived(Math.floor((template?.currentRecord ?? 0) / pageSize) * pageSize);
   const derivedFields = $derived(template?.derived ?? []);
   /** Rows as the label sees them: raw data plus derivedFields columns, errors shown in the cell. */
   const resolvedRows = $derived(
@@ -94,13 +97,17 @@
     });
   }
   /** Enter moves down a row like a spreadsheet; the change itself commits on blur. */
-  function cellKeys(event: KeyboardEvent, row: number, column: number) {
+  async function cellKeys(event: KeyboardEvent, row: number, column: number) {
     if (event.key !== 'Enter') return;
     event.preventDefault();
     const input = event.currentTarget as HTMLInputElement;
     input.blur();
-    const next = input
-      .closest('table')
+    const table = input.closest('table');
+    if (template && row + 1 < template.records.length && row + 1 === start + pageSize) {
+      selectRow(row + 1);
+      await tick();
+    }
+    const next = table
       ?.querySelector<HTMLInputElement>(`input[data-row="${row + 1}"][data-column="${column}"]`);
     next?.focus();
   }
@@ -126,7 +133,7 @@
       <thead
         ><tr
           ><th class="num" scope="col">#</th>{#each template.fields as field (field)}<th scope="col"
-              ><span class="field">{field}</span>{#if template.fields.length > 1}<button
+              ><span class="field">{field}</span>{#if template.fields.length > 1 && field !== template.quantityField}<button
                   type="button"
                   class="remove"
                   aria-label={`Remove column ${field}`}
@@ -152,7 +159,8 @@
         ></thead
       >
       <tbody>
-        {#each template.records as record, row (row)}
+        {#each template.records.slice(start, start + pageSize) as record, offset (start + offset)}
+          {@const row = start + offset}
           <tr class:current={row === template.currentRecord}>
             <th class="num" scope="row"
               ><button
@@ -196,6 +204,13 @@
       </tbody>
     </table>
   </div>
+  {#if template.records.length > pageSize}
+    <div class="sheet-tools">
+      <button onclick={() => selectRow(start - pageSize)} disabled={!start}>Previous rows</button>
+      <span>{start + 1}–{Math.min(start + pageSize, template.records.length)} / {template.records.length}</span>
+      <button onclick={() => selectRow(start + pageSize)} disabled={start + pageSize >= template.records.length}>Next rows</button>
+    </div>
+  {/if}
   <div class="sheet-tools">
     <button type="button" onclick={addRow}>Add row</button>
     <form

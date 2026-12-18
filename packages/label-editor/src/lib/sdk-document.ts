@@ -14,13 +14,15 @@ import { allFieldNames } from './template/derived.js';
 import {
   encodeEditorMetadata,
   decodeEditorMetadata,
+  ditherSetting,
+  textFontId,
   completeEditorMetadata,
   restoreElementMetadata,
   restoreTemplate,
-  ditherSetting,
   isRecord,
 } from './editor-metadata.js';
 import { thermalSvgResource, type ThermalElement } from './thermal-svg.js';
+import { thermalQrResource } from './thermal-qr.js';
 export interface SdkBounds {
   x: number;
   y: number;
@@ -90,6 +92,15 @@ const common = (element: LabelElement, document: LabelDocument) => {
 const rendersContained = (element: LabelElement): boolean =>
   element.type === 'svg' || (element.type === 'image' && element.fit === 'contain');
 export function toSdkDocument(document: LabelDocument): SdkDocument {
+  return sdkDocument(document, false);
+}
+
+/** Only convert fitted QR codes after record substitution. Files keep the editable QR data. */
+export function toThermalDocument(document: LabelDocument): SdkDocument {
+  return sdkDocument(document, true);
+}
+
+function sdkDocument(document: LabelDocument, thermal: boolean): SdkDocument {
   assertV4Document(document);
   const generatedResources = document.elements
     .filter(
@@ -121,11 +132,7 @@ export function toSdkDocument(document: LabelDocument): SdkDocument {
           ...base,
           type: 'text',
           text: element.text,
-          fontResource:
-            element.fontResourceId ??
-            document.fonts.find((font) => font.family === element.fontFamily && font.weight === element.fontWeight)
-              ?.id ??
-            null,
+          fontResource: textFontId(document, element) ?? null,
           fontSize: mm(element.fontSize),
           horizontalAlign: element.horizontalAlign,
           verticalAlign: element.verticalAlign,
@@ -163,6 +170,19 @@ export function toSdkDocument(document: LabelDocument): SdkDocument {
           humanReadable: element.showText,
         };
       case 'qr':
+        if (thermal && element.fitToBox && base.visible) {
+          const { width, height } = base.transform;
+          const dots = Math.round((Math.min(width, height) * document.media.dpi) / 25400);
+          const resource = thermalQrResource(element, dots);
+          while (allResources.some((existing) => existing.id === resource.id)) resource.id += '-qr';
+          allResources.push(resource);
+          return {
+            ...base,
+            type: 'svg',
+            resource: resource.id,
+            constraints: { ...base.constraints, preserveAspect: true },
+          };
+        }
         // Only written when set: older SDKs reject unknown element fields.
         return {
           ...base,
@@ -312,6 +332,7 @@ export function fromSdkDocument(value: unknown): LabelDocument {
         type: 'qr',
         value: String(raw.data ?? ''),
         errorCorrection: raw.errorCorrection,
+        ...(saved.fitToBox ? { fitToBox: true } : {}),
         ...(typeof raw.quietZone === 'number' ? { quietZone: raw.quietZone } : {}),
       };
     if (type === 'group') return { ...base, type: 'group', childIds: raw.children };

@@ -2,7 +2,7 @@
 import bundledFonts from '../../assets/fonts/bundled-fonts.json';
 import { addFont } from './commands.js';
 import { importFont } from './imports.js';
-import type { FontResource } from './model.js';
+import type { FontResource, LabelDocument, Resource, TextElement } from './model.js';
 import type { EditorStore } from './store.svelte.js';
 
 export type BundledFont = (typeof bundledFonts)[number];
@@ -13,6 +13,8 @@ export { bundledFonts };
  * the app. Resolved lazily: the URL constructor needs a browser and must not run when the module loads.
  */
 const bundledFontUrls: Record<string, () => string> = {
+  'dejavu-sans-400.ttf': () => new URL('../../assets/fonts/dejavu-sans-400.ttf', import.meta.url).href,
+  'dejavu-sans-700.ttf': () => new URL('../../assets/fonts/dejavu-sans-700.ttf', import.meta.url).href,
   'plex-sans-400.ttf': () => new URL('../../assets/fonts/plex-sans-400.ttf', import.meta.url).href,
   'plex-sans-700.ttf': () => new URL('../../assets/fonts/plex-sans-700.ttf', import.meta.url).href,
   'plex-mono-400.ttf': () => new URL('../../assets/fonts/plex-mono-400.ttf', import.meta.url).href,
@@ -57,6 +59,12 @@ export function bundledFace(family: string, weight = 400): BundledFont | undefin
 export async function embedBundledFont(editor: EditorStore, item: BundledFont): Promise<FontResource> {
   const existing = editor.document.fonts.find((font) => font.sha256 === item.sha256);
   if (existing) return existing;
+  const named = await loadBundledFont(item);
+  editor.execute(addFont(named));
+  return named;
+}
+
+async function loadBundledFont(item: BundledFont): Promise<FontResource> {
   const response = await fetch(bundledFontUrl(item.file));
   if (!response.ok) throw new Error(`${bundledFontName(item)} is unavailable (${response.status}).`);
   const data = new Uint8Array(await response.arrayBuffer());
@@ -69,7 +77,90 @@ export async function embedBundledFont(editor: EditorStore, item: BundledFont): 
     weight: item.weight,
     style: item.style as 'normal' | 'italic',
   });
-  const named = { ...imported, name: bundledFontName(item) };
-  editor.execute(addFont(named));
-  return named;
+  return { ...imported, name: bundledFontName(item) };
+}
+
+/** A v3 label uses a 4-dot horizontal inset and a middle text anchor.
+ * The SDK measures an embedded font from its baseline and clips it to its box. */
+function legacyText(element: TextElement, dotsPerMm: number): TextElement {
+  const box = element.transform;
+  const size = element.fontSize;
+  const pad = Math.min(4 / dotsPerMm, box.width / 2);
+  const y =
+    element.verticalAlign === 'middle'
+      ? box.height / 2
+      : element.verticalAlign === 'bottom'
+        ? box.height - 2 / dotsPerMm - size * 0.6
+        : 2 / dotsPerMm + size * 0.6;
+  // DejaVu Sans hhea ascent and descent, in units per em. FreeType rounds both up.
+  const em = size * dotsPerMm;
+  const baseline =
+    element.fontFamily === 'DejaVu Sans'
+      ? (Math.ceil((em * 1901) / 2048) - Math.ceil((em * 483) / 2048)) / (2 * dotsPerMm)
+      : size * 0.35;
+  const inset = element.horizontalAlign === 'center' ? 0 : pad;
+  return {
+    ...element,
+    verticalAlign: 'top',
+    transform: {
+      ...box,
+      x: box.x + (element.horizontalAlign === 'left' ? inset : 0),
+      width: box.width - inset,
+      y: box.y + y + baseline - size,
+      // The SDK rounds the box centre to a whole dot. An even height avoids a second half-dot shift.
+      height: (2 * Math.ceil((em * 1.25) / 2)) / dotsPerMm,
+    },
+  };
+}
+
+/** Bind faces on print copies, using the original styles that SDK materialization discards. */
+export async function withThermalFallback(rows: LabelDocument[], template = rows[0]): Promise<LabelDocument[]> {
+  if (!rows.length) return rows;
+  const legacy = template.extensions?.['makersbrain:legacy-v3'] as { dotsPerMm?: number } | undefined;
+  const dotsPerMm = legacy?.dotsPerMm;
+  const v3 = typeof dotsPerMm === 'number' && Number.isFinite(dotsPerMm) && dotsPerMm > 0;
+  const styles = new Map(template.elements.filter((e) => e.type === 'text').map((e) => [e.id, e]));
+  const ids = new Set<string>();
+  for (const doc of rows)
+    for (const element of doc.elements) {
+      if (element.type !== 'text' || element.fontResourceId || (!v3 && !/[^\p{ASCII}]/u.test(element.text))) continue;
+      const style = styles.get(element.id) ?? element;
+      if (!template.fonts.some((font) => font.family === style.fontFamily && font.weight === style.fontWeight))
+        ids.add(element.id);
+    }
+  if (!ids.size) return rows;
+  const fonts = new Map<string, Resource>();
+  const prepared: LabelDocument[] = [];
+  // The SDK's automatic Bayer pattern breaks thin stems at 203 dpi.
+  const threshold = { algorithm: 'threshold' as const, threshold: 128 };
+  const useThreshold =
+    v3 &&
+    !template.extensions?.['makersbrain.render:dither'] &&
+    !template.elements.some((e) => e.type === 'image' && e.dither);
+  for (const doc of rows) {
+    const resources = [...doc.resources];
+    const elements: LabelDocument['elements'] = [];
+    for (const element of doc.elements) {
+      if (element.type !== 'text' || element.fontResourceId || !ids.has(element.id)) {
+        elements.push(useThreshold && element.type === 'image' ? { ...element, dither: threshold } : element);
+        continue;
+      }
+      const style = styles.get(element.id) ?? element;
+      const weight = style.fontWeight >= 600 ? 700 : 400;
+      const face = bundledFace(style.fontFamily, weight) ?? bundledFace('DejaVu Sans', weight)!;
+      let font = [...doc.fonts, ...resources].find((resource) => resource.sha256 === face.sha256);
+      if (!font) {
+        font = fonts.get(face.file) ?? (await loadBundledFont(face));
+        fonts.set(face.file, font);
+        resources.push(font);
+      }
+      const text = { ...element, fontResourceId: font.id, fontFamily: face.family, fontWeight: face.weight };
+      elements.push(
+        v3 ? legacyText(text, dotsPerMm) : { ...text, fontSize: Math.min(text.fontSize, text.transform.height) },
+      );
+    }
+    const extensions = useThreshold ? { ...doc.extensions, 'makersbrain.render:dither': threshold } : doc.extensions;
+    prepared.push({ ...doc, resources, elements, extensions });
+  }
+  return prepared;
 }

@@ -3,9 +3,14 @@
   import Panel from './Panel.svelte';
   import { onMount } from 'svelte';
   import { defaultDocument, type LabelDocument } from '../model.js';
+  import { emptyLayout } from '../template/layout.js';
   import type { EditorStore } from '../store.svelte.js';
   import { EditorDatabase, type RecentItem } from '../persistence/database.js';
-  let { title = 'Document library', editor }: { title?: string; editor: EditorStore } = $props();
+  let {
+    title = 'Document library',
+    editor,
+    persistData = true,
+  }: { title?: string; editor: EditorStore; persistData?: boolean } = $props();
   const database = new EditorDatabase();
   let documents: LabelDocument[] = $state.raw([]);
   let recent: RecentItem[] = $state.raw([]);
@@ -16,10 +21,11 @@
     recent = await database.listRecent();
   }
   async function save() {
-    await database.saveDocument(editor.document);
-    await database.saveRecent({ id: editor.document.id, kind: 'document', openedAt: new Date().toISOString() });
+    const document = persistData ? editor.document : emptyLayout(editor.document);
+    await database.saveDocument(document);
+    await database.saveRecent({ id: document.id, kind: 'document', openedAt: new Date().toISOString() });
     await refresh();
-    status = `Saved ${editor.document.title} to this browser.`;
+    status = `Saved ${document.title} to this browser.`;
   }
   async function open(document: LabelDocument) {
     editor.replace(structuredClone(document));
@@ -48,9 +54,9 @@
 
 <Panel {title}>
   <div class="actions">
-    <button onclick={create}>New label</button><button onclick={save}>Save to browser</button><button onclick={refresh}
-      >Refresh</button
-    >
+    <button onclick={create}>New label</button><button onclick={save}
+      >{persistData ? 'Save to browser' : 'Save template without data'}</button
+    ><button onclick={refresh}>Refresh</button>
   </div>
   <p aria-live="polite">{status}</p>
   {#if documents.length}<ul>
@@ -65,7 +71,9 @@
             ).toLocaleString()}</small
           >{#if recent.some((item) => item.kind === 'document' && item.id === document.id)}<span>recent</span>{/if}
         </li>{/each}
-    </ul>{:else}<p>No explicitly saved browser documents yet. Autosave recovery remains active.</p>{/if}
+    </ul>{:else}<p>
+      No explicitly saved browser documents yet.{persistData ? ' Autosave recovery remains active.' : ''}
+    </p>{/if}
 </Panel>
 
 <style>
