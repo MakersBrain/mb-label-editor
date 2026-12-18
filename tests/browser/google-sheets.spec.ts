@@ -29,8 +29,10 @@ const template = {
   buffer: readFileSync(resolve(import.meta.dirname, '../../integrations/google-sheets/example-label.json')),
 };
 
-async function loadDialog(page: Page, baseURL: string) {
-  const transfer = JSON.stringify({ origin: baseURL, snapshot }).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+async function loadDialog(page: Page, baseURL: string, input = snapshot) {
+  const transfer = JSON.stringify({ origin: baseURL, snapshot: input })
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;');
   await page.route(dialogOrigin + '/', (route) =>
     route.fulfill({ contentType: 'text/html', body: dialog.replace('<?= transfer ?>', () => transfer) }),
   );
@@ -43,6 +45,120 @@ async function loadDialog(page: Page, baseURL: string) {
   await page.goto('https://sheet.example.test/');
   return page.frameLocator('iframe');
 }
+
+test('Gestion confirms reviewed copies, sends ordered jobs and never repeats a failed write', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const frame = await loadDialog(page, baseURL!, {
+    ...snapshot,
+    type: 'inventory.print',
+    tab: 'INVENTAIRE',
+    scope: 'selection',
+    rows: [snapshot.rows[0], { ...snapshot.rows[2], labelQuantity: 2 }, snapshot.rows[3]],
+  });
+  await context.addInitScript(() => {
+    // In-memory USB device. Count transfers without a physical printer.
+    const state = { writes: 0, fail: false };
+    Object.assign(window, { mockPrinter: state });
+    Object.defineProperty(navigator, 'usb', {
+      value: {
+        requestDevice: async () => ({
+          open: async () => {},
+          configuration: {
+            interfaces: [
+              {
+                interfaceNumber: 0,
+                alternates: [{ endpoints: [{ direction: 'out', type: 'bulk', endpointNumber: 1, packetSize: 64 }] }],
+              },
+            ],
+          },
+          claimInterface: async () => {},
+          releaseInterface: async () => {},
+          close: async () => {},
+          transferOut: async (_endpoint: number, data: Uint8Array) => {
+            state.writes++;
+            if (state.fail) throw new Error('unknown reason');
+            return { status: 'ok', bytesWritten: data.byteLength };
+          },
+        }),
+      },
+    });
+  });
+  const popup = context.waitForEvent('page');
+  await frame.getByRole('button', { name: 'Préparer les étiquettes' }).click();
+  const editor = await popup;
+  await expect(editor.getByText('3 étiquettes', { exact: true })).toBeVisible();
+  await expect(editor.locator('canvas')).toHaveCount(2);
+  const writes = () => editor.evaluate(() => Reflect.get(window, 'mockPrinter').writes);
+  await editor.getByRole('combobox', { name: 'Connexion' }).selectOption('usb', { timeout: 3500 });
+  const connect = editor.getByRole('button', { name: 'Connecter l’imprimante' });
+  const send = editor.getByRole('button', { name: 'Imprimer 3 étiquettes' });
+  await connect.click();
+  await expect(send).toBeVisible();
+  expect(await writes()).toBe(0);
+  await send.click();
+  await expect(editor.getByText(/Envoi terminé/)).toBeVisible({ timeout: 15000 });
+  const sent = await writes();
+  expect(sent).toBeGreaterThan(1);
+  await editor.evaluate(() => (Reflect.get(window, 'mockPrinter').fail = true));
+  await connect.click();
+  await send.click();
+  await expect(editor.getByText(/Arrêt à la ligne 6/)).toBeVisible();
+  expect(await writes()).toBe(sent + 1);
+  await expect(editor.getByText('Ligne 7 · 1 ex. · non envoyée')).toBeVisible();
+  expect((await storedLayouts(editor)).data).not.toMatch(/Tasse|Café|INVENTAIRE/);
+});
+
+test('Gestion Bluetooth holds the print lock and cancellation leaves later rows unsent', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const frame = await loadDialog(page, baseURL!, {
+    ...snapshot,
+    type: 'inventory.requested',
+    tab: 'INVENTAIRE',
+    rows: snapshot.rows.slice(2, 4),
+  });
+  await context.addInitScript(() => {
+    const state = { writes: 0, max: 0 };
+    Object.assign(window, { mockPrinter: state });
+    const channel = Object.assign(new EventTarget(), {
+      async startNotifications() {
+        return channel;
+      },
+      async writeValueWithoutResponse(data: ArrayBuffer) {
+        state.writes++;
+        state.max = Math.max(state.max, data.byteLength);
+        await new Promise((resolve) => setTimeout(resolve, 80));
+      },
+    });
+    const server = { getPrimaryService: async () => ({ getCharacteristic: async () => channel }) };
+    const gatt = { connected: true, connect: async () => server, disconnect() {} };
+    Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => ({ gatt }) } });
+  });
+  const popup = context.waitForEvent('page');
+  await frame.getByRole('button', { name: 'Préparer les étiquettes' }).click();
+  const editor = await popup;
+  await expect(editor.locator('canvas')).toHaveCount(2);
+  await expect(editor.getByLabel('Quantité à utiliser')).toBeDisabled();
+  await editor.getByRole('button', { name: 'Connecter l’imprimante' }).click();
+  const stats = () => editor.evaluate(() => Reflect.get(window, 'mockPrinter'));
+  expect((await stats()).writes).toBe(0);
+  await editor.getByRole('button', { name: 'Imprimer 2 étiquettes' }).click();
+  await expect.poll(async () => (await stats()).writes).toBeGreaterThan(0);
+  expect(
+    await editor.evaluate(() =>
+      navigator.locks.request('makersbrain.device-output.v1', { ifAvailable: true }, (lock) => !!lock),
+    ),
+  ).toBe(false);
+  await editor.getByRole('button', { name: 'Annuler l’envoi' }).click();
+  await expect(editor.getByText('Ligne 6 · 1 ex. · à vérifier')).toBeVisible();
+  await expect(editor.getByText('Ligne 7 · 1 ex. · non envoyée')).toBeVisible();
+  expect((await stats()).max).toBeLessThanOrEqual(20);
+});
 
 async function decodeFirst(page: Page) {
   const image = await page

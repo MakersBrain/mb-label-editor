@@ -2,6 +2,7 @@
 <script lang="ts">
   import { continuousLimitsForPrinter } from '../continuous-media.js';
   import { DirectPrintRoute } from '../print/direct.js';
+  import { printCurrentLabel } from '../print/current-label.js';
   import { WebBluetoothTransport, WebSerialTransport, WebUsbTransport } from '../print/browser-transports.js';
   import { JobJournal } from '../jobs.js';
   import type { LocalApiConnection, LocalApiPrintRoute } from '../print/local-api.js';
@@ -31,6 +32,7 @@
     onConfigureLocal?: () => void;
     onSelectLocal?: () => void;
     onRoute?: (route: PrintRoute) => void;
+    onPrintError?: (error: string) => void;
     onMedia?: (media: { width: number; height: number; shape: 'rectangle' | 'round' | 'continuous' }) => void;
     initialContinuous?: ContinuousPrintOptions;
     onContinuous?: (options: ContinuousPrintOptions) => void;
@@ -47,7 +49,8 @@
     onConfigureLocal = () => {},
     onSelectLocal = () => {},
     onRoute = () => {},
-    onMedia = () => {},
+    onPrintError = () => {},
+    onMedia,
     initialContinuous = { cutMode: 'after-each', extraFeedBeforeMm: 0, extraFeedAfterMm: 0, chainCopies: false },
     onContinuous = () => {},
   }: Props = $props();
@@ -114,6 +117,7 @@
   const reportedMedia = $derived(
     route === 'local' ? localMediaDescription(localConnection, document) : mediaDescription(printerStatus, document),
   );
+  const m110Design = $derived(route !== 'local' && printer?.protocols[0] === 'm110');
   const rollCapabilities = $derived(document.media.shape === 'continuous' ? printer?.continuousMedia : undefined);
   const continuousPrinterUnsupported = $derived(
     document.media.shape === 'continuous' && !printer?.continuousMedia?.supported,
@@ -141,14 +145,21 @@
   }
   function makeRoute() {
     const journal = new JobJournal(database);
-    if (route === 'bluetooth')
+    if (route === 'bluetooth') {
+      const options = {
+        service,
+        writeCharacteristic: write,
+        notifyCharacteristic: notify,
+        flowControl: printer?.bleFlowControl,
+      };
       return new DirectPrintRoute(
         sdk,
-        async () => new WebBluetoothTransport({ service, writeCharacteristic: write, notifyCharacteristic: notify }),
+        async () => new WebBluetoothTransport(options),
         'bluetooth',
         () => !!(navigator as Navigator & { bluetooth?: unknown }).bluetooth,
         journal,
       );
+    }
     if (route === 'spp')
       return new DirectPrintRoute(
         sdk,
@@ -250,7 +261,7 @@
           limits: continuousLimitsForPrinter(printer),
         },
       );
-      const result = await selected.print({
+      const result = await printCurrentLabel(selected, sdk, {
         document: prepared.document,
         printer,
         copies: 1,
@@ -258,14 +269,17 @@
         signal: cancellation.signal,
         onProgress: (progress) => (message = `${progress.phase}: ${progress.bytesSent}/${progress.totalBytes} bytes`),
       });
-      message =
-        result.outcome === 'completed'
-          ? `Printed ${result.bytesSent} bytes.`
-          : `${result.outcome}: ${result.error ?? 'Check the physical printer before retrying.'}`;
-      if (result.outcome === 'failed') connection = 'error';
-      if (result.outcome === 'completed') await refreshStatus(false);
+      if (result.outcome === 'completed') {
+        await refreshStatus(false);
+        message = `Sent ${result.bytesSent} bytes. ${message}`;
+      } else {
+        message = `${result.outcome}: ${result.error ?? 'Check the physical printer before retrying.'}`;
+        if (result.outcome === 'failed') connection = 'error';
+        if (result.outcome !== 'cancelled-before-send') onPrintError(message);
+      }
     } catch (error) {
       message = error instanceof Error ? error.message : String(error);
+      onPrintError(message);
     } finally {
       cancellation = undefined;
     }
@@ -314,7 +328,7 @@
     if (width === undefined) return;
     const continuous = found ? found.shape === 'continuous' : printerStatus.mediaType === 'continuous';
     const height = found?.heightMm || printerStatus.mediaLengthMm || document.media.height;
-    onMedia({ width, height, shape: found?.shape === 'round' ? 'round' : continuous ? 'continuous' : 'rectangle' });
+    onMedia?.({ width, height, shape: found?.shape === 'round' ? 'round' : continuous ? 'continuous' : 'rectangle' });
     message = `Connected · label set to ${found?.name ?? `${width} × ${height} mm`}`;
   }
   function mediaDescription(value: PrinterStatus | undefined, doc: LabelDocument) {
@@ -341,7 +355,7 @@
   }
   function applyLocalMedia(value: LocalApiConnection) {
     const media = localMediaDescription(value, document);
-    onMedia({
+    onMedia?.({
       width: media.width,
       height: media.length,
       shape: media.kind === 'continuous' ? 'continuous' : 'rectangle',
@@ -361,9 +375,24 @@
     >
   </div>
   <div class="media-summary">
-    <span>Media</span><strong>{reportedMedia.width} × {reportedMedia.length} mm</strong>
-    <small>{reportedMedia.name ?? reportedMedia.kind} · {printer?.dpi ?? document.media.dpi} dpi</small>
+    <span>{m110Design ? 'Design' : 'Media'}</span><strong>{reportedMedia.width} × {reportedMedia.length} mm</strong>
+    <small
+      >{reportedMedia.name ?? reportedMedia.kind}{m110Design && document.media.shape !== 'continuous'
+        ? ' · gap sensing'
+        : ''} · {printer?.dpi ?? document.media.dpi} dpi</small
+    >
   </div>
+  {#if m110Design && continuousPrinterUnsupported}
+    <p class="hint">
+      This design is set to continuous roll. For individual stickers with gaps, switch to rectangular labels.
+    </p>
+    {#if onMedia}
+      <button
+        onclick={() => onMedia?.({ width: document.media.width, height: document.media.height, shape: 'rectangle' })}
+        >Use rectangular labels</button
+      >
+    {/if}
+  {/if}
   <label
     >Connection<select bind:value={route} onchange={changeRoute} disabled={connection === 'connecting'}
       >{#if localRoute}<option value="local"

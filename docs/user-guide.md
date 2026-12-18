@@ -31,6 +31,29 @@ deletion, and private asset collections can be exported back to `.mb-assets`.
 The app works offline after its first successful load. Device permission and
 local-service pairing cannot be completed offline.
 
+## Gestion inventory labels
+
+In the Gestion workbook, select products in **INVENTAIRE**. Choose
+**MakersBrain → Étiquettes → Imprimer la sélection** or **Imprimer les
+quantités demandées**. Check the dialog destination and click **Préparer
+les étiquettes**. The second command includes hidden and filtered rows,
+skips empty and zero counts, and uses only `Qté d'étiquettes`. Both modes
+allow up to 100 populated rows and 1,000 labels per run. Invalid rows block
+printing. Correct them in Sheets and reimport.
+
+The print view starts with a 30 × 20 mm workshop layout or the last layout
+saved to the Library from this view. Select the M110 or M110S and inspect
+the thermal previews before connecting. In desktop Chromium choose a
+supported Bluetooth LE, Bluetooth SPP or USB connection and select the
+intended device. Try a single copy first. **Imprimer N étiquettes** sends
+one job per product, in sheet order, with its own copy count.
+
+**Annuler l’envoi** stops later rows. Inspect the physical output before
+restarting because the current row may have printed. The browser keeps
+row numbers, counts, connection method, run ID and progress for interrupted
+runs. No product fields or print documents enter the job journal. The app
+never automatically resends uncertain jobs or changes sheet quantities.
+
 ## Getting around the editor
 
 The label fits the window when it opens and after the media changes. The zoom

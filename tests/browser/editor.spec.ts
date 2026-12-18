@@ -77,6 +77,12 @@ test('exports the current label as canonical JSON from the File menu', async ({ 
 test('fit-content continuous labels preview and export a finite resolved cut length', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  const media = (await page.locator('.media').boundingBox())!;
+  await page.mouse.move(media.x + 20, media.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(media.x + 96, media.y + 58, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('.element.rectangle')).toBeVisible();
   await openDialog(page, 'Label', 'Media & zones…');
   const dialog = page.getByRole('dialog', { name: 'Media & zones' });
   await dialog.getByLabel('Shape').selectOption('continuous');
@@ -1112,6 +1118,7 @@ test('touch gestures, rulers, local SVG import, and autosave recovery work', asy
   await page.getByRole('tab', { name: 'Printer' }).click();
   await page.locator('.element.path').click();
   await expect(page.locator('.element.path')).toHaveClass(/selected/);
+  await page.getByRole('button', { name: 'Nodes', exact: true }).click();
   await expect(page.getByLabel('Path nodes')).toBeVisible();
   const pathData = page.getByLabel('Path data');
   const originalPathData = await pathData.inputValue();
@@ -1635,6 +1642,53 @@ test('the label takes its size from the media the printer reports', async ({ pag
   await expect(dialog.getByLabel('height')).toHaveValue('29');
 });
 
+test('the safe area follows the label edges through new label creation and stock changes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Printer model').selectOption('m110s');
+  await openDialog(page, 'File', 'New');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Label', exact: true }).click();
+  await dialog.getByLabel('Width (mm)').fill('60');
+  await dialog.getByLabel('Height (mm)').fill('40');
+  await dialog.getByRole('button', { name: 'Create label' }).click();
+  await openDialog(page, 'Label', 'Media & zones…');
+  await dialog.getByLabel('Media for this printer').selectOption('40x30');
+  await dialog.getByRole('button', { name: 'Close Media & zones' }).click();
+  const label = page.locator('.media');
+  const guide = page.getByLabel('Safe area', { exact: true });
+  await expect(page.locator('.statusbar .label-info')).toContainText('40 × 30 mm');
+  await expect.poll(async () => (await label.boundingBox())!.width / (await label.boundingBox())!.height).toBeCloseTo(4 / 3);
+  expect(await guide.boundingBox()).toEqual(await label.boundingBox());
+
+  await openDialog(page, 'Label', 'Media & zones…');
+  await dialog.getByLabel('Safe inset (mm)').fill('2');
+  await dialog.getByLabel('Media for this printer').selectOption('40x60');
+  await dialog.getByRole('button', { name: 'Close Media & zones' }).click();
+  await expect(async () => {
+    const paper = (await label.boundingBox())!;
+    const safe = (await guide.boundingBox())!;
+    const pixelsPerMm = paper.width / 40;
+    expect((safe.x - paper.x) / pixelsPerMm).toBeCloseTo(2, 1);
+    expect((safe.y - paper.y) / pixelsPerMm).toBeCloseTo(2, 1);
+    expect(safe.width / pixelsPerMm).toBeCloseTo(36, 1);
+    expect(safe.height / pixelsPerMm).toBeCloseTo(56, 1);
+  }).toPass({ timeout: 5000 });
+});
+
+test('a rectangular label only matches continuous stock after changing the shape', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Printer model').selectOption('ql-1110nwb');
+  await openDialog(page, 'Label', 'Media & zones…');
+  const dialog = page.getByRole('dialog', { name: 'Media & zones' });
+  const stock = dialog.getByLabel('Media for this printer');
+  await stock.selectOption('62x29');
+  await dialog.getByLabel('Height (mm)').fill('40');
+  await dialog.getByLabel('Height (mm)').press('Tab');
+  await expect(stock).toHaveValue('');
+  await dialog.getByLabel('Shape').selectOption('continuous');
+  await expect(stock).toHaveValue('62');
+});
+
 test('printer-reported continuous stock sets roll width without discarding authored length', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('tab', { name: 'Printer' }).click();
@@ -1873,6 +1927,46 @@ test('the canvas honours each text overflow mode instead of always wrapping', as
   expect(await styles()).toMatchObject({ whiteSpace: 'pre-wrap', overflow: 'visible' });
   await overflow.selectOption('shrink-to-fit');
   await expect(async () => expect(Number.parseFloat((await styles()).fontSize)).toBeLessThan(13.3)).toPass();
+});
+
+test('the editing canvas keeps imported font descenders below the line inside the text box', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Assets' }).click();
+  const font = await readFile(new URL('../../packages/label-editor/assets/fonts/merriweather-400.ttf', import.meta.url));
+  await page.locator('input[type=file][accept*=".ttf"]').setInputFiles({
+    name: 'Merriweather.ttf',
+    mimeType: 'font/ttf',
+    buffer: font,
+  });
+  await page.getByRole('tab', { name: 'Layers' }).click();
+  await page
+    .getByRole('navigation', { name: 'Drawing tools' })
+    .getByRole('button', { name: 'Text', exact: true })
+    .click();
+  await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Jennifer');
+  await page.getByRole('combobox', { name: 'Font', exact: true }).selectOption({ label: 'Merriweather 400' });
+  await page.getByLabel('Size (pt)', { exact: true }).fill('12');
+  const spacing = page.getByLabel('Line height', { exact: true });
+  await spacing.fill('0.9');
+  await spacing.press('Tab');
+  await page.locator('.media').click({ position: { x: 8, y: 8 } });
+  const box = page.locator('.element.text');
+  const body = box.locator('.text-body');
+  await expect(body).toHaveText('Jennifer');
+  await expect
+    .poll(() =>
+      page.evaluate(() => [...document.fonts].some((face) => face.family === 'Merriweather' && face.status === 'loaded')),
+    )
+    .toBe(true);
+
+  // Compare pixels in this browser so font rasterization differences between platforms don't matter.
+  const actual = await box.screenshot();
+  await body.evaluate((line) => (line.style.overflow = 'visible'));
+  const full = await box.screenshot();
+  await body.evaluate((line) => (line.style.overflow = 'hidden'));
+  const clipped = await box.screenshot();
+  expect(full.equals(clipped), 'The J must extend below the line for this test').toBe(false);
+  expect(actual.equals(full), 'The full lower stroke should be visible').toBe(true);
 });
 
 test('an imported face is bound to the element and painted on the canvas', async ({ page }) => {

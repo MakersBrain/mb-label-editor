@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
+  import PrintPanel from './PrintPanel.svelte';
+  import workshop from '../../../../integrations/google-sheets/example-label.json?raw';
   import { EditorDatabase, openDocument, type LabelDocument, type RasterPreview } from '@makersbrain/label-editor';
   import { loadPrinterSdk } from '../sdk.js';
   import { emptyLayout } from '../document-files.js';
@@ -20,22 +22,41 @@
   let loading = $state(false);
   let libraryMessage = $state('');
   let fileInput: HTMLInputElement;
-  let column = $state(ceramics.copies);
+  const printing = untrack(() => snapshot.type !== 'inventory.preview');
+  let busy = $state(false);
+  let model = $state('m110');
+  let column = $state<typeof ceramics.copies>(printing ? 'labelQuantity' : ceramics.copies);
   let batch = $state('');
   let qrPrefix = $state(ceramics.qrPrefix);
   let previews = $state.raw<Record<number, Preview>>({});
   let status = $state('');
   let error = $state('');
   const template = $derived(local?.id === templateId ? local : library.find((doc) => doc.id === templateId));
-  const review = $derived(reviewInventory(snapshot.rows, column, batch, qrPrefix));
+  const review = $derived(reviewInventory(printedRows(), column, batch, qrPrefix));
+  function printedRows() {
+    if (!printing || column !== 'labelQuantity') return snapshot.rows;
+    return snapshot.rows.map((row) =>
+      typeof row.labelQuantity === 'string' && !row.labelQuantity.trim() ? { ...row, labelQuantity: 0 } : row,
+    );
+  }
   const invalid = $derived(review.items.filter((item) => item.errors.length).length);
   const skipped = $derived(review.items.filter((item) => item.count === 0).length);
 
   onMount(async () => {
+    const request = generation;
     try {
-      library = (await database.listDocuments()).filter(stockMatches).map(emptyLayout);
+      const saved = (await database.listDocuments()).filter(stockMatches);
+      library = saved.map(emptyLayout);
+      if (printing && request === generation) {
+        const preferred = localStorage.getItem('makersbrain.sheets.layout');
+        const index = saved.findIndex((doc) => doc.id === preferred);
+        if (index !== -1) templateId = library[index].id;
+      }
     } catch {
       libraryMessage = 'Bibliothèque indisponible. Ouvrez un fichier pour afficher un aperçu en mémoire.';
+    }
+    if (printing && !templateId && request === generation) {
+      await readTemplate(new File([workshop], 'Céramique.json', { type: 'application/json' }), request);
     }
   });
 
@@ -108,6 +129,13 @@
     loading = true;
     try {
       await database.saveDocument(local);
+      if (printing) {
+        try {
+          localStorage.setItem('makersbrain.sheets.layout', local.id);
+        } catch {
+          /* Optional preference. */
+        }
+      }
       library = [local, ...library];
       local = undefined;
       libraryMessage = 'Modèle enregistré dans la bibliothèque de ce navigateur.';
@@ -121,6 +149,7 @@
   $effect(() => {
     const layout = template;
     const input = review;
+    const printer = model;
     previews = {};
     error = input.error;
     status = '';
@@ -132,10 +161,10 @@
       try {
         const sdk = await loadPrinterSdk();
         if (signal.aborted) return;
-        const result = await preparePreviews(layout, input, sdk, signal);
+        const result = await preparePreviews(layout, input, sdk, signal, printer);
         if (signal.aborted) return;
         previews = result;
-        status = 'Aperçus M110 prêts. Aucune étiquette envoyée.';
+        status = 'Aperçus ' + printer.toUpperCase() + ' prêts.' + (printing ? '' : ' Aucune étiquette envoyée.');
       } catch (reason) {
         if (signal.aborted) return;
         status = '';
@@ -167,12 +196,20 @@
     </p>
   </div>
 </div>
-<section class="mb-card" aria-label="Réglages de l’aperçu">
+<fieldset class="mb-card" aria-label="Réglages de l’aperçu" disabled={busy}>
   <div class="mb-panel-head">
     <h2 class="mb-panel-title">Céramique</h2>
-    <span>Phomemo M110 · 30 × 20 mm · 203 dpi</span>
+    <span>Phomemo {model.toUpperCase()} · 30 × 20 mm · 203 dpi</span>
   </div>
   <div class="controls">
+    {#if printing}
+      <label
+        >Imprimante
+        <select bind:value={model}
+          ><option value="m110">Phomemo M110</option><option value="m110s">Phomemo M110S</option></select
+        >
+      </label>
+    {/if}
     <label
       >Modèle
       <select bind:value={templateId} disabled={loading} onchange={cancelSelection}>
@@ -195,7 +232,7 @@
     {/if}
     <label
       >Quantité à utiliser
-      <select bind:value={column}>
+      <select bind:value={column} disabled={snapshot.type === 'inventory.requested'}>
         <option value="quantityOnHand">Quantity On Hand</option>
         {#if snapshot.rows[0].labelQuantity !== undefined}
           <option value="labelQuantity">Qté d'étiquettes</option>
@@ -207,6 +244,9 @@
       <input placeholder="Facultatif" autocomplete="off" maxlength="128" bind:value={batch} />
     </label>
   </div>
+  {#if printing && column === 'labelQuantity'}<p class="mb-panel-subtitle">
+      Les quantités vides ou nulles sont ignorées.
+    </p>{/if}
   <details>
     <summary>Réglages du QR code</summary>
     <label>Préfixe du QR code<input autocomplete="off" maxlength="512" bind:value={qrPrefix} /></label>
@@ -220,13 +260,24 @@
     </p>
   {/if}
   {#if libraryMessage}<p role="status">{libraryMessage}</p>{/if}
-</section>
+</fieldset>
 <div class="feedback" aria-live="polite">
   {#if invalid}<p class="mb-notice bad">
       Les lignes invalides sont exclues du total. Corrigez la feuille dans Sheets et relancez l’import.
     </p>{/if}
   {#if error}<p class="mb-notice warn">{error}</p>{:else if status}<p>{status}</p>{/if}
 </div>
+{#if printing}
+  {#key previews}
+    <PrintPanel
+      {model}
+      onBusy={(v) => (busy = v)}
+      jobs={invalid || error || loading || drivePending || Object.keys(previews).length !== review.printable.length
+        ? []
+        : review.printable.map((item) => previews[item.row])}
+    />
+  {/key}
+{/if}
 <ol aria-label="Lignes de stock">
   {#each review.items as item (item.source.row)}
     {@const row = item.source.row}
@@ -263,6 +314,10 @@
 </ol>
 
 <style>
+  fieldset {
+    min-width: 0;
+    margin: 0;
+  }
   .controls {
     display: flex;
     flex-wrap: wrap;

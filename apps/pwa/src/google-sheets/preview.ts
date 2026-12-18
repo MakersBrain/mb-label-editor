@@ -22,6 +22,7 @@ export async function preparePreviews(
     'printerDefinitions' | 'materializeRecord' | 'validate' | 'render' | 'plan'
   >,
   signal: AbortSignal,
+  model = 'm110',
 ) {
   if (review.error) throw new Error(review.error);
   if (!stockMatches(template)) throw new Error('Choisissez un modèle rectangulaire de 30 × 20 mm à 203 dpi.');
@@ -29,8 +30,8 @@ export async function preparePreviews(
   const size = new TextEncoder().encode(JSON.stringify(template)).length;
   if (size > maxTemplateBytes || size * review.printable.length > 16 * 1024 * 1024)
     throw new Error('Modèle trop volumineux. Réduisez les images ou sélectionnez moins de lignes.');
-  const printer = (await sdk.printerDefinitions()).find((item) => item.id === 'm110');
-  if (!printer) throw new Error('Le SDK ne prend pas en charge la M110.');
+  const printer = (await sdk.printerDefinitions()).find((item) => item.id === model);
+  if (!printer) throw new Error('Ce modèle est indisponible dans cette version.');
   const previews: Record<number, Preview> = {};
   for (const { row, copies, record } of review.printable) {
     signal.throwIfAborted();
@@ -45,7 +46,9 @@ export async function preparePreviews(
       previews[row] = { row, copies, document, raster };
     } catch {
       signal.throwIfAborted();
-      throw new Error(`Aperçu M110 impossible pour la ligne ${row}. Vérifiez le modèle et les champs.`);
+      throw new Error(
+        `Aperçu ${model.toUpperCase()} impossible pour la ligne ${row}. Vérifiez le modèle et les champs.`,
+      );
     }
   }
   return previews;

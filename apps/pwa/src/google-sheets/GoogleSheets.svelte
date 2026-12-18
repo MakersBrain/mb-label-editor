@@ -30,7 +30,9 @@
 <main lang="fr">
   <header>
     <BrandLockup product="Label Editor" />
-    <span class="mb-badge busy">Aperçu uniquement</span>
+    <span class="mb-badge busy"
+      >{snapshot && snapshot.type !== 'inventory.preview' ? 'Préparation de l’impression' : 'Aperçu uniquement'}</span
+    >
     {#if snapshot}<button onclick={discard}>Fermer l’aperçu</button>{/if}
   </header>
   <h1>Étiquettes de stock</h1>

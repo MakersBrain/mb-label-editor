@@ -8,6 +8,7 @@ import {
   fromSdkDocument,
   isResolvedLabelDocument,
   printableBoundsForResizedMedia,
+  safeAreaForResizedMedia,
   resolveContinuousBatch,
   resolveContinuousDocument,
   resolutionStamp,
@@ -38,6 +39,29 @@ function continuous() {
   };
   return document;
 }
+
+describe('canvas safe area', () => {
+  it('repairs the guide on an older resized label without modifying its printable bounds', () => {
+    const media = defaultDocument().media;
+    media.width = 40;
+    media.height = 30;
+    media.bleedMm = 0;
+    media.registrationMarks = false;
+    media.printableBounds = { x: 0, y: 0, width: 30, height: 20 };
+    media.safeArea = { ...media.printableBounds };
+    expect(safeAreaForResizedMedia(media, 40, 30)).toEqual({ x: 0, y: 0, width: 40, height: 30 });
+    expect(media.printableBounds).toEqual({ x: 0, y: 0, width: 30, height: 20 });
+  });
+
+  it('preserves independent safe margins and falls back to printer insets when no guide was authored', () => {
+    const media = defaultDocument().media;
+    media.printableBounds = { x: 0, y: 0, width: 48, height: 28 };
+    media.safeArea = { x: 2, y: 3, width: 44, height: 22 };
+    expect(safeAreaForResizedMedia(media, 40, 60)).toEqual({ x: 2, y: 3, width: 34, height: 52 });
+    delete media.safeArea;
+    expect(safeAreaForResizedMedia(media, 40, 60)).toEqual({ x: 0, y: 0, width: 38, height: 58 });
+  });
+});
 
 describe('continuous media resolution', () => {
   it('resolves measured content without mutating the authored document', () => {

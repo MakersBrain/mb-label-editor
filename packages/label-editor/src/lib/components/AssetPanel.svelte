@@ -974,6 +974,8 @@
     margin: 0.4rem 0;
   }
   .upload {
+    /* Keep file picker focus inside the scrolled panel so it can't scroll the whole editor. */
+    position: relative;
     border: 1px solid var(--mble-border-strong);
     padding: 0.3rem;
     border-radius: var(--mble-radius-sm);
@@ -981,7 +983,13 @@
   }
   .upload input {
     position: absolute;
+    inset: 0;
     opacity: 0;
     width: 1px;
+    height: 1px;
+  }
+  .upload:has(input:focus-visible) {
+    outline: 2px solid var(--mble-focus);
+    outline-offset: 1px;
   }
 </style>

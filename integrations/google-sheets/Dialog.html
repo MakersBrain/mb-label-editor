@@ -28,7 +28,7 @@
     <p>
       Partager les noms, références, prix, quantités et numéros de ligne avec<br /><strong id="destination"></strong>
     </p>
-    <p>Vérifiez la destination avant de continuer. Aucune étiquette ne sera imprimée.</p>
+    <p id="notice">Vérifiez la destination avant de continuer. Aucune étiquette ne sera imprimée.</p>
     <button id="open">Ouvrir l’aperçu</button>
     <button id="cancel">Annuler</button>
     <p role="status" id="status"></p>
@@ -50,6 +50,12 @@
       byId('destination').textContent = destination;
       byId('source').textContent = 'Origine à vérifier pour la configuration · ' + location.origin;
       const openButton = byId('open');
+      if (snapshot.type !== 'inventory.preview') {
+        openButton.textContent = 'Préparer les étiquettes';
+        byId('notice').textContent = 'Vérifiez le modèle et les quantités dans MakersBrain. Seul le bouton Imprimer enverra les étiquettes.';
+        if (snapshot.type === 'inventory.requested')
+          byId('scope').textContent = 'Quantités demandées uniquement, y compris les lignes masquées et filtrées. Les valeurs vides et les zéros sont ignorés.';
+      }
       const cancel = byId('cancel');
       const status = byId('status');
       const fallback =

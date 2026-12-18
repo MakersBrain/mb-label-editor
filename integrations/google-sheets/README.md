@@ -1,11 +1,18 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Preview inventory labels from Google Sheets
+# Inventory labels from Google Sheets
 
-This pilot opens a frozen copy of selected inventory fields in the label editor.
+The standalone preview pilot opens a frozen copy of selected inventory fields in the label editor.
 It renders the labels and checks each job against the M110 model offline.
 It has no Connect or Print action. Keep the production workbook on its existing
 workflow until the checks below pass in a private copy.
+
+The Gestion installer also offers **MakersBrain → Étiquettes** for its
+`INVENTAIRE` sheet. The two print preparation actions send a frozen selection
+or the rows with requested quantities to the same approved editor. The
+operator reviews the quantities, connects a printer, and explicitly confirms
+the total. The original preview action remains isolated. See the
+[printing guide](../../docs/user-guide.md#gestion-inventory-labels).
 
 For a managed workspace use the approved inventory installer on the mapped
 `Inventory` workbook. It reads `Code.gs`, `Dialog.html` and `appsscript.json`

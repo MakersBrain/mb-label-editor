@@ -23,9 +23,9 @@ const requestId = 'a'.repeat(32);
 const snapshot = { version: 1, type: 'inventory.preview', requestId, scope: 'selection', tab: 'Stock', rows: [row] };
 
 // Execute the actual bound script with only the read-only Sheets methods the dialog needs.
-function capture(data: unknown[][], selection?: number[][], origin = 'https://labels.example.test') {
+function capture(data: unknown[][], selection?: number[][], origin = 'https://labels.example.test', requested = false) {
   const sheet = {
-    getName: () => 'Stock',
+    getName: () => (requested ? 'INVENTAIRE' : 'Stock'),
     getLastRow: () => data.length,
     getLastColumn: () => data[0].length,
     getRange(first: number, col: number, count: number, width: number) {
@@ -52,18 +52,41 @@ function capture(data: unknown[][], selection?: number[][], origin = 'https://la
     transfer: '',
     evaluate: () => ({ setWidth: () => ({ setHeight: vi.fn() }) }),
   };
-  runInNewContext(script + (selection ? '\npreviewSelectedRows()' : '\npreviewCurrentSheet()'), {
-    SpreadsheetApp: { getUi: () => ui, getActiveSpreadsheet: () => ({ getSelection: () => selected }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: () => origin }) },
-    Utilities: { newBlob: (text: string) => ({ getBytes: () => Buffer.from(text) }) },
-    HtmlService: { createTemplateFromFile: () => dialog },
-  });
+  runInNewContext(
+    script +
+      (requested
+        ? "\nshowPreview_('sheet','requested')"
+        : selection
+          ? '\npreviewSelectedRows()'
+          : '\npreviewCurrentSheet()'),
+    {
+      SpreadsheetApp: { getUi: () => ui, getActiveSpreadsheet: () => ({ getSelection: () => selected }) },
+      PropertiesService: { getScriptProperties: () => ({ getProperty: () => origin }) },
+      Utilities: { newBlob: (text: string) => ({ getBytes: () => Buffer.from(text) }) },
+      HtmlService: { createTemplateFromFile: () => dialog },
+    },
+  );
   if (error) return { error };
   expect(ui.showModalDialog).toHaveBeenCalledOnce();
   return JSON.parse(dialog.transfer);
 }
 
 describe('bound Sheets menu', () => {
+  it('filters blank and zero requests before applying limits, retaining invalid counts', () => {
+    const data = [
+      headers,
+      ...Array(145).fill([...product.slice(0, 5), '']),
+      [...product.slice(0, 5), '0,00'],
+      product,
+      [...product.slice(0, 5), -1],
+    ];
+    const result = capture(data, undefined, undefined, true).snapshot;
+    expect(result.rows.map((r: InventoryRow) => r.row)).toEqual([148, 149]);
+    expect(validSnapshot({ ...result, requestId }, requestId)).toBe(true);
+    expect(validSnapshot({ ...result, requestId, tab: 'Other' }, requestId)).toBe(false);
+    expect(validSnapshot({ ...result, requestId, scope: 'selection' }, requestId)).toBe(false);
+    expect(capture([headers.slice(0, 5), product], undefined, undefined, true).error).toMatch(/manquante/);
+  });
   const empty = ['note only', '', '', '', '', ''];
   const data = [headers, product, product, empty, product, product];
   it('merges overlapping ranges, sorts disjoint ranges and exports only the mapped fields', () => {

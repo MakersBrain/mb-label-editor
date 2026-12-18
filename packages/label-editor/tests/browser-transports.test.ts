@@ -8,10 +8,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function bluetooth() {
+function bluetooth(flowControl?: 'phomemo-credit') {
   const listeners = new Set<(event: Event) => void>();
   const characteristic = {
     startNotifications: vi.fn(async () => characteristic),
+    writeValueWithoutResponse: vi.fn(async (_bytes: BufferSource) => {}),
     addEventListener: (_: string, listener: (event: Event) => void) => listeners.add(listener),
     removeEventListener: (_: string, listener: (event: Event) => void) => listeners.delete(listener),
   };
@@ -20,16 +21,16 @@ function bluetooth() {
     disconnect: vi.fn(),
   };
   const transport = new WebBluetoothTransport(
-    { service: 'service', writeCharacteristic: 'write', notifyCharacteristic: 'notify' },
+    { service: 'service', writeCharacteristic: 'write', notifyCharacteristic: 'notify', flowControl },
     { requestDevice: async () => ({ gatt: { connected: true, connect: async () => server, disconnect: vi.fn() } }) },
   );
   return {
     transport,
     characteristic,
     listeners,
-    emit: (value: number) => {
+    emit: (...value: number[]) => {
       for (const listener of listeners)
-        listener({ target: { value: new DataView(Uint8Array.of(value).buffer) } } as unknown as Event);
+        listener({ target: { value: new DataView(Uint8Array.from(value).buffer) } } as unknown as Event);
     },
   };
 }
@@ -105,6 +106,78 @@ describe('Bluetooth notification lifecycle', () => {
     expect(listeners.size).toBe(0);
     await transport.subscribe('printer');
     expect(listeners.size).toBe(1);
+    await transport.disconnect();
+  });
+});
+
+describe('M110S Bluetooth flow control', () => {
+  it('gates each write, honours the advertised size and keeps grants out of status replies', async () => {
+    const { transport, emit, characteristic } = bluetooth('phomemo-credit');
+    await transport.connect();
+    const write = characteristic.writeValueWithoutResponse;
+    const first = transport.write(Uint8Array.of(1));
+    await Promise.resolve();
+    expect(write).not.toHaveBeenCalled();
+    emit(2, 64, 0);
+    emit(1, 2);
+    emit(0x1a, 4, 0xa2);
+    await first;
+    await transport.write(Uint8Array.of(2));
+    expect(transport.physicalWriteLimit).toBe(64);
+    expect([...(await transport.waitResponse('printer', 100))]).toEqual([0x1a, 4, 0xa2]);
+    const third = transport.write(Uint8Array.of(3));
+    await Promise.resolve();
+    expect(write).toHaveBeenCalledTimes(2);
+    emit(1, 1);
+    await third;
+    expect(write).toHaveBeenCalledTimes(3);
+    await transport.disconnect();
+  });
+
+  it('cancels or times out missing grants and discards leftover credits on disconnect', async () => {
+    vi.useFakeTimers();
+    const { transport, emit, characteristic } = bluetooth('phomemo-credit');
+    await transport.connect();
+    emit(1, 2);
+    await transport.disconnect();
+    await transport.connect();
+    const controller = new AbortController();
+    const waiting = transport.write(Uint8Array.of(1), controller.signal);
+    controller.abort();
+    await expect(waiting).rejects.toMatchObject({ name: 'AbortError' });
+    const timeout = expect(transport.write(Uint8Array.of(2))).rejects.toThrow(/write credit/);
+    await vi.advanceTimersByTimeAsync(5000);
+    await timeout;
+    const pending = transport.write(Uint8Array.of(3));
+    await transport.disconnect();
+    await expect(pending).rejects.toMatchObject({ code: 'device-disconnected' });
+    expect(characteristic.writeValueWithoutResponse).not.toHaveBeenCalled();
+  });
+
+  it('keeps the grant if a write is cancelled or too large before delivery', async () => {
+    const { transport, emit, characteristic } = bluetooth('phomemo-credit');
+    await transport.connect();
+    const controller = new AbortController();
+    const waiting = transport.write(Uint8Array.of(1), controller.signal);
+    emit(1, 1);
+    controller.abort();
+    await expect(waiting).rejects.toMatchObject({ name: 'AbortError' });
+    emit(2, 64, 0);
+    await expect(transport.write(new Uint8Array(65))).rejects.toThrow(/exceeds/);
+    await transport.write(Uint8Array.of(2));
+    expect(characteristic.writeValueWithoutResponse).toHaveBeenCalledTimes(1);
+    await transport.disconnect();
+  });
+
+  it('does not retry a possibly accepted fragment', async () => {
+    const { transport, emit, characteristic } = bluetooth('phomemo-credit');
+    await transport.connect();
+    emit(1, 3);
+    characteristic.writeValueWithoutResponse.mockRejectedValueOnce(
+      new Error('GATT operation failed for unknown reason'),
+    );
+    await expect(transport.write(new Uint8Array(100))).rejects.toThrow(/unknown reason/);
+    expect(characteristic.writeValueWithoutResponse).toHaveBeenCalledTimes(1);
     await transport.disconnect();
   });
 });

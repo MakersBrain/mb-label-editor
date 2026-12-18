@@ -10,7 +10,7 @@ export interface InventoryRow {
 }
 export interface Snapshot {
   version: 1;
-  type: 'inventory.preview';
+  type: 'inventory.preview' | 'inventory.print' | 'inventory.requested';
   requestId: string;
   tab: string;
   scope: 'selection' | 'sheet';
@@ -26,7 +26,12 @@ export function validSnapshot(data: unknown, requestId: string): data is Snapsho
   if (
     !isObject(data) ||
     Object.keys(data).length !== 6 ||
-    data.type !== 'inventory.preview' ||
+    !(
+      data.type === 'inventory.preview' ||
+      (data.tab === 'INVENTAIRE' &&
+        ((data.type === 'inventory.print' && data.scope === 'selection') ||
+          (data.type === 'inventory.requested' && data.scope === 'sheet')))
+    ) ||
     data.version !== 1 ||
     data.requestId !== requestId ||
     !text(data.tab) ||
@@ -40,6 +45,7 @@ export function validSnapshot(data: unknown, requestId: string): data is Snapsho
     return false;
   let previous = 1;
   const alternate = Object.hasOwn(data.rows[0] ?? {}, 'labelQuantity');
+  if (data.type !== 'inventory.preview' && !alternate) return false;
   for (const row of data.rows) {
     if (
       !isObject(row) ||
@@ -116,7 +122,8 @@ export function receiveSnapshot(
       reply('inventory.ready');
       return;
     }
-    if (!session || data.type !== 'inventory.preview') return;
+    if (!session || !['inventory.preview', 'inventory.print', 'inventory.requested'].includes(String(data.type)))
+      return;
     stop();
     if (!validSnapshot(data, session.requestId)) {
       reply('inventory.rejected');

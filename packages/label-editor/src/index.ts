@@ -37,6 +37,8 @@ export * from './lib/shortcuts.js';
 export * from './lib/print/types.js';
 export * from './lib/print/sdk-executor.js';
 export * from './lib/print/direct.js';
+export { printLock } from './lib/print/print-lock.js';
+export * from './lib/print/current-label.js';
 export * from './lib/print/local-api.js';
 export * from './lib/laposte/workflow.js';
 export * from './lib/print/cloud.js';
