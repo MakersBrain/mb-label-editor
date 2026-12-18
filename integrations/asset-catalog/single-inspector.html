@@ -381,6 +381,174 @@
         color: var(--mb-soft);
         align-self: center;
       }
+      .mbx .quick .server-shortcut {
+        justify-content: flex-start;
+        padding: 0 6px;
+        font-size: 13px;
+        gap: 8px;
+        min-height: max(var(--mb-target), 35px);
+      }
+      .mbx .quick .server-shortcut .tiny {
+        margin-left: auto;
+      }
+      .mbx .server-mode {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-weight: 500;
+        line-height: 1.55;
+        border-radius: 6px;
+        padding: 2px 7px;
+        background: var(--mb-fill);
+        font-size: 11px;
+        color: var(--mb-soft);
+      }
+      .mbx .server-mode.live {
+        color: var(--mb-good);
+      }
+      .mbx .server-toolbar {
+        margin: 0 23px 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .mbx .server-toolbar .server-link {
+        margin-left: auto;
+        font-size: 12px;
+        padding: 0 8px;
+        min-height: max(36px, var(--mb-target));
+      }
+      .mbx .server-toolbar select {
+        max-width: 31%;
+        height: max(36px, var(--mb-target));
+      }
+      .mbx .server-view .lib-section strong {
+        font-weight: 500;
+        font-size: 13px;
+      }
+      .mbx .server-view .lib-section .caption {
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .mbx .server-view .lib-section .lib-pages {
+        white-space: nowrap;
+      }
+      .mbx .server-view .lib-title small {
+        font-size: 12px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mbx .server-view .entry-name {
+        max-width: 100%;
+      }
+      .mbx .panel .quick.panel-inner {
+        gap: 12px;
+        padding-block: 14px;
+      }
+      .mbx .server-view .lib-entry.server-card .sample-block {
+        background: #fff;
+        color: #25211e;
+        padding: 12px;
+      }
+      .mbx .server-view .server-card img {
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        object-fit: contain;
+      }
+      .mbx .server-view .sample-block.server-face {
+        padding: 24px 12px 8px;
+      }
+      .mbx .server-view .server-face img {
+        height: 100%;
+        object-fit: contain;
+      }
+      .mbx .server-view .lib-nothing {
+        max-width: 380px;
+        line-height: 1.5;
+      }
+      @container mb (min-width:701px) {
+        .mbx .server-view .lib-section .caption:after {
+          content: ' results';
+        }
+        .mbx .server-view .lib-section .caption[aria-label='1 result']:after {
+          content: ' result';
+        }
+      }
+      .mbx .server-view .lib-bottom-bar .primary {
+        min-width: 120px;
+      }
+      .mbx .server-panel {
+        max-width: 485px;
+        margin-inline: auto;
+        gap: 18px;
+      }
+      .mbx .server-panel .field {
+        gap: 8px;
+      }
+      .mbx .server-panel .address {
+        border-radius: 8px;
+        background: var(--mb-fill);
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+      }
+      .mbx .server-panel .address span {
+        color: var(--mb-soft);
+        font-size: 13px;
+      }
+      .mbx .server-panel .hint {
+        overflow-wrap: anywhere;
+      }
+      @container mb (max-width:900px) {
+        .mbx .server-toolbar {
+          margin-inline: 15px;
+        }
+      }
+      @container mb (max-width:700px) {
+        .mbx .server-toolbar {
+          margin: 2px 12px 6px;
+          gap: 6px;
+        }
+        .mbx .server-toolbar select {
+          flex: 1;
+          max-width: none;
+          min-width: 0;
+          width: 0;
+          padding: 0 3px;
+        }
+        .mbx .server-toolbar .server-link {
+          min-width: 40px;
+        }
+        .mbx .server-toolbar .server-link span {
+          display: none;
+        }
+        .mbx .library .server-view .lib-section {
+          flex-wrap: nowrap;
+        }
+        .mbx .server-view .lib-section strong {
+          display: none;
+        }
+        .mbx .server-view .lib-section .lib-pages {
+          gap: 0;
+        }
+        .mbx .server-view .lib-section .lib-pages button {
+          padding: 0 2px;
+        }
+        .mbx .library .server-view .lib-section:has(.show-sample) .caption:after {
+          content: '';
+        }
+        .mbx .server-view .server-detail {
+          display: none;
+        }
+        .mbx .server-view .lib-section .show-sample {
+          font-size: 11px;
+          padding-inline: 5px;
+        }
+      }
       .mbx .pic-preview {
         display: grid;
         place-items: center;
@@ -2549,6 +2717,1088 @@
           padding-inline: 8px;
         }
       }
+      .mbx .intake-main {
+        background: var(--mb-desk);
+        padding: clamp(12px, 2.4cqi, 32px);
+        grid-template-columns: minmax(0, 1fr);
+        flex: 1;
+        display: grid;
+        place-items: center;
+        min-height: 0;
+      }
+      .mbx .intake-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+        width: min(100%, 945px);
+        min-height: 464px;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid var(--mb-line);
+        background: var(--mb-bg);
+        box-shadow: var(--mb-elevation);
+      }
+      .mbx .intake-preview,
+      .mbx .intake-details {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding: clamp(20px, 3cqi, 32px);
+        gap: 15px;
+      }
+      .mbx .intake-preview {
+        background: var(--mb-faint);
+        border-right: 1px solid var(--mb-line);
+      }
+      .mbx .intake-details .heading {
+        font-size: 17px;
+      }
+      .mbx .preview-art {
+        display: grid;
+        place-items: center;
+        background-color: #fff;
+        background-image: radial-gradient(#edeae7 1px, transparent 1px);
+        background-size: 14px 14px;
+        flex: 1;
+        border: 1px solid var(--mb-line);
+        border-radius: 10px;
+        overflow: hidden;
+        color: #191715;
+        min-height: 210px;
+      }
+      .mbx .preview-art :is(img, svg) {
+        width: 75%;
+        max-width: 268px;
+        height: auto;
+        max-height: 300px;
+        object-fit: contain;
+      }
+      .mbx .preview-art .font-drop {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        font-size: clamp(54px, 8cqi, 115px);
+        gap: 16px;
+      }
+      .mbx .font-drop small {
+        font-size: 20px;
+      }
+      .mbx .asset-caption {
+        gap: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .mbx .asset-caption span {
+        font-weight: 600;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mbx .asset-caption small {
+        display: block;
+        font-size: 12px;
+        color: var(--mb-soft);
+        font-weight: 400;
+        margin-top: 3px;
+      }
+      .mbx .intake-details .destination {
+        display: flex;
+        gap: 7px;
+      }
+      .mbx .destination button {
+        flex: 1;
+        min-width: 0;
+        min-height: 45px;
+        padding: 0 6px;
+        font-size: 13px;
+        border: 1px solid var(--mb-input);
+      }
+      .mbx .destination button.chosen {
+        border-color: var(--mb-accent);
+        font-weight: 600;
+      }
+      .mbx .intake-details .primary {
+        min-height: 42px;
+      }
+      .mbx .asset-footer {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: flex-end;
+        margin-top: auto;
+        padding-top: 3px;
+      }
+      .mbx .intake-drop {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 20px;
+        gap: 16px;
+        border: 1px dashed var(--mb-input);
+        border-radius: 10px;
+        background: var(--mb-bg);
+        flex: 1;
+      }
+      .mbx .intake-drop > .glyph {
+        width: 30px;
+        height: 30px;
+        color: var(--mb-accent);
+      }
+      .mbx .intake-card.dragging .intake-preview {
+        box-shadow: inset 0 0 0 2px var(--mb-accent);
+        background: var(--mb-highlight);
+      }
+      .mbx .intake-details .hint {
+        min-height: 35px;
+      }
+      .mbx .intake-details .notice {
+        display: flex;
+        gap: 6px;
+        align-items: baseline;
+        color: var(--mb-accent);
+        line-height: 1.5;
+        font-size: 12px;
+      }
+      .mbx .intake-details .notice button {
+        padding: 0 4px;
+        text-decoration: underline;
+      }
+      .mbx .intake-card .field {
+        gap: 6px;
+      }
+      .mbx .intake-card .field input {
+        max-width: 100%;
+      }
+      @container mb (max-width:850px) {
+        .mbx .intake-main {
+          padding: 18px;
+        }
+        .mbx .intake-preview,
+        .mbx .intake-details {
+          padding: 18px;
+          gap: 14px;
+        }
+        .mbx .intake-card {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+        }
+      }
+      @container mb (max-width:700px) {
+        .mbx .intake-main {
+          padding: 10px;
+        }
+        .mbx .intake-card {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .mbx .intake-preview,
+        .mbx .intake-details {
+          padding: 14px;
+          gap: 11px;
+        }
+        .mbx .intake-preview {
+          border-right: 0;
+          border-bottom: 1px solid var(--mb-line);
+        }
+        .mbx .preview-art,
+        .mbx .intake-drop {
+          min-height: 175px;
+        }
+        .mbx .preview-art :is(img, svg) {
+          height: clamp(158px, 40cqi, 216px);
+          width: 80%;
+          padding: 5px;
+        }
+        .mbx .destination button {
+          font-size: 12px;
+          gap: 5px;
+        }
+        .mbx .intake-details .hint {
+          min-height: 0;
+        }
+        .mbx .intake-details .asset-footer {
+          gap: 4px;
+        }
+        .mbx .asset-footer .primary {
+          flex: 1;
+          padding-inline: 5px;
+          min-height: 44px;
+        }
+        .mbx .intake-details .heading {
+          font-size: 15px;
+        }
+      }
+      .mbx .stack.panel-inner {
+        padding: 13px 15px;
+        gap: 12px;
+      }
+      .mbx .stack .list {
+        gap: 4px;
+      }
+      .mbx .stack .row {
+        gap: 3px;
+      }
+      .mbx .stack .rename-line .field,
+      .mbx .stack-actions .outlined {
+        flex: 1;
+      }
+      .mbx .stack .stack-actions {
+        gap: 6px;
+        margin-top: auto;
+        border-top: 1px solid var(--mb-line);
+        padding-top: 12px;
+      }
+      .mbx .layer-row {
+        position: relative;
+      }
+      .mbx .layer-row[draggable='true'] .item {
+        cursor: grab;
+      }
+      .mbx .layer-row[data-place]::before {
+        content: '';
+        position: absolute;
+        inset: -3px 4px auto;
+        height: 2px;
+        background: var(--mb-accent);
+      }
+      .mbx .layer-row[data-place='after']::before {
+        top: auto;
+        bottom: -3px;
+      }
+      .mbx .layer-row .item {
+        padding-inline: 3px;
+        min-height: max(42px, var(--mb-target));
+        font-size: 13px;
+      }
+      .mbx .layer-row .item small {
+        color: var(--mb-soft);
+        margin-left: auto;
+      }
+      .mbx .layer-row .icon .glyph {
+        width: 15px;
+        height: 15px;
+      }
+      .mbx .layer-row .layer-check {
+        margin: 0;
+        padding: 0;
+        justify-content: center;
+        min-width: var(--mb-target);
+      }
+      .mbx .layer-row .icon.chosen {
+        color: var(--mb-accent);
+      }
+      .mbx .stack-info .hint {
+        font-size: 12px;
+      }
+      @media (pointer: coarse) {
+        .mbx .stack.panel-inner {
+          padding: 10px;
+          gap: 9px;
+        }
+        .mbx .stack .list {
+          gap: 2px;
+        }
+        .mbx .stack .stack-actions {
+          padding-top: 8px;
+        }
+      }
+      .mbx .panel-inner.bindings {
+        padding: 15px 16px;
+        gap: 12px;
+      }
+      .mbx .source-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-block: 5px;
+      }
+      .mbx .source-row > div {
+        flex: 1;
+        min-width: 0;
+      }
+      .mbx .source-row span {
+        color: var(--mb-soft);
+        font-size: 12px;
+      }
+      .mbx .source-row > svg {
+        color: var(--mb-accent);
+        width: 21px;
+        height: 21px;
+      }
+      .mbx .source-row strong,
+      .mbx .sheet-list strong,
+      .mbx .linked-field span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+      }
+      .mbx .source-row button {
+        color: var(--mb-accent);
+        padding: 0 6px;
+      }
+      .mbx .bindings .row {
+        gap: 3px;
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .data-switch .row {
+        border: 1px solid var(--mb-line);
+        border-radius: var(--mb-radius);
+        justify-content: space-between;
+        flex: 1;
+      }
+      .mbx .mapping {
+        padding-top: 14px;
+        border-top: 1px solid var(--mb-line);
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        min-width: 0;
+      }
+      .mbx .mapping > .spread {
+        min-height: 25px;
+      }
+      .mbx .binding {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) 16px minmax(0, 1fr);
+        align-items: center;
+        gap: 6px;
+      }
+      .mbx .binding > .glyph {
+        color: var(--mb-soft);
+      }
+      .mbx .binding select {
+        font-size: 13px;
+        min-height: var(--mb-target);
+        height: var(--mb-target);
+        text-overflow: ellipsis;
+      }
+      .mbx .binding .item {
+        padding: 0 5px;
+        min-width: 0;
+        gap: 6px;
+        min-height: max(36px, var(--mb-target));
+      }
+      .mbx .binding .item:hover {
+        background: var(--mb-fill);
+      }
+      .mbx .binding.caption {
+        margin-block: 4px 1px;
+      }
+      .mbx .binding.caption span:first-child {
+        padding-left: 5px;
+      }
+      .mbx .insert-column {
+        margin-top: 5px;
+        position: relative;
+      }
+      .mbx .insert-column select {
+        padding-left: 29px;
+        font-size: 13px;
+      }
+      .mbx .insert-column .glyph {
+        pointer-events: none;
+        position: absolute;
+        top: 50%;
+        left: 10px;
+        transform: translateY(-50%);
+      }
+      .mbx .linked-field {
+        align-self: flex-start;
+        max-width: 100%;
+        color: var(--mb-accent);
+        min-height: var(--mb-target);
+        margin: -8px 0;
+        padding-inline: 2px;
+        white-space: nowrap;
+      }
+      .mbx .empty-data {
+        display: flex;
+        text-align: center;
+        align-items: center;
+        flex-direction: column;
+        padding: 36px 5px;
+        gap: 14px;
+      }
+      .mbx .empty-data > svg {
+        width: 27px;
+        height: 27px;
+        color: var(--mb-accent);
+      }
+      .mbx .empty-data .primary {
+        margin-top: 5px;
+      }
+      .mbx .sheet-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.85fr) minmax(234px, 1fr);
+        flex: 1;
+        min-height: 0;
+      }
+      .mbx .sheet-list,
+      .mbx .sheet-preview {
+        padding: clamp(16px, 2.7cqi, 50px);
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+      .mbx .sheet-list > .spread .row {
+        min-width: 0;
+        gap: 10px;
+        font-size: 16px;
+      }
+      .mbx .sheet-list > .spread .subtle {
+        flex-shrink: 0;
+      }
+      .mbx .sheet-list > .spread .glyph {
+        color: var(--mb-accent);
+        width: 21px;
+        height: 21px;
+      }
+      .mbx .sheet-preview {
+        background: var(--mb-desk);
+        border-left: 1px solid var(--mb-line);
+        align-items: center;
+      }
+      .mbx .sheet-preview .spread {
+        width: 100%;
+        font-size: 14px;
+      }
+      .mbx .sheet-preview canvas {
+        display: block;
+        max-height: 300px;
+        max-width: 100%;
+        border-radius: 10px;
+        box-shadow: var(--mb-elevation);
+        margin-block: auto 0;
+      }
+      .mbx .sheet-preview > .subtle {
+        margin-bottom: auto;
+      }
+      .mbx .sheet-scroll {
+        overflow-x: auto;
+      }
+      .mbx .sheet-pages {
+        justify-content: flex-end;
+        color: var(--mb-soft);
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .record-list {
+        border-collapse: collapse;
+        width: 100%;
+        text-align: left;
+        color: var(--mb-ink);
+        font: inherit;
+        white-space: nowrap;
+      }
+      .mbx .record-list :is(td, th) {
+        padding: 0 9px;
+        border-bottom: 1px solid var(--mb-line);
+        height: 50px;
+        text-align: left;
+      }
+      .mbx .record-list th {
+        color: var(--mb-soft);
+        font-size: 12px;
+        height: 36px;
+        background: var(--mb-fill);
+        font-weight: 500;
+      }
+      .mbx .record-list span {
+        display: block;
+        width: max-content;
+        max-width: 20ch;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      .mbx .record-list th:first-child {
+        width: 65px;
+      }
+      .mbx .record-list label {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        gap: 12px;
+        cursor: inherit;
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .record-list input {
+        appearance: auto;
+        accent-color: var(--mb-accent);
+        width: 15px;
+        height: 15px;
+      }
+      .mbx .record-list tbody tr:hover {
+        background: var(--mb-hover);
+      }
+      .mbx .record-list tbody tr.current {
+        background: var(--mb-highlight);
+        color: var(--mb-accent);
+      }
+      .mbx .workspace:has(.bindings, .stack) {
+        height: auto;
+        min-height: clamp(640px, 58cqi, 920px);
+      }
+      .mbx .workspace:has(.bindings, .stack) .body {
+        flex: auto;
+      }
+      @media (pointer: coarse) {
+        .mbx .panel-inner.bindings {
+          padding: 11px 12px;
+          gap: 10px;
+        }
+        .mbx .mapping {
+          gap: 4px;
+          padding-top: 10px;
+        }
+        .mbx .binding select,
+        .mbx .insert-column select {
+          font-size: 16px;
+        }
+      }
+      @container mb (max-width:700px) {
+        .mbx .sheet-layout {
+          display: flex;
+          flex-direction: column-reverse;
+        }
+        .mbx .sheet-preview {
+          border: 0;
+          border-bottom: 1px solid var(--mb-line);
+          gap: 10px;
+        }
+        .mbx .sheet-preview canvas {
+          max-height: 175px;
+        }
+        .mbx .sheet-list {
+          gap: 12px;
+          flex: 1;
+          padding: 15px 12px;
+        }
+        .mbx .record-list td,
+        .mbx .record-list th {
+          padding: 0 7px;
+          font-size: 12px;
+        }
+        .mbx .record-list label {
+          gap: 7px;
+        }
+        .mbx .record-list span {
+          max-width: 14ch;
+        }
+        .mbx .workspace:has(.bindings, .stack) {
+          min-height: 674px;
+        }
+        .mbx .sheet .bar .brand span {
+          display: none;
+        }
+      }
+      .mbx .quick-commands {
+        gap: 6px;
+      }
+      .mbx .quick-commands .wide {
+        padding-inline: 5px;
+      }
+      .mbx .new-form .check {
+        min-width: 0;
+      }
+      .mbx .new-form .check span {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .mbx .intake-card .asset-caption span {
+        max-width: 100%;
+      }
+      @container mb (max-width:840px) {
+        .mbx .quick-commands .wide svg {
+          display: none;
+        }
+      }
+      @container mb (max-width:700px) {
+        .mbx .sheet-scroll .record-list th:first-child {
+          width: auto;
+        }
+        .mbx .record-list tr :is(td, th) {
+          padding-inline: 5px;
+        }
+        .mbx .record-list span {
+          max-width: 12ch;
+        }
+        .mbx .record-list tr :is(th, td):nth-child(3) span {
+          max-width: 11ch;
+        }
+        .mbx .binding select {
+          max-width: 100%;
+        }
+      }
+      @container mb (min-width:701px) {
+        .mbx .workspace:has(.bindings, .stack, .linked-field, .quick) .panel {
+          overflow-y: auto;
+        }
+        .mbx .workspace:has(.new-form .check) .new-form {
+          gap: 12px;
+          padding-block: 14px;
+        }
+        .mbx .panel-inner:has(.linked-field) {
+          gap: 15px;
+          padding-block: 16px;
+        }
+        @media (pointer: coarse) {
+          .mbx .panel-inner:has(.linked-field) {
+            gap: 9px;
+            padding-block: 11px;
+          }
+        }
+      }
+      .mbx .workspace.doc-home,
+      .mbx .workspace.keys-home {
+        background: var(--mb-faint);
+        min-height: 640px;
+        height: auto;
+      }
+      .mbx .doc-menu.panel-inner {
+        gap: 13px;
+      }
+      .mbx .doc-menu .row button {
+        flex: 1;
+      }
+      .mbx .doc-menu .list {
+        gap: 2px;
+      }
+      .mbx .documents,
+      .mbx .shortcuts {
+        width: min(100%, 1040px);
+        padding: clamp(18px, 3cqi, 50px) clamp(24px, 5cqi, 70px);
+        margin: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 17px;
+      }
+      .mbx .documents h2,
+      .mbx .shortcuts h2 {
+        margin: 0;
+        font:
+          600 clamp(21px, 2.4cqi, 28px)/1.2 Inter,
+          Arial,
+          sans-serif;
+        letter-spacing: -0.04em;
+      }
+      .mbx .current-doc,
+      .mbx .doc-tile,
+      .mbx .remove-doc {
+        border-radius: 11px;
+        overflow: hidden;
+        border: 1px solid var(--mb-line);
+        background: var(--mb-bg);
+      }
+      .mbx .current-doc {
+        display: grid;
+        grid-template-columns: 1fr 1.2fr;
+      }
+      .mbx .doc-art {
+        background: var(--mb-desk);
+        border-radius: 0;
+        display: grid;
+        place-items: center;
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        padding: 13px;
+      }
+      .mbx .doc-art canvas,
+      .mbx .proof-art canvas {
+        display: block;
+        max-height: 100%;
+        max-width: 100%;
+        border-radius: 5px;
+        box-shadow:
+          0 2px 6px #2419091a,
+          0 6px 15px #2419090f;
+      }
+      .mbx .doc-art canvas {
+        max-height: clamp(116px, 11cqi, 154px);
+        max-width: 85%;
+      }
+      .mbx .current-doc .doc-art {
+        background: var(--mb-highlight);
+      }
+      .mbx .current-doc canvas {
+        max-height: clamp(154px, 17cqi, 192px);
+      }
+      .mbx .doc-form {
+        display: flex;
+        min-width: 0;
+        padding: clamp(16px, 2.5cqi, 31px);
+        gap: 12px;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .mbx .doc-form input {
+        width: 100%;
+        border: 1px solid var(--mb-input);
+        padding: 0 10px;
+        min-height: max(40px, var(--mb-target));
+        font-size: 16px;
+      }
+      .mbx .doc-form .spread {
+        flex-wrap: wrap;
+      }
+      .mbx .documents .tabs {
+        height: 43px;
+        padding: 0;
+        gap: 12px;
+        min-width: 0;
+        border-bottom: 0;
+      }
+      .mbx .documents .tabs button {
+        padding: 0 8px;
+        min-width: auto;
+      }
+      .mbx .documents .tabs .active:after {
+        left: 4px;
+        right: 4px;
+      }
+      .mbx .doc-tiles {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        min-height: 196px;
+      }
+      .mbx .doc-tile {
+        position: relative;
+      }
+      .mbx .doc-tile:hover {
+        border-color: var(--mb-accent);
+      }
+      .mbx .open-doc {
+        display: grid;
+        grid-template-rows: auto 1fr;
+        width: 100%;
+        min-width: 0;
+        gap: 0;
+        padding: 0;
+        height: 100%;
+        justify-content: stretch;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .mbx .doc-caption {
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        padding: 11px 14px;
+        gap: 3px;
+        min-width: 0;
+      }
+      .mbx .doc-caption strong {
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      .mbx .doc-caption small {
+        color: var(--mb-soft);
+        font-weight: 400;
+        font-size: 12px;
+        white-space: normal;
+      }
+      .mbx .doc-tile:has(.icon) .doc-caption {
+        padding-right: var(--mb-target);
+      }
+      .mbx .doc-tile > .icon {
+        position: absolute;
+        bottom: 10px;
+        right: 4px;
+        color: var(--mb-soft);
+      }
+      .mbx .remove-doc {
+        display: flex;
+        align-items: center;
+        text-align: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px;
+        overflow-wrap: anywhere;
+      }
+      @container mb (max-width:700px) {
+        .mbx .documents,
+        .mbx .shortcuts {
+          padding: 16px 13px;
+          gap: 12px;
+        }
+        .mbx .current-doc {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .mbx .current-doc canvas {
+          max-height: 133px;
+        }
+        .mbx .doc-form {
+          padding: 13px;
+          gap: 9px;
+        }
+        .mbx .doc-tiles {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 9px;
+          min-height: initial;
+        }
+        .mbx .open-doc {
+          grid-template-columns: 108px minmax(0, 1fr);
+          grid-template-rows: 1fr;
+        }
+        .mbx .doc-tile .doc-art {
+          padding: 10px;
+          min-height: 84px;
+        }
+        .mbx .doc-tile canvas {
+          max-height: 62px;
+          max-width: 100%;
+        }
+        .mbx .doc-tile > .icon {
+          top: 50%;
+          transform: translateY(-50%);
+          bottom: auto;
+        }
+        .mbx .documents .tabs {
+          gap: 2px;
+        }
+        .mbx .documents .spread:has(.tabs) {
+          flex-wrap: wrap;
+        }
+        .mbx .doc-home .bar .brand span {
+          display: none;
+        }
+        .mbx .doc-form .row button {
+          flex: 1;
+        }
+      }
+      .mbx .job-panel.panel-inner {
+        gap: 14px;
+        padding: 17px;
+      }
+      .mbx .job-panel .counter {
+        gap: 4px;
+        padding: 0 1px;
+      }
+      .mbx .job-panel .counter span {
+        min-width: 20px;
+        text-align: center;
+      }
+      .mbx .job-panel .details-line {
+        margin-bottom: -4px;
+      }
+      .mbx .job-panel .device {
+        min-height: 64px;
+      }
+      .mbx .job-panel .media-action {
+        padding-right: 0;
+      }
+      .mbx .job-panel .fix-row {
+        color: var(--mb-warn);
+        text-decoration: underline;
+        padding: 0 5px 0 0;
+        min-height: initial;
+      }
+      .mbx .run-total {
+        padding-top: 13px;
+        border-top: 1px solid var(--mb-line);
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .proof-stage {
+        flex: 1;
+        background: var(--mb-desk);
+        padding: 16px clamp(15px, 3cqi, 46px) 25px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+      }
+      .mbx .proof-bar {
+        width: 100%;
+        gap: 16px;
+      }
+      .mbx .proof-bar .row {
+        min-width: 0;
+      }
+      .mbx .proof-bar .row strong {
+        text-overflow: ellipsis;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      .mbx .proof-bar .check {
+        flex-shrink: 0;
+        min-height: var(--mb-target);
+      }
+      .mbx .proof-center {
+        flex: 1;
+        container: proof / size;
+        min-height: 140px;
+        width: 100%;
+        display: grid;
+        place-items: center;
+      }
+      .mbx .proof-center canvas {
+        width: min(87cqw, calc(85cqh * var(--ratio)));
+        height: auto;
+        max-height: 92cqh;
+        max-width: 90cqw;
+        box-shadow:
+          0 3px 8px #2b1f1212,
+          0 13px 28px #291b111a;
+        border-radius: 11px;
+        image-rendering: pixelated;
+      }
+      .mbx .proof-nav {
+        font-variant-numeric: tabular-nums;
+        gap: 15px;
+      }
+      .mbx .proof-strip {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 13px;
+        width: min(100%, 520px);
+      }
+      .mbx .proof {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--mb-input);
+        border-radius: 10px;
+        background: var(--mb-bg);
+        overflow: hidden;
+      }
+      .mbx .proof.current {
+        border-color: var(--mb-accent);
+        box-shadow: 0 0 0 1px var(--mb-accent);
+      }
+      .mbx .proof .proof-art {
+        width: 100%;
+        padding: 10px 6px;
+        min-width: 0;
+        background: var(--mb-faint);
+        border-radius: 0;
+        height: 92px;
+      }
+      .mbx .proof.current .proof-art {
+        background: var(--mb-highlight);
+      }
+      .mbx .proof-art canvas {
+        max-height: 72px;
+        border-radius: 3px;
+      }
+      .mbx .proof .check {
+        justify-content: center;
+        min-height: max(36px, var(--mb-target));
+        border-top: 1px solid var(--mb-line);
+      }
+      .mbx .proof.skipped canvas {
+        opacity: 0.45;
+      }
+      .mbx .proof.skipped .check {
+        color: var(--mb-soft);
+      }
+      @media (pointer: coarse) {
+        .mbx .job-panel.panel-inner {
+          gap: 11px;
+          padding: 14px;
+        }
+        .mbx .proof-stage {
+          gap: 9px;
+        }
+      }
+      @container mb (min-width:701px) {
+        .mbx .workspace:has(.job-panel) .panel {
+          overflow-y: auto;
+        }
+      }
+      @container mb (max-width:700px) {
+        .mbx .proof-stage {
+          flex: none;
+          padding: 7px 12px 14px;
+          gap: 5px;
+        }
+        .mbx .proof-center {
+          height: clamp(172px, 43cqi, 234px);
+          flex: none;
+        }
+        .mbx .proof-strip {
+          gap: 7px;
+        }
+        .mbx .proof .proof-art {
+          height: 65px;
+          padding: 6px;
+        }
+        .mbx .proof-art canvas {
+          max-height: 52px;
+        }
+        .mbx .proof .check {
+          gap: 6px;
+          font-size: 12px;
+        }
+        .mbx .job-panel.panel-inner {
+          padding: 12px 15px;
+          gap: 10px;
+        }
+        .mbx .proof-work .bar .brand span {
+          display: none;
+        }
+        .mbx .job-panel .field {
+          gap: 3px;
+        }
+      }
+      .mbx .shortcuts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px clamp(36px, 6cqi, 84px);
+        padding-block: 20px;
+        max-width: 970px;
+      }
+      .mbx .key-section h3 {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        font-size: 15px;
+        letter-spacing: -0.02em;
+        margin: 0 0 6px;
+        padding: 0 0 10px;
+        border-bottom: 1px solid var(--mb-line);
+      }
+      .mbx .key-section h3 .glyph {
+        color: var(--mb-accent);
+      }
+      .mbx .key-section .spread {
+        min-height: clamp(29px, 3cqi, 40px);
+        padding-block: 2px;
+      }
+      .mbx .key-set {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .mbx .key-set kbd {
+        display: inline-grid;
+        place-items: center;
+        min-width: 24px;
+        padding: 3px 6px 4px;
+        line-height: 1;
+        font-family: inherit;
+        font-weight: 500;
+        font-size: 12px;
+        color: var(--mb-ink);
+        background: var(--mb-bg);
+        border-radius: 5px;
+        border: 1px solid var(--mb-input);
+        box-shadow: 0 1px 0 var(--mb-input);
+      }
+      @container mb (max-width:630px) {
+        .mbx .shortcuts {
+          grid-template-columns: minmax(0, 1fr);
+          padding: 20px;
+          gap: 22px;
+        }
+        .mbx .key-section .spread {
+          min-height: 33px;
+        }
+      }
     </style>
     <template id="mb-ref-bolt">
       <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -2821,14 +4071,15 @@ THE SOFTWARE.
         const design = { radius: 7, panel: 288, appearance: 'System' };
         const current = () => doc.items.find((o) => o.id === selected);
         const printer = () => printers[model];
-        const output = () => ['preview', 'print', 'simulated', 'printers'].includes(page);
-        const editing = () => !output() && !['media', 'new', 'library'].includes(page);
+        const output = () => ['preview', 'print', 'simulated', 'printers', 'batch', 'batchdone'].includes(page);
+        const editing = () =>
+          !output() && !['media', 'new', 'library', 'import', 'table', 'documents', 'shortcuts'].includes(page);
         const media = () => draft || doc;
         const dpi = () => printer().dpi;
         const dots = (v) => Math.round((v * dpi()) / 25.4);
         const size = (m = media()) => `${m.w} × ${m.h} mm`;
         const resolution = () => `${dots(media().w)} × ${dots(media().h)} dots`;
-        const value = (o) => (o.field ? doc.records[doc.row][o.field] : o.value);
+        const value = (o) => (o.field ? (doc.records[doc.row]?.[o.field] ?? '') : o.value);
         const title = (o) =>
           ({
             text: value(o) || 'Text',
@@ -2903,16 +4154,58 @@ THE SOFTWARE.
           inkWidth = 0.45;
         const selection = () => doc.items.filter((o) => o.id === selected || otherIds.includes(o.id));
         const isSelected = (o) => o.id === selected || otherIds.includes(o.id);
+        const itemById = (id) => doc.items.find((o) => o.id === +id);
+        const family = (o) => (o?.bundle ? doc.items.filter((t) => o.bundle === t.bundle) : o ? [o] : []);
+        const stackRows = () => doc.items.filter((o) => !o.bundle || o.id === o.bundle).reverse();
+        const layerName = (o) => (o.bundle ? o.bundleName || 'Group' : o.name || title(o));
+        const layerRoot = (o) => (o?.bundle ? itemById(o.bundle) : o);
         function single(id) {
-          selected = id;
-          otherIds = [];
+          const members = family(itemById(id));
+          selected = members.pop()?.id || 0;
+          otherIds = members.map((o) => o.id);
           multi = false;
         }
         function togglePick(id) {
+          const ids = family(itemById(id)).map((o) => o.id);
           const picked = selection().map((o) => o.id);
-          const next = picked.includes(id) ? picked.filter((n) => n !== id) : picked.concat(id);
+          const next = picked.includes(id) ? picked.filter((n) => !ids.includes(n)) : picked.concat(ids);
           selected = next.pop() || 0;
           otherIds = next;
+        }
+        function stackFocus() {
+          const pos = stackRows().indexOf(layerRoot(current()));
+          if (pos >= 0) rowPage = Math.floor(pos / 7);
+        }
+        function stackMove(id, index) {
+          const rows = stackRows(),
+            from = rows.indexOf(itemById(id));
+          if (index < 0 || index >= rows.length || from < 0 || from === index) return;
+          checkpoint();
+          const [obj] = rows.splice(from, 1);
+          rows.splice(index, 0, obj);
+          doc.items = rows.reverse().flatMap(family);
+          single(obj.id);
+          stackFocus();
+        }
+        function groupItems(join) {
+          const picked = selection();
+          if (picked.length < 2) return;
+          checkpoint();
+          if (join) {
+            const top = picked.at(-1),
+              i = doc.items.indexOf(top);
+            const rest = doc.items.slice(i + 1);
+            doc.items = [...doc.items.slice(0, i).filter((o) => !isSelected(o)), ...picked, ...rest];
+            picked.forEach((o) => {
+              o.bundle = top.id;
+              o.bundleName = 'Group';
+            });
+          } else
+            picked.forEach((o) => {
+              delete o.bundle;
+              delete o.bundleName;
+            });
+          stackFocus();
         }
         function scaled(items, from, to) {
           const k = Math.min(to.w / from.w, to.h / from.h);
@@ -2927,6 +4220,8 @@ THE SOFTWARE.
             ...(o.radius ? { radius: round(o.radius * k) } : {}),
           }));
         }
+        let fromData = false,
+          carryData = false;
         function starterArt() {
           for (const canvas of host.querySelectorAll('canvas[data-starter]')) {
             const i = +canvas.dataset.starter,
@@ -2934,7 +4229,7 @@ THE SOFTWARE.
               m = i === start.index ? start : source;
             const preview = scaled(source.items, source, m);
             canvas.style.setProperty('--ratio', m.w / m.h);
-            paintLabel(canvas, preview, true, m, records[0]);
+            paintLabel(canvas, preview, true, m, carryData ? { ...records[0], ...doc.records[doc.row] } : records[0]);
           }
         }
         function newLabel() {
@@ -2952,7 +4247,7 @@ THE SOFTWARE.
             .join('');
           const sizes = stocks.map(([a, b], i) => `<option value="${i}">${a} × ${b} mm</option>`).join('');
           return `<div class="workspace">
-      <div class="bar new-bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>New label</strong>${spacer}${btn('cancelnew', 'Back to editor', 'view-btn', 'back')}</div>
+      <div class="bar new-bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>New label</strong>${spacer}${action('documents', 'files', 'My labels')}${btn('cancelnew', fromData ? 'Back to data' : homePage === 'documents' ? 'Back to labels' : 'Back to editor', 'view-btn', 'back')}</div>
       <div class="body">
         <section class="starter"><div class="starter-title">Choose a starting point</div><div class="templates" role="group" aria-label="Label templates">${choices}</div></section>
         <aside class="panel" aria-label="Label setup">${content(
@@ -2961,6 +4256,7 @@ THE SOFTWARE.
           <label class="field">Label stock<select data-change="newstock">${sizes}<option value="-1">Custom size</option></select></label>
           <div class="preset-sizes">${numeric('Width (mm)', 'w', start.w, 10, 150)}${action('turn', 'swap', 'Swap width and height')}${numeric('Height (mm)', 'h', start.h, 10, 150)}</div>
           ${field('Bleed (mm)', 'bleed', start.bleed, 'type="number" step="0.1" min="0" inputmode="decimal"', 'new-bleed')}
+          ${fromData && doc.records.length ? check('carrydata', '<span data-tooltip="' + escape(doc.sourceName || 'fasteners.csv') + '">Keep ' + escape(doc.sourceName || 'fasteners.csv') + '</span>', carryData) : ''}
           <div class="footnote" aria-live="polite"></div>
           ${btn('create', 'Create label', 'primary wide', 'plus')}`,
           'new-form',
@@ -2995,25 +4291,36 @@ THE SOFTWARE.
             if (custom) start.name = name;
           }
           if (act === 'turn') [start.w, start.h] = [start.h, start.w];
-          if (act === 'cancelnew') page = 'edit';
+          if (act === 'cancelnew') page = fromData ? 'data' : homePage;
           if (act === 'create') {
             if ($('.new-form .wide').disabled) return;
             checkpoint();
             const source = starters[start.index];
             const items = scaled(source.items, source, start);
+            const sourceData = carryData
+              ? { records: doc.records, columns: columns(), row: doc.row, sourceName: doc.sourceName }
+              : { records: start.index === 1 ? structuredClone(records) : [], row: 0 };
+            if (carryData) {
+              for (const o of items)
+                if (o.field && !sourceData.columns.includes(o.field)) {
+                  o.value = records[0][o.field];
+                  o.field = '';
+                }
+            }
             doc = {
               name: start.name.trim() || 'Untitled label',
               w: start.w,
               h: start.h,
               bleed: start.bleed,
               items,
-              records: structuredClone(records),
-              row: 0,
+              ...sourceData,
             };
+            mappingPage = 0;
+            dataNote = '';
             single(items.at(-1)?.id || 0);
             rowPage = zoom = 0;
             lens = { x: doc.w * 0.2, y: doc.h * 0.2 };
-            page = 'edit';
+            page = carryData ? 'data' : 'edit';
           }
           render();
           if (page !== 'new') persist();
@@ -3047,10 +4354,10 @@ THE SOFTWARE.
           multi = false;
           editId = 0;
           rowPage = 0;
-          if (page !== 'layers') page = 'edit';
+          if (!['layers', 'data'].includes(page)) page = 'edit';
         }
         function startMedia() {
-          origin = output() ? (page === 'print' ? 'print' : 'preview') : 'edit';
+          origin = batching() ? 'batch' : output() ? (page === 'print' ? 'print' : 'preview') : 'edit';
           draft = { w: doc.w, h: doc.h, bleed: doc.bleed, fit: false };
           page = 'media';
         }
@@ -3059,10 +4366,14 @@ THE SOFTWARE.
           if (!draft?.fit) return doc.items;
           return scaled(doc.items, doc, m);
         }
-        function checkWidth(p = printer()) {
+        function checkWidth(p = printer(), record = null) {
           const m = media();
           if (m.w > p.width) return { error: true, message: `${p.name} takes media up to ${p.width} mm wide.` };
-          const items = transform().filter((o) => !o.hidden);
+          const items = transform()
+            .filter((o) => !o.hidden)
+            .map((o) => (record && o.field ? { ...o, field: '', value: record[o.field] ?? '' } : o));
+          if (items.some((o) => o.type === 'image' && !shapes[o.art] && !imported.has(o.art)))
+            return { error: true, message: 'A graphic is unavailable. Replace it before printing.' };
           if (items.some((o) => o.x < 0 || o.y < 0 || o.x + o.w > m.w + 0.01 || o.y + o.h > m.h + 0.01))
             return { error: true, message: 'Artwork extends past the label. Fit the design or choose a larger size.' };
           if (items.some((o) => o.x < m.w - p.head - 0.01))
@@ -3109,6 +4420,7 @@ THE SOFTWARE.
           download: 'M12 3v13M7 11l5 5 5-5M3 16v4h18v-4',
           expand: 'M4 9V4h5M15 4h5v5M4 15v5h5m6 0h5v-5',
           cloud: 'M7 18a4 4 0 1 1 0-8 6 6 0 0 1 11.6 1A3.5 3.5 0 0 1 18 18Z',
+          server: 'M3 4h18v6H3zM3 14h18v6H3zM6 7h.5M6 17h.5M15 7h3M15 17h3',
           next: 'M5 12h14m-7-7 7 7-7 7',
         });
         const artwork = (path) =>
@@ -3640,7 +4952,7 @@ THE SOFTWARE.
         const queryTag = () =>
           lookupTag(lib.query.toLowerCase().trim()) || keywords(lib.query).map(lookupTag).find(Boolean);
         function textMatches(a, terms) {
-          const words = keywords([a.name, a.style, librarySource(a), a.aliases].join(' ')).join(' ');
+          const words = keywords([a.name, a.style, librarySource(a), a.provider, a.aliases].join(' ')).join(' ');
           if (!terms.length) return true;
           const tags = tagsFor(a.kind).filter((t) => t.ids.includes(a.id));
           return terms.every(
@@ -3707,6 +5019,159 @@ THE SOFTWARE.
           lib.cursor = 0;
           lib.message = '';
         }
+        // Original sample art keeps this view usable with the catalog disconnected.
+        const examples = [
+          [
+            'leaf',
+            'Tea leaves',
+            'Brother',
+            'Icon',
+            drawing('M22 104Q36 61 85 34M32 84Q10 25 103 12Q111 106 32 84Z', 'M44 68L46 48M58 56L80 57'),
+            'plant herb green garden food organic',
+          ],
+          [
+            'cat',
+            'Cat',
+            'PrintMaster',
+            'Sticker',
+            drawing(
+              '-M18 45L15 10L45 28Q60 23 75 28L105 10L102 45Q122 96 60 102Q-2 96 18 45Z',
+              '+M35 56a3 4 0 1 0 6 0a3 4 0 1 0-6 0M79 56a3 4 0 1 0 6 0a3 4 0 1 0-6 0M55 65H65L60 70Z',
+              'M48 75Q55 80 60 70Q65 80 72 75M6 62L25 66M4 78L25 75M114 62L95 66M116 78L95 75',
+            ),
+            'kitty kitten animal pet',
+          ],
+          [
+            'mountains',
+            'Mountain range',
+            'Brother',
+            'Icon',
+            drawing(
+              'M6 96L45 29L84 96ZM73 96H114L86 49L70 72M30 56L41 62L50 53L61 57',
+              'M62 29a11 11 0 1 0 22 0a11 11 0 1 0-22 0',
+            ),
+            'outdoors nature landscape camping travel sun',
+          ],
+          [
+            'ribbon',
+            'Gift ribbon',
+            'PrintMaster',
+            'Sticker',
+            drawing(
+              '-M53 51Q12 2 10 39Q-2 86 53 64L40 104L55 96L64 106L67 65Q117 87 108 39Q106 4 67 51Z',
+              'M30 49L53 57M90 49L67 57',
+              '-M51 46H69V68H51Z',
+            ),
+            'gift bow holiday christmas birthday',
+          ],
+          [
+            'ornate',
+            'Classic border',
+            'PrintMaster',
+            'Frame',
+            drawing(
+              'M10 35Q25 35 25 20H95Q95 35 110 35V85Q95 85 95 100H25Q25 85 10 85Z',
+              'M20 43Q29 42 33 30H87Q91 42 100 43V77Q91 78 87 90H33Q29 78 20 77Z',
+            ),
+            'vintage classic label frame',
+          ],
+          [
+            'parcel',
+            'Open box',
+            'Brother',
+            'Icon',
+            drawing(
+              'M20 34L60 48L100 34L60 19ZM20 55V86L60 102L100 86V55M60 48V102',
+              '-M20 34L6 50L46 65L60 48L74 65L114 50L100 34L60 48Z',
+            ),
+            'shipping package carton mail storage',
+          ],
+          [
+            'clothes',
+            'Wash at 30',
+            'Brother',
+            'Icon',
+            drawing(
+              'M9 29L24 94H96L111 29M13 44Q25 35 37 44T61 44T85 44T108 44',
+              'M38 61C52 51 58 67 46 69C61 69 53 87 38 79M64 70Q64 48 81 60Q90 81 73 82Q64 82 64 70Z',
+            ),
+            'clothing laundry fabric care',
+          ],
+          [
+            'seal',
+            'Round seal',
+            'PrintMaster',
+            'Frame',
+            drawing('M60 8A52 52 0 1 0 60 112A52 52 0 1 0 60 8ZM60 18A42 42 0 1 0 60 102A42 42 0 1 0 60 18Z'),
+            'stamp circle handmade label',
+          ],
+          [
+            'light',
+            'Light bulb',
+            'Brother',
+            'Icon',
+            drawing(
+              'M44 81C44 68 27 66 27 44A33 33 0 0 1 93 44C93 66 76 68 76 81ZM46 94H74M54 106H66',
+              'M60 80V52M48 43L60 55L72 43',
+            ),
+            'energy electric bulb idea',
+          ],
+        ];
+        for (const [key, name, provider, style, svg, aliases] of examples) {
+          const id = 'mbs' + key;
+          shapes[id] = decodeGraphic(svg);
+          entries.push({ name, provider, style, svg, aliases, id, source: 'mbs', kind: 'graphics' });
+        }
+        const mbs = { provider: '', category: '', panel: false, live: false, client: null };
+        // Optional local preview adapter
+        const modeChip = () =>
+          `<span class="server-mode${mbs.live ? ' live' : ''}">${mbs.live ? 'Connected' : 'Sample'}</span>`;
+        function sampleCatalog() {
+          const sample =
+            lib.kind === 'fonts'
+              ? entries
+                  .filter(
+                    (a) =>
+                      (a.source === 'google' && offered.some(([n]) => n === a.name)) || (a.source === 'nerd' && a.sha),
+                  )
+                  .map((a) => ({ ...a, provider: librarySource(a) }))
+              : entries.filter((a) => a.source === 'mbs' && !a.session);
+          sample.unshift(...entries.filter((a) => a.demo && a.kind === lib.kind));
+          const available = sample.filter(
+            (a) => (!mbs.provider || a.provider === mbs.provider) && (!mbs.category || a.style === mbs.category),
+          );
+          const rows =
+            picker && lib.kind === 'fonts'
+              ? picker.matches(available, 'all', lib, keep, favorite)
+              : available.filter((a) => textMatches(a, keywords(lib.query)));
+          return {
+            rows: slice(rows, catalogCount()),
+            total: rows.length,
+            providers: [...new Set(sample.map((a) => a.provider))],
+            categories: [...new Set(sample.map((a) => a.style))],
+          };
+        }
+        function serverBar(catalog) {
+          const filter = (id, label, values) =>
+            `<select data-change="mbs-${id}" aria-label="Filter by ${id}"><option value="">All ${label}</option>${values.map((v) => `<option value="${escape(v)}" ${mbs[id] === v ? 'selected' : ''}>${escape(mbs.live ? mbs.client.pretty(v) : v)}</option>`).join('')}</select>`;
+          return `<div class="server-toolbar">${filter('provider', 'providers', catalog.providers)}${filter('category', 'categories', catalog.categories)}
+      ${btn('libserver', '<span>Server</span>', 'outlined server-link', 'server', 'aria-label="mbs-assets server settings" data-tooltip="Server settings"')}</div>`;
+        }
+        function serverPanel() {
+          return `<section class="lib-settings server-panel">
+      <div class="spread"><h2 class="row">${icon('server')} mbs-assets</h2>${action('libreturn', 'back', 'Back to catalog')}</div>
+      <div class="address"><div class="spread"><strong>MakersBrain asset catalog</strong>${modeChip()}</div><span>http://127.0.0.1:8766</span></div>
+      ${mbs.client ? mbs.client.settings() : `<div class="hint">This offline preview uses sample graphics and fonts. The local server preview supports a session token.</div>`}
+      ${btn('libreturn', 'Back to ' + lib.kind, 'outlined', 'back')}
+    </section>`;
+        }
+        function resetCatalog() {
+          mbs.client?.reset();
+          mbs.provider = mbs.category = '';
+          mbs.panel = false;
+          lib.cursor = 0;
+          lib.message = '';
+        }
         const localFonts = ['inter', 'oswald', 'robotomono', 'ibmplexmono', 'playfairdisplay', 'montserrat'];
         const lib = {
           kind: 'graphics',
@@ -3742,13 +5207,14 @@ THE SOFTWARE.
         let picker = null;
         let fontAction = 0;
         function refreshFonts() {
-          if (lib.kind === 'fonts' && ['library', 'fonts'].includes(page) && !lib.settings) refreshLibrary();
+          if (lib.kind === 'fonts' && ['library', 'fonts'].includes(page) && !lib.settings && !mbs.panel)
+            refreshLibrary();
           const status = $('[data-catalog-status]');
           if (status) status.textContent = picker.status();
         }
         function previewFonts() {
           if (!picker || lib.kind !== 'fonts') return;
-          void picker.start();
+          if (lib.section !== 'mbs') void picker.start();
           picker.previews(host, keep);
         }
         function previewAttr(a) {
@@ -3790,6 +5256,7 @@ THE SOFTWARE.
           ['starred', 'Favorites', 'star'],
           ['recent', 'Recent', 'clock'],
           ['local', 'On this device', 'laptop'],
+          ['mbs', 'mbs-assets', 'server'],
           ['import', 'My imports', 'folder'],
           ...(lib.kind === 'fonts'
             ? [
@@ -3808,7 +5275,13 @@ THE SOFTWARE.
         ];
         const librarySource = (entry) =>
           picker?.providers[entry.source] ||
-          { makers: 'MakersBrain', google: 'Google Fonts', import: 'Local file', system: 'System font' }[entry.source];
+          {
+            mbs: 'mbs-assets',
+            makers: 'MakersBrain',
+            google: 'Google Fonts',
+            import: 'Local file',
+            system: 'System font',
+          }[entry.source];
         const activeEntry = () =>
           lib.kind === 'fonts'
             ? entries.find((a) => a.kind === 'fonts' && (a.key || a.name) === current()?.font)
@@ -3821,7 +5294,7 @@ THE SOFTWARE.
           const result = entries.filter(
             (a) =>
               a.kind === lib.kind &&
-              (source === 'all' ||
+              ((source === 'all' && (a.source !== 'mbs' || keep(a.id))) ||
                 source === a.source ||
                 (source === 'local' && a.source !== 'system' && keep(a.id)) ||
                 (source === 'starred' && favorite(a.id)) ||
@@ -3833,6 +5306,7 @@ THE SOFTWARE.
           return result;
         }
         function browse(kind, source = 'all') {
+          resetCatalog();
           Object.assign(lib, {
             kind,
             section: source,
@@ -3871,9 +5345,9 @@ THE SOFTWARE.
           return `<div class="lib-pages">${action('libprev', 'back', 'Previous results', false, lib.cursor === 0)}<span>${lib.cursor + 1} / ${total}</span>${action('libnext', 'next', 'More results', false, lib.cursor + 1 >= total)}</div>`;
         }
         function emptyResults() {
-          const filtered = lib.query || lib.style !== 'All styles';
+          const filtered = lib.query || lib.style !== 'All styles' || mbs.provider || mbs.category;
           const title = filtered ? 'No matches' : lib.section === 'import' ? 'No imports yet' : 'Nothing here yet';
-          if (filtered && picker && lib.kind === 'fonts' && lib.style !== 'All styles') {
+          if (filtered && picker && lib.kind === 'fonts' && lib.style !== 'All styles' && lib.section !== 'mbs') {
             const best = picker.matches(entries, lib.section, { ...lib, style: 'All styles' }, keep, favorite)[0];
             if (best)
               return `<div class="lib-nothing"><strong>No matches in ${escape(lib.style)}</strong><span>${escape(best.name)} · ${escape(best.style)}</span>${btn('liballstyles', 'Search all styles', 'outlined')}</div>`;
@@ -3896,7 +5370,7 @@ THE SOFTWARE.
         function compactItems() {
           const rows = matches(lib.query ? 'all' : lib.tab);
           const chosen = activeEntry()?.id;
-          const items = slice(rows, 5)
+          const items = slice(rows, 4)
             .map((a) => {
               const sample =
                 a.kind === 'fonts'
@@ -3909,7 +5383,7 @@ THE SOFTWARE.
               return `<div class="quick-item ${a.id === chosen ? 'picked' : ''}">${btn('libquick-' + a.id, sample + title + (a.id === chosen ? icon('tick', 'tiny') : ''), 'choose', '', `aria-label="Use ${escape(a.name)}" aria-pressed="${a.id === chosen}"`)}${star(a)}</div>`;
             })
             .join('');
-          return (items || emptyResults()) + pageControls(rows.length, 5);
+          return (items || emptyResults()) + pageControls(rows.length, 4);
         }
         function quickFilter() {
           if (lib.message) return '<span role="status" class="caption">' + escape(lib.message) + '</span>';
@@ -3934,52 +5408,66 @@ THE SOFTWARE.
             heading(t) +
               libSearch() +
               `<div class="quick-filter">${quickFilter()}</div><div class="lib-list">${compactItems()}</div>
-      <div class="lib-foot"><div class="quick-commands">${btn('libopen', 'Browse library', 'outlined wide', 'expand')}${action('libsettings', 'controls', 'Storage and sync')}</div></div>`,
+      <div class="lib-foot">${btn('libmbs', 'mbs-assets' + modeChip() + icon('right', 'tiny'), 'server-shortcut', 'server', 'aria-label="Browse mbs-assets"')}<div class="quick-commands">${btn('libopen', 'Browse library', 'outlined wide', 'expand')}${action('libimport', 'upload', 'Import file')}${action('libsettings', 'controls', 'Storage and sync')}</div></div>`,
             'quick',
           );
         }
-        const fileInput = () =>
-          `<input hidden type="file" id="mb-user-asset" accept="${lib.kind === 'fonts' ? '.ttf,.otf,.woff,.woff2' : 'image/png,image/jpeg,image/webp,image/svg+xml'}">`;
         const sourcePicker = () =>
           `<div class="lib-mobile"><select aria-label="Library source" data-change="source">${groups()
             .map(([id, name]) => `<option value="${id}" ${id === lib.section ? 'selected' : ''}>${name}</option>`)
             .join('')}</select>${action('libsettings', 'controls', 'Storage and sync')}</div>`;
         const catalogCount = () => (host.clientWidth <= 700 ? 4 : 6);
         function libraryResults() {
-          const rows = matches(),
-            count = catalogCount(),
-            list = slice(rows, count);
+          const count = catalogCount(),
+            server = lib.section === 'mbs';
+          const catalog = server ? (mbs.live ? mbs.client.results() : sampleCatalog()) : null;
+          const bar = server ? serverBar(catalog) : tagChoices();
+          if (catalog?.notice) return bar + catalog.notice;
+          const rows = server ? catalog.rows : matches(),
+            total = server ? catalog.total : rows.length,
+            list = server ? rows : slice(rows, count);
           let picked = list.find((a) => a.id === lib.chosen) || list[0];
           lib.chosen = picked?.id || '';
           const tag = queryTag();
           const labelText = lib.kind === 'fonts' && current()?.type === 'text' ? value(current()) : '';
           const showExample = tag?.sample && (!labelText || !lib.labelPreview);
           const sample = showExample ? tag.sample : labelText || 'M3 × 12';
-          const onLabel = lib.kind === 'graphics' && lib.artPreview;
-          const previewToggle = !list.length
-            ? ''
-            : lib.kind === 'graphics'
-              ? btn(
-                  'libartpreview',
-                  onLabel ? 'Show graphics' : 'Show on label',
-                  'show-sample',
-                  'eye',
-                  'aria-pressed="' + onLabel + '"',
-                )
-              : tag && labelText
-                ? btn('libsample', showExample ? 'Show label text' : 'Show sample', 'show-sample', 'eye')
-                : '';
+          const onLabel = lib.kind === 'graphics' && lib.artPreview && !(server && mbs.live);
+          const previewToggle =
+            !list.length || (server && mbs.live)
+              ? ''
+              : lib.kind === 'graphics'
+                ? btn(
+                    'libartpreview',
+                    onLabel ? 'Show graphics' : 'Show on label',
+                    'show-sample',
+                    'eye',
+                    'aria-pressed="' + onLabel + '"',
+                  )
+                : tag && labelText
+                  ? btn('libsample', showExample ? 'Show label text' : 'Show sample', 'show-sample', 'eye')
+                  : '';
           const cards = list
             .map((a) => {
               const local = keep(a.id),
                 isFont = a.kind === 'fonts',
                 active = lib.chosen === a.id;
+              if (a.live) return mbs.client.card(a, active);
               const preview = isFont
                 ? typePreview(a, sample, showExample)
                 : onLabel
                   ? `<canvas data-art-preview="${a.id}" aria-label="${escape(a.name)} on label"></canvas>`
                   : thumb(a);
-              const details = `<span class="lib-title"><span class="entry-name">${escape(a.name)}<small>${a.source === 'import' ? 'Local file' : isFont ? a.style + (a.remote ? ' · Online' : lib.section === 'all' && a.providers ? ' · ' + librarySource(a) : '') : 'MakersBrain'}</small></span>${icon(local ? 'saved' : 'download', local ? 'local' : '')}</span>`;
+              const byline = server
+                ? isFont
+                  ? a.style
+                  : a.provider
+                : isFont
+                  ? a.style +
+                    (a.remote ? ' · Online' : lib.section === 'all' && a.providers ? ' · ' + librarySource(a) : '')
+                  : librarySource(a);
+              const extra = server && !isFont ? `<span class="server-detail"> · ${escape(a.style)}</span>` : '';
+              const details = `<span class="lib-title"><span class="entry-name">${escape(a.name)}<small>${escape(byline)}${extra}</small></span>${icon(local ? 'saved' : 'download', local ? 'local' : '')}</span>`;
               return `<div class="lib-entry ${isFont ? '' : 'art-entry'} ${active ? 'active-entry' : ''}">
         ${btn('libchoose-' + a.id, `<span class="sample-block ${isFont ? (showExample ? 'example' : '') : onLabel ? 'label-card' : 'illustration'}">${preview}</span>` + details, 'lib-choose', '', `aria-label="${escape(a.name)}, ${local ? 'available locally' : 'available to save'}" aria-pressed="${active}"`)}
         ${star(a)}</div>`;
@@ -3995,9 +5483,11 @@ THE SOFTWARE.
                 : picked.source === 'system'
                   ? 'System font'
                   : 'On this device'
-              : librarySource(picked);
+              : server
+                ? 'mbs-assets'
+                : librarySource(picked);
             const label =
-              lib.kind === 'fonts'
+              lib.kind === 'fonts' || picked.fontFile
                 ? current()?.type === 'text'
                   ? 'Apply font'
                   : 'Add text'
@@ -4005,10 +5495,10 @@ THE SOFTWARE.
                   ? 'Replace graphic'
                   : 'Add graphic';
             footer = `<div class="lib-bottom-bar"><span class="picked-details">${escape(picked.name)}<small>${status}</small></span>${spacer}
-        ${onDevice ? '' : btn('libsave', 'Save offline', 'outlined', 'download')}
-        ${btn('libuse', label, 'primary', 'tick')}</div>`;
+        ${picked.live ? mbs.client.variants?.(picked) || '' : onDevice ? '' : btn('libsave', 'Save offline', 'outlined', 'download')}
+        ${btn(picked.live ? 'liblive-add' : 'libuse', label, 'primary', 'tick')}</div>`;
           }
-          return `${tagChoices()}<div class="lib-section"><strong>${name}</strong><span class="caption" role="status" aria-label="${rows.length} ${rows.length === 1 ? 'result' : 'results'}">${rows.length}</span>${previewToggle}${pageControls(rows.length, count)}</div>
+          return `${bar}<div class="lib-section"><strong>${name}</strong>${server ? modeChip() : ''}<span class="caption" role="status" aria-label="${total} ${total === 1 ? 'result' : 'results'}">${total.toLocaleString('en-US')}</span>${previewToggle}${pageControls(total, count)}</div>
       ${lib.message ? `<div role="status" class="lib-notice">${escape(lib.message)}</div>` : ''}
       <div class="lib-strip">${cards || emptyResults()}</div>${footer}`;
         }
@@ -4042,15 +5532,16 @@ THE SOFTWARE.
                 btn('libsource-' + id, label, !lib.settings && lib.section === id ? 'chosen' : '', sym),
             )
             .join('');
+          const server = lib.section === 'mbs';
           const filters =
-            lib.kind === 'fonts'
+            lib.kind === 'fonts' && !server
               ? `<select data-change="category" aria-label="Font style">${options(['All styles', ...new Set(entries.filter((a) => a.kind === 'fonts').map((a) => a.style))], lib.style)}</select>`
               : '';
           return `<div class="workspace library"><div class="lib-top">${mark}<strong>Library</strong>
       <div class="tabs">${btn('libkind-fonts', 'Fonts', lib.kind === 'fonts' && !lib.settings ? 'active' : '', 'type')}${btn('libkind-graphics', 'Graphics', lib.kind === 'graphics' && !lib.settings ? 'active' : '', 'image')}</div>
-      ${spacer}${lib.settings ? '' : btn('libimport', '<span>Import file</span>', 'outlined lib-import', 'upload', 'aria-label="Import file"')}${action('libclose', 'close', 'Close library')}${fileInput()}</div>
+      ${spacer}${lib.settings ? '' : btn('libimport', '<span>Import file</span>', 'outlined lib-import', 'upload', 'aria-label="Import file"')}${action('libclose', 'close', 'Close library')}</div>
       <div class="lib-body"><nav class="lib-nav" aria-label="Collections"><span class="lib-label">Collections</span>${nav}<div class="lib-bottom">${btn('libsettings', 'Storage & sync', lib.settings ? 'chosen' : '', 'controls')}</div></nav>
-      <div class="lib-view">${lib.settings ? storagePage() : `<div class="lib-bar">${libSearch()}${filters}</div>${sourcePicker()}<div class="lib-view lib-results">${libraryResults()}</div>`}</div></div></div>`;
+      <div class="lib-view">${lib.settings ? storagePage() : mbs.panel ? serverPanel() : `<div class="lib-bar">${libSearch()}${filters}</div>${sourcePicker()}<div class="lib-view lib-results ${server ? 'server-view' : ''}">${libraryResults()}</div>`}</div></div></div>`;
         }
         const localKey = 'mb.single-inspector.library.v1';
         let localDB = null;
@@ -4064,7 +5555,12 @@ THE SOFTWARE.
             request.onerror = () => fail(request.error);
           });
         }
-        async function registerImport(record) {
+        function commitImport(asset) {
+          if (asset.kind === 'fonts') faces[asset.key] = asset.key + ', sans-serif';
+          else imported.set(asset.id, asset.image);
+          entries.unshift(asset);
+        }
+        async function registerImport(record, staged = false) {
           if (!/^user[a-z0-9]+$/.test(record.id) || lookup(record.id) || !(record.data instanceof Blob)) return;
           const asset = {
             id: record.id,
@@ -4073,6 +5569,7 @@ THE SOFTWARE.
             source: 'import',
             style: 'Imported',
             stored: false,
+            aliases: record.aliases || '',
           };
           if (asset.kind === 'fonts') {
             const family = 'MBLocal' + asset.id;
@@ -4080,7 +5577,7 @@ THE SOFTWARE.
             await fontItem.load();
             document.fonts.add(fontItem);
             asset.key = family;
-            faces[family] = family + ', sans-serif';
+            asset.face = fontItem;
           } else {
             const image = new Image();
             asset.url = URL.createObjectURL(record.data);
@@ -4091,9 +5588,9 @@ THE SOFTWARE.
               URL.revokeObjectURL(asset.url);
               throw e;
             }
-            imported.set(asset.id, image);
+            asset.image = image;
           }
-          entries.unshift(asset);
+          if (!staged) commitImport(asset);
           return asset;
         }
         async function loadBrowserFiles() {
@@ -4106,49 +5603,230 @@ THE SOFTWARE.
             for (const row of files) {
               try {
                 const asset = await registerImport(row);
-                if (asset) asset.stored = true;
+                if (asset) {
+                  asset.stored = true;
+                  asset.bytes = new Uint8Array(await row.data.arrayBuffer());
+                }
               } catch {}
             }
-            if (files.length || lib.settings) render();
+            if (page === 'import' && intake && !intake.saving) {
+              flagDuplicate(intake);
+              render();
+            } else if (files.length || lib.settings) render();
           } catch {
             localDB = null;
           }
         }
-        async function chooseFile(file) {
+        // Import review is separate from the catalog. Only a confirmed local import can write a file.
+        const ridgeArt = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="480" height="480">
+    <defs><clipPath id="rim"><circle cx="120" cy="120" r="95"/></clipPath>
+    <path id="pine" d="M0 0l-10 26 5-2-10 21 7-3-12 24 17-5v12h6V61l17 5L8 42l7 3L5 24l5 2Z"/></defs>
+    <g fill="#191816" stroke="#191816" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="120" cy="120" r="105" fill="none" stroke-width="4"/><circle cx="120" cy="120" r="96" fill="none" stroke-width="2.7"/>
+      <g clip-path="url(#rim)">
+        <circle cx="150" cy="82" r="25" stroke="none"/>
+        <path d="M146 46v-7m18 10 5-10m8 18 9-7m-2 23 10-2m-11 17 10 3M62 65q7-3 13 3 3-8 12-9m-4-10q6-2 10 2 4-6 10-6" fill="none" stroke-width="3"/>
+        <path d="M10 151 74 87 85 98 115 56 149 108 166 94 231 153v24H10Z" fill="white" stroke="white" stroke-width="10"/>
+        <path d="M6 156 74 87 85 98 115 56 149 108 166 94 236 153v19H7Z" stroke-width="3"/>
+        <path d="m47 122 27-29 8 9-4 9-4-8-7 12-1-6zm22 9 46-68-8 32-6-4-7 16-2-6zm50-60 26 42-10-7-7 1-3-11-7-4zm22 66 25-37 14 14-13-5-3 11-2-6z" fill="white" stroke="none"/>
+        <g stroke="white" stroke-width="5" paint-order="stroke">
+          <path d="M15 151Q38 118 99 138Q126 148 151 139T229 130V225H15Z"/>
+          <use href="#pine" transform="translate(49 96) scale(1.05)"/><use href="#pine" transform="translate(73 111) scale(.64)"/><use href="#pine" transform="translate(189 94) scale(1.1)"/><use href="#pine" transform="translate(165 113) scale(.57)"/>
+        </g>
+        <path stroke="none" d="M18 146Q49 119 100 140Q126 151 151 141T229 134V224H15Z"/>
+        <path d="M93 146C174 151 174 158 130 172Q83 190 153 212H103Q56 185 128 168C170 157 160 153 93 146" fill="white" stroke="none"/>
+      </g>
+    </g></svg>`;
+        const intakeSample = () => new File([ridgeArt], 'mountain-badge.svg', { type: 'image/svg+xml' });
+        let intake = null;
+        function disposeAsset(a) {
+          if (a?.url) URL.revokeObjectURL(a.url);
+          if (a?.face) document.fonts.delete(a.face);
+        }
+        function importFlow() {
+          const d = intake,
+            a = d.asset;
+          const dest = (id, name, sym) =>
+            btn('dest-' + id, name, d.target === id ? 'chosen' : '', sym, `aria-pressed="${d.target === id}"`);
+          const shared = d.target === 'server';
+          const preview = a
+            ? `<div class="preview-art">${a.kind === 'fonts' ? `<span class="font-drop" style="font-family:${a.key}">Aa<small>Maker 0123</small></span>` : thumb(a)}</div>
+      <div class="asset-caption"><span>${escape(d.file.name)}<small>${d.example ? 'Sample file · ' : ''}${d.file.name.split('.').pop().toUpperCase()} · ${Math.max(1, Math.round(d.file.size / 1024))} KB</small></span>${btn('choosefile', 'Replace', 'outlined', 'swap')}</div>`
+            : `<div class="intake-drop">${icon('upload')}<strong>${d.wait ? 'Preparing preview…' : 'Drop a font or graphic here'}</strong><span class="hint">SVG, PNG, JPEG, WebP<br>TTF, OTF, WOFF or WOFF2</span>${btn('choosefile', 'Choose file', 'outlined')}${btn('example', 'Use sample graphic', 'quiet')}</div>`;
+          const info = shared
+            ? 'Preview only. The file stays in this tab and no upload is sent.'
+            : localDB
+              ? 'Available in this browser on this device.'
+              : 'This preview keeps imports for the current session.';
+          const conflict =
+            d.duplicate ||
+            (a &&
+              entries.find(
+                (e) =>
+                  (e.source === 'import' || e.demo) &&
+                  e.kind === a.kind &&
+                  e.name.toLowerCase() === d.name.trim().toLowerCase() &&
+                  !!e.demo === shared,
+              ));
+          return `<div class="workspace"><div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>Import asset</strong>${spacer}${btn('toeditor', 'Back to editor', 'view-btn', 'back')}</div>
+      <div class="intake-main"><section class="intake-card" aria-label="Review import">
+      <div class="intake-preview">${preview}<input type="file" id="mb-user-asset" hidden accept=".svg,.png,.jpg,.jpeg,.webp,.ttf,.otf,.woff,.woff2"></div>
+      <div class="intake-details"><span class="heading">Import to</span>
+      <div class="destination" role="group" aria-label="Destination">${dest('browser', 'This browser', 'laptop')}${dest('server', 'mbs-assets', 'server')}</div>
+      <div class="hint">${info}</div>
+      ${field('Name', 'assetname', d.name, 'maxlength="55" placeholder="Asset name"')}
+      ${field('Tags', 'assettags', d.tags, 'maxlength="120" placeholder="Separate with commas"')}
+      ${shared ? pick('Usage rights', 'rights', ['Select rights', 'My own work', 'Licensed for sharing', 'Public domain'], d.rights) : ''}
+      <div class="notice" role="status">${d.error ? escape(d.error) : conflict ? `<span>${d.duplicate ? 'This file is already here.' : 'This name is in use.'}</span>${btn('existing-' + conflict.id, 'Use existing')}` : ''}</div>
+      <div class="asset-footer">${btn('cancelimport', 'Cancel')}${btn('saveasset', shared ? 'Simulate upload' : 'Import asset', 'primary', shared ? 'upload' : 'plus', !a || d.wait || !d.name.trim() || conflict || (shared && d.rights === 'Select rights') ? 'disabled' : '')}</div>
+      </div></section></div></div>`;
+        }
+        function updateIntake() {
+          const prev = $('.intake-details');
+          if (!prev) return;
+          const node = document.createElement('template');
+          node.innerHTML = importFlow();
+          for (const key of ['.notice', '.asset-footer'])
+            prev.querySelector(key).replaceWith(node.content.querySelector(key));
+        }
+        function flagDuplicate(d) {
+          const bytes = d.asset?.bytes;
+          d.duplicate =
+            bytes &&
+            entries.find(
+              (a) =>
+                a.bytes?.length === bytes.length &&
+                !!a.demo === (d.target === 'server') &&
+                bytes.every((x, i) => a.bytes[i] === x),
+            );
+        }
+        function beginImport(example = false) {
+          const from = example ? 'library' : page;
+          page = 'import';
+          intake = {
+            from,
+            target: example || lib.section === 'mbs' ? 'server' : 'browser',
+            name: '',
+            tags: '',
+            rights: 'Select rights',
+            error: '',
+          };
+          if (example) void chooseFile(intakeSample(), true);
+          else render();
+        }
+        async function chooseFile(file, example = false) {
+          if (!file || !intake || intake.saving) return;
+          disposeAsset(intake.asset);
           const type = file.name.split('.').pop().toLowerCase();
           const kind = ['ttf', 'otf', 'woff', 'woff2'].includes(type) ? 'fonts' : 'graphics';
-          const title = file.name.replace(/\.[^.]+$/, '') || file.name;
-          const record = {
-            id: 'user' + crypto.getRandomValues(new Uint32Array(2)).join(''),
-            name: title,
-            data: file,
-            kind,
-          };
+          const name = example ? 'Mountain badge' : file.name.replace(/\.[^.]+$/, '') || file.name;
+          const d = (intake = {
+            from: intake.from,
+            name: name.slice(0, 55),
+            tags: example ? 'outdoors, mountains, badge' : '',
+            rights: example ? 'My own work' : 'Select rights',
+            example,
+            file,
+            wait: true,
+            target: intake.target,
+            error: '',
+          });
+          render();
           try {
             if (kind === 'graphics' && !['png', 'jpeg', 'jpg', 'webp', 'svg'].includes(type)) throw Error();
-            const entry = await registerImport(record);
-            if (localDB) {
-              try {
-                await new Promise((ok, fail) => {
-                  const transaction = localDB.transaction('files', 'readwrite');
-                  transaction.oncomplete = ok;
-                  transaction.onabort = fail;
-                  transaction.objectStore('files').put(record);
-                });
-                entry.stored = true;
-              } catch {}
+            const id = 'user' + crypto.getRandomValues(new Uint32Array(2)).join('');
+            const asset = await registerImport({ id, kind, name: d.name, data: file }, true);
+            if (intake !== d) {
+              disposeAsset(asset);
+              return;
             }
-            if (page !== 'library') return;
-            browse(kind, 'import');
-            lib.chosen = entry.id;
-            lib.message = entry.stored
-              ? 'Imported into this browser.'
-              : 'Available for this session. This preview cannot retain the file.';
+            d.asset = asset;
+            d.error = '';
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            asset.bytes = bytes;
+            flagDuplicate(d);
           } catch {
-            lib.message = 'Could not load this file. Choose a TTF, OTF, WOFF, WOFF2, PNG, JPEG, WebP or SVG file.';
+            d.error = 'Unable to preview this file. Try another image or font.';
+          }
+          d.wait = false;
+          if (intake === d) render();
+        }
+        async function saveAsset() {
+          const d = intake,
+            entry = d.asset;
+          if (!entry || d.wait || $('[data-do="saveasset"]').disabled) return;
+          d.wait = d.saving = true;
+          host.querySelectorAll('button,input,select').forEach((el) => (el.disabled = true));
+          const demo = d.target === 'server';
+          const record = { id: entry.id, name: d.name.trim(), kind: entry.kind, aliases: d.tags, data: d.file };
+          entry.name = record.name;
+          entry.aliases = d.tags;
+          if (demo)
+            Object.assign(entry, {
+              demo: true,
+              provider: 'My uploads',
+              source: 'import',
+              session: true,
+              style: entry.kind === 'fonts' ? 'Font' : 'Graphic',
+              rights: d.rights,
+            });
+          if (!demo && localDB) {
+            try {
+              await new Promise((ok, fail) => {
+                const tx = localDB.transaction('files', 'readwrite');
+                tx.oncomplete = ok;
+                tx.onabort = fail;
+                tx.objectStore('files').put(record);
+              });
+              entry.stored = true;
+            } catch {}
+          }
+          commitImport(entry);
+          if (intake !== d) return;
+          intake = null;
+          page = 'library';
+          browse(entry.kind, demo && !mbs.live ? 'mbs' : 'import');
+          lib.chosen = entry.id;
+          lib.message = demo
+            ? 'Upload simulated. Available in this tab under My imports.'
+            : entry.stored
+              ? 'Imported into this browser.'
+              : 'Available for this session only.';
+          render();
+        }
+        function importCommand(act, v) {
+          const d = intake;
+          if (d.saving) return;
+          if (act === 'choosefile') {
+            $('#mb-user-asset').click();
+            return;
+          }
+          if (act === 'example') {
+            void chooseFile(intakeSample(), true);
+            return;
+          }
+          if (act === 'saveasset') {
+            void saveAsset();
+            return;
+          }
+          if (act === 'dest') {
+            d.target = v;
+            flagDuplicate(d);
+          } else if (['cancelimport', 'toeditor', 'existing'].includes(act)) {
+            disposeAsset(d.asset);
+            intake = null;
+            page = act === 'toeditor' ? 'edit' : d.from;
+            if (act === 'existing') applyEntry(lookup(v));
           }
           render();
         }
+        for (const name of ['dragover', 'dragleave', 'drop'])
+          host.addEventListener(name, (e) => {
+            if (page !== 'import') return;
+            e.preventDefault();
+            $('.intake-card').classList.toggle('dragging', name === 'dragover');
+            if (name === 'drop') void chooseFile(e.dataTransfer?.files[0]);
+          });
         function applyEntry(entry) {
           if (!entry) return;
           const obj = current();
@@ -4192,15 +5870,28 @@ THE SOFTWARE.
             }
           }
           lib.message = '';
+          if (act === 'liblive') {
+            mbs.client?.run(id);
+            return;
+          }
           if (act === 'libimport') {
-            $('#mb-user-asset').click();
+            beginImport();
             return;
           }
           if (act === 'libstar') {
             lib.favorites = favorite(id) ? lib.favorites.filter((x) => x !== id) : [id, ...lib.favorites];
           } else if (act === 'libquick' || act === 'libuse') {
             applyEntry(lookup(id || lib.chosen));
+          } else if (act === 'libserver') {
+            mbs.panel = true;
+            mbs.client?.reset();
+          } else if (act === 'libmbs') {
+            lib.returnTo = page;
+            page = 'library';
+            lib.section = 'mbs';
+            resetCatalog();
           } else if (act === 'libopen' || act === 'libsettings') {
+            mbs.panel = false;
             if (page !== 'library') {
               lib.returnTo = page;
               page = 'library';
@@ -4216,6 +5907,7 @@ THE SOFTWARE.
             lib.cursor = 0;
             lib.query = '';
           } else if (act === 'libsource') {
+            resetCatalog();
             lib.section = id;
             lib.settings = false;
             lib.query = '';
@@ -4225,6 +5917,7 @@ THE SOFTWARE.
             lib.style = 'All styles';
             lib.cursor = 0;
           } else if (act === 'libclear') {
+            resetCatalog();
             lib.query = '';
             lib.style = 'All styles';
             lib.cursor = 0;
@@ -4238,11 +5931,13 @@ THE SOFTWARE.
             lib.chosen = id;
           } else if (act === 'libkind') {
             const theme = queryTag()?.id;
-            browse(id);
+            browse(id, lib.section === 'mbs' && !lib.settings ? 'mbs' : 'all');
             const shared = tagsFor(id).find((t) => t.id === theme);
             if (shared) lib.query = shared.label;
           } else if (act === 'libreturn') {
+            if (mbs.panel) mbs.client?.reset();
             lib.settings = false;
+            mbs.panel = false;
           } else if (act === 'libaccount') {
             lib.connection = !lib.connection;
           } else if (act === 'libsave') {
@@ -4257,7 +5952,8 @@ THE SOFTWARE.
           persist();
         }
         function librarySnapshot() {
-          const ids = (list) => list.filter((id) => localApp || !id.startsWith('user')).slice(0, 80);
+          const ids = (list) =>
+            list.filter((id) => !lookup(id)?.session && (localApp || !id.startsWith('user'))).slice(0, 80);
           return {
             favorites: ids(lib.favorites),
             recent: ids(lib.recent),
@@ -4307,7 +6003,7 @@ THE SOFTWARE.
           else ctx.translate(-60, -60);
           ctx.lineJoin = 'round';
           ctx.lineCap = 'round';
-          for (const entry of shapes[o.art]) {
+          for (const entry of shapes[o.art] || []) {
             if (entry.fill && entry.fill !== 'none') {
               ctx.fillStyle = entry.fill;
               ctx.fill(entry.path);
@@ -4424,8 +6120,8 @@ THE SOFTWARE.
           if (ink.length >= 2) {
             const shape = strokeObject();
             checkpoint();
-            single(shape.id);
             doc.items.push(shape);
+            single(shape.id);
           }
           ink = null;
           render();
@@ -4493,6 +6189,7 @@ THE SOFTWARE.
             b = groupBox(items);
           if (!items.length) return;
           checkpoint();
+          const newIds = new Map(items.map((o, i) => [o.id, nextId() + i]));
           const clones = items.map((o) => {
             const clone = {
               ...structuredClone(o),
@@ -4503,14 +6200,29 @@ THE SOFTWARE.
               field: '',
               hidden: false,
             };
+            if (o.bundle) clone.bundle = newIds.get(o.bundle);
             doc.items.push(clone);
             return clone.id;
           });
-          single(clones.pop());
+          selected = clones.pop();
           otherIds = clones;
-          page = 'edit';
+          multi = false;
+          if (page !== 'layers') page = 'edit';
+          else stackFocus();
         }
         function paint() {
+          if (batching()) {
+            paintProofs();
+            return;
+          }
+          if (page === 'documents') {
+            paintDocuments();
+            return;
+          }
+          if (page === 'table') {
+            paintTable();
+            return;
+          }
           const canvas = $('.paper canvas');
           if (!canvas) return;
           paintLabel(canvas, ink ? [...doc.items, strokeObject()] : transform(), false);
@@ -4518,16 +6230,18 @@ THE SOFTWARE.
         }
         function paintLabel(canvas, items, thumbnail, m = media(), sample = null) {
           const raster = (thumbnail && !sample) || output();
-          canvas.width = sample
-            ? Math.round(m.w * 14)
-            : raster
-              ? dots(m.w)
-              : Math.max(1, Math.round(canvas.clientWidth * 2));
-          canvas.height = sample
-            ? Math.round(m.h * 14)
-            : raster
-              ? dots(m.h)
-              : Math.max(1, Math.round(canvas.clientHeight * 2));
+          canvas.width =
+            sample && !batching()
+              ? Math.round(m.w * 14)
+              : raster
+                ? dots(m.w)
+                : Math.max(1, Math.round(canvas.clientWidth * 2));
+          canvas.height =
+            sample && !batching()
+              ? Math.round(m.h * 14)
+              : raster
+                ? dots(m.h)
+                : Math.max(1, Math.round(canvas.clientHeight * 2));
           const scale = canvas.width / m.w;
           const ctx = canvas.getContext('2d', { willReadFrequently: true });
           ctx.fillStyle = '#fff';
@@ -4587,7 +6301,8 @@ THE SOFTWARE.
                 ctx.scale(-1, 1);
               }
               graphic(ctx, o, w, h);
-            } else if (o.type === 'qr') drawQR(ctx, o, w, h);
+            } else if (o.type === 'qr')
+              drawQR(ctx, sample && o.field ? { ...o, field: '', value: sample[o.field] } : o, w, h);
             else drawShape(ctx, o, w, h, scale);
             ctx.restore();
           }
@@ -4671,6 +6386,87 @@ THE SOFTWARE.
         }
         const printerField = () =>
           `<div class="section"><div class="subhead">Printer</div>${device(model, false)}</div>`;
+        const batching = () => page === 'batch' || page === 'batchdone';
+        function startBatch() {
+          if (!doc.records.length) {
+            page = 'data';
+            return;
+          }
+          if (batch?.source !== doc.records)
+            batch = { source: doc.records, checked: new Set(doc.records.keys()), row: doc.row };
+          page = 'batch';
+        }
+        function batchIssue() {
+          if (!batch.checked.size) return { message: 'Select at least one record.' };
+          for (let i = 0; i < doc.records.length; i++) {
+            if (!batch.checked.has(i)) continue;
+            const result = checkWidth(printer(), doc.records[i]);
+            if (result.error) return { row: i, message: result.message };
+          }
+          return null;
+        }
+        const proofRows = () =>
+          page === 'batchdone' ? [...batch.checked].sort((a, b) => a - b) : Array.from(doc.records.keys());
+        function proofStage() {
+          const done = page === 'batchdone',
+            rows = proofRows(),
+            index = rows.indexOf(batch.row),
+            first = Math.floor(index / 3) * 3;
+          const source = escape(doc.sourceName || 'fasteners.csv');
+          const strip = rows
+            .slice(first, first + 3)
+            .map(
+              (i) => `<div class="proof ${i === batch.row ? 'current' : ''} ${batch.checked.has(i) ? '' : 'skipped'}">
+      ${btn('proof-' + i, `<canvas aria-hidden="true" data-proof="${i}"></canvas>`, 'proof-art', '', `aria-label="Preview row ${i + 1}" aria-pressed="${batch.row === i}"`)}
+      ${done ? `<span class="check">${icon('tick', 'tiny')} Row ${i + 1}</span>` : `<label class="check cursor-interaction"><input type="checkbox" data-batch="${i}" ${batch.checked.has(i) ? 'checked' : ''}>Row ${i + 1}</label>`}</div>`,
+            )
+            .join('');
+          return `<section class="proof-stage"><div class="spread proof-bar"><span class="row">${icon('data')}<strong data-tooltip="${source}">${source}</strong></span>
+      ${done ? '<span class="good">Simulated</span>' : check('allrows', 'All records', batch.checked.size === rows.length)}</div>
+      <div class="proof-center" style="--ratio:${doc.w / doc.h}"><canvas aria-label="Thermal preview of row ${batch.row + 1}"></canvas></div>
+      <div class="row proof-nav">${action('stepback', 'back', 'Previous record', false, index === 0)}<span aria-live="polite">${done ? 'Label' : 'Record'} ${index + 1} of ${rows.length}${batch.checked.has(batch.row) ? '' : ' · Excluded'}</span>${action('stepnext', 'right', 'Next record', false, index === rows.length - 1)}</div>
+      <div class="proof-strip">${strip}</div></section>`;
+        }
+        function paintProofs() {
+          const all = $('[data-change="allrows"]');
+          if (all) all.indeterminate = batch.checked.size > 0 && batch.checked.size < doc.records.length;
+          for (const canvas of host.querySelectorAll('.proof-stage canvas')) {
+            const row = +(canvas.dataset.proof ?? batch.row);
+            paintLabel(canvas, doc.items, true, doc, doc.records[row]);
+          }
+        }
+        function printPanel() {
+          const many = page === 'batch',
+            count = many ? batch.checked.size : 1,
+            n = count * copies;
+          const issue = many ? batchIssue() : checkWidth();
+          const problem = many ? !!issue : issue.error;
+          const reason = problem
+            ? `<div role="alert" class="note warn">${icon('alert')}<span>${issue.row != null ? btn('fixrow-' + issue.row, 'Edit row ' + (issue.row + 1), 'fix-row') : ''}${escape(issue.message)}</span></div>`
+            : '';
+          const mode = doc.records.length
+            ? `<div class="align print-switch">${btn('print', 'Single', many ? '' : 'current', 'paper', `aria-pressed="${!many}"`)}${btn('batch', 'Batch', many ? 'current' : '', 'batch', `aria-pressed="${many}"`)}</div>`
+            : '';
+          const job = btn(
+            'simulate',
+            `Simulate ${n} ${n === 1 ? 'label' : 'labels'}`,
+            'primary wide',
+            'print',
+            problem ? 'disabled' : '',
+          );
+          return content(
+            heading('Print setup') +
+              mode +
+              device(model, false) +
+              `<div class="spread details-line"><span class="subtle">Media</span>${btn('media', size() + icon('right', 'tiny'), 'media-action', '', "aria-label='Edit media size'")}</div>` +
+              pick('Connection', 'route', ['Local service', 'Direct browser', 'Cloud'], route) +
+              `<div class="spread"><span>${many ? 'Copies per record' : 'Copies'}</span><div class="row counter">${action('minus', 'minus', 'Fewer copies', false, copies === 1)}<span aria-live="polite">${copies}</span>${action('plus', 'plus', 'More copies', false, copies === 99)}</div></div>
+      ${many ? `<div class="spread run-total" role="status"><span>${count} selected × ${copies}</span><strong>${n} ${n === 1 ? 'label' : 'labels'}</strong></div>` : ''}
+      ${reason || `<div class="note good">${icon('saved')}<span>${many ? (count === 1 ? 'Selected record fits.' : 'All selected records fit.') : issue.message}</span></div>`}
+      <div class="section foot-action">${job}<div class="hint center">No printer will be contacted.</div></div>`,
+            'job-panel',
+          );
+        }
         function outputPanel() {
           const p = printer();
           const mediaBtn = btn(
@@ -4704,21 +6500,17 @@ THE SOFTWARE.
                 btn('edit', 'Back to editor', 'primary wide foot-action'),
             );
           }
-          return content(
-            heading('Print setup') +
-              printerField() +
-              `<div class="section"><div class="subhead">Media</div>${mediaBtn}</div>` +
-              pick('Connection', 'route', ['Local service', 'Direct browser', 'Cloud'], route) +
-              `<div class="field">Copies<div class="spread counter">${action('minus', 'minus', 'Fewer copies', false, copies === 1)}<span aria-live="polite">${copies}</span>${action('plus', 'plus', 'More copies', false, copies === 99)}</div></div>${status()}<div class="section foot-action">` +
-              btn(
-                'simulate',
-                `Simulate ${copies === 1 ? '1 label' : copies + ' labels'}`,
-                'primary wide',
-                'print',
-                checkWidth().error ? 'disabled' : '',
-              ) +
-              `<div class="hint center">No printer will be contacted.</div></div>`,
-          );
+          if (page === 'batchdone') {
+            const count = batch.checked.size,
+              n = count * copies;
+            return content(
+              heading('Batch simulation') +
+                `<div class="note good">${icon('saved')} ${n} ${n === 1 ? 'label' : 'labels'} simulated</div><div class="details">${pair('Records', count)}${pair('Copies per record', copies)}${pair('Printer', p.name)}${pair('Media', size())}${pair('Resolution', dpi() + ' dpi')}</div><div class="hint cut">No data was sent to a device.</div>` +
+                btn('batch', 'Review batch', 'outlined', 'batch') +
+                btn('edit', 'Back to editor', 'primary wide foot-action'),
+            );
+          }
+          return printPanel();
         }
         const presetIndex = () => stocks.findIndex(([a, b]) => draft.w === a && draft.h === b);
         function mediaPanel() {
@@ -4742,7 +6534,7 @@ THE SOFTWARE.
         function overlays() {
           if (!editing()) return page === 'preview' ? '<span class="locator"></span>' : '';
           return doc.items
-            .filter((o) => !o.hidden)
+            .filter((o) => !o.hidden && !o.locked)
             .map((o) => {
               const active = isSelected(o);
               return `<button type="button" class="hit ${active ? (otherIds.length ? 'multiple' : 'selected') : ''} ${o.type === 'line' ? 'thin' : ''}" aria-label="${escape(title(o))}" aria-pressed="${active}" data-layer="${o.id}" style="${inset(o)}">${active && !otherIds.length ? ['tl', 'tr', 'bl', 'br'].map((dir) => `<span class="grab ${dir}" data-grab="${dir}"></span>`).join('') : ''}</button>`;
@@ -4855,8 +6647,7 @@ THE SOFTWARE.
                 'maxlength="30" autocapitalize="characters" aria-describedby="mb-code-error"',
               ) +
               `<div class="hint warn code-error" role="status" id="mb-code-error">${codeIssue(value(o))}</div>` +
-              check('caption', 'Show value under barcode', !!o.caption) +
-              (o.field ? '<div class="hint">Linked to the part number.</div>' : '');
+              check('caption', 'Show value under barcode', !!o.caption);
           else if (o.type === 'qr')
             text +=
               field('Text or URL', 'content', value(o), 'maxlength="256"') +
@@ -4869,58 +6660,569 @@ THE SOFTWARE.
             if (o.type === 'rect')
               text += numeric('Corner radius (mm)', 'radius', o.radius || 0, 0, Math.min(o.w, o.h) / 2, 0.1);
           }
+          if (o.field)
+            text += btn(
+              'data',
+              `<span>Linked to ${escape(o.field)}</span>`,
+              'linked-field',
+              'connect',
+              `data-tooltip="Edit mapping for ${escape(o.field)}"`,
+            );
           return (
             text +
             `<div class="folds">${line('position', 'Position & size')}${o.type === 'text' ? line('advanced', 'Advanced') : ''}</div>`
           );
+        }
+        Object.assign(paths, {
+          lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+          unlock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.8-1.6M12 15v2',
+          group: 'M3 3h7v7H3zM14 14h7v7h-7zM14 4h6v6M4 14v6h6',
+          connect: 'M9 15l6-6m-5-2 2-2a5 5 0 0 1 7 7l-2 2m-3 3-2 2a5 5 0 0 1-7-7l2-2',
+        });
+        let renaming = 0,
+          sorting = 0;
+        function layerPanel() {
+          const items = stackRows(),
+            chosen = items.filter(isSelected),
+            one = chosen.length === 1 ? chosen[0] : null;
+          const pos = items.indexOf(one),
+            pages = Math.ceil(items.length / 7);
+          rowPage = clamp(rowPage, 0, Math.max(0, pages - 1));
+          const paging =
+            pages > 1
+              ? `<div class="row">${action('prev', 'back', 'Previous layers', false, !rowPage)}<span>${rowPage + 1}/${pages}</span>${action('next', 'right', 'Next layers', false, rowPage + 1 >= pages)}</div>`
+              : '';
+          const count =
+            chosen.length > 1
+              ? chosen.length + ' selected'
+              : items.length + (items.length === 1 ? ' layer' : ' layers');
+          const rows = items
+            .slice(rowPage * 7, rowPage * 7 + 7)
+            .map((o) => {
+              const name = escape(layerName(o)),
+                off = o.hidden || o.locked;
+              const label = `<span>${name}</span>${o.bundle ? `<small>${family(o).length}</small>` : ''}`;
+              return `<div class="layer-row ${isSelected(o) ? 'chosen' : ''} ${off ? 'missing' : ''}" data-stack="${o.id}" draggable="${!off && !renaming}">
+        <label class="layer-check"><input class="cursor-interaction" aria-label="Select ${name}" type="checkbox" data-change="group" value="${o.id}" ${isSelected(o) ? 'checked' : ''} ${off ? 'disabled' : ''}></label>
+        ${btn('pick-' + o.id, label, 'item', o.bundle ? 'group' : symbols[o.type], `aria-pressed="${isSelected(o)}" data-tooltip="${name}" ${off ? 'disabled' : ''}`)}
+        ${action('lock-' + o.id, o.locked ? 'lock' : 'unlock', (o.locked ? 'Unlock ' : 'Lock ') + name, o.locked)}
+        ${action('visibility-' + o.id, o.hidden ? 'hidden' : 'eye', (o.hidden ? 'Show ' : 'Hide ') + name)}</div>`;
+            })
+            .join('');
+          const rename = renaming && one?.id === renaming;
+          const tools = rename
+            ? `<div class="row rename-line"><label class="field"><input aria-label="Layer name" data-rename value="${escape(layerName(one))}" maxlength="48"></label>${action('named', 'tick', 'Save name')}${action('noname', 'close', 'Cancel rename')}</div>`
+            : `<div class="spread"><span class="subtle" role="status">${count}</span><div class="row">${action('rename', 'pen', 'Rename layer', false, !one)}${action('up', 'up', 'Raise layer', false, pos <= 0)}${action('down', 'down', 'Lower layer', false, !one || pos === items.length - 1)}</div></div>`;
+          const footer =
+            chosen.length > 1
+              ? btn('group', 'Group', 'outlined', 'group') + btn('edit', 'Align', 'outlined', 'controls')
+              : one?.bundle
+                ? btn('ungroup', 'Ungroup', 'outlined', 'group') + btn('edit', 'Align', 'outlined', 'controls')
+                : one
+                  ? btn('edit', 'Properties', 'outlined', 'controls') +
+                    action('duplicate', 'copy', 'Duplicate layer') +
+                    action('delete', 'trash', 'Delete layer')
+                  : '';
+          return content(
+            `${tools}<div class="list">${rows || '<span class="hint">Add text or a graphic to start a layer.</span>'}</div>
+      <div class="spread stack-info">${rows ? `<span class="hint">${chosen.length > 1 ? 'Group to move these layers together.' : pages > 1 ? 'Top layer first' : 'Check layers to group or align them.'}</span>` : ''}${paging}</div>
+      ${footer ? `<div class="row stack-actions">${footer}</div>` : ''}`,
+            'stack',
+          );
+        }
+        host.addEventListener('dragstart', (e) => {
+          const row = e.target.closest('[data-stack]');
+          if (!row?.draggable) return;
+          sorting = +row.dataset.stack;
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(sorting));
+        });
+        host.addEventListener('dragover', (e) => {
+          const row = e.target.closest('[data-stack]');
+          if (!sorting || !row) return;
+          e.preventDefault();
+          $('[data-place]')?.removeAttribute('data-place');
+          if (+row.dataset.stack !== sorting)
+            row.dataset.place =
+              stackRows().indexOf(itemById(sorting)) < stackRows().indexOf(itemById(row.dataset.stack))
+                ? 'after'
+                : 'before';
+        });
+        host.addEventListener('dragend', () => {
+          sorting = 0;
+          $('[data-place]')?.removeAttribute('data-place');
+        });
+        host.addEventListener('drop', (e) => {
+          const row = e.target.closest('[data-stack]');
+          if (!sorting || !row) return;
+          e.preventDefault();
+          stackMove(sorting, stackRows().indexOf(itemById(row.dataset.stack)));
+          sorting = 0;
+          render();
+        });
+        let dataNote = '',
+          mappingPage = 0,
+          tableRow = 0;
+        const targets = () => doc.items.filter((o) => ['text', 'barcode', 'qr'].includes(o.type)).reverse();
+        const columns = () => doc.columns || Object.keys(doc.records[0] || {});
+        function parseCSV(raw) {
+          const text = raw
+            .replace(/^\uFEFF/, '')
+            .replace(/\r\n?/g, '\n')
+            .replace(/\n+$/, '');
+          let quoted = false,
+            afterQuote = false,
+            cell = '',
+            row = [],
+            rows = [],
+            div = ',';
+          const separators = [',', ';', '\t'];
+          for (const c of text) {
+            if (c === '"') quoted = !quoted;
+            if (quoted) continue;
+            if (c === '\n') break;
+            if (separators.includes(c)) {
+              div = c;
+              break;
+            }
+          }
+          quoted = false;
+          for (let i = 0; i <= text.length; i++) {
+            const c = text[i] ?? '\n';
+            if (quoted) {
+              if (c !== '"') cell += c;
+              else if (text[i + 1] === '"') {
+                cell += '"';
+                i++;
+              } else {
+                quoted = false;
+                afterQuote = true;
+              }
+            } else if (c === div || c === '\n') {
+              if (cell.length > 256) throw Error('Keep each field to 256 characters for this preview.');
+              row.push(cell);
+              cell = '';
+              afterQuote = false;
+              if (c === '\n') {
+                if (row.some((v) => v.trim())) rows.push(row);
+                row = [];
+              }
+            } else if (c === '"' && !cell && !afterQuote) quoted = true;
+            else if (c === '"' || afterQuote) throw Error('Check the quotes in record ' + rows.length + '.');
+            else cell += c;
+          }
+          if (quoted) throw Error('A quoted field has no closing quote.');
+          if (rows.length < 2) throw Error('Include column names and at least one record.');
+          const keys = rows.shift().map((s) => s.trim());
+          if (keys.some((v) => !v) || new Set(keys).size !== keys.length)
+            throw Error('Give each column a unique, nonempty name.');
+          const records = rows.map((values, i) => {
+            if (values.length !== keys.length) throw Error(`Record ${i + 1} needs ${keys.length} fields.`);
+            return Object.fromEntries(keys.map((k, j) => [k, values[j]]));
+          });
+          return { records, columns: keys };
+        }
+        function changeSource(data, name) {
+          checkpoint();
+          let removed = 0;
+          for (const o of targets()) {
+            if (o.field && !data.columns.includes(o.field)) {
+              o.value = value(o);
+              o.field = '';
+              removed++;
+            }
+          }
+          Object.assign(doc, data, { sourceName: name, row: 0 });
+          mappingPage = 0;
+          dataNote = removed
+            ? `${removed} ${removed === 1 ? 'layer is' : 'layers are'} now fixed. Choose a column to relink.`
+            : '';
+          render();
+        }
+        async function loadCSV(file) {
+          if (!file) return;
+          const active = doc;
+          try {
+            const data = parseCSV(await file.text());
+            if (page === 'data' && doc === active) changeSource(data, file.name);
+          } catch (err) {
+            if (page === 'data' && doc === active) {
+              dataNote = err.message;
+              render();
+            }
+          }
+        }
+        function mapField(o, key) {
+          if (!o || o.locked || o.hidden) return;
+          checkpoint();
+          o.value = value(o);
+          o.field = key;
+          single(o.id);
+          dataNote = '';
+          render();
+        }
+        function dataPanel() {
+          const keys = columns(),
+            items = targets(),
+            count = doc.records.length;
+          const source =
+            heading('Data & templates') +
+            '<input type="file" id="mb-csv" hidden accept=".csv,.tsv,text/csv">' +
+            (dataNote ? `<div class="hint warn" role="status">${escape(dataNote)}</div>` : '');
+          const templates = btn('templates', 'New from template', 'outlined foot-action', 'layers');
+          if (!count)
+            return content(
+              source +
+                `<div class="empty-data">${icon('data')}<strong>One label, many records</strong><span class="hint">Use the first row for column names. Each following row fills one label.</span>${btn('csv', 'Choose CSV', 'primary', 'upload')}${btn('sampledata', 'Try sample data')}</div>` +
+                templates,
+              'bindings',
+            );
+          const file = escape(doc.sourceName || 'fasteners.csv');
+          const pages = Math.ceil(items.length / 5);
+          mappingPage = clamp(mappingPage, 0, Math.max(0, pages - 1));
+          const paging =
+            pages > 1
+              ? `<div class="row">${action('mapprev', 'back', 'Previous fields', false, !mappingPage)}<span>${mappingPage + 1}/${pages}</span>${action('mapnext', 'right', 'Next fields', false, mappingPage + 1 >= pages)}</div>`
+              : '';
+          const rows = items
+            .slice(mappingPage * 5, mappingPage * 5 + 5)
+            .map((o) => {
+              const label = escape(o.name || title(o));
+              const off = o.locked || o.hidden ? 'disabled' : '';
+              return `<div class="binding">${btn('pick-' + o.id, `<span>${label}</span>`, 'item' + (isSelected(o) ? ' chosen' : ''), symbols[o.type], `data-tooltip="${label}" aria-pressed="${isSelected(o)}" ${off}`)}
+        ${icon(o.field ? 'connect' : 'minus', 'tiny')}
+        <label class="field"><select aria-label="Column for ${label}" data-binding="${o.id}" ${off}><option value="">Fixed</option>${keys.map((k, i) => `<option value="${i}" ${k === o.field ? 'selected' : ''}>${escape(k)}</option>`).join('')}</select></label></div>`;
+            })
+            .join('');
+          const invalid = items.find((o) => !o.hidden && o.type === 'barcode' && codeIssue(value(o)));
+          return content(
+            source +
+              `
+      <div class="source-row">${icon('data')}<div><strong data-tooltip="${file}">${file}</strong><span>${keys.length} ${keys.length === 1 ? 'column' : 'columns'} · ${count} ${count === 1 ? 'record' : 'records'}</span></div>${btn('csv', 'Replace', 'quiet')}</div>
+      <div class="spread data-switch"><div class="row">${action('record-' + (doc.row - 1), 'back', 'Previous record', false, !doc.row)}<span role="status">${doc.row + 1} of ${count}</span>${action('record-' + (doc.row + 1), 'right', 'Next record', false, doc.row + 1 >= count)}</div>${btn('table', 'View rows', 'outlined')}</div>
+      <div class="mapping"><div class="spread"><strong>Field mapping</strong>${paging}</div>
+      ${rows ? '<div class="binding caption"><span>Layer</span><span></span><span>CSV column</span></div>' + rows : '<span class="hint">Add a column as text to place it on your label.</span>'}
+      ${invalid ? `<div class="hint warn" role="status">${codeIssue(value(invalid))}</div>` : ''}
+      <label class="field insert-column">${icon('plus', 'tiny')}<select aria-label="Add a column as text" data-change="newcolumn"><option value="">Add column as text</option>${keys.map((k, i) => `<option value="${i}">${escape(k)}</option>`).join('')}</select></label></div>
+      ${templates}`,
+            'bindings',
+          );
+        }
+        function dataTable() {
+          const keys = columns(),
+            total = doc.records.length,
+            base = Math.floor(tableRow / 7) * 7;
+          const name = escape(doc.sourceName || 'fasteners.csv');
+          const rows = doc.records
+            .slice(base, base + 7)
+            .map((r, i) => {
+              const active = base + i === tableRow;
+              return `<tr data-record="${base + i}" class="cursor-interaction ${active ? 'current' : ''}"><td><label><input type="radio" name="mb-table-row" data-change="rowpreview" aria-label="Record ${base + i + 1}" value="${base + i}" ${active ? 'checked' : ''}>${base + i + 1}</label></td>${keys.map((k) => `<td><span data-tooltip="${escape(r[k])}">${escape(r[k])}</span></td>`).join('')}</tr>`;
+            })
+            .join('');
+          return `<div class="workspace sheet"><div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>Records</strong>${spacer}${btn('data', 'Cancel', 'view-btn')}${btn('userow', 'Use record', 'primary', 'tick')}</div>
+      <div class="sheet-layout"><section class="sheet-list"><div class="spread"><div class="row">${icon('data')}<strong data-tooltip="${name}">${name}</strong></div><span class="subtle">${total} ${total === 1 ? 'record' : 'records'}</span></div>
+      <div class="sheet-scroll"><table class="record-list"><thead><tr><th>Row</th>${keys.map((k) => `<th><span data-tooltip="${escape(k)}">${escape(k)}</span></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+      ${total > 7 ? `<div class="row sheet-pages">${action('sheetprev', 'back', 'Previous records', false, base === 0)}<span>${base + 1}–${Math.min(base + 7, total)} of ${total}</span>${action('sheetnext', 'right', 'Next records', false, base + 7 >= total)}</div>` : ''}</section>
+      <section class="sheet-preview"><div class="spread"><strong>Label preview</strong><span class="subtle" role="status">Row ${tableRow + 1}</span></div><canvas aria-label="Record ${tableRow + 1} label preview"></canvas><div class="subtle">${size()}</div></section></div></div>`;
+        }
+        function paintTable() {
+          const canvas = $('.sheet-preview canvas');
+          if (!canvas) return;
+          const record = doc.records[tableRow];
+          paintLabel(canvas, doc.items, true, doc, record);
+        }
+        function selectRecord(i) {
+          const shift = $('.sheet-scroll').scrollLeft;
+          tableRow = i;
+          render();
+          $('.sheet-scroll').scrollLeft = shift;
+          $('.record-list input:checked').focus({ preventScroll: true });
+        }
+        function focusMap() {
+          if (page === 'data' && targets().includes(current()))
+            mappingPage = Math.floor(targets().indexOf(current()) / 5);
+        }
+        Object.assign(paths, {
+          keyboard:
+            'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15h8',
+          save: 'M4 3h12l5 5v13H3V3zM7 3v6h9V3M7 21v-8h10v8',
+          files: 'M3 6h7l2 2h9v12H3zM3 6V4h7l2 2h7',
+          batch: 'M7 3h14v14H7zM3 7v14h14M11 8h6M11 12h4',
+        });
+        const shelfKey = 'mb.single-inspector.documents.v1';
+        let shelf = [],
+          shelfPage = 0,
+          shelfTab = 'samples',
+          removing = -1,
+          notice = '',
+          homePage = 'edit',
+          batch = null;
+        let durable = false;
+        if (localApp)
+          try {
+            const saved = JSON.parse(localStorage.getItem(shelfKey) || '[]');
+            if (Array.isArray(saved))
+              shelf = saved.filter((d) => d?.key && Array.isArray(d.items) && Array.isArray(d.records));
+            durable = true;
+          } catch {}
+        const ephemeral = (d) =>
+          d.items.some(
+            (o) =>
+              (o.art?.startsWith('user') && !lookup(o.art)?.stored) ||
+              (o.font?.startsWith('MBLocal') && !entries.some((a) => a.key === o.font && a.stored)),
+          );
+        function storeShelf(next) {
+          try {
+            if (durable) {
+              const latest = JSON.parse(localStorage.getItem(shelfKey) || '[]');
+              const removed = shelf.filter((d) => !next.includes(d)).map((d) => d.key);
+              const changed = next.filter((d) => !shelf.includes(d) || d.tabOnly);
+              next = [
+                ...changed,
+                ...latest.filter((d) => !removed.includes(d.key) && !changed.some((c) => c.key === d.key)),
+              ];
+              localStorage.setItem(shelfKey, JSON.stringify(next.filter((d) => !d.tabOnly)));
+            }
+            shelf = next;
+            return true;
+          } catch {
+            notice = 'Browser storage is full or unavailable. Changes are still open.';
+            return false;
+          }
+        }
+        function saveDoc(copy) {
+          const snap = structuredClone(doc);
+          snap.name = snap.name.trim() || 'Untitled label';
+          if (copy) {
+            const base = snap.name.slice(0, 23);
+            let i = 1;
+            do {
+              snap.name = base + ' copy' + (i === 1 ? '' : ' ' + i);
+              i++;
+            } while (shelf.some((d) => d.name === snap.name));
+          }
+          snap.tabOnly = !durable || ephemeral(doc);
+          if (!snap.key || copy || (snap.tabOnly && shelf.some((d) => d.key === snap.key && !d.tabOnly)))
+            snap.key = crypto.getRandomValues(new Uint32Array(2)).join('');
+          if (!storeShelf([snap, ...shelf.filter((d) => d.key !== snap.key)])) return;
+          if (copy) checkpoint();
+          Object.assign(doc, { key: snap.key, name: snap.name });
+          notice = snap.tabOnly ? 'Saved for this session.' : 'Saved in this browser.';
+          removing = -1;
+          shelfPage = 0;
+          shelfTab = 'saved';
+        }
+        const docInfo = (d) =>
+          size(d) +
+          (d.records?.length ? ` · ${d.records.length} ${d.records.length === 1 ? 'record' : 'records'}` : '');
+        function filePanel() {
+          return content(
+            heading('Document') +
+              field('Label name', 'name', doc.name, 'maxlength="32"') +
+              `<div class="row">${btn('documents', 'My labels', 'outlined', 'files')}${btn('new', 'New', 'outlined', 'plus')}</div>
+      <div class="list">${btn('media', 'Media size', 'item', 'paper')}${btn('printers', 'Printer', 'item', 'print')}${btn('data', 'Data & templates', 'item', 'data')}${btn('layers', 'Layers', 'item', 'layers')}${btn('shortcuts', 'Keyboard shortcuts', 'item', 'keyboard')}</div>` +
+              pick('Appearance', 'theme', ['System', 'Light', 'Dark'], design.appearance),
+            'doc-menu',
+          );
+        }
+        function openDocument(d) {
+          checkpoint();
+          doc = structuredClone(d);
+          doc.records ??= [];
+          doc.row ??= 0;
+          doc.bleed ??= 0;
+          single(doc.items.findLast((o) => !o.locked && !o.hidden)?.id || 0);
+          rowPage = mappingPage = zoom = 0;
+          batch = null;
+          dataNote = '';
+          page = 'edit';
+          lens = { x: doc.w * 0.2, y: doc.h * 0.2 };
+        }
+        function goDocuments() {
+          shelfPage = 0;
+          removing = -1;
+          notice = '';
+          page = 'documents';
+          shelfTab = shelf.length ? 'saved' : 'samples';
+        }
+        const deskBar = (name, tools, back = 'edit') =>
+          `<div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>${name}</strong>${spacer}${tools}${btn(back, back === 'keyback' ? 'Done' : 'Back to editor', 'view-btn', 'back')}</div>`;
+        const shelfRows = () => (shelfTab === 'saved' ? shelf : starters.slice(1));
+        function documents() {
+          const saved = shelfTab === 'saved',
+            rows = shelfRows(),
+            pages = Math.ceil(rows.length / 3);
+          shelfPage = clamp(shelfPage, 0, Math.max(0, pages - 1));
+          const cards = rows
+            .slice(shelfPage * 3, shelfPage * 3 + 3)
+            .map((d, j) => {
+              const i = shelfPage * 3 + j,
+                name = escape(d.name);
+              const info = docInfo(d) + (d.tabOnly ? ' · Session' : '');
+              if (saved && removing === i)
+                return `<div class="remove-doc"><strong>Delete “${name}”?</strong><span class="hint">This removes the saved label.</span><div class="row">${btn('keepdoc', 'Cancel', 'outlined')}${btn('deletedoc-' + i, 'Delete', 'primary')}</div></div>`;
+              return `<article class="doc-tile">${btn('opendoc-' + i, `<span class="doc-art"><canvas aria-hidden="true" data-tile="${i}"></canvas></span><span class="doc-caption"><strong data-tooltip="${name}">${name}</strong><small>${info}</small></span>`, 'open-doc', '', `aria-label="${saved ? 'Open' : 'Use'} ${name}"`)}
+        ${saved ? action('removedoc-' + i, 'trash', 'Delete ' + name) : ''}</article>`;
+            })
+            .join('');
+          const controls =
+            pages > 1
+              ? `<div class="row">${action('docprev', 'back', 'Previous labels', false, !shelfPage)}${shelfPage + 1} / ${pages}${action('docnext', 'right', 'Next labels', false, shelfPage + 1 >= pages)}</div>`
+              : '';
+          const line = durable && !ephemeral(doc) ? 'Saves in this browser' : 'Saves for this session';
+          const hint =
+            line +
+            (doc.records.length
+              ? ` with ${doc.records.length === 1 ? 'one record' : 'all ' + doc.records.length + ' records'}.`
+              : '.');
+          return `<div class="workspace doc-home">${deskBar('Documents', action('shortcuts', 'keyboard', 'Keyboard shortcuts'))}
+      <section class="documents">
+      <div class="spread"><h2>My labels</h2>${btn('new', 'New label', 'primary', 'plus')}</div>
+      <section class="current-doc">
+        ${btn('edit', '<canvas aria-label="Current label"></canvas>', 'doc-art', '', "aria-label='Edit current label'")}
+        <div class="doc-form"><div class="spread"><strong>Current label</strong><span class="hint">${docInfo(doc)}</span></div>
+        <input aria-label="Label name" data-field="name" value="${escape(doc.name)}" maxlength="32" placeholder="Untitled label">
+        <div class="hint" role="status">${notice ? escape(notice) : hint}</div>
+        <div class="row">${btn('savedoc', 'Save', 'primary', 'save')}${btn('copydoc', 'Save a copy', 'outlined', 'copy')}</div></div></section>
+      <div class="spread"><div class="tabs">${btn('shelfsaved', 'Saved (' + shelf.length + ')', saved ? 'active' : '')}${btn('shelfsamples', 'Templates', saved ? '' : 'active')}</div>${controls}</div>
+      <div class="doc-tiles">${cards || '<span class="hint">Save your current label to keep it here.</span>'}</div>
+      </section></div>`;
+        }
+        function paintDocuments() {
+          const draw = (c, d) => paintLabel(c, d.items, true, d, d.records?.[d.row] || {});
+          draw($('.current-doc canvas'), doc);
+          for (const c of host.querySelectorAll('[data-tile]')) draw(c, shelfRows()[+c.dataset.tile]);
+        }
+        const apple = /Mac|iPad|iPhone/.test(navigator.platform),
+          modKey = apple ? 'Cmd' : 'Ctrl';
+        let beforeKeys = 'edit';
+        const guides = [
+          [
+            'Documents',
+            'files',
+            [
+              ['My labels', 'Mod O', 'documents'],
+              ['Save label', 'Mod S', 'savedoc'],
+              ['Undo', 'Mod Z', 'undo'],
+              ['Redo', 'Mod Shift Z', 'redo'],
+              ['Thermal preview', 'P', 'preview'],
+              ['Print setup', 'Mod P', 'print'],
+              ['Batch print', 'Shift P', 'batch'],
+            ],
+          ],
+          [
+            'Tools',
+            'controls',
+            [
+              ['Select', 'V', 'select'],
+              ['Add text', 'T', 'add-text'],
+              ['Rectangle', 'R', 'add-rect'],
+              ['Graphics', 'I', 'assets'],
+              ['Layers', 'L', 'layers'],
+              ['Data & templates', 'D', 'data'],
+              ['Keyboard shortcuts', '?', 'shortcuts'],
+            ],
+          ],
+          [
+            'Selection',
+            'multi',
+            [
+              ['Select all', 'Mod A', 'selectall'],
+              ['Duplicate', 'Mod D', 'duplicate'],
+              ['Delete', 'Delete', 'delete'],
+              ['Nudge 0.1 mm', 'Arrows'],
+              ['Nudge 1 mm', 'Shift Arrows'],
+              ['Rename in Layers', 'F2'],
+              ['Reorder in Layers', 'Alt ↑/↓'],
+            ],
+          ],
+          [
+            'View',
+            'inspect',
+            [
+              ['Toggle grid', 'G', 'grid'],
+              ['Bleed guide', 'B', 'bleed'],
+              ['Fit to view', '0', 'zoom'],
+              ['Zoom in', '+', 'in'],
+              ['Zoom out', '-', 'out'],
+              ['Close or deselect', 'Esc'],
+            ],
+          ],
+        ];
+        const chords = guides.flatMap((g) => g[2]).filter((x) => x[2]);
+        const keyName = (key) => key.replace('Mod', modKey).replace('Alt', apple ? 'Option' : 'Alt');
+        function keyScreen() {
+          const sections = guides
+            .map(
+              ([title, symbol, rows]) => `<section class="key-section"><h3>${icon(symbol)}${title}</h3>
+      ${rows
+        .map(
+          ([desc, key]) =>
+            `<div class="spread"><span>${desc}</span><span class="key-set">${keyName(key)
+              .split(' ')
+              .map((k) => `<kbd>${k}</kbd>`)
+              .join('')}</span></div>`,
+        )
+        .join('')}</section>`,
+            )
+            .join('');
+          return `<div class="workspace keys-home">${deskBar('Keyboard shortcuts', '', 'keyback')}<div class="shortcuts">${sections}</div></div>`;
+        }
+        function keyCommand(e) {
+          if (e.isComposing || e.altKey || drag || ink) return false;
+          const mod = e.ctrlKey || e.metaKey,
+            k = e.key;
+          if (page === 'shortcuts') {
+            if (k === 'Escape' || k === '?') {
+              e.preventDefault();
+              transition('keyback');
+            }
+            return true;
+          }
+          const input = e.target.matches('input:not([type=checkbox]),textarea,select') || e.target.isContentEditable;
+          if (input && !(mod && k.toLowerCase() === 's' && (editing() || page === 'documents'))) return false;
+          if (batching() && ['ArrowRight', 'ArrowLeft'].includes(k) && !mod) {
+            e.preventDefault();
+            transition(k === 'ArrowRight' ? 'stepnext' : 'stepback');
+            return true;
+          }
+          const chord =
+            (mod ? 'Mod ' : '') +
+            (e.shiftKey && /^[a-z]$/i.test(k) ? 'Shift ' : '') +
+            (k === '=' ? '+' : k.length === 1 ? k.toUpperCase() : k);
+          const cmd = chords.find(([, keys]) => keys === chord)?.[2];
+          if (!cmd || cmd === 'delete') return false;
+          if (
+            !editing() &&
+            !(page === 'documents' && ['savedoc', 'shortcuts', 'documents'].includes(cmd)) &&
+            !(page === 'preview' && cmd === 'print') &&
+            !(output() && cmd === 'shortcuts')
+          )
+            return false;
+          e.preventDefault();
+          if (e.repeat && !['undo', 'redo', 'in', 'out'].includes(cmd)) return true;
+          if (cmd === 'duplicate' && !current()) return true;
+          if (cmd === 'savedoc' && page !== 'documents') {
+            goDocuments();
+            if (doc.records.length && !doc.key) {
+              render();
+              $('[data-do="savedoc"]').focus({ preventScroll: true });
+              return true;
+            }
+          }
+          transition(cmd);
+          return true;
         }
         function editorPanel() {
           const o = current();
           if (page === 'layers' || page === 'edit') {
             const tabs = `<div class="tabs">${btn('edit', 'Properties', page === 'edit' ? 'active' : '')}${btn('layers', 'Layers', page === 'layers' ? 'active' : '')}<div class="phone-undo">${action('undo', 'undo', 'Undo', false, !undo.length)}${action('redo', 'redo', 'Redo', false, !redo.length)}</div></div>`;
             if (page === 'edit') return tabs + content(properties(o), otherIds.length ? 'selection-panel' : '');
-            const items = doc.items.slice().reverse();
-            const rows = items
-              .slice(rowPage * 7, rowPage * 7 + 7)
-              .map(
-                (obj) =>
-                  `<div class="layer-row ${isSelected(obj) ? 'chosen' : ''} ${obj.hidden ? 'missing' : ''}"><label class="layer-check"><input class="cursor-interaction" aria-label="Select ${escape(title(obj))}" type="checkbox" data-change="group" value="${obj.id}" ${isSelected(obj) ? 'checked' : ''} ${obj.hidden ? 'disabled' : ''}></label>` +
-                  btn('pick-' + obj.id, `<span>${escape(title(obj))}</span>`, 'item', symbols[obj.type]) +
-                  action(
-                    'visibility-' + obj.id,
-                    obj.hidden ? 'hidden' : 'eye',
-                    obj.hidden ? 'Show layer' : 'Hide layer',
-                  ) +
-                  '</div>',
-              )
-              .join('');
-            const index = doc.items.indexOf(o);
-            const pages =
-              items.length > 7
-                ? `<div class="row">${action('prev', 'back', 'Previous page', false, !rowPage)}<span>${rowPage + 1}/${Math.ceil(items.length / 7)}</span>${action('next', 'right', 'Next page', false, rowPage + 1 >= Math.ceil(items.length / 7))}</div>`
-                : '';
-            return (
-              tabs +
-              content(
-                `<div class="spread"><span class="subtle">${otherIds.length ? selection().length + ' selected' : items.length + ' layers'}</span>${pages}<div class="row">${otherIds.length ? btn('edit', 'Align', 'outlined', 'controls') : action('up', 'up', 'Raise layer', false, !o || index === items.length - 1) + action('down', 'down', 'Lower layer', false, !o || index === 0)}</div></div><div class="list">${rows || '<span class="hint">This label is empty.</span>'}</div>`,
-                'stack',
-              )
-            );
+            return tabs + layerPanel();
           }
-          if (page === 'file')
-            return content(
-              heading('Document') +
-                field('Name', 'name', doc.name, 'maxlength="32"') +
-                btn('new', 'New label', 'outlined', 'plus') +
-                `<div class="list">${btn('media', 'Media size', 'item', 'paper')}${btn('printers', 'Printer', 'item', 'print')}${btn('data', 'Data records', 'item', 'data')}${btn('layers', 'Layers', 'item', 'layers')}</div>` +
-                pick('Appearance', 'theme', ['System', 'Light', 'Dark'], design.appearance),
-            );
-          if (page === 'data')
-            return content(
-              heading('Records') +
-                `<div class="subtle">${icon('data')} fasteners.csv · 3 rows</div><div class="list">${doc.records.map((r, i) => btn('record-' + i, `<span>${escape(r.headline)}<small>${escape(r.code)} · ${escape(r.bin)}</small></span>${doc.row === i ? icon('tick', 'end') : ''}`, 'item record ' + (doc.row === i ? 'chosen' : ''))).join('')}</div>` +
-                btn('edit', 'Use record', 'primary foot-action', 'tick'),
-            );
+          if (page === 'file') return filePanel();
+          if (page === 'data') return dataPanel();
           if (page === 'shapes')
             return content(
               heading('Shapes & drawing') +
@@ -4985,6 +7287,29 @@ THE SOFTWARE.
         function render() {
           editId = 0;
           pen = page === 'draw';
+          if (batching()) {
+            host.innerHTML = `<div class="workspace proof-work">${deskBar('Batch print', btn('data', 'Data', 'view-btn', 'data'))}<div class="body">${proofStage()}<aside class="panel" aria-label="Inspector">${outputPanel()}</aside></div></div>`;
+            paintProofs();
+            return;
+          }
+          if (page === 'shortcuts') {
+            host.innerHTML = keyScreen();
+            return;
+          }
+          if (page === 'documents') {
+            host.innerHTML = documents();
+            paintDocuments();
+            return;
+          }
+          if (page === 'table') {
+            host.innerHTML = dataTable();
+            paintTable();
+            return;
+          }
+          if (page === 'import') {
+            host.innerHTML = importFlow();
+            return;
+          }
           if (page === 'new') {
             host.innerHTML = newLabel();
             refreshSetup();
@@ -4999,6 +7324,11 @@ THE SOFTWARE.
           const panel = output() ? outputPanel() : draft ? mediaPanel() : editorPanel();
           host.innerHTML = `<div class="workspace">${header()}<div class="body">${editing() ? rail() : ''}${stage()}<aside class="panel" aria-label="Inspector">${panel}</aside></div></div>`;
           if (page === 'fonts') previewFonts();
+          if (editing())
+            for (const el of host.querySelectorAll('[data-tooltip][data-do]')) {
+              const chord = chords.find((x) => x[2] === el.dataset.do);
+              if (chord) el.dataset.tooltip += ' · ' + keyName(chord[1]).replaceAll(' ', '+');
+            }
           fit();
         }
         const cleanNumber = (el, n) => clamp(round(n), Number(el.min), el.max ? Number(el.max) : Infinity);
@@ -5142,12 +7472,21 @@ THE SOFTWARE.
         function transition(id) {
           const [act, v] = id.split('-'),
             o = current();
-          if (page === 'new') {
+          renaming = 0;
+          if (batching() && ['data', 'print'].includes(act)) doc.row = batch.row;
+          if (page === 'import') {
+            importCommand(act, v);
+            return;
+          }
+          if (page === 'new' && act !== 'documents') {
             setupCommand(act, v);
             return;
           }
-          if (act === 'new') {
-            start = draftFor(0);
+          if (act === 'new' || act === 'templates') {
+            homePage = page === 'documents' ? 'documents' : 'edit';
+            fromData = act === 'templates';
+            carryData = fromData && doc.records.length > 0;
+            start = draftFor(act === 'templates' ? 1 : 0);
             page = 'new';
             render();
             return;
@@ -5181,6 +7520,52 @@ THE SOFTWARE.
             }
           }
           switch (act) {
+            case 'shortcuts':
+              beforeKeys = page;
+              page = 'shortcuts';
+              break;
+            case 'keyback':
+              page = beforeKeys;
+              break;
+            case 'selectall': {
+              const ids = doc.items.filter((t) => !t.hidden && !t.locked).map((t) => t.id);
+              selected = ids.pop() || 0;
+              otherIds = ids;
+              multi = false;
+              if (page !== 'layers') page = 'edit';
+              break;
+            }
+            case 'documents':
+              goDocuments();
+              break;
+            case 'savedoc':
+            case 'copydoc':
+              saveDoc(act === 'copydoc');
+              break;
+            case 'shelfsaved':
+            case 'shelfsamples':
+              shelfTab = act === 'shelfsaved' ? 'saved' : 'samples';
+              shelfPage = 0;
+              removing = -1;
+              break;
+            case 'docprev':
+            case 'docnext':
+              shelfPage += act === 'docprev' ? -1 : 1;
+              removing = -1;
+              break;
+            case 'opendoc':
+              openDocument(shelfRows()[+v]);
+              break;
+            case 'removedoc':
+              removing = +v;
+              break;
+            case 'keepdoc':
+              removing = -1;
+              break;
+            case 'deletedoc':
+              if (removing === +v && storeShelf(shelf.filter((_, i) => i !== +v))) notice = 'Saved label removed.';
+              removing = -1;
+              break;
             case 'undo':
               travel(undo, redo);
               break;
@@ -5206,7 +7591,7 @@ THE SOFTWARE.
               startMedia();
               break;
             case 'printers':
-              origin = page === 'print' ? 'print' : page === 'preview' ? 'preview' : 'edit';
+              origin = batching() ? 'batch' : page === 'print' ? 'print' : page === 'preview' ? 'preview' : 'edit';
               page = 'printers';
               break;
             case 'model':
@@ -5223,11 +7608,56 @@ THE SOFTWARE.
             case 'minus':
               copies = clamp(copies - 1, 1, 99);
               break;
-            case 'simulate':
-              if (!checkWidth().error) page = 'simulated';
+            case 'batch':
+              startBatch();
               break;
+            case 'proof':
+              batch.row = +v;
+              break;
+            case 'stepback':
+            case 'stepnext': {
+              const ids = proofRows();
+              batch.row = ids[ids.indexOf(batch.row) + (act === 'stepnext' ? 1 : -1)] ?? batch.row;
+              break;
+            }
+            case 'fixrow':
+              doc.row = batch.row = +v;
+              page = 'data';
+              break;
+            case 'simulate':
+              if (page === 'batch') {
+                if (!batchIssue()) {
+                  page = 'batchdone';
+                  batch.row = proofRows()[0];
+                }
+              } else if (!checkWidth().error) page = 'simulated';
+              break;
+            case 'csv':
+              $('#mb-csv').click();
+              return;
+            case 'sampledata':
+              changeSource({ records: structuredClone(records), columns: Object.keys(records[0]) }, 'fasteners.csv');
+              return;
             case 'record':
-              doc.row = Number(v);
+              doc.row = clamp(Number(v), 0, doc.records.length - 1);
+              break;
+            case 'mapprev':
+              mappingPage--;
+              break;
+            case 'mapnext':
+              mappingPage++;
+              break;
+            case 'table':
+              tableRow = doc.row;
+              page = 'table';
+              break;
+            case 'userow':
+              doc.row = tableRow;
+              page = 'data';
+              break;
+            case 'sheetprev':
+            case 'sheetnext':
+              tableRow = (Math.floor(tableRow / 7) + (act === 'sheetprev' ? -1 : 1)) * 7;
               break;
             case 'zoom':
               zoom = 0;
@@ -5249,11 +7679,13 @@ THE SOFTWARE.
               break;
             case 'layers':
               rowPage = 0;
+              stackFocus();
               page = 'layers';
               break;
             case 'pick':
               single(Number(v));
-              page = 'edit';
+              if (!['layers', 'data'].includes(page)) page = 'edit';
+              stackFocus();
               break;
             case 'next':
               rowPage++;
@@ -5261,21 +7693,37 @@ THE SOFTWARE.
             case 'prev':
               rowPage--;
               break;
-            case 'visibility': {
-              const obj = doc.items.find((t) => t.id === Number(v));
-              checkpoint();
-              obj.hidden = !obj.hidden;
-              if (obj.hidden && isSelected(obj)) togglePick(obj.id);
+            case 'rename':
+              renaming = layerRoot(o).id;
+              render();
+              $('[data-rename]')?.select();
+              return;
+            case 'named': {
+              const name = $('[data-rename]').value.trim();
+              if (name) {
+                checkpoint();
+                for (const obj of family(o)) obj[o.bundle ? 'bundleName' : 'name'] = name;
+              }
               break;
             }
+            case 'lock':
+            case 'visibility': {
+              const obj = itemById(v),
+                prop = act === 'lock' ? 'locked' : 'hidden',
+                next = !obj[prop];
+              checkpoint();
+              for (const t of family(obj)) t[prop] = next;
+              if (next && isSelected(obj)) togglePick(obj.id);
+              break;
+            }
+            case 'group':
+            case 'ungroup':
+              groupItems(act === 'group');
+              break;
             case 'up':
             case 'down': {
-              if (!o) return;
-              checkpoint();
-              const i = doc.items.indexOf(o);
-              doc.items.splice(i, 1);
-              doc.items.splice(i + (act === 'up' ? 1 : -1), 0, o);
-              rowPage = Math.floor(doc.items.slice().reverse().indexOf(o) / 7);
+              const root = layerRoot(o);
+              if (root) stackMove(root.id, stackRows().indexOf(root) + (act === 'up' ? -1 : 1));
               break;
             }
             case 'grid':
@@ -5299,7 +7747,7 @@ THE SOFTWARE.
                 checkpoint();
                 doc.items = doc.items.filter((t) => !isSelected(t));
                 single(0);
-                page = 'edit';
+                if (page !== 'layers') page = 'edit';
               }
               break;
             case 'duplicate':
@@ -5309,6 +7757,8 @@ THE SOFTWARE.
               add(v);
               break;
           }
+          if (['pick', 'data', 'undo', 'redo'].includes(act)) focusMap();
+          if (['undo', 'redo', 'edit', 'close'].includes(act)) dataNote = '';
           render();
           persist();
           if (act === 'add' && v === 'text') inlineEdit();
@@ -5345,6 +7795,11 @@ THE SOFTWARE.
           const el = e.target,
             k = el.dataset.field;
           if (!k) return;
+          if (page === 'import') {
+            intake[k === 'assetname' ? 'name' : 'tags'] = el.value;
+            updateIntake();
+            return;
+          }
           const n = el.valueAsNumber;
           if (page === 'new') {
             if (k === 'newname') start.name = el.value;
@@ -5378,7 +7833,14 @@ THE SOFTWARE.
             changeContent(el.value);
           } else if (k === 'name') {
             doc.name = el.value;
-            $('.doc span').textContent = doc.name || 'Label';
+            if ($('.doc span')) $('.doc span').textContent = doc.name || 'Label';
+            if (page === 'documents') {
+              if (notice) {
+                notice = '';
+                $('.doc-form [role=status]').textContent = 'Unsaved changes';
+              }
+              return;
+            }
           } else if (Number.isFinite(n)) {
             const o = current();
             if (k.startsWith('pos-')) {
@@ -5400,8 +7862,56 @@ THE SOFTWARE.
         host.addEventListener('change', (e) => {
           const el = e.target,
             k = el.dataset.change;
+          if (el.hasAttribute('data-batch')) {
+            const i = +el.dataset.batch;
+            if (el.checked) batch.checked.add(i);
+            else batch.checked.delete(i);
+            render();
+            $('[data-batch="' + i + '"]')?.focus({ preventScroll: true });
+            return;
+          }
+          if (k === 'allrows') {
+            batch.checked = new Set(el.checked ? doc.records.keys() : []);
+            render();
+            $('[data-change="allrows"]').focus({ preventScroll: true });
+            return;
+          }
+          if (el.id === 'mb-csv') {
+            void loadCSV(el.files?.[0]);
+            return;
+          }
+          if (el.dataset.binding) {
+            mapField(itemById(el.dataset.binding), el.value === '' ? '' : columns()[+el.value]);
+            return;
+          }
+          if (k === 'newcolumn' && el.value !== '') {
+            const field = columns()[+el.value];
+            add('text');
+            current().field = field;
+            page = 'data';
+            mappingPage = 0;
+            dataNote = '';
+            render();
+            return;
+          }
+          if (k === 'rowpreview') {
+            selectRecord(+el.value);
+            return;
+          }
+          if (page === 'import') {
+            if (k === 'rights') {
+              intake.rights = el.value;
+              updateIntake();
+            }
+            return;
+          }
           if (!k) {
             if (!draft) persist();
+            return;
+          }
+          if (k === 'carrydata') {
+            carryData = el.checked;
+            refreshSetup();
             return;
           }
           if (k === 'newstock') {
@@ -5414,6 +7924,7 @@ THE SOFTWARE.
             return;
           }
           if (k === 'group') {
+            renaming = 0;
             togglePick(+el.value);
             render();
             return;
@@ -5427,6 +7938,13 @@ THE SOFTWARE.
           }
           if (k === 'source') {
             changeLibrary('libsource', el.value);
+            return;
+          }
+          if (k === 'mbs-provider' || k === 'mbs-category') {
+            mbs[k.slice(4)] = el.value;
+            lib.cursor = 0;
+            lib.message = '';
+            refreshLibrary();
             return;
           }
           if (k === 'libraryTag') {
@@ -5489,7 +8007,7 @@ THE SOFTWARE.
         });
         function inlineEdit() {
           const o = current();
-          if (o?.type !== 'text' || o.hidden || !editing()) return;
+          if (o?.type !== 'text' || o.hidden || o.locked || otherIds.length || !editing()) return;
           const style = drawn.get(o.id);
           if (!style) return;
           editId = o.id;
@@ -5540,7 +8058,12 @@ THE SOFTWARE.
             pt: positionFromPointer(e, paper),
             moved: false,
             extend: multi || e.shiftKey || e.ctrlKey || e.metaKey,
-            group: isSelected(obj) && otherIds.length ? selection().map((t) => ({ ...t })) : null,
+            group:
+              isSelected(obj) && otherIds.length
+                ? selection().map((t) => ({ ...t }))
+                : obj.bundle
+                  ? family(obj).map((t) => ({ ...t }))
+                  : null,
           };
           layer.setPointerCapture(e.pointerId);
         });
@@ -5570,7 +8093,7 @@ THE SOFTWARE.
           if (!drag.moved) {
             if ((Math.hypot(dx, dy) * paper.clientWidth) / doc.w < 3) return;
             checkpoint();
-            if (!drag.group) single(obj.id);
+            if (!drag.group || !isSelected(obj)) single(obj.id);
             drag.moved = true;
           }
           const limit = (v, min, max) => round(clamp(grid ? Math.round(v) : v, min, max));
@@ -5614,25 +8137,25 @@ THE SOFTWARE.
           if (!drag) return;
           const { obj, moved, extend, group } = drag;
           drag = null;
-          if (!moved && extend) {
-            togglePick(obj.id);
-            page = 'edit';
-            render();
-            return;
-          }
-          if (group && moved) {
-            page = 'edit';
+          const keepPanel = page === 'layers' || page === 'data';
+          renaming = 0;
+          if (!moved && extend) togglePick(obj.id);
+          if ((!moved && extend) || (group && moved)) {
+            if (!keepPanel) page = 'edit';
+            stackFocus();
             render();
             return;
           }
           const again = !moved && lastPick.id === obj.id && performance.now() - lastPick.at < 450;
           lastPick = { id: obj.id, at: moved ? 0 : performance.now() };
-          if (selected !== obj.id || page !== 'position') page = 'edit';
+          if (!keepPanel && (selected !== obj.id || page !== 'position')) page = 'edit';
           single(obj.id);
+          stackFocus();
+          focusMap();
           render();
           $('.hit.selected')?.focus({ preventScroll: true });
           persist();
-          if (again) inlineEdit();
+          if (again && !keepPanel) inlineEdit();
         });
         host.addEventListener('pointercancel', () => {
           if (drag || ink) {
@@ -5642,6 +8165,11 @@ THE SOFTWARE.
           }
         });
         host.addEventListener('click', (e) => {
+          const record = e.target.closest('[data-record]');
+          if (record) {
+            if (!e.target.closest('label')) selectRecord(+record.dataset.record);
+            return;
+          }
           const control = e.target.closest('[data-do]');
           if (control) {
             const id = control.dataset.do;
@@ -5650,8 +8178,35 @@ THE SOFTWARE.
           } else if (e.detail === 0 && e.target.dataset.layer) transition('pick-' + e.target.dataset.layer);
           else if (editing() && !pen && e.target.matches('.artboard,.paper,.paper>canvas')) transition('select');
         });
-        host.addEventListener('keydown', (e) => {
-          const input = e.target.matches('input,select');
+        document.addEventListener('keydown', (e) => {
+          if (
+            e.defaultPrevented ||
+            !host.isConnected ||
+            !(e.target instanceof Element) ||
+            (!host.contains(e.target) && e.target !== document.body) ||
+            e.isComposing
+          )
+            return;
+          if (keyCommand(e)) return;
+          const input = e.target.matches('input,select,textarea') || e.target.isContentEditable;
+          if (page === 'table' && e.key === 'Escape') {
+            transition('data');
+            return;
+          }
+          if (page === 'import') {
+            if (e.key === 'Escape') transition('cancelimport');
+            return;
+          }
+          if (e.target.matches('[data-token]') && (e.key === 'Enter' || e.key === 'Escape')) {
+            e.preventDefault();
+            transition(e.key === 'Enter' ? 'liblive-connect' : 'libreturn');
+            return;
+          }
+          if (e.target.hasAttribute('data-rename') && ['Enter', 'Escape'].includes(e.key)) {
+            e.preventDefault();
+            transition(e.key === 'Enter' ? 'named' : 'noname');
+            return;
+          }
           if (input && (e.key === 'Enter' || e.key === 'Escape')) {
             if (e.key === 'Escape' && e.target.classList.contains('inline') && e.target.dataset.edited) {
               travel(undo, redo);
@@ -5660,12 +8215,17 @@ THE SOFTWARE.
             return;
           }
           if (input) return;
+          if (page === 'documents') {
+            if (e.key === 'Escape') transition(removing >= 0 ? 'keepdoc' : 'edit');
+            return;
+          }
+          if (page === 'table') return;
           if (page === 'new') {
             if (e.key === 'Escape') transition('cancelnew');
             return;
           }
           if (page === 'library') {
-            if (e.key === 'Escape') transition(lib.settings ? 'libreturn' : 'libclose');
+            if (e.key === 'Escape') transition(lib.settings || mbs.panel ? 'libreturn' : 'libclose');
             return;
           }
           if (e.key === 'Escape') {
@@ -5674,17 +8234,22 @@ THE SOFTWARE.
           }
           if (!editing()) return;
           const o = current();
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          if (!o) return;
+          if (page === 'layers' && e.key === 'F2' && $('[data-do="rename"]:enabled')) {
             e.preventDefault();
-            transition(e.shiftKey ? 'redo' : 'undo');
+            transition('rename');
             return;
           }
-          if (!o) return;
+          if (page === 'layers' && e.altKey && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
+            e.preventDefault();
+            if (stackRows().filter(isSelected).length === 1) transition(e.key === 'ArrowUp' ? 'up' : 'down');
+            return;
+          }
           if (e.key === 'Delete' || e.key === 'Backspace') {
             e.preventDefault();
             transition('delete');
           }
-          if (e.key === 'Enter' && e.target.classList.contains('hit')) {
+          if (page === 'edit' && e.key === 'Enter' && e.target.classList.contains('hit')) {
             e.preventDefault();
             inlineEdit();
           }
@@ -5754,6 +8319,45 @@ THE SOFTWARE.
           if (['Direct browser', 'Cloud', 'Local service'].includes(s.route)) route = s.route;
           render();
         }
+        function openView() {
+          const hash = localApp ? location.hash : '#batch';
+          if (
+            !['#shortcuts', '#batch', '#documents', '#import', '#layers', '#data', '#mbs-assets'].includes(hash) ||
+            intake?.saving
+          )
+            return;
+          disposeAsset(intake?.asset);
+          intake = null;
+          draft = null;
+          renaming = 0;
+          ink = drag = null;
+          if (hash === '#shortcuts') {
+            beforeKeys = 'edit';
+            page = 'shortcuts';
+          }
+          if (hash === '#batch') startBatch();
+          if (hash === '#documents') goDocuments();
+          if (hash === '#layers') {
+            page = 'layers';
+            stackFocus();
+          }
+          if (hash === '#data') {
+            page = 'data';
+            focusMap();
+          }
+          if (hash === '#mbs-assets' || hash === '#import') {
+            lib.returnTo = 'assets';
+            browse('graphics', 'mbs');
+            if (hash === '#import') beginImport(true);
+            else page = 'library';
+          }
+        }
+        openView();
+        if (localApp)
+          window.addEventListener('hashchange', () => {
+            openView();
+            render();
+          });
         setAppearance();
         render();
         restore(window.openai?.widgetState);

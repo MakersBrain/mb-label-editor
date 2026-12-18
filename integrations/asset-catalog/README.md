@@ -6,6 +6,24 @@ Select **More filters** to see failed loads or browse Google's original tags.
 The Google filter sorts by the highest matching score across variations.
 Select a font to see each score and its axes separately.
 
+## Single Inspector prototype
+
+After building the inspector, open `dist/concepts/single-inspector.html` in
+Chromium. Append `#documents`, `#layers`, `#data`, `#batch`, `#shortcuts`,
+`#import`, or `#mbs-assets` to open a specific view. Press `?` in the
+editor for keyboard shortcuts.
+
+**My labels** saves a copy of the design and its records in browser storage
+for this origin. Labels that use session-only imports stay in the tab.
+Batch printing checks the selected rows and simulates the output locally.
+The shared upload preview never sends a file to the catalog.
+
+To browse a running asset catalog on `127.0.0.1:8766`, run
+`node integrations/asset-catalog/serve-inspector.mjs` from the repository
+root in the web dev shell. Open `http://127.0.0.1:4396/#mbs-assets` and
+select **Server** to connect. The optional preview server proxies only
+catalog reads. An access token stays in memory until disconnect or reload.
+
 ## Single Inspector font picker
 
 Open `dist/concepts/single-inspector.html`, select a text object, then open
