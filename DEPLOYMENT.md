@@ -36,7 +36,7 @@ continues to use the default `runtime` target.
    `~/.config/makersbrain/label-editor-addon/labels.makersbrain.app.origins`.
 2. Check out the reviewed commits of the editor, printer SDK and UI in
    sibling directories. From the editor checkout run the build below.
-   The build uses the committed sources and local Docker and nginx recipes.
+   The build uses committed sources, including the Docker and nginx recipes.
    Record the three revisions and the resulting image ID for rollback.
 
    ```sh
@@ -52,6 +52,36 @@ continues to use the default `runtime` target.
    responses with `application/wasm`, and 404 for `/v1/health`. In a
    synthetic workbook test the template picker, confirmation dialog and PDF
    export. Repeat with a second account before distributing the listing.
+
+### Independent GitHub release
+
+The manual **Release public label editor** workflow on `main` is separate
+from GitHub Pages, npm and the Apps Script deployment. Restrict its staging
+and production environments to `main` and require production reviewers.
+Set the staging build variable `SHEETS_ADDON_ORIGINS` to the verified
+production frame list above. The same image runs in both environments.
+Keep development frame origins out of this list. The optional public Drive
+variables below are also read at build time.
+
+1. Select `build-staging`. The workflow checks both dependency pins against
+   their repositories, smoke-tests the image and signs its GHCR digest.
+2. From the infrastructure repository, run
+   `bash scripts/deploy-service.sh staging labels sha256:…` using the digest
+   from the workflow summary. Verify the staging editor at
+   `https://labels.staging.makersbrain.net`. The production Sheets script
+   continues to open its approved production URL.
+3. Select `promote-production` with that digest. The workflow checks the
+   staging signature, live release digest, editor, service worker and API
+   isolation before signing the same digest for production. The operator
+   activates it with `bash scripts/deploy-service.sh production labels sha256:…`.
+   Repeat the workbook checks above. To roll back, activate an earlier
+   production-approved digest.
+
+The public image starts with no default asset connection. To opt in, add
+`https://assets.makersbrain.app` in the editor's external resources and
+supply the catalog bearer token for the session. Use
+`https://assets.staging.makersbrain.net` for staging. The editor can run
+without either catalog.
 
 ## Optional Google Drive access
 

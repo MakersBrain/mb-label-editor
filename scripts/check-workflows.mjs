@@ -24,6 +24,22 @@ const pin = (await readFile(new URL('.github/sdk-ref', root), 'utf8')).trim();
 if (!/^[0-9a-f]{40}$/.test(pin))
   errors.push('.github/sdk-ref must be a full commit SHA of an mb-printer-sdk commit on main');
 
+const uiPin = (await readFile(new URL('.github/ui-ref', root), 'utf8')).trim();
+if (!/^[0-9a-f]{40}$/.test(uiPin)) errors.push('.github/ui-ref must pin an mb-ui commit on main');
+
+const service = await readFile(new URL('service-release.yml', directory), 'utf8');
+for (const required of [
+  "ref: '${{ steps.sdk.outputs.ui }}'",
+  'bash mb-label-editor/scripts/smoke-public-editor.sh',
+  'environment: production',
+  'cosign verify',
+  '-a environment=staging',
+  '$STAGING/__release',
+  'cosign sign --yes -a environment=production',
+]) {
+  if (!service.includes(required)) errors.push(`service-release.yml: missing ${required}`);
+}
+
 for (const name of files) {
   const workflow = await readFile(new URL(name, directory), 'utf8');
   if (!workflow.includes('MakersBrain/mb-printer-sdk')) continue;

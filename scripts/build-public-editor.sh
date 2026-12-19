@@ -1,20 +1,30 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Build the public Sheets editor from the three local release commits.
+# Build the public Sheets editor from three clean Git archives.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 host=labels.makersbrain.app
 approval="${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/label-editor-addon/$host.origins"
-if [[ ! -s "$approval" ]]; then
+if [[ -n "${SHEETS_ADDON_ORIGINS:-}" ]]; then
+    origins=$SHEETS_ADDON_ORIGINS
+elif [[ -s "$approval" ]]; then
+    origins=$(<"$approval")
+else
     printf 'Missing verified production add-on origins in %s\n' "$approval" >&2
     exit 1
 fi
-origins=$(<"$approval")
 frame='https://[a-z0-9-]+-script\.googleusercontent\.com'
 if [[ ! "$origins" =~ ^$frame(,$frame)*$ ]]; then
     printf 'Expected comma-separated, exact Apps Script frame origins in %s\n' "$approval" >&2
     exit 1
+fi
+if [[ -n "${VITE_GOOGLE_CLIENT_ID:-}${VITE_GOOGLE_PICKER_API_KEY:-}${VITE_GOOGLE_CLOUD_PROJECT_NUMBER:-}" ]]; then
+    if [[ -z "${VITE_GOOGLE_CLIENT_ID:-}" || -z "${VITE_GOOGLE_PICKER_API_KEY:-}" ||
+          ! "${VITE_GOOGLE_CLOUD_PROJECT_NUMBER:-}" =~ ^[0-9]+$ ]]; then
+        echo 'Drive requires a client ID, browser Picker key and numeric project number together.' >&2
+        exit 1
+    fi
 fi
 
 context=$(mktemp -d)
@@ -31,14 +41,14 @@ for repo in mb-label-editor mb-printer-sdk mb-ui; do
     esac
 done
 
-# Include the local container recipe even when preparing the first release.
-cp "$root/Dockerfile" "$context/mb-label-editor/"
-cp "$root/deploy/public-editor.conf" "$context/mb-label-editor/deploy/"
-image="mb-label-editor-public:${editor_revision:0:8}"
+image=${EDITOR_IMAGE:-mb-label-editor-public:${editor_revision:0:8}}
 docker build --target public-editor --file "$context/mb-label-editor/Dockerfile" \
     --build-arg "MB_BUILD_TAG=${editor_revision:0:8}" \
     --build-arg "MB_SDK_GIT_COMMIT=$sdk_revision" \
-    --build-arg "VITE_ASSET_CATALOG_URL=https://$host" \
+    --build-arg VITE_ASSET_CATALOG_URL= \
+    --build-arg VITE_GOOGLE_CLIENT_ID \
+    --build-arg VITE_GOOGLE_PICKER_API_KEY \
+    --build-arg VITE_GOOGLE_CLOUD_PROJECT_NUMBER \
     --build-arg "VITE_GOOGLE_SHEETS_ADDON_ORIGINS=$origins" \
     --tag "$image" "$context"
 docker image inspect --format '{{.Id}}' "$image"
