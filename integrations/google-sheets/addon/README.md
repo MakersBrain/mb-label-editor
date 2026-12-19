@@ -118,6 +118,25 @@ profile where you saved them. Use Drive to work across devices.
 price formatting, the optional batch and QR codes based on the reference.
 Existing inventory mappings continue to work.
 
+### Use the Atelier Products template
+
+On the **Products** tab choose **Configure columns → Choose template**.
+Open [atelier-products.json](../atelier-products.json), select **Use this
+template**, then check the three columns below. The sidebar recognizes
+translations on separate lines in one header. It leaves ambiguous matches
+blank so you can select the right column.
+
+| Template field | Products header |
+| --- | --- |
+| `reference` | Référence / Reference |
+| `unit_price` | Prix unitaire / Unit price |
+| `description` | Désignation / Description |
+
+Keep **One per row** and choose **Save columns**. Select the product rows
+and choose **Preview selected rows**. The QR code encodes the reference
+exactly as displayed. The template uses the displayed price, including
+the currency symbol. Choose **Export PDF** for one 30 × 20 mm page per label.
+
 ### Build a QR code from mapped values
 
 Choose **Custom text or formula** in a template field to enter a constant,

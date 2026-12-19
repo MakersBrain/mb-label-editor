@@ -108,6 +108,42 @@ test('add-on sidebar maps four unique headers without interpreting sheet text as
   });
 });
 
+test('Atelier Products maps bilingual headings without confusing the price and its date', async ({ page }) => {
+  const folder = resolve(import.meta.dirname, '../../integrations/google-sheets');
+  const sidebar = readFileSync(resolve(folder, 'addon/Columns.html'), 'utf8');
+  const product = JSON.parse(readFileSync(resolve(folder, 'atelier-products.json'), 'utf8'));
+  const fields = product.fields.map((field: { key: string }) => field.key);
+  const template = { source: 'library', id: 'products', title: product.name, fields };
+  const headers = [
+    'Référence\nReference',
+    'Désignation\nDescription',
+    'Catégorie\nCategory',
+    'Prix unitaire\nUnit price',
+    'Date du prix\nPrice date',
+  ];
+  const render = async () => {
+    const settings = {
+      key: 'tab-id',
+      language: 'en',
+      origin: 'https://labels.example.test',
+      tab: 'Products',
+      headers,
+      fields: {},
+      mappings: [{ template, columns: [], quantity: '', active: true }],
+    };
+    await page.setContent(sidebar.replace('<?= settings ?>', JSON.stringify(settings)));
+  };
+  await render();
+  await expect(page.getByLabel('{{reference}}')).toHaveValue(headers[0]);
+  await expect(page.getByLabel('{{description}}')).toHaveValue(headers[1]);
+  await expect(page.getByLabel('{{unit_price}}')).toHaveValue(headers[3]);
+  await expect(page.locator('#quantity')).toHaveValue('');
+  headers.push('Prix de vente\nSales price');
+  await page.goto('about:blank');
+  await render();
+  await expect(page.getByLabel('{{unit_price}}')).toHaveValue('');
+});
+
 test('saved templates keep independent mappings and a missing count needs an explicit choice', async ({ page }) => {
   const sidebar = readFileSync(
     resolve(import.meta.dirname, '../../integrations/google-sheets/addon/Columns.html'),
@@ -313,7 +349,9 @@ async function chooseTemplate(page: Page, baseURL: string, fromDrive = false) {
 }
 
 test('choose rows from the received Sheets snapshot and keep the mapped counts when editing', async ({
-  page, context, baseURL,
+  page,
+  context,
+  baseURL,
 }) => {
   const input = await chooseTemplate(page, baseURL!);
   const rows = [...input.rows, { row: 8, values: ['0008', 'Blue', 'Private team'], labelQuantity: 2 }];

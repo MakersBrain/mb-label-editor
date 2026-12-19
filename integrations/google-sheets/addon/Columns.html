@@ -207,7 +207,8 @@
       const aliases = [
         ['name', 'product name', 'produit', 'nom', 'nom du produit'],
         ['sku', 'ref', 'reference', 'internal reference', 'référence interne'],
-        ['price', 'price short', 'sales price', 'prix', 'prix de vente'],
+        ['price', 'price short', 'sales price', 'unit price', 'prix', 'prix de vente', 'prix unitaire'],
+        ['description', 'désignation'],
         ['color', 'colour', 'couleur'],
         ['size', 'taille'],
         ['batch', 'lot'],
@@ -224,7 +225,12 @@
         const exact = available.filter((h) => normalize(h) === name);
         if (exact.length) return exact.length === 1 ? exact[0] : '';
         const group = aliases.find((names) => names.includes(name));
-        const matches = group ? available.filter((h) => group.includes(normalize(h))) : [];
+        // A bilingual header is one column. Keep its exact spelling and line breaks for Sheets.
+        const names = group || [name];
+        const matches = available.filter(
+          (header) =>
+            names.includes(normalize(header)) || header.split(/\r?\n/).some((line) => names.includes(normalize(line))),
+        );
         return matches.length === 1 ? matches[0] : '';
       }
       function fill(select, value, one = false) {
