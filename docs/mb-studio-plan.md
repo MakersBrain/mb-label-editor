@@ -139,6 +139,16 @@ what passed and the next task. Keep credentials and user files out of it.
   `main`. `mb-infra` adds the Studio service next to `labels` (phase 1,
   not applied). Google origins are registered. Next: apply phase 1 in
   staging using `mb-infra/docs/toxora.md`.
+- 2026-12-20 — Applied phase 1 to staging with `mb-infra` at `cf89b79`.
+  [Studio](https://studio.staging.makersbrain.net) and Labels serve editor
+  digest `sha256:5d450b5cb0e4bf236e14d08af9d206215e6e2b9d024ea04c890fa8f30d67106d`.
+  Catalog search passed. A simulated Sheets dialog sent two sample rows to
+  the hosted editor and exported three 30 × 20 mm PDF pages. A synthetic
+  Drive launch opened the regular editor and left the query intact.
+  Release a signed Drive-enabled build and repeat that test before using
+  real files. See the [thumbnail plan](studio-drive-thumbnails-plan.md)
+  for grid previews. Production needs its initial Toxora setup before
+  the Studio-only migration can run.
 
 [library]: ../packages/label-editor/src/lib/asset-library.svelte.ts
 [drive]: ../apps/pwa/src/google-drive/

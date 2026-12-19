@@ -67,7 +67,8 @@ OpenAPI contract with `npm run generate:asset-catalog -w @makersbrain/label-edit
 In a Drive-enabled build, [choose a folder in My Drive](docs/user-guide.md#choosing-a-folder-in-my-drive)
 to reuse artwork, fonts and links across devices. Settings backup has its own
 opt-in permission. See the [Drive library plan](docs/google-drive-asset-library-plan.md)
-for the design and pilot checklist.
+for the design and pilot checklist. The [Studio thumbnail plan](docs/studio-drive-thumbnails-plan.md)
+covers how to preview saved labels and templates in Drive's grid view.
 
 Cloud printing connects to the standalone `mb-print-cloud` JSON API. The PWA
 remembers only its service URL, tenant, and selected printer; the print-only
