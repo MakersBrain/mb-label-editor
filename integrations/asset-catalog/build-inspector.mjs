@@ -39,15 +39,15 @@ for (const [name] of offered) {
 }
 
 const { outputFiles } = await build({
-  entryPoints: ['qrcode/lib/core/qrcode.js'],
+  entryPoints: ['integrations/asset-catalog/inspector-output.mjs'],
   bundle: true,
   format: 'iife',
-  globalName: 'MBQr',
+  globalName: 'MBOutput',
   minify: true,
   write: false,
 });
 const html = template
-  .replace('/* QR_MODULE */', () => outputFiles[0].text)
+  .replace('/* OUTPUT_MODULE */', () => outputFiles[0].text)
   .replace('/* STARTER_FONTS */ null', () => JSON.stringify(offered))
   .replace('/* PREVIEW_IDS */ null', () => JSON.stringify(previewIds))
   .replace('<!-- PREVIEW_STYLES -->', () => links.join('\n'));

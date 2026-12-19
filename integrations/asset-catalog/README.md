@@ -13,6 +13,30 @@ Chromium. Append `#documents`, `#layers`, `#data`, `#batch`, `#shortcuts`,
 `#import`, or `#mbs-assets` to open a specific view. Press `?` in the
 editor for keyboard shortcuts.
 
+Three views share the Sierra Azul sample. Switch between them in the same
+tab to keep your edits.
+
+- `#text` opens **Text layout**. Bend the roaster name into an arc or switch
+  to straight text to adjust wrapping and line spacing.
+- `#path` opens **Edit path**. Drag the mountain peaks or use the coordinate
+  fields to place points in millimeters.
+- `#guides` opens **Guides & snapping**. Press `S` to open it from the editor.
+  Hold Alt while dragging to bypass snapping. Alignment guides and the
+  grid stay off the printed label.
+
+The Pine Ridge sample has four more entry points.
+
+- `#image` opens **Adjust image**. Fit or fill the frame, zoom, then drag
+  inside it to pan. Compare the original with thresholding or dithering.
+- `#barcode` and `#qr` open the two code layers. The prototype uses the
+  editor's Code 128, Code 39, EAN-13, UPC-A and QR encoders. Invalid values
+  and codes that cannot fit at the selected resolution block output.
+- `#export` opens **Export label**. Reach it from the document menu,
+  thermal preview or Shift+E. The standalone prototype downloads the current
+  record at 203, 300 or 600 dpi without changing the printer. PNG includes
+  pixel density, PDF has one label-sized page, and SVG traces the thermal
+  dots as paths. All three are flattened black and white copies.
+
 **My labels** saves a copy of the design and its records in browser storage
 for this origin. Labels that use session-only imports stay in the tab.
 Batch printing checks the selected rows and simulates the output locally.
@@ -158,7 +182,7 @@ To build the private picker and standalone prototype, use the same path
 manifest and the project's installed Node dependencies. This adds about
 2.55 GiB under `dist/concepts/font-catalog`. The prototype builder writes
 `dist/concepts/single-inspector.html`. Pass a different HTML filename to
-both Node commands to preserve a local prototype. Browser checks use a
+all three Node commands to preserve a local prototype. Browser checks use a
 stubbed network for repeatable cache and failure tests.
 
 ```sh
@@ -168,6 +192,8 @@ nix develop --no-write-lock-file "$profile/web" -c \
   node "$dir/build-inspector.mjs"
 nix develop --no-write-lock-file "$profile/web" -c \
   node "$dir/test-picker.mjs"
+nix develop --no-write-lock-file "$profile/web" -c \
+  node "$dir/test-inspector.mjs"
 ```
 
 ## PrintMaster review

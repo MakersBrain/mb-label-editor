@@ -3799,6 +3799,333 @@
           min-height: 33px;
         }
       }
+      .mbx .type-layout.panel-inner {
+        gap: 14px;
+        padding-block: 16px;
+      }
+      .mbx .field textarea {
+        box-sizing: border-box;
+        font:
+          400 14px/1.35 Inter,
+          Arial,
+          sans-serif;
+        resize: none;
+        min-width: 0;
+        width: 100%;
+        margin: 0;
+        border: 1px solid var(--mb-input);
+        border-radius: var(--mb-radius);
+        padding: 8px 10px;
+        color: var(--mb-ink);
+        background: var(--mb-bg);
+      }
+      .mbx .field.curve-control input {
+        appearance: auto;
+        accent-color: var(--mb-accent);
+        padding: 0;
+        background: transparent;
+        border: 0;
+        height: var(--mb-target);
+        min-height: var(--mb-target);
+      }
+      .mbx .curve-control {
+        gap: 1px;
+      }
+      .mbx .curve-control output {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--mb-ink);
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .curve-guide {
+        position: absolute;
+        z-index: 3;
+        pointer-events: none;
+        stroke: var(--mb-selection);
+        stroke-width: 1.3;
+        stroke-dasharray: 4 3;
+        overflow: visible;
+      }
+      .mbx .type-layout .align button {
+        min-height: var(--mb-target);
+      }
+      .mbx .type-layout .duo {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .mbx .type-layout .quiet {
+        padding-inline: 6px;
+      }
+      .mbx .type-layout .align {
+        gap: 1px;
+      }
+      @media (pointer: coarse) {
+        .mbx .type-layout.panel-inner {
+          gap: 10px;
+          padding-block: 12px;
+        }
+        .mbx .field textarea {
+          font-size: 16px;
+        }
+      }
+      @container mb (min-width:701px) {
+        .mbx .panel:has(.type-layout) {
+          overflow-y: auto;
+        }
+      }
+      .mbx .path-tools.panel-inner {
+        gap: 14px;
+        padding-block: 16px;
+      }
+      .mbx .path-tools .duo {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: center;
+      }
+      .mbx .path-tools :is(.align, .duo) button {
+        padding-inline: 4px;
+        gap: 4px;
+        min-height: var(--mb-target);
+      }
+      .mbx .path-tools .align button {
+        font-size: 13px;
+      }
+      .mbx .path-tools .divider-line {
+        height: 1px;
+        background: var(--mb-line);
+      }
+      .mbx .path-tools .point-nav {
+        font-variant-numeric: tabular-nums;
+        background: var(--mb-faint);
+        border-radius: var(--mb-radius);
+        padding: 3px;
+        border: 1px solid var(--mb-line);
+      }
+      .mbx .paper .frame .anchor {
+        display: grid;
+        place-items: center;
+        position: absolute;
+        min-width: 0;
+        min-height: 0;
+        width: 21px;
+        height: 21px;
+        border-radius: 50%;
+        padding: 0;
+        pointer-events: auto;
+        transform: translate(-50%, -50%);
+        background: transparent;
+        touch-action: none;
+        cursor: move;
+      }
+      .mbx .anchor::before {
+        content: '';
+        width: 9px;
+        height: 9px;
+        background: white;
+        border: 1.75px solid var(--mb-selection);
+        box-shadow: 0 0 0 1px #fff9;
+      }
+      .mbx .anchor.smooth::before,
+      .mbx .anchor.plot-point::before {
+        border-radius: 50%;
+      }
+      .mbx .anchor[aria-pressed='true'] {
+        z-index: 3;
+      }
+      .mbx .anchor[aria-pressed='true']::before,
+      .mbx .anchor:hover::before {
+        background: var(--mb-selection);
+        box-shadow:
+          0 0 0 2px white,
+          0 0 0 3px var(--mb-selection);
+      }
+      .mbx .paper .frame .plot-point {
+        pointer-events: none;
+      }
+      .mbx .desk .frame:has(.anchor) {
+        overflow: visible;
+      }
+      .mbx .paper:has(.plot-point) {
+        cursor: crosshair;
+      }
+      @media (pointer: coarse) {
+        .mbx .path-tools.panel-inner {
+          gap: 11px;
+          padding-block: 12px;
+        }
+        .mbx .paper .frame .anchor {
+          width: 27px;
+          height: 27px;
+        }
+        .mbx .path-tools .check {
+          min-height: 44px;
+        }
+      }
+      .mbx .guide-panel.panel-inner {
+        gap: 16px;
+        padding-block: 16px;
+      }
+      .mbx .guide-panel .section {
+        gap: 3px;
+      }
+      .mbx .guide-panel .check {
+        min-height: var(--mb-target);
+      }
+      .mbx .guide-panel .snap-view,
+      .mbx .guide-panel .place-tools {
+        border-top: 1px solid var(--mb-line);
+        padding-top: 12px;
+      }
+      .mbx .guide-panel .place-tools {
+        gap: 8px;
+      }
+      .mbx .guide-panel .place-tools .align button {
+        min-height: var(--mb-target);
+      }
+      .mbx .guide-panel [data-snap-status] {
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .snap-lines {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 5;
+        --snap-color: #007f9c;
+      }
+      .mbx .snap-lines i {
+        display: block;
+        position: absolute;
+        box-shadow: 0 0 0 0.4px #ffffff90;
+      }
+      .mbx .snap-x {
+        top: -8px;
+        bottom: -8px;
+        border-left: 1.5px dashed var(--snap-color);
+      }
+      .mbx .snap-y {
+        left: -8px;
+        right: -8px;
+        border-top: 1.5px dashed var(--snap-color);
+      }
+      .mbx .snap-lines i:before,
+      .mbx .snap-lines i:after {
+        content: '';
+        position: absolute;
+        background: var(--snap-color);
+        width: 5px;
+        height: 5px;
+        border-radius: 100%;
+        left: -3px;
+        top: -3px;
+      }
+      .mbx .snap-lines .snap-x:after {
+        top: auto;
+        bottom: -3px;
+      }
+      .mbx .snap-lines .snap-y:after {
+        left: auto;
+        right: -3px;
+      }
+      @media (pointer: coarse) {
+        .mbx .guide-panel.panel-inner {
+          gap: 10px;
+          padding-block: 12px;
+        }
+        .mbx .guide-panel .section {
+          gap: 1px;
+        }
+        .mbx .guide-panel .place-tools {
+          gap: 6px;
+        }
+      }
+      @container mb (max-width:390px) {
+        .mbx .rail [data-do='grid'] {
+          display: none;
+        }
+      }
+      @container mb (min-width:701px) {
+        .mbx .panel:has(.guide-panel, .path-tools) {
+          overflow-y: auto;
+        }
+      }
+      .mbx .image-panel.panel-inner {
+        gap: 12px;
+      }
+      .mbx .image-panel .art-tools {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .mbx .image-panel .art-tone {
+        padding-top: 16px;
+      }
+      .mbx .image-panel .cut {
+        margin-top: 0;
+      }
+      .mbx .paper .hit.cropping {
+        cursor: grab;
+      }
+      .mbx .paper .hit.cropping:active {
+        cursor: grabbing;
+        background:
+          linear-gradient(
+            90deg,
+            transparent 33%,
+            #fff9 33% 33.3%,
+            transparent 33.3% 66.6%,
+            #fff9 66.6% 67%,
+            transparent 67%
+          ),
+          linear-gradient(
+            0deg,
+            transparent 33%,
+            #fff9 33% 33.3%,
+            transparent 33.3% 66.6%,
+            #fff9 66.6% 67%,
+            transparent 67%
+          );
+      }
+      .mbx .file-stem {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 13px;
+      }
+      .mbx .file-stem input {
+        min-width: 0;
+      }
+      .mbx .export-info {
+        border-block: 1px solid var(--mb-line);
+        padding-block: 15px;
+        gap: 10px;
+      }
+      .mbx .export-panel .hint {
+        overflow-wrap: anywhere;
+      }
+      .mbx .export-panel .section {
+        gap: 9px;
+      }
+      .mbx .panel-inner:has(.code-error) {
+        gap: 12px;
+      }
+      .mbx .code-error:not(.warn) {
+        padding: 10px 12px;
+        border-radius: var(--mb-radius);
+        background: var(--mb-fill);
+        font-variant-numeric: tabular-nums;
+      }
+      @container mb (min-width:701px) {
+        .mbx .workspace:has(.image-panel, .export-panel, .code-error, .doc-menu) .panel {
+          overflow-y: auto;
+        }
+        .mbx .workspace:has(.image-panel, .export-panel, .code-error, .doc-menu) .panel-inner {
+          min-height: min-content;
+        }
+      }
+      @media (pointer: coarse) {
+        .mbx .doc-menu.panel-inner,
+        .mbx .image-panel.panel-inner {
+          gap: 9px;
+        }
+      }
     </style>
     <template id="mb-ref-bolt">
       <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -3869,7 +4196,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 */
-        /* QR_MODULE */
+        'use strict'; /* OUTPUT_MODULE */
         const host = document.getElementById('mb-inspector');
         const mark = document.getElementById('mb-ref-mark').innerHTML;
         const bolt = document.getElementById('mb-ref-bolt').innerHTML;
@@ -3964,30 +4291,75 @@ THE SOFTWARE.
           '</select></label>';
         const nut =
           '<svg viewBox="0 0 120 120" aria-hidden="true"><g fill="white" stroke="#111" stroke-width="3" stroke-linejoin="round"><path fill="#111" d="M12 41L36 22H85L108 41V74L84 96H36L12 74Z"/><path d="M36 64H84V96H36Z"/><path d="M84 64L108 41V74L84 96Z"/><path d="M12 41L36 22H85L108 41L84 64H36Z"/><ellipse cx="60" cy="43" rx="22" ry="11" fill="#111"/><path d="M44 47Q60 37 76 47M45 51Q60 42 75 51" stroke="white" fill="none" stroke-width="1.7"/></g></svg>';
-        const codeIssue = (text) =>
-          !text.trim()
-            ? 'Enter a barcode value.'
-            : /[^A-Z0-9 ./$+%-]/.test(text)
-              ? 'Use A–Z, digits, spaces or one of - . $ / + % for Code 39.'
-              : '';
-        function bars(text) {
-          const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%*';
-          const enc = [
-            52, 289, 97, 352, 49, 304, 112, 37, 292, 100, 265, 73, 328, 25, 280, 88, 13, 268, 76, 28, 259, 67, 322, 19,
-            274, 82, 7, 262, 70, 22, 385, 193, 448, 145, 400, 208, 133, 388, 196, 168, 162, 138, 42, 148,
-          ];
-          let x = 0,
-            path = '';
-          for (const c of '*' + text + '*') {
-            const pattern = enc[alphabet.indexOf(c)];
-            for (let i = 8; i >= 0; i--) {
-              const w = pattern & (1 << i) ? 2 : 1;
-              if (i % 2 === 0) path += 'M' + x + ' 0h' + w + 'v1h-' + w + 'z';
-              x += w;
+        const symbologies = { 'Code 128': 'code128', 'Code 39': 'code39', 'EAN-13': 'ean13', 'UPC-A': 'upca' };
+        const barType = (o) => o.sym || 'Code 39';
+        const borderSize = (o) => o.quiet ?? (o.type === 'qr' ? 4 : barType(o) === 'EAN-13' ? 11 : 10);
+        function encode(o, text = value(o)) {
+          const qr = o.type === 'qr',
+            quiet = borderSize(o);
+          if (!text?.trim()) return { error: qr ? 'Enter text or a URL.' : 'Enter a barcode value.' };
+          try {
+            if (qr) {
+              const code = MBOutput.encodeQr(text, o.level || 'M');
+              return { ...code, quiet, modules: code.size + quiet * 2 };
             }
-            x++;
+            if (barType(o) === 'Code 39' && /[^A-Z0-9 ./$+%-]/.test(text))
+              return { error: 'Use A–Z, digits, spaces or one of - . $ / + % for Code 39.' };
+            const code = MBOutput.encodeBarcode(text, symbologies[barType(o)]);
+            return { ...code, quiet, modules: code.pattern.length + quiet * 2 };
+          } catch (err) {
+            return { error: qr ? 'This value is too long for a QR code.' : err.message };
           }
-          return { path: new Path2D(path), width: x - 1 };
+        }
+        function codeSize(o, code, scale) {
+          const space = o.type === 'qr' ? Math.min(o.w, o.h) : o.w;
+          return Math.floor(Math.round(space * scale) / code.modules);
+        }
+        function codeProblem(o, code, scale) {
+          if (code.error) return code.error;
+          if (!codeSize(o, code, scale))
+            return o.type === 'qr'
+              ? 'Enlarge the QR code or shorten its content.'
+              : 'Widen the barcode or use a higher resolution.';
+          if (o.type === 'barcode' && Math.round(o.h * scale) * (o.caption ? 0.7 : 1) < 1)
+            return 'Increase the barcode height.';
+          return '';
+        }
+        function codeFields(o) {
+          const qr = o.type === 'qr';
+          const attrs =
+            'aria-describedby="mb-code-error" ' +
+            (qr
+              ? 'maxlength="256"'
+              : 'maxlength="48" ' +
+                (barType(o) === 'Code 39' ? 'autocapitalize="characters"' : 'autocapitalize="off"'));
+          const levels = { L: 'Low', M: 'Medium', Q: 'Quartile', H: 'High' };
+          const controls = qr
+            ? `${field('Text or URL', 'content', value(o), attrs)}
+      <label class="field">Error correction<select data-change="correction">${Object.entries(levels)
+        .map(([v, name]) => `<option value="${v}" ${v === (o.level || 'M') ? 'selected' : ''}>${v} · ${name}</option>`)
+        .join('')}</select></label>
+      ${pick('Quiet zone (modules)', 'quiet', [4, 5, 6, 8], borderSize(o))}`
+            : `${pick('Format', 'sym', Object.keys(symbologies), barType(o))}${field('Value', 'content', value(o), attrs)}${check('caption', 'Show value below bars', !!o.caption)}`;
+          return controls + `<div id="mb-code-error" class="code-error hint" role="status"></div>`;
+        }
+        function codeFeedback() {
+          const row = $('.code-error'),
+            o = current();
+          if (!row || !o) return;
+          const code = encode(o),
+            scale = dots(doc.w) / doc.w;
+          const problem = codeProblem(o, code, scale);
+          row.classList.toggle('warn', !!problem);
+          const step = code.error ? 0 : codeSize(o, code, scale);
+          const desc =
+            o.type === 'qr'
+              ? `${code.size} × ${code.size} modules plus the margin`
+              : code.text !== value(o)
+                ? `Encoded as ${code.text}`
+                : `${code.quiet} clear modules per side`;
+          row.textContent = problem || `${step} ${step === 1 ? 'dot' : 'dots'} per module at ${dpi()} dpi. ${desc}.`;
+          $('[data-field="content"]').setAttribute('aria-invalid', String(!!code.error));
         }
         const $ = (sel) => host.querySelector(sel);
         Object.assign(paths, {
@@ -4071,12 +4443,13 @@ THE SOFTWARE.
         const design = { radius: 7, panel: 288, appearance: 'System' };
         const current = () => doc.items.find((o) => o.id === selected);
         const printer = () => printers[model];
-        const output = () => ['preview', 'print', 'simulated', 'printers', 'batch', 'batchdone'].includes(page);
+        const output = () =>
+          ['export', 'preview', 'print', 'simulated', 'printers', 'batch', 'batchdone'].includes(page);
         const editing = () =>
           !output() && !['media', 'new', 'library', 'import', 'table', 'documents', 'shortcuts'].includes(page);
         const media = () => draft || doc;
         const dpi = () => printer().dpi;
-        const dots = (v) => Math.round((v * dpi()) / 25.4);
+        const dots = (v) => Math.round((v * (page === 'export' ? fileDpi : dpi())) / 25.4);
         const size = (m = media()) => `${m.w} × ${m.h} mm`;
         const resolution = () => `${dots(media().w)} × ${dots(media().h)} dots`;
         const value = (o) => (o.field ? (doc.records[doc.row]?.[o.field] ?? '') : o.value);
@@ -4108,6 +4481,131 @@ THE SOFTWARE.
         const literal = (id, value, x, y, w, h, pt, bold, font, align) => ({
           ...textBox(id, '', x, y, w, h, pt, bold, font, align),
           value,
+        });
+        // This sample doubles as an editable template in the document gallery.
+        const summit = {
+          sample: 'summit',
+          name: 'Sierra Azul',
+          w: 48,
+          h: 38,
+          bleed: 1.5,
+          row: 0,
+          records: [],
+          items: [
+            {
+              id: 1,
+              type: 'rect',
+              name: 'Border',
+              x: 1.5,
+              y: 1.5,
+              w: 45,
+              h: 35,
+              stroke: 0.32,
+              radius: 2.6,
+              locked: true,
+            },
+            { id: 2, type: 'circle', name: 'Sun', x: 26.3, y: 9.2, w: 3.1, h: 3.1, fill: 'Black', stroke: 0.2 },
+            {
+              id: 3,
+              type: 'pen',
+              name: 'Ridgeline',
+              x: 11.5,
+              y: 9.9,
+              w: 25,
+              h: 7.7,
+              stroke: 0.28,
+              fill: 'Black',
+              closed: true,
+              points: [
+                [0, 1],
+                [0.25, 0.25],
+                [0.34, 0.5],
+                [0.49, 0],
+                [0.67, 0.66],
+                [0.78, 0.34],
+                [1, 1],
+              ],
+            },
+            ...[6.1, 40.5].map((x, i) => ({
+              id: 5 + i,
+              type: 'circle',
+              name: 'Dot',
+              x,
+              y: 12.9,
+              w: 1.4,
+              h: 1.4,
+              fill: 'Black',
+              stroke: 0.12,
+            })),
+            {
+              ...literal(7, 'Summit Roasters', 6, 3.3, 36, 7.9, 7.5, true, 'Inter', 'center'),
+              caseMode: 'Uppercase',
+              space: 0.19,
+              bend: 76,
+              layout: 'Arc',
+            },
+            { ...literal(8, 'Sierra Azul', 4, 18, 40, 8.9, 20, true, 'Fraunces', 'center'), space: -0.035 },
+            { id: 9, type: 'line', name: 'Rule', x: 7, y: 28, w: 34, h: 0.2 },
+            {
+              ...literal(10, 'HONDURAS   /   WASHED   /   250 g', 5, 29.3, 38, 4.35, 5.3, true, 'Inter', 'center'),
+              space: 0.105,
+            },
+          ],
+        };
+        Object.assign(paths, {
+          arch: 'M2 16a11 11 0 0 1 20 0M3 19h.1M12 9h.1M21 19h.1',
+          nodes: 'M2 16h5v5H2zM10 3h5v5h-5zM17 14h5v5h-5zM5 16l6-8m3 0 5 6',
+          magnet: 'M4 4v10a8 8 0 0 0 16 0V4h-5v10a3 3 0 0 1-6 0V4zM4 9h5m6 0h5',
+          smooth: 'M3 18c2-13 16 1 18-12M10 10h4v4h-4z',
+          straight: 'M3 18 12 6l9 12M10 4h4v4h-4z',
+        });
+        const pine = {
+          sample: 'pine',
+          name: 'Pine Ridge',
+          w: 48,
+          h: 40,
+          bleed: 1,
+          row: 0,
+          records: [],
+          items: [
+            {
+              id: 1,
+              type: 'rect',
+              name: 'Frame',
+              x: 0.9,
+              y: 0.9,
+              w: 46.2,
+              h: 38.2,
+              stroke: 0.29,
+              radius: 2.2,
+              locked: true,
+            },
+            {
+              id: 2,
+              type: 'image',
+              art: 'pine',
+              x: 2.6,
+              y: 2.5,
+              w: 42.8,
+              h: 16.5,
+              cover: true,
+              tone: 'Dither',
+              magnify: 110,
+            },
+            literal(3, 'Pine Ridge', 2.5, 19.5, 28.9, 7.15, 16, true, 'Fraunces', 'left'),
+            {
+              ...literal(4, 'CEDAR   /   SOY WAX   /   180 g', 2.8, 27.2, 28.5, 2.65, 5.25, true, 'Inter', 'left'),
+              space: 0.055,
+            },
+            { id: 5, type: 'barcode', sym: 'Code 128', value: 'PR04', x: 2.1, y: 31, w: 29.3, h: 6.7, caption: true },
+            { id: 6, type: 'qr', value: 'PINE-RIDGE-04', x: 31.7, y: 22.2, w: 14.8, h: 14.8, level: 'M' },
+          ],
+        };
+        Object.assign(paths, {
+          crop: 'M6 3v15h15M3 6h15v15',
+          turnleft: 'M8 3 3 8l5 5M3 8h10a7 7 0 1 1-6 10',
+          turnright: 'M16 3 21 8l-5 5M21 8H11a7 7 0 1 0 6 10',
+          flipart: 'M12 3v3m0 4v4m0 4v3M3 19 8 5v14zM21 19 16 5v14z',
         });
         const starters = [
           { name: 'Blank label', w: 40, h: 30, items: [] },
@@ -4354,10 +4852,24 @@ THE SOFTWARE.
           multi = false;
           editId = 0;
           rowPage = 0;
-          if (!['layers', 'data'].includes(page)) page = 'edit';
+          if (page === 'advanced' && current()?.type === 'text' && !otherIds.length) return;
+          if (page === 'crop' && current()?.type === 'image' && !otherIds.length) return;
+          if (page === 'path' && current()?.type === 'pen' && !otherIds.length) {
+            nodeIndex = clamp(nodeIndex, 0, current().points.length - 1);
+            return;
+          }
+          if (!['layers', 'data', 'guides'].includes(page)) page = 'edit';
         }
         function startMedia() {
-          origin = batching() ? 'batch' : output() ? (page === 'print' ? 'print' : 'preview') : 'edit';
+          origin = batching()
+            ? 'batch'
+            : page === 'export'
+              ? 'export'
+              : output()
+                ? page === 'print'
+                  ? 'print'
+                  : 'preview'
+                : 'edit';
           draft = { w: doc.w, h: doc.h, bleed: doc.bleed, fit: false };
           page = 'media';
         }
@@ -4373,7 +4885,7 @@ THE SOFTWARE.
             .filter((o) => !o.hidden)
             .map((o) => (record && o.field ? { ...o, field: '', value: record[o.field] ?? '' } : o));
           if (items.some((o) => o.type === 'image' && !shapes[o.art] && !imported.has(o.art)))
-            return { error: true, message: 'A graphic is unavailable. Replace it before printing.' };
+            return { error: true, message: 'A graphic is unavailable. Replace it to continue.' };
           if (items.some((o) => o.x < 0 || o.y < 0 || o.x + o.w > m.w + 0.01 || o.y + o.h > m.h + 0.01))
             return { error: true, message: 'Artwork extends past the label. Fit the design or choose a larger size.' };
           if (items.some((o) => o.x < m.w - p.head - 0.01))
@@ -4381,14 +4893,11 @@ THE SOFTWARE.
               error: true,
               message: `Artwork crosses the ${p.head} mm print area. Move it right or choose a wider printer.`,
             };
-          const invalid = items.find((o) => o.type === 'barcode' && codeIssue(value(o)));
-          if (invalid) return { error: true, message: codeIssue(value(invalid)) };
-          if (items.some((o) => o.type === 'barcode' && dots(o.w) < bars(value(o)).width))
-            return { error: true, message: 'The barcode is too narrow. Widen it or use a higher resolution.' };
-          if (items.some((o) => o.type === 'qr' && dots(Math.min(o.w, o.h)) < matrix(o).size + 8))
-            return { error: true, message: 'The QR code is too small. Enlarge it or shorten its content.' };
-          if (items.some((o) => ['qr', 'barcode'].includes(o.type) && !value(o)?.trim()))
-            return { error: true, message: 'Enter a value for each code.' };
+          for (const o of items) {
+            if (o.type !== 'barcode' && o.type !== 'qr') continue;
+            const issue = codeProblem(o, encode(o), Math.round((m.w * p.dpi) / 25.4) / m.w);
+            if (issue) return { error: true, message: issue };
+          }
           return {
             error: false,
             message: m.w > p.head ? `Artwork fits the ${p.head} mm print area.` : 'Artwork fits the print area.',
@@ -5546,7 +6055,16 @@ THE SOFTWARE.
         const localKey = 'mb.single-inspector.library.v1';
         let localDB = null;
         const localApp = document.documentElement.hasAttribute('data-mb-standalone');
-        const imported = new Map();
+        const imported = new Map([['pine', MBOutput.pineRidge()]]);
+        entries.push({
+          kind: 'graphics',
+          name: 'Pine Ridge',
+          id: 'pine',
+          url: imported.get('pine').toDataURL(),
+          aliases: 'mountains lake trees outdoors',
+          style: 'Illustration',
+          source: 'makers',
+        });
         const visualName = (font) => entries.find((a) => a.key === font)?.name || font;
         const keyOf = (a) => a.key || a.name;
         function databaseRequest(request) {
@@ -5843,6 +6361,7 @@ THE SOFTWARE.
           } else if (obj?.type === 'image' && (lib.returnTo === 'replace' || page === 'replace')) {
             checkpoint();
             obj.art = entry.id;
+            resetImage(obj);
           } else add('image', entry.id);
           lib.recent = [entry.id, ...lib.recent.filter((id) => id !== entry.id)].slice(0, 40);
           page = 'edit';
@@ -5986,15 +6505,66 @@ THE SOFTWARE.
           if (e.target.id !== 'mb-user-asset' || !e.target.files?.length) return;
           void chooseFile(e.target.files[0]);
         });
-        function graphic(ctx, o, w, h) {
-          const raster = imported.get(o.art);
-          if (raster) {
-            const f = Math.min(w / raster.naturalWidth, h / raster.naturalHeight);
-            const rw = raster.naturalWidth * f,
-              rh = raster.naturalHeight * f;
-            ctx.drawImage(raster, (w - rw) / 2, (h - rh) / 2, rw, rh);
-            return;
+        function resetImage(o) {
+          Object.assign(o, {
+            cover: false,
+            turn: 0,
+            mirror: false,
+            magnify: 100,
+            ink: 50,
+            tone: 'Original',
+            negative: false,
+            panX: 0,
+            panY: 0,
+          });
+        }
+        function imagePanel(o) {
+          const range = (key, title, start, end, fallback) =>
+            `<label class="field curve-control"><span class="spread">${title}<output>${o[key] ?? fallback}%</output></span><input type="range" min="${start}" max="${end}" value="${o[key] ?? fallback}" data-field="${key}"></label>`;
+          const tone = o.tone || 'Original';
+          return content(
+            heading('Adjust image', 'back') +
+              `<div class="align">${btn('frame-fit', 'Fit', o.cover ? '' : 'current', '', `aria-pressed="${!o.cover}"`)}${btn('frame-fill', 'Fill', o.cover ? 'current' : '', '', `aria-pressed="${!!o.cover}"`)}</div>
+       ${range('magnify', 'Zoom', 100, 300, 100)}
+       <div class="art-tools">${action('artturn-left', 'turnleft', 'Rotate left')}${action('artturn-right', 'turnright', 'Rotate right')}${tool('artflip', 'Flip horizontally', 'flipart', o.mirror, `aria-pressed="${!!o.mirror}"`)}${spacer}${btn('resetimage', 'Reset', 'quiet')}</div>
+       <div class="cut art-tone">${pick('Tone', 'tone', ['Original', 'Threshold', 'Dither'], tone)}</div>
+       ${tone === 'Original' ? '' : range('ink', 'Ink density', 5, 95, 50) + check('negative', 'Invert black and white', !!o.negative)}
+       <div class="hint">Zoom in and drag the image to reframe it.</div>
+       ${btn('edit', 'Done', 'primary foot-action', 'tick')}`,
+            'image-panel',
+          );
+        }
+        function panImage(o, base, dx, dy) {
+          const g = MBOutput.cropGeometry(o, o.w, o.h, imported.get(o.art));
+          o.panX = g.dx ? clamp((base.panX || 0) + dx / g.dx, -1, 1) : 0;
+          o.panY = g.dy ? clamp((base.panY || 0) + dy / g.dy, -1, 1) : 0;
+          paint();
+        }
+        function drawImageLayer(ctx, o, w, h) {
+          const source = imported.get(o.art),
+            g = MBOutput.cropGeometry(o, w, h, source);
+          const filter = o.tone && o.tone !== 'Original';
+          let out = ctx;
+          if (filter) {
+            const temp = document.createElement('canvas');
+            temp.width = w;
+            temp.height = h;
+            out = temp.getContext('2d', { willReadFrequently: true });
           }
+          out.save();
+          out.translate(w / 2 + g.dx * (o.panX || 0), h / 2 + g.dy * (o.panY || 0));
+          if (o.mirror) out.scale(-1, 1);
+          out.rotate(((o.turn || 0) * Math.PI) / 2);
+          out.translate(-g.width / 2, -g.height / 2);
+          if (source) out.drawImage(source, 0, 0, g.width, g.height);
+          else graphic(out, o, g.width, g.height);
+          out.restore();
+          if (filter) {
+            MBOutput.toneImage(out, w, h, o);
+            ctx.drawImage(out.canvas, 0, 0);
+          }
+        }
+        function graphic(ctx, o, w, h) {
           ctx.save();
           ctx.translate(w / 2, h / 2);
           const k = Math.min(w, h) / 120;
@@ -6029,25 +6599,341 @@ THE SOFTWARE.
             paintLabel(canvas, items, true);
           }
         }
-        function matrix(o) {
-          return MBQr.create(value(o) || ' ', { errorCorrectionLevel: o.level || 'M' }).modules;
-        }
-        function drawQR(ctx, o, w, h) {
-          const code = matrix(o),
-            count = code.size + 8;
-          const step = Math.max(1, Math.min(w, h) / count);
-          const x0 = (w - code.size * step) / 2,
-            y0 = (h - code.size * step) / 2;
+        function drawCode(ctx, o, w, h, text, raster) {
+          const code = encode(o, text);
+          if (code.error) return;
+          const qr = o.type === 'qr';
+          // Preserve proportions at every editor zoom. Output uses whole printer dots.
+          const available = (qr ? Math.min(w, h) : w) / code.modules;
+          const unit = raster ? Math.floor(available) : available;
+          if (!unit) return;
           ctx.fillStyle = '#fff';
           ctx.fillRect(0, 0, w, h);
-          ctx.fillStyle = '#111';
-          for (let i = 0; i < code.size; i++)
-            for (let j = 0; j < code.size; j++) {
-              if (!code.get(i, j)) continue;
-              const x = Math.round(x0 + j * step),
-                y = Math.round(y0 + i * step);
-              ctx.fillRect(x, y, Math.round(x0 + (j + 1) * step) - x, Math.round(y0 + (i + 1) * step) - y);
+          ctx.fillStyle = '#000';
+          if (qr) {
+            const size = code.size,
+              dx = Math.floor((w - size * unit) / 2),
+              dy = Math.floor((h - size * unit) / 2);
+            for (let y = 0; y < size; y++)
+              for (let x = 0; x < size; x++) {
+                if (!code.data[y * size + x]) continue;
+                const u = Math.round(x * unit),
+                  v = Math.round(y * unit);
+                ctx.fillRect(dx + u, dy + v, Math.round((x + 1) * unit) - u, Math.round((y + 1) * unit) - v);
+              }
+          } else {
+            const dx = Math.floor((w - code.pattern.length * unit) / 2);
+            const height = o.caption ? Math.floor(h * 0.7) : h;
+            for (let x = 0; x < code.pattern.length; x++) {
+              if (code.pattern[x] !== '1') continue;
+              const u = Math.round(x * unit);
+              ctx.fillRect(dx + u, 0, Math.round((x + 1) * unit) - u, height);
             }
+            if (o.caption) {
+              ctx.font = font({ font: 'IBM Plex Mono' }, h * 0.25);
+              ctx.textAlign = 'center';
+              ctx.fillText(code.text, w / 2, h * 0.95, w);
+            }
+          }
+        }
+        const caseText = (o, text) =>
+          o.caseMode === 'Uppercase' ? text.toUpperCase() : o.caseMode === 'Lowercase' ? text.toLowerCase() : text;
+        const verticalBias = (o) => (o.vertical === 'Top' ? 0 : o.vertical === 'Bottom' ? 1 : 0.5);
+        const horizontalBias = (o) => (o.align === 'left' ? 0 : o.align === 'right' ? 1 : 0.5);
+        const letters =
+          typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+        function paintText(ctx, o, raw, w, h, scale) {
+          const text = caseText(o, raw),
+            spacing = o.space + (o.field === 'headline' ? -0.04 : o.field === 'code' ? 0.035 : -0.012);
+          const requested = (o.pt * scale * 25.4) / 72;
+          let px = requested;
+          const setFont = () => {
+            ctx.font = font(o, px);
+            ctx.letterSpacing = spacing * px + 'px';
+          };
+          setFont();
+          if (o.layout === 'Arc') {
+            const chars = text.replace(/\s+/g, ' '),
+              glyphs = letters ? Array.from(letters.segment(chars), (c) => c.segment) : Array.from(chars);
+            ctx.letterSpacing = '0px';
+            const advance = glyphs.map((c) => Math.max(0.05, ctx.measureText(c).width / px + spacing));
+            const total = advance.reduce((a, b) => a + b, 0) || 1;
+            const theta = ((o.bend ?? 60) * Math.PI) / 180;
+            // Use the rotated glyph bounds to fit the complete inscription to the box.
+            const place = (t) => {
+              const angle = (t - 0.5) * theta,
+                r = total / (theta || 1);
+              return {
+                x: theta ? Math.sin(angle) * r : (t - 0.5) * total,
+                y: theta ? (1 - Math.cos(angle)) * r : 0,
+                angle,
+              };
+            };
+            let l = Infinity,
+              r = -Infinity,
+              top = Infinity,
+              bottom = -Infinity,
+              at = 0;
+            const poses = glyphs.map((c, i) => {
+              const a = place((at + advance[i] / 2) / total);
+              at += advance[i];
+              const m = ctx.measureText(c),
+                half = (m.width / px + 0.04) / 2,
+                cos = Math.cos(a.angle),
+                sin = Math.sin(a.angle);
+              for (const x of [-half, half])
+                for (const y of [-(m.actualBoundingBoxAscent / px || 0.72), m.actualBoundingBoxDescent / px || 0.03]) {
+                  const u = a.x + x * cos - y * sin,
+                    v = a.y + x * sin + y * cos;
+                  l = Math.min(l, u);
+                  r = Math.max(r, u);
+                  top = Math.min(top, v);
+                  bottom = Math.max(bottom, v);
+                }
+              return a;
+            });
+            if (!poses.length) return { px, spacing, lines: 0 };
+            px = Math.min(requested, w / (r - l), h / (bottom - top));
+            const dx = (w - px * (r - l)) * horizontalBias(o) - l * px,
+              dy = (h - px * (bottom - top)) * verticalBias(o) - top * px;
+            ctx.font = font(o, px);
+            ctx.textAlign = 'center';
+            if (editId !== o.id)
+              poses.forEach((p, i) => {
+                ctx.save();
+                ctx.translate(dx + p.x * px, dy + p.y * px);
+                ctx.rotate(p.angle);
+                ctx.fillText(glyphs[i], 0, 0);
+                ctx.restore();
+              });
+            const guide = Array.from({ length: 41 }, (_, i) => {
+              const a = place(i / 40);
+              return [(dx + a.x * px) / w, (dy + a.y * px) / h];
+            });
+            return { px, spacing, guide, lines: 1 };
+          }
+          const wrap = o.flow === 'Word wrap',
+            clip = o.flow === 'Clip';
+          const lines = [];
+          for (const part of text.split(/\r?\n/)) {
+            if (!wrap) {
+              lines.push(part);
+              continue;
+            }
+            let line = '';
+            for (const token of part.split(/(\s+)/)) {
+              if (line && ctx.measureText(line + token).width > w) {
+                lines.push(line.trimEnd());
+                line = '';
+              }
+              if (line || token.trim()) line += token;
+            }
+            lines.push(line);
+          }
+          const metrics = lines.map((s) => ctx.measureText(s || 'M'));
+          const maxW = Math.max(...metrics.map((m) => m.width), 1);
+          const leading = o.leading ?? 1.15;
+          const top = Math.max(...metrics.map((m) => m.actualBoundingBoxAscent), 0) / px;
+          const bottom = Math.max(...metrics.map((m) => m.actualBoundingBoxDescent), 0) / px;
+          const span = Math.max(0.01, top + bottom + (lines.length - 1) * leading);
+          if (!clip) px *= Math.min(1, w / maxW, h / (px * span));
+          setFont();
+          ctx.textAlign = o.align;
+          const baseline = (h - span * px) * verticalBias(o) + top * px;
+          if (editId !== o.id)
+            lines.forEach((s, i) => ctx.fillText(s, w * horizontalBias(o), baseline + i * leading * px));
+          return { px, spacing, lines: lines.length, clipped: clip && (maxW > w + 0.01 || px * span > h + 0.01) };
+        }
+        function textFeedback(o, style, scale) {
+          const readout = $('.type-feedback'),
+            curve = $('.curve-guide');
+          if (!readout) return;
+          const size = round(((style.px / scale) * 72) / 25.4);
+          readout.textContent = style.clipped
+            ? 'Text is clipped. Increase the box or choose Fit.'
+            : `${style.lines} ${style.lines === 1 ? 'line' : 'lines'} · ${size.toFixed(1)} pt${size < o.pt - 0.1 ? ' fitted' : ''}`;
+          readout.classList.toggle('warn', !!style.clipped);
+          if (curve) {
+            curve.style.cssText = inset(o);
+            const points = (style.guide || []).map(([x, y]) => x * 100 + ',' + y * 100).join(' ');
+            curve.querySelector('polyline').setAttribute('points', points);
+          }
+        }
+        function textLayout(o) {
+          const arc = o.layout === 'Arc';
+          return content(
+            heading('Text layout', 'back') +
+              `<label class="field">Content<textarea data-field="content" rows="2" maxlength="256">${escape(value(o))}</textarea></label>
+       <div class="align">${btn('layout-straight', 'Straight', arc ? '' : 'current', 'type', `aria-pressed="${!arc}"`)}${btn('layout-arc', 'Arc', arc ? 'current' : '', 'arch', `aria-pressed="${arc}"`)}</div>
+       ${
+         arc
+           ? `<label class="field curve-control"><span class="spread">Bend <output>${o.bend ?? 60}°</output></span><input type="range" min="-170" max="170" value="${o.bend ?? 60}" data-field="bend"></label>`
+           : `<div class="duo">${pick('Overflow', 'flow', ['Fit', 'Word wrap', 'Clip'], o.flow || 'Fit')}${numeric('Line height', 'leading', o.leading ?? 1.15, 0.85, 3, 0.05)}</div>`
+       }
+       <div class="duo">${numeric('Size (pt)', 'pt', o.pt, 1, 100)}${numeric('Tracking (em)', 'space', o.space, -0.1, 0.6, 0.01)}</div>
+       <div class="duo">${pick('Case', 'caseMode', ['Original', 'Uppercase', 'Lowercase'], o.caseMode || 'Original')}${pick('Vertical', 'vertical', ['Top', 'Middle', 'Bottom'], o.vertical || 'Middle')}</div>
+       <div class="spread"><span aria-live="polite" class="hint type-feedback"></span>${btn('resettype', 'Reset', 'quiet')}</div>
+       ${btn('edit', 'Done', 'primary foot-action', 'tick')}`,
+            'type-layout',
+          );
+        }
+        let nodeIndex = 0,
+          nodeDrag = null,
+          plot = [];
+        const pointCoords = (o) => {
+          const s = Math.min(o.w, o.h, o.stroke || 0.35);
+          return o.points.map(([x, y]) => [o.x + s / 2 + x * (o.w - s), o.y + s / 2 + y * (o.h - s)]);
+        };
+        function pathShape(coords, width, id) {
+          const s = width / 2;
+          const points = coords.map(([x, y]) => [clamp(x, s, doc.w - s), clamp(y, s, doc.h - s)]);
+          const xs = points.map((p) => p[0]),
+            ys = points.map((p) => p[1]);
+          const x = round(Math.min(...xs) - s),
+            y = round(Math.min(...ys) - s);
+          const w = round(Math.max(width, Math.max(...xs) + s - x)),
+            h = round(Math.max(width, Math.max(...ys) + s - y));
+          return {
+            type: 'pen',
+            id,
+            x,
+            y,
+            w,
+            h,
+            stroke: width,
+            points: points.map(([a, b]) => [
+              clamp((a - x - s) / (w - width || 1), 0, 1),
+              clamp((b - y - s) / (h - width || 1), 0, 1),
+            ]),
+          };
+        }
+        function tracePath(ctx, o, w, h, stroke) {
+          const points = o.points.map(([x, y]) => [stroke / 2 + x * (w - stroke), stroke / 2 + y * (h - stroke)]);
+          const n = points.length;
+          const tangent = (i) => {
+            if (!o.smooth?.[i]) return [0, 0];
+            const prev = points[i - 1] || (o.closed ? points[n - 1] : points[i]),
+              next = points[i + 1] || (o.closed ? points[0] : points[i]);
+            return [(next[0] - prev[0]) / 6, (next[1] - prev[1]) / 6];
+          };
+          ctx.moveTo(...points[0]);
+          for (let i = 0; i < n - 1 + Number(!!o.closed); i++) {
+            const j = (i + 1) % n,
+              a = points[i],
+              b = points[j];
+            if (o.smooth?.[i] || o.smooth?.[j]) {
+              const u = tangent(i),
+                v = tangent(j);
+              ctx.bezierCurveTo(
+                clamp(a[0] + u[0], 0, w),
+                clamp(a[1] + u[1], 0, h),
+                clamp(b[0] - v[0], 0, w),
+                clamp(b[1] - v[1], 0, h),
+                ...b,
+              );
+            } else ctx.lineTo(...b);
+          }
+          if (o.closed) ctx.closePath();
+        }
+        function nodeOverlay() {
+          const drawing = page === 'plot',
+            o = current(),
+            coords = drawing ? plot : pointCoords(o);
+          const step = Math.ceil(coords.length / 64);
+          return coords
+            .map(([x, y], i) => {
+              if (i % step && i !== nodeIndex && i !== coords.length - 1) return '';
+              const pos = `left:${(100 * x) / doc.w}%;top:${(100 * y) / doc.h}%`;
+              if (drawing) return `<span class="anchor plot-point" style="${pos}"></span>`;
+              return `<button type="button" class="anchor ${o.smooth?.[i] ? 'smooth' : ''}" data-node="${i}" style="${pos}" aria-label="Point ${i + 1}" aria-pressed="${nodeIndex === i}"></button>`;
+            })
+            .join('');
+        }
+        function pathPanel(o) {
+          const n = o.points.length;
+          nodeIndex = clamp(nodeIndex, 0, n - 1);
+          const [x, y] = pointCoords(o)[nodeIndex],
+            smooth = !!o.smooth?.[nodeIndex];
+          const button = (act, text, symbol, on) => btn(act, text, on ? 'current' : '', symbol, `aria-pressed="${on}"`);
+          return content(
+            heading('Edit path', 'back') +
+              `<div class="spread point-nav">${action('nodeprev', 'back', 'Previous point', false, nodeIndex === 0)}<strong aria-live="polite">Point ${nodeIndex + 1} of ${n}</strong>${action('nodenext', 'right', 'Next point', false, nodeIndex === n - 1)}</div>
+      <div class="duo">${numeric('X (mm)', 'nodex', round(x), 0, doc.w)}${numeric('Y (mm)', 'nodey', round(y), 0, doc.h)}</div>
+      <div class="align">${button('corner', 'Corner', 'straight', !smooth)}${button('smooth', 'Smooth', 'smooth', smooth)}</div>
+      <div class="duo">${btn('insertnode', 'Add point', 'outlined', 'plus')}${btn('dropnode', 'Remove', 'outlined', 'minus', n <= (o.closed ? 3 : 2) ? 'disabled' : '')}</div>
+      <div class="divider-line"></div>
+      ${n >= 3 ? check('closed', 'Close path', o.closed) : '<span class="hint">Add a third point to close the path.</span>'}
+      <div class="duo">${numeric('Stroke (mm)', 'stroke', o.stroke, 0.1, 3, 0.05)}${o.closed ? pick('Fill', 'fill', ['None', 'Black', 'White'], o.fill || 'None') : '<span class="hint">Close the path to fill it.</span>'}</div>
+      ${btn('edit', 'Done', 'primary foot-action', 'tick')}`,
+            'path-tools',
+          );
+        }
+        function editNode(act, o) {
+          const coords = pointCoords(o),
+            i = nodeIndex,
+            n = coords.length;
+          if (act === 'nodeprev' || act === 'nodenext') {
+            nodeIndex = clamp(i + (act === 'nodeprev' ? -1 : 1), 0, n - 1);
+            return;
+          }
+          if ((act === 'dropnode' && n <= (o.closed ? 3 : 2)) || (act === 'closed' && n < 3)) return;
+          checkpoint();
+          const flags = (o.smooth ??= Array(n).fill(false));
+          if (act === 'smooth' || act === 'corner') flags[i] = act === 'smooth';
+          if (act === 'closed') o.closed = !o.closed;
+          if (act === 'insertnode') {
+            const a = i === n - 1 && !o.closed ? i - 1 : i,
+              b = (a + 1) % n;
+            nodeIndex = a + 1;
+            coords.splice(
+              nodeIndex,
+              0,
+              coords[a].map((v, d) => (v + coords[b][d]) / 2),
+            );
+            flags.splice(nodeIndex, 0, false);
+          }
+          if (act === 'dropnode') {
+            coords.splice(i, 1);
+            flags.splice(i, 1);
+            nodeIndex = Math.min(i, n - 2);
+          }
+          if (act === 'dropnode' || act === 'insertnode') Object.assign(o, pathShape(coords, o.stroke, o.id));
+        }
+        function setPoint(o, coords, x, y) {
+          coords[nodeIndex] = [x, y];
+          Object.assign(o, pathShape(coords, o.stroke, o.id));
+          const [px, py] = pointCoords(o)[nodeIndex];
+          const target = $('[data-node="' + nodeIndex + '"]');
+          if (target) Object.assign(target.style, { left: (px / doc.w) * 100 + '%', top: (py / doc.h) * 100 + '%' });
+          for (const [k, v] of [
+            ['nodex', px],
+            ['nodey', py],
+          ]) {
+            const el = $('[data-field="' + k + '"]');
+            if (el && el !== document.activeElement) el.value = round(v);
+          }
+          paint();
+          historyButtons();
+        }
+        function drawPanel() {
+          const plotting = page === 'plot';
+          return content(
+            heading('Draw a path') +
+              `<div class="align">${btn('draw', 'Freehand', plotting ? '' : 'current', 'pen')}${btn('plot', 'Points', plotting ? 'current' : '', 'nodes')}</div>
+      <span class="hint">${plotting ? 'Click the label to place points. Finish the path to adjust its curves.' : 'Draw on the label with a mouse, stylus or finger.'}</span>` +
+              numeric('Stroke (mm)', 'inkwidth', inkWidth, 0.1, 3, 0.05) +
+              (plotting
+                ? `<div class="spread"><span role="status">${plot.length} points</span>${btn('removeplot', 'Undo point', 'outlined', 'undo', plot.length ? '' : 'disabled')}</div>`
+                : `<div class="row">${action('undo', 'undo', 'Undo', false, !undo.length)}${action('redo', 'redo', 'Redo', false, !redo.length)}</div>${current()?.type === 'pen' && !otherIds.length ? btn('path', 'Edit points', 'outlined', 'nodes') : ''}`) +
+              btn(
+                plotting ? 'endplot' : 'edit',
+                plotting ? 'Finish path' : 'Done',
+                'primary foot-action',
+                'tick',
+                plotting && plot.length < 2 ? 'disabled' : '',
+              ),
+            'path-tools',
+          );
         }
         function drawShape(ctx, o, w, h, scale) {
           if (o.type === 'line') {
@@ -6064,26 +6950,29 @@ THE SOFTWARE.
             ctx.roundRect(b, b, w - stroke, h - stroke, Math.min((o.radius || 0) * scale, Math.min(w, h) / 2));
           else if (o.type === 'circle')
             ctx.ellipse(w / 2, h / 2, (w - stroke) / 2, (h - stroke) / 2, 0, 0, Math.PI * 2);
+          else if (o.type === 'pen') tracePath(ctx, o, w, h, stroke);
           else {
             const path =
-              o.type === 'pen'
-                ? o.points
-                : o.type === 'triangle'
-                  ? [
-                      [0.5, 0],
-                      [1, 1],
-                      [0, 1],
-                    ]
-                  : [
-                      [0, 0.5],
-                      [0.25, 0],
-                      [0.75, 0],
-                      [1, 0.5],
-                      [0.75, 1],
-                      [0.25, 1],
-                    ];
+              o.type === 'triangle'
+                ? [
+                    [0.5, 0],
+                    [1, 1],
+                    [0, 1],
+                  ]
+                : [
+                    [0, 0.5],
+                    [0.25, 0],
+                    [0.75, 0],
+                    [1, 0.5],
+                    [0.75, 1],
+                    [0.25, 1],
+                  ];
             path.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](b + x * (w - stroke), b + y * (h - stroke)));
-            if (o.type !== 'pen') ctx.closePath();
+            ctx.closePath();
+          }
+          if (o.type === 'pen' && !o.closed) {
+            ctx.stroke();
+            return;
           }
           if (o.fill === 'Black') ctx.fill();
           else if (o.fill === 'White') {
@@ -6092,29 +6981,7 @@ THE SOFTWARE.
           }
           ctx.stroke();
         }
-        function strokeObject() {
-          const coords = ink.map(([x, y]) => [clamp(x, 0, doc.w), clamp(y, 0, doc.h)]);
-          const xs = coords.map((p) => p[0]),
-            ys = coords.map((p) => p[1]),
-            s = inkWidth / 2;
-          const x = clamp(Math.min(...xs) - s, 0, doc.w - 2 * s),
-            y = clamp(Math.min(...ys) - s, 0, doc.h - 2 * s);
-          const w = clamp(Math.max(...xs) + s - x, 2 * s, doc.w - x),
-            h = clamp(Math.max(...ys) + s - y, 2 * s, doc.h - y);
-          return {
-            type: 'pen',
-            id: nextId(),
-            x: round(x),
-            y: round(y),
-            w: round(w),
-            h: round(h),
-            stroke: inkWidth,
-            points: coords.map(([a, b]) => [
-              clamp((a - x - s) / (w - 2 * s || 1), 0, 1),
-              clamp((b - y - s) / (h - 2 * s || 1), 0, 1),
-            ]),
-          };
-        }
+        const strokeObject = () => pathShape(ink, inkWidth, nextId());
         function finishInk() {
           if (!ink) return;
           if (ink.length >= 2) {
@@ -6125,6 +6992,99 @@ THE SOFTWARE.
           }
           ink = null;
           render();
+        }
+        const snaps = { label: true, objects: true, grid: false, show: true };
+        function guidePanel() {
+          const align = (k, title) =>
+            btn(
+              'place-' + k,
+              icon('edge' + k[0].toUpperCase() + k.slice(1)),
+              '',
+              '',
+              `aria-label="Align to ${title} of label" data-tooltip="${title}" ${selected ? '' : 'disabled'}`,
+            );
+          const control = (k, title) => check('snap' + k, title, snaps[k]);
+          return content(
+            heading('Guides & snapping') +
+              `
+      <section class="section snap-choices"><strong>Snap to</strong>${control('label', 'Label edges and center')}${control('objects', 'Other layers')}${control('grid', '1 mm grid')}</section>
+      <section class="section snap-view">${control('show', 'Show alignment guides')}${check('grid', 'Show grid', grid)}</section>
+      <div class="section place-tools"><strong>Align to label</strong>
+        <div class="align">${align('left', 'Left')}${align('center', 'Horizontal center')}${align('right', 'Right')}</div>
+        <div class="align">${align('top', 'Top')}${align('middle', 'Vertical center')}${align('bottom', 'Bottom')}</div>
+      </div>
+      <div class="hint" role="status" data-snap-status>${selected ? 'Hold Alt while dragging to bypass snapping.' : 'Select a layer to align it.'}</div>
+      ${btn('edit', 'Done', 'primary foot-action', 'tick')}`,
+            'guide-panel',
+          );
+        }
+        function placeOnLabel(key) {
+          const from = selection().map((t) => ({ ...t }));
+          if (!from.length) return;
+          const b = groupBox(from);
+          const x = { left: 0, center: (doc.w - b.w) / 2, right: doc.w - b.w }[key] ?? b.x;
+          const y = { top: 0, middle: (doc.h - b.h) / 2, bottom: doc.h - b.h }[key] ?? b.y;
+          if (x === b.x && y === b.y) return;
+          checkpoint();
+          moveItems(from, x - b.x, y - b.y);
+        }
+        function guideTargets(axis, span) {
+          const max = doc[span],
+            targets = [];
+          if (snaps.label) targets.push(0, max / 2, max);
+          if (snaps.objects)
+            for (const o of doc.items) {
+              if (o.hidden || isSelected(o)) continue;
+              targets.push(o[axis], o[axis] + o[span] / 2, o[axis] + o[span]);
+            }
+          return targets;
+        }
+        function snapCoord(axis, span, value, width, threshold, bypass = false) {
+          const max = doc[span] - width,
+            start = clamp(value, 0, max);
+          if (bypass) return round(start);
+          let best = threshold,
+            position = start;
+          for (const target of guideTargets(axis, span)) {
+            for (const off of [0, width / 2, width]) {
+              const next = target - off,
+                distance = Math.abs(next - start);
+              if (next >= 0 && next <= max && distance < best) {
+                position = next;
+                best = distance;
+              }
+            }
+          }
+          if (snaps.grid && Math.abs(Math.round(start) - start) < best) position = Math.round(start);
+          return round(clamp(position, 0, max));
+        }
+        function showGuides() {
+          const paper = $('.paper');
+          if (!paper) return;
+          paper.querySelector('.snap-lines')?.remove();
+          if (!selected || !editing() || page === 'crop' || (page !== 'guides' && !drag?.moved)) return;
+          const box = groupBox(selection()),
+            status = $('[data-snap-status]');
+          if (status && drag?.moved)
+            status.textContent = `X ${round(box.x)} mm · Y ${round(box.y)} mm${drag.free ? ' · Free move' : ''}`;
+          if (!snaps.show || drag?.free) return;
+          let markup = '';
+          for (const [axis, span, pos] of [
+            ['x', 'w', 'left'],
+            ['y', 'h', 'top'],
+          ]) {
+            const matches = new Set(),
+              offsets = [0, box[span] / 2, box[span]];
+            for (const target of guideTargets(axis, span)) {
+              if (offsets.some((offset) => Math.abs(box[axis] + offset - target) < 0.011)) matches.add(round(target));
+            }
+            for (const target of matches) {
+              const pct = (target / doc[span]) * 100;
+              markup += `<i class="snap-${axis}" style="${pos}:${pct}%"></i>`;
+            }
+          }
+          if (markup)
+            paper.insertAdjacentHTML('beforeend', `<div class="snap-lines" aria-hidden="true">${markup}</div>`);
         }
         function groupBox(items) {
           const x = Math.min(...items.map((o) => o.x)),
@@ -6225,8 +7185,12 @@ THE SOFTWARE.
           }
           const canvas = $('.paper canvas');
           if (!canvas) return;
-          paintLabel(canvas, ink ? [...doc.items, strokeObject()] : transform(), false);
+          const sketch =
+            page === 'plot' && plot.length > 1 ? pathShape(plot, inkWidth, nextId()) : ink ? strokeObject() : null;
+          paintLabel(canvas, sketch ? [...doc.items, sketch] : transform(), false);
           detail();
+          showGuides();
+          codeFeedback();
         }
         function paintLabel(canvas, items, thumbnail, m = media(), sample = null) {
           const raster = (thumbnail && !sample) || output();
@@ -6259,51 +7223,16 @@ THE SOFTWARE.
             ctx.rect(0, 0, w, h);
             ctx.clip();
             if (o.type === 'text') {
-              let px = Math.min((scale * o.pt * 25.4) / 72, h * 1.04);
-              ctx.font = font(o, px);
-              const text = sample && o.field ? sample[o.field] : value(o);
-              const spacing = o.space + (o.field === 'headline' ? -0.04 : o.field === 'code' ? 0.035 : -0.012);
-              ctx.letterSpacing = spacing * px + 'px';
-              const len = ctx.measureText(text).width;
-              if (len > w) px *= w / len;
-              ctx.font = font(o, px);
-              ctx.letterSpacing = spacing * px + 'px';
-              const ext = ctx.measureText(text || 'M');
-              const top = ext.actualBoundingBoxAscent || 0,
-                bottom = ext.actualBoundingBoxDescent || 0;
-              ctx.textAlign = o.align;
-              if (editId !== o.id)
-                ctx.fillText(
-                  text,
-                  o.align === 'left' ? 0 : o.align === 'center' ? w / 2 : w,
-                  (h + top - bottom) / 2,
-                  w,
-                );
-              if (!thumbnail) drawn.set(o.id, { px: (px * canvas.clientWidth) / canvas.width, spacing });
-            } else if (o.type === 'barcode') {
-              const v = sample && o.field ? sample[o.field] : value(o);
-              if (codeIssue(v)) {
-                ctx.restore();
-                continue;
+              const style = paintText(ctx, o, sample && o.field ? sample[o.field] : value(o), w, h, scale);
+              if (!thumbnail) {
+                drawn.set(o.id, { px: (style.px * canvas.clientWidth) / canvas.width, spacing: style.spacing });
+                if (page === 'advanced' && selected === o.id) textFeedback(o, style, scale);
               }
-              const b = bars(v),
-                height = o.caption ? h * 0.7 : h;
-              if (o.caption) {
-                ctx.font = font({ font: 'IBM Plex Mono' }, h * 0.23);
-                ctx.textAlign = 'center';
-                ctx.fillText(v, w / 2, h * 0.95, w);
-              }
-              ctx.scale(w / b.width, height);
-              ctx.fill(b.path);
+            } else if (o.type === 'barcode' || o.type === 'qr') {
+              drawCode(ctx, o, w, h, sample && o.field ? (sample[o.field] ?? '') : value(o), raster);
             } else if (o.type === 'image') {
-              if (o.mirror) {
-                ctx.translate(w, 0);
-                ctx.scale(-1, 1);
-              }
-              graphic(ctx, o, w, h);
-            } else if (o.type === 'qr')
-              drawQR(ctx, sample && o.field ? { ...o, field: '', value: sample[o.field] } : o, w, h);
-            else drawShape(ctx, o, w, h, scale);
+              drawImageLayer(ctx, o, w, h);
+            } else drawShape(ctx, o, w, h, scale);
             ctx.restore();
           }
           if (raster) {
@@ -6467,6 +7396,73 @@ THE SOFTWARE.
             'job-panel',
           );
         }
+        const fileTypes = {
+          PNG: 'A black and white image at the selected resolution.',
+          PDF: 'One page at label size. Print at 100% scale.',
+          SVG: 'Printer dots traced as paths. Text and layers are flattened.',
+        };
+        let fileType = 'PNG',
+          fileDpi = 0,
+          fileName = '',
+          fileBack = 'edit';
+        function startExport() {
+          fileBack = page === 'preview' ? 'preview' : 'edit';
+          fileName = (doc.name || 'Label') + (doc.records.length ? '-' + (doc.row + 1) : '');
+          fileDpi = dpi();
+          page = 'export';
+        }
+        function exportPanel() {
+          const check = checkWidth({ head: doc.w, width: doc.w, dpi: fileDpi });
+          const note = check.error
+            ? check.message
+            : doc.records.length
+              ? `Record ${doc.row + 1} of ${doc.records.length} only.`
+              : '';
+          const choices = Object.keys(fileTypes)
+            .map((f) => btn('format-' + f, f, f === fileType ? 'current' : '', '', `aria-pressed="${f === fileType}"`))
+            .join('');
+          return content(
+            heading('Export label', 'back') +
+              `
+      <div class="section"><div class="align" role="group" aria-label="File type">${choices}</div><span class="hint">${fileTypes[fileType]}</span></div>
+      <label class="field">File name<span class="file-stem"><input data-field="filename" maxlength="70" value="${escape(fileName)}"><span>.${fileType.toLowerCase()}</span></span></label>
+      ${pick(
+        'Resolution',
+        'filedpi',
+        [203, 300, 600].map((d) => d + ' dpi'),
+        fileDpi + ' dpi',
+      )}
+      <div class="details export-info">${pair('Label size', size())}${pair('Output', resolution())}${pair('Color', 'Black & white')}</div>
+      <div class="hint ${check.error ? 'warn' : ''}" role="status" data-export-note>${escape(note)}</div>
+      ${localApp ? btn('download', 'Download ' + fileType, 'primary wide foot-action', 'download', check.error || !fileName.trim() ? 'disabled' : '') : `<div class="hint foot-action">Open the local prototype to download files.</div>`}`,
+            'export-panel',
+          );
+        }
+        async function downloadLabel() {
+          const button = $('[data-do="download"]'),
+            note = $('[data-export-note]');
+          if (!button || button.disabled || !localApp) return;
+          const name = fileName.trim().replace(/[\\/:*?"<>|]/g, '-') + '.' + fileType.toLowerCase();
+          const settings = { w: doc.w, h: doc.h, format: fileType, dpi: fileDpi };
+          button.disabled = true;
+          try {
+            await document.fonts.ready;
+            if (!button.isConnected) return;
+            paint();
+            const blob = await MBOutput.exportLabel($('.paper canvas'), settings);
+            if (!button.isConnected) return;
+            const link = document.createElement('a');
+            link.download = name;
+            link.href = URL.createObjectURL(blob);
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+            note.textContent = 'Download requested for ' + name + '.';
+          } catch {
+            note.textContent = 'Could not export this label. Try a lower resolution.';
+          } finally {
+            button.disabled = !fileName.trim();
+          }
+        }
         function outputPanel() {
           const p = printer();
           const mediaBtn = btn(
@@ -6476,6 +7472,7 @@ THE SOFTWARE.
             'paper',
             'aria-label="Edit media size"',
           );
+          if (page === 'export') return exportPanel();
           if (page === 'printers') {
             return content(
               heading('Choose printer', 'back') +
@@ -6489,7 +7486,7 @@ THE SOFTWARE.
                 `<div class="details">${pair('Media', btn('media', size() + icon('right', 'tiny'), 'media-action'))}${pair('Print area', p.head + ' mm wide')}</div>${status()}
         <div class="inspection"><div class="subhead"><span class="tag">${icon('inspect', 'tiny')} Print detail</span><span class="short">${dpi()} dpi</span></div>
         <canvas aria-label="Magnified printer dots" class="detail"></canvas><div class="hint">Tap or drag across the label to inspect the dots.</div></div>
-        <div class="foot-action hint">Simulated output · ${p.name}</div>`,
+        ${btn('export', 'Export label', 'outlined wide foot-action', 'download')}`,
               'preview',
             );
           }
@@ -6532,14 +7529,22 @@ THE SOFTWARE.
           return `left:${(o.x / doc.w) * 100}%;top:${(o.y / doc.h) * 100}%;width:${(o.w / doc.w) * 100}%;height:${(o.h / doc.h) * 100}%`;
         }
         function overlays() {
+          if (page === 'path' || page === 'plot') return nodeOverlay();
           if (!editing()) return page === 'preview' ? '<span class="locator"></span>' : '';
-          return doc.items
-            .filter((o) => !o.hidden && !o.locked)
-            .map((o) => {
-              const active = isSelected(o);
-              return `<button type="button" class="hit ${active ? (otherIds.length ? 'multiple' : 'selected') : ''} ${o.type === 'line' ? 'thin' : ''}" aria-label="${escape(title(o))}" aria-pressed="${active}" data-layer="${o.id}" style="${inset(o)}">${active && !otherIds.length ? ['tl', 'tr', 'bl', 'br'].map((dir) => `<span class="grab ${dir}" data-grab="${dir}"></span>`).join('') : ''}</button>`;
-            })
-            .join('');
+          return (
+            doc.items
+              .filter((o) => !o.hidden && !o.locked)
+              .map((o) => {
+                const active = isSelected(o);
+                if (page === 'crop' && active)
+                  return `<button type="button" class="hit selected cropping" aria-label="Pan image" data-layer="${selected}" style="${inset(o)}"></button>`;
+                return `<button type="button" class="hit ${active ? (otherIds.length ? 'multiple' : 'selected') : ''} ${o.type === 'line' ? 'thin' : ''}" aria-label="${escape(title(o))}" aria-pressed="${active}" data-layer="${o.id}" style="${inset(o)}">${active && !otherIds.length ? ['tl', 'tr', 'bl', 'br'].map((dir) => `<span class="grab ${dir}" data-grab="${dir}"></span>`).join('') : ''}</button>`;
+              })
+              .join('') +
+            (page === 'advanced' && current()?.layout === 'Arc'
+              ? '<svg class="curve-guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline vector-effect="non-scaling-stroke" fill="none"/></svg>'
+              : '')
+          );
         }
         function viewOptions() {
           const active = showBleed && doc.bleed > 0;
@@ -6556,7 +7561,7 @@ THE SOFTWARE.
         }
         function stage() {
           const m = media();
-          const ruler = page === 'media' || page === 'preview' || page === 'print';
+          const ruler = page === 'media' || page === 'preview' || page === 'print' || page === 'export';
           const meta = output()
             ? `<span class="tag">${icon('grid', 'tiny')}${resolution()}</span>`
             : page === 'media'
@@ -6566,7 +7571,7 @@ THE SOFTWARE.
           const edge = ((m.w - printer().head) / m.w) * 100;
           return `<div class="desk"><div class="artboard"><div class="paper ${output() ? 'thermal' : ''} ${pen ? 'drawing' : ''}"><canvas aria-label="${size()} label"></canvas>
       ${ruler ? `<div class="measure horizontal">${m.w} mm</div><div class="measure vertical">${m.h} mm</div>` : ''}
-      ${edge > 0 && ruler ? `<div class="warning-edge" style="width:${edge}%"></div>` : ''}<div class="frame">${overlays()}</div></div></div>
+      ${edge > 0 && ruler && page !== 'export' ? `<div class="warning-edge" style="width:${edge}%"></div>` : ''}<div class="frame">${overlays()}</div></div></div>
       <div class="meta">${meta}<div class="zoom">${action('out', 'minus', 'Zoom out', false, zoom === -1)}${btn('zoom', scale, '', '', "aria-label='Fit label'")}${action('in', 'plus', 'Zoom in', false, zoom === 1)}</div></div></div>`;
         }
         function fit() {
@@ -6631,32 +7636,24 @@ THE SOFTWARE.
               )
               .join('');
             text +=
-              field('Content', 'content', value(o), 'maxlength="46" autocomplete="off"', 'half') +
+              (value(o).includes('\n')
+                ? `<label class="field half">Content<textarea data-field="content" rows="2" maxlength="256">${escape(value(o))}</textarea></label>`
+                : field('Content', 'content', value(o), 'maxlength="256" autocomplete="off"', 'half')) +
               `<div class="field half">Font${btn('fonts', '<span class="quick-name">' + escape(visualName(o.font)) + '</span>' + icon('down', 'tiny'), 'control', '', 'data-tooltip="' + escape(visualName(o.font)) + '"')}</div>
       <div class="duo">${numeric('Size (pt)', 'pt', o.pt, 1, 100)}${pick('Style', 'style', ['Regular', 'Bold'], o.bold ? 'Bold' : 'Regular')}</div>
       <div class="field">Alignment<div class="align">${align}</div></div>`;
           } else if (o.type === 'image')
             text +=
-              btn('replace', 'Change graphic', 'outlined', 'image') + check('mirror', 'Flip horizontally', !!o.mirror);
-          else if (o.type === 'barcode')
-            text +=
-              field(
-                'Code 39 value',
-                'content',
-                value(o),
-                'maxlength="30" autocapitalize="characters" aria-describedby="mb-code-error"',
-              ) +
-              `<div class="hint warn code-error" role="status" id="mb-code-error">${codeIssue(value(o))}</div>` +
-              check('caption', 'Show value under barcode', !!o.caption);
-          else if (o.type === 'qr')
-            text +=
-              field('Text or URL', 'content', value(o), 'maxlength="256"') +
-              pick('Error correction', 'correction', ['L', 'M', 'Q', 'H'], o.level) +
-              `<div class="hint">Includes a four-module clear border.</div>`;
+              btn('crop', 'Adjust image', 'outlined', 'crop') +
+              btn('replace', 'Change graphic', 'outlined', 'image') +
+              check('mirror', 'Flip horizontally', !!o.mirror);
+          else if (o.type === 'barcode' || o.type === 'qr') text += codeFields(o);
           else if (o.type === 'line') text += numeric('Thickness (mm)', 'pos-h', o.h, 0.1, doc.h, 0.05);
           else {
             text += numeric('Stroke (mm)', 'stroke', o.stroke ?? 0.35, 0.05, 4, 0.05, 'half');
-            if (o.type !== 'pen') text += pick('Fill', 'fill', ['None', 'Black', 'White'], o.fill || 'None');
+            if (o.type === 'pen') text += btn('path', 'Edit points', 'outlined', 'nodes');
+            if (o.type !== 'pen' || o.closed)
+              text += pick('Fill', 'fill', ['None', 'Black', 'White'], o.fill || 'None');
             if (o.type === 'rect')
               text += numeric('Corner radius (mm)', 'radius', o.radius || 0, 0, Math.min(o.w, o.h) / 2, 0.1);
           }
@@ -6894,7 +7891,7 @@ THE SOFTWARE.
         <label class="field"><select aria-label="Column for ${label}" data-binding="${o.id}" ${off}><option value="">Fixed</option>${keys.map((k, i) => `<option value="${i}" ${k === o.field ? 'selected' : ''}>${escape(k)}</option>`).join('')}</select></label></div>`;
             })
             .join('');
-          const invalid = items.find((o) => !o.hidden && o.type === 'barcode' && codeIssue(value(o)));
+          const invalid = items.find((o) => !o.hidden && ['barcode', 'qr'].includes(o.type) && encode(o).error);
           return content(
             source +
               `
@@ -6902,7 +7899,7 @@ THE SOFTWARE.
       <div class="spread data-switch"><div class="row">${action('record-' + (doc.row - 1), 'back', 'Previous record', false, !doc.row)}<span role="status">${doc.row + 1} of ${count}</span>${action('record-' + (doc.row + 1), 'right', 'Next record', false, doc.row + 1 >= count)}</div>${btn('table', 'View rows', 'outlined')}</div>
       <div class="mapping"><div class="spread"><strong>Field mapping</strong>${paging}</div>
       ${rows ? '<div class="binding caption"><span>Layer</span><span></span><span>CSV column</span></div>' + rows : '<span class="hint">Add a column as text to place it on your label.</span>'}
-      ${invalid ? `<div class="hint warn" role="status">${codeIssue(value(invalid))}</div>` : ''}
+      ${invalid ? `<div class="hint warn" role="status">${escape(encode(invalid).error)}</div>` : ''}
       <label class="field insert-column">${icon('plus', 'tiny')}<select aria-label="Add a column as text" data-change="newcolumn"><option value="">Add column as text</option>${keys.map((k, i) => `<option value="${i}">${escape(k)}</option>`).join('')}</select></label></div>
       ${templates}`,
             'bindings',
@@ -7021,13 +8018,13 @@ THE SOFTWARE.
             heading('Document') +
               field('Label name', 'name', doc.name, 'maxlength="32"') +
               `<div class="row">${btn('documents', 'My labels', 'outlined', 'files')}${btn('new', 'New', 'outlined', 'plus')}</div>
-      <div class="list">${btn('media', 'Media size', 'item', 'paper')}${btn('printers', 'Printer', 'item', 'print')}${btn('data', 'Data & templates', 'item', 'data')}${btn('layers', 'Layers', 'item', 'layers')}${btn('shortcuts', 'Keyboard shortcuts', 'item', 'keyboard')}</div>` +
+      <div class="list">${btn('media', 'Media size', 'item', 'paper')}${btn('printers', 'Printer', 'item', 'print')}${btn('data', 'Data & templates', 'item', 'data')}${btn('layers', 'Layers', 'item', 'layers')}${btn('export', 'Export label', 'item', 'download')}${btn('shortcuts', 'Keyboard shortcuts', 'item', 'keyboard')}</div>` +
               pick('Appearance', 'theme', ['System', 'Light', 'Dark'], design.appearance),
             'doc-menu',
           );
         }
-        function openDocument(d) {
-          checkpoint();
+        function openDocument(d, recordHistory = true) {
+          if (recordHistory) checkpoint();
           doc = structuredClone(d);
           doc.records ??= [];
           doc.row ??= 0;
@@ -7048,7 +8045,7 @@ THE SOFTWARE.
         }
         const deskBar = (name, tools, back = 'edit') =>
           `<div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>${name}</strong>${spacer}${tools}${btn(back, back === 'keyback' ? 'Done' : 'Back to editor', 'view-btn', 'back')}</div>`;
-        const shelfRows = () => (shelfTab === 'saved' ? shelf : starters.slice(1));
+        const shelfRows = () => (shelfTab === 'saved' ? shelf : [...starters.slice(1), summit, pine]);
         function documents() {
           const saved = shelfTab === 'saved',
             rows = shelfRows(),
@@ -7107,6 +8104,7 @@ THE SOFTWARE.
               ['Undo', 'Mod Z', 'undo'],
               ['Redo', 'Mod Shift Z', 'redo'],
               ['Thermal preview', 'P', 'preview'],
+              ['Export label', 'Shift E', 'export'],
               ['Print setup', 'Mod P', 'print'],
               ['Batch print', 'Shift P', 'batch'],
             ],
@@ -7141,6 +8139,7 @@ THE SOFTWARE.
             'View',
             'inspect',
             [
+              ['Guides & snapping', 'S', 'guides'],
               ['Toggle grid', 'G', 'grid'],
               ['Bleed guide', 'B', 'bleed'],
               ['Fit to view', '0', 'zoom'],
@@ -7196,7 +8195,7 @@ THE SOFTWARE.
           if (
             !editing() &&
             !(page === 'documents' && ['savedoc', 'shortcuts', 'documents'].includes(cmd)) &&
-            !(page === 'preview' && cmd === 'print') &&
+            !(page === 'preview' && ['print', 'export'].includes(cmd)) &&
             !(output() && cmd === 'shortcuts')
           )
             return false;
@@ -7222,20 +8221,15 @@ THE SOFTWARE.
             return tabs + layerPanel();
           }
           if (page === 'file') return filePanel();
+          if (page === 'guides') return guidePanel();
           if (page === 'data') return dataPanel();
           if (page === 'shapes')
             return content(
               heading('Shapes & drawing') +
                 `<div class="tool-grid">${['rect', 'circle', 'line', 'triangle', 'hex', 'pen'].map((type) => btn(type === 'pen' ? 'draw' : 'add-' + type, type === 'pen' ? 'Freehand' : title({ type }), '', symbols[type])).join('')}</div>`,
             );
-          if (page === 'draw')
-            return content(
-              heading('Freehand') +
-                '<div class="tool-help">Draw on the label with a mouse, stylus or finger.</div>' +
-                numeric('Stroke (mm)', 'inkwidth', inkWidth, 0.1, 3, 0.05) +
-                `<div class="row">${action('undo', 'undo', 'Undo', false, !undo.length)}${action('redo', 'redo', 'Redo', false, !redo.length)}</div>` +
-                btn('edit', 'Done', 'primary foot-action', 'tick'),
-            );
+          if (page === 'draw' || page === 'plot') return drawPanel();
+          if (page === 'path') return pathPanel(o);
           if (page === 'codes')
             return content(
               heading('Add a code') +
@@ -7248,16 +8242,11 @@ THE SOFTWARE.
                 `<div class="duo">${['x', 'y', 'w', 'h'].map((k, i) => numeric(['X (mm)', 'Y (mm)', 'Width (mm)', 'Height (mm)'][i], 'pos-' + k, o[k], i < 2 ? 0 : 0.1, i % 2 ? doc.h : doc.w)).join('')}</div><div class="hint">Drag the selection or use the arrow keys to move it in 0.1 mm steps.</div>` +
                 btn('edit', 'Done', 'outlined foot-action'),
             );
-          if (page === 'advanced')
-            return content(
-              heading('Advanced', 'back') +
-                numeric('Letter spacing (em)', 'space', o.space, -0.1, 0.5, 0.01) +
-                check('grid', 'Show 1 mm grid', grid) +
-                btn('edit', 'Done', 'outlined foot-action'),
-            );
+          if (page === 'advanced') return textLayout(o);
+          if (page === 'crop') return imagePanel(o);
         }
         function rail() {
-          return `<div class="rail" role="group" aria-label="Editor tools">${action('select', 'select', 'Select', page === 'edit' && !multi)}${tool('multi', 'Select multiple', 'multi', multi, 'aria-pressed="' + multi + '"')}${sep}${action('add-text', 'type', 'Add text')}${action('shapes', 'shapes', 'Shapes and drawing', page === 'shapes' || pen)}${action('codes', 'barcode', 'Barcode or QR code', page === 'codes')}${action('assets', 'image', 'Assets and fonts', ['assets', 'replace', 'fonts'].includes(page))}${sep}${action('data', 'data', 'Data', page === 'data')}${spacer}${action('grid', 'grid', 'Toggle 1 mm grid', grid)}</div>`;
+          return `<div class="rail" role="group" aria-label="Editor tools">${action('select', 'select', 'Select', page === 'edit' && !multi)}${tool('multi', 'Select multiple', 'multi', multi, 'aria-pressed="' + multi + '"')}${sep}${action('add-text', 'type', 'Add text')}${action('shapes', 'shapes', 'Shapes and drawing', page === 'shapes' || pen)}${action('codes', 'barcode', 'Barcode or QR code', page === 'codes')}${action('assets', 'image', 'Assets and fonts', ['assets', 'replace', 'fonts'].includes(page))}${sep}${action('data', 'data', 'Data', page === 'data')}${spacer}${action('guides', 'magnet', 'Guides and snapping', page === 'guides')}${action('grid', 'grid', 'Toggle 1 mm grid', grid)}</div>`;
         }
         function header() {
           const history = editing()
@@ -7579,6 +8568,7 @@ THE SOFTWARE.
             case 'data':
             case 'fonts':
             case 'advanced':
+            case 'crop':
             case 'position':
             case 'assets':
             case 'replace':
@@ -7587,6 +8577,15 @@ THE SOFTWARE.
             case 'draw':
               page = act;
               break;
+            case 'export':
+              startExport();
+              break;
+            case 'format':
+              fileType = v;
+              break;
+            case 'download':
+              void downloadLabel();
+              return;
             case 'media':
               startMedia();
               break;
@@ -7600,7 +8599,8 @@ THE SOFTWARE.
               break;
             case 'back':
             case 'close':
-              page = page === 'printers' ? origin : page === 'print' ? 'preview' : 'edit';
+              page =
+                page === 'export' ? fileBack : page === 'printers' ? origin : page === 'print' ? 'preview' : 'edit';
               break;
             case 'plus':
               copies = clamp(copies + 1, 1, 99);
@@ -7684,7 +8684,7 @@ THE SOFTWARE.
               break;
             case 'pick':
               single(Number(v));
-              if (!['layers', 'data'].includes(page)) page = 'edit';
+              if (!['layers', 'data', 'guides'].includes(page)) page = 'edit';
               stackFocus();
               break;
             case 'next':
@@ -7726,6 +8726,12 @@ THE SOFTWARE.
               if (root) stackMove(root.id, stackRows().indexOf(root) + (act === 'up' ? -1 : 1));
               break;
             }
+            case 'guides':
+              page = page === 'guides' ? 'edit' : 'guides';
+              break;
+            case 'place':
+              placeOnLabel(v);
+              break;
             case 'grid':
               grid = !grid;
               break;
@@ -7737,6 +8743,71 @@ THE SOFTWARE.
                 return;
               }
               showBleed = !showBleed;
+              break;
+            case 'plot':
+              plot = [];
+              page = 'plot';
+              break;
+            case 'removeplot':
+              plot.pop();
+              break;
+            case 'endplot': {
+              if (plot.length < 2) return;
+              checkpoint();
+              const obj = pathShape(plot, inkWidth, nextId());
+              doc.items.push(obj);
+              single(obj.id);
+              plot = [];
+              page = 'path';
+              nodeIndex = 0;
+              break;
+            }
+            case 'path':
+              nodeIndex = 0;
+              page = 'path';
+              break;
+            case 'nodeprev':
+            case 'nodenext':
+            case 'corner':
+            case 'smooth':
+            case 'insertnode':
+            case 'dropnode':
+            case 'closed':
+              editNode(act, o);
+              break;
+            case 'frame':
+              checkpoint();
+              o.cover = v === 'fill';
+              o.panX = o.panY = 0;
+              break;
+            case 'artturn':
+              checkpoint();
+              o.turn = ((o.turn || 0) + (v === 'left' ? 3 : 1)) % 4;
+              o.panX = o.panY = 0;
+              break;
+            case 'artflip':
+              checkpoint();
+              o.mirror = !o.mirror;
+              break;
+            case 'resetimage':
+              checkpoint();
+              resetImage(o);
+              break;
+            case 'layout':
+              checkpoint();
+              o.layout = v === 'arc' ? 'Arc' : 'Straight';
+              break;
+            case 'resettype':
+              checkpoint();
+              Object.assign(o, {
+                layout: 'Straight',
+                space: 0,
+                caseMode: 'Original',
+                bend: 60,
+                leading: 1.15,
+                flow: 'Fit',
+                vertical: 'Middle',
+              });
               break;
             case 'align':
               checkpoint();
@@ -7807,8 +8878,15 @@ THE SOFTWARE.
             refreshSetup();
             return;
           }
+          if (k === 'filename') {
+            fileName = el.value;
+            const b = $('[data-do="download"]');
+            if (b) b.disabled = !fileName.trim() || !!$('[data-export-note].warn');
+            return;
+          }
           if (k === 'inkwidth') {
             if (Number.isFinite(n)) inkWidth = cleanNumber(el, n);
+            paint();
             return;
           }
           if (draft) {
@@ -7820,15 +8898,23 @@ THE SOFTWARE.
             checkpoint();
             el.dataset.edited = 'yes';
           }
+          if (k === 'nodex' || k === 'nodey') {
+            if (Number.isFinite(n)) {
+              const o = current(),
+                coords = pointCoords(o),
+                p = coords[nodeIndex];
+              setPoint(o, coords, k === 'nodex' ? n : p[0], k === 'nodey' ? n : p[1]);
+            }
+            return;
+          }
           if (k === 'content') {
-            if (current().type === 'barcode') {
+            if (current().type === 'barcode' && barType(current()) === 'Code 39') {
               const caps = el.value.replace(/[a-z]/g, (c) => c.toUpperCase());
               if (el.value !== caps) {
                 const caret = el.selectionStart;
                 el.value = caps;
                 el.setSelectionRange(caret, caret);
               }
-              $('.code-error').textContent = codeIssue(el.value);
             }
             changeContent(el.value);
           } else if (k === 'name') {
@@ -7854,7 +8940,12 @@ THE SOFTWARE.
               }
               const layer = $('.hit.selected');
               if (layer) layer.style.cssText = inset(o);
+            } else if (page === 'path' && k === 'stroke') {
+              Object.assign(o, pathShape(pointCoords(o), cleanNumber(el, n), o.id));
+              $('.frame').innerHTML = nodeOverlay();
             } else o[k] = cleanNumber(el, n);
+            if (k === 'bend') $('.curve-control output').textContent = o.bend + '°';
+            if (k === 'magnify' || k === 'ink') el.closest('label').querySelector('output').textContent = o[k] + '%';
           }
           paint();
           historyButtons();
@@ -7909,6 +9000,11 @@ THE SOFTWARE.
             if (!draft) persist();
             return;
           }
+          if (k === 'filedpi') {
+            fileDpi = parseInt(el.value, 10);
+            render();
+            return;
+          }
           if (k === 'carrydata') {
             carryData = el.checked;
             refreshSetup();
@@ -7929,10 +9025,28 @@ THE SOFTWARE.
             render();
             return;
           }
-          if (['mirror', 'caption', 'fill', 'correction'].includes(k)) {
+          if (['negative', 'tone', 'mirror', 'caption', 'fill', 'correction', 'sym', 'quiet'].includes(k)) {
             checkpoint();
-            current()[k === 'correction' ? 'level' : k] = el.type === 'checkbox' ? el.checked : el.value;
+            current()[k === 'correction' ? 'level' : k] =
+              el.type === 'checkbox' ? el.checked : k === 'quiet' ? Number(el.value) : el.value;
             render();
+            persist();
+            return;
+          }
+          if (['caseMode', 'flow', 'vertical'].includes(k)) {
+            checkpoint();
+            current()[k] = el.value;
+            paint();
+            historyButtons();
+            return;
+          }
+          if (k === 'closed') {
+            transition('closed');
+            return;
+          }
+          if (k.startsWith('snap') && Object.hasOwn(snaps, k.slice(4))) {
+            snaps[k.slice(4)] = el.checked;
+            paint();
             persist();
             return;
           }
@@ -8000,6 +9114,10 @@ THE SOFTWARE.
             el.value = inkWidth;
             return;
           }
+          if (page === 'path' && el.dataset.field?.startsWith('node') && current()?.points) {
+            el.value = round(pointCoords(current())[nodeIndex]?.[el.dataset.field === 'nodex' ? 0 : 1] ?? 0);
+            return;
+          }
           if (!draft && el.type === 'number' && current() && el.dataset.field) {
             const actual = current()[el.dataset.field.replace('pos-', '')];
             if (actual != null && actual !== el.valueAsNumber) el.value = actual;
@@ -8008,6 +9126,12 @@ THE SOFTWARE.
         function inlineEdit() {
           const o = current();
           if (o?.type !== 'text' || o.hidden || o.locked || otherIds.length || !editing()) return;
+          if (o.layout === 'Arc' || value(o).includes('\n') || o.flow === 'Word wrap') {
+            page = 'advanced';
+            render();
+            $('.type-layout textarea').select();
+            return;
+          }
           const style = drawn.get(o.id);
           if (!style) return;
           editId = o.id;
@@ -8016,7 +9140,7 @@ THE SOFTWARE.
           inp.className = 'inline';
           inp.dataset.field = 'content';
           inp.setAttribute('aria-label', 'Edit on label');
-          inp.maxLength = 46;
+          inp.maxLength = 256;
           inp.style.cssText = inset(o);
           inp.value = value(o);
           Object.assign(inp.style, {
@@ -8041,6 +9165,22 @@ THE SOFTWARE.
             detail();
             return;
           }
+          if (page === 'plot') {
+            const p = positionFromPointer(e, paper);
+            plot.push([p.x, p.y]);
+            render();
+            return;
+          }
+          if (page === 'path') {
+            const anchor = e.target.closest('[data-node]');
+            if (!anchor) return;
+            e.preventDefault();
+            nodeIndex = +anchor.dataset.node;
+            nodeDrag = { coords: pointCoords(current()), start: positionFromPointer(e, paper), moved: false };
+            paper.setPointerCapture(e.pointerId);
+            $('.frame').innerHTML = nodeOverlay();
+            return;
+          }
           if (pen) {
             const p = positionFromPointer(e, paper);
             ink = [[p.x, p.y]];
@@ -8050,6 +9190,7 @@ THE SOFTWARE.
           const layer = e.target.closest('.hit');
           if (!layer) return;
           const obj = doc.items.find((o) => o.id === Number(layer.dataset.layer));
+          if (page === 'crop' && obj.id !== selected) page = 'edit';
           drag = {
             layer,
             base: { ...obj },
@@ -8078,6 +9219,19 @@ THE SOFTWARE.
             }
             return;
           }
+          if (nodeDrag) {
+            const { coords, start } = nodeDrag;
+            const dx = pt.x - start.x,
+              dy = pt.y - start.y;
+            if (!nodeDrag.moved) {
+              if ((Math.hypot(dx, dy) * paper.clientWidth) / doc.w < 2) return;
+              checkpoint();
+              nodeDrag.moved = true;
+            }
+            const [x, y] = coords[nodeIndex];
+            setPoint(current(), coords.slice(), x + dx, y + dy);
+            return;
+          }
           if (ink) {
             const [x, y] = ink.at(-1);
             if ((Math.hypot(x - pt.x, y - pt.y) * paper.clientWidth) / doc.w >= 1.35) {
@@ -8096,26 +9250,35 @@ THE SOFTWARE.
             if (!drag.group || !isSelected(obj)) single(obj.id);
             drag.moved = true;
           }
-          const limit = (v, min, max) => round(clamp(grid ? Math.round(v) : v, min, max));
+          if (page === 'crop') {
+            panImage(obj, base, dx, dy);
+            return;
+          }
+          drag.free = e.altKey;
+          const threshold = (4.5 * doc.w) / paper.clientWidth;
+          const limit = (axis, span, v, min, max) =>
+            round(clamp(snapCoord(axis, span, v, 0, threshold, drag.free), min, max));
+          const move = (b, axis, span, delta) => snapCoord(axis, span, b[axis] + delta, b[span], threshold, drag.free);
           if (drag.group) {
-            moveItems(drag.group, grid ? Math.round(dx) : dx, grid ? Math.round(dy) : dy);
+            const b = groupBox(drag.group);
+            moveItems(drag.group, move(b, 'x', 'w', dx) - b.x, move(b, 'y', 'h', dy) - b.y);
             paint();
             return;
           }
           if (!grab) {
-            obj.x = limit(base.x + dx, 0, doc.w - obj.w);
-            obj.y = limit(base.y + dy, 0, doc.h - obj.h);
+            obj.x = move(base, 'x', 'w', dx);
+            obj.y = move(base, 'y', 'h', dy);
           } else {
             const r = base.x + base.w,
               b = base.y + base.h;
             if (grab[1] === 'l') {
-              obj.x = limit(base.x + dx, 0, r - 1);
+              obj.x = limit('x', 'w', base.x + dx, 0, r - 1);
               obj.w = round(r - obj.x);
-            } else obj.w = limit(base.w + dx, 1, doc.w - obj.x);
+            } else obj.w = round(limit('x', 'w', r + dx, base.x + 1, doc.w) - base.x);
             if (grab[0] === 't') {
-              obj.y = limit(base.y + dy, 0, b - 0.2);
+              obj.y = limit('y', 'h', base.y + dy, 0, b - 0.2);
               obj.h = round(b - obj.y);
-            } else obj.h = limit(base.h + dy, 0.2, doc.h - obj.y);
+            } else obj.h = round(limit('y', 'h', b + dy, base.y + 0.2, doc.h) - base.y);
             if (obj.type === 'qr') {
               const left = grab[1] === 'l',
                 top = grab[0] === 't';
@@ -8130,6 +9293,11 @@ THE SOFTWARE.
           paint();
         });
         host.addEventListener('pointerup', (e) => {
+          if (nodeDrag) {
+            nodeDrag = null;
+            render();
+            return;
+          }
           if (ink) {
             finishInk();
             return;
@@ -8137,8 +9305,12 @@ THE SOFTWARE.
           if (!drag) return;
           const { obj, moved, extend, group } = drag;
           drag = null;
-          const keepPanel = page === 'layers' || page === 'data';
+          const keepPanel = ['layers', 'data', 'guides'].includes(page);
           renaming = 0;
+          if (page === 'crop') {
+            historyButtons();
+            return;
+          }
           if (!moved && extend) togglePick(obj.id);
           if ((!moved && extend) || (group && moved)) {
             if (!keepPanel) page = 'edit';
@@ -8148,7 +9320,7 @@ THE SOFTWARE.
           }
           const again = !moved && lastPick.id === obj.id && performance.now() - lastPick.at < 450;
           lastPick = { id: obj.id, at: moved ? 0 : performance.now() };
-          if (!keepPanel && (selected !== obj.id || page !== 'position')) page = 'edit';
+          if (!keepPanel && (selected !== obj.id || !['position', 'advanced'].includes(page))) page = 'edit';
           single(obj.id);
           stackFocus();
           focusMap();
@@ -8158,13 +9330,18 @@ THE SOFTWARE.
           if (again && !keepPanel) inlineEdit();
         });
         host.addEventListener('pointercancel', () => {
-          if (drag || ink) {
-            drag = null;
-            ink = null;
+          if (drag || ink || nodeDrag) {
+            drag = nodeDrag = ink = null;
             render();
           }
         });
         host.addEventListener('click', (e) => {
+          if (e.target.matches('[data-node]')) {
+            nodeIndex = +e.target.dataset.node;
+            render();
+            $('[data-node="' + nodeIndex + '"]')?.focus({ preventScroll: true });
+            return;
+          }
           const record = e.target.closest('[data-record]');
           if (record) {
             if (!e.target.closest('label')) selectRecord(+record.dataset.record);
@@ -8176,7 +9353,13 @@ THE SOFTWARE.
             transition(id);
             if (e.detail === 0) host.querySelector(`[data-do="${id}"]`)?.focus({ preventScroll: true });
           } else if (e.detail === 0 && e.target.dataset.layer) transition('pick-' + e.target.dataset.layer);
-          else if (editing() && !pen && e.target.matches('.artboard,.paper,.paper>canvas')) transition('select');
+          else if (
+            editing() &&
+            !pen &&
+            !['path', 'plot', 'guides', 'crop'].includes(page) &&
+            e.target.matches('.artboard,.paper,.paper>canvas')
+          )
+            transition('select');
         });
         document.addEventListener('keydown', (e) => {
           if (
@@ -8187,6 +9370,16 @@ THE SOFTWARE.
             e.isComposing
           )
             return;
+          if (nodeDrag) return;
+          if (
+            !e.target.matches('input,textarea,select') &&
+            page === 'plot' &&
+            ['Enter', 'Backspace', 'Delete'].includes(e.key)
+          ) {
+            e.preventDefault();
+            transition(e.key === 'Enter' ? 'endplot' : 'removeplot');
+            return;
+          }
           if (keyCommand(e)) return;
           const input = e.target.matches('input,select,textarea') || e.target.isContentEditable;
           if (page === 'table' && e.key === 'Escape') {
@@ -8207,6 +9400,7 @@ THE SOFTWARE.
             transition(e.key === 'Enter' ? 'named' : 'noname');
             return;
           }
+          if (e.target.matches('textarea') && e.key === 'Enter') return;
           if (input && (e.key === 'Enter' || e.key === 'Escape')) {
             if (e.key === 'Escape' && e.target.classList.contains('inline') && e.target.dataset.edited) {
               travel(undo, redo);
@@ -8235,6 +9429,19 @@ THE SOFTWARE.
           if (!editing()) return;
           const o = current();
           if (!o) return;
+          if (page === 'crop' && e.key.startsWith('Arrow')) {
+            const delta = e.shiftKey ? 1 : 0.2;
+            e.preventDefault();
+            checkpoint();
+            panImage(
+              o,
+              { ...o },
+              e.key === 'ArrowLeft' ? -delta : e.key === 'ArrowRight' ? delta : 0,
+              e.key === 'ArrowUp' ? -delta : e.key === 'ArrowDown' ? delta : 0,
+            );
+            historyButtons();
+            return;
+          }
           if (page === 'layers' && e.key === 'F2' && $('[data-do="rename"]:enabled')) {
             e.preventDefault();
             transition('rename');
@@ -8247,7 +9454,8 @@ THE SOFTWARE.
           }
           if (e.key === 'Delete' || e.key === 'Backspace') {
             e.preventDefault();
-            transition('delete');
+            transition(page === 'path' ? 'dropnode' : 'delete');
+            return;
           }
           if (page === 'edit' && e.key === 'Enter' && e.target.classList.contains('hit')) {
             e.preventDefault();
@@ -8258,6 +9466,12 @@ THE SOFTWARE.
             e.preventDefault();
             checkpoint();
             const step = e.shiftKey ? 1 : 0.1;
+            if (page === 'path') {
+              const coords = pointCoords(o),
+                [x, y] = coords[nodeIndex];
+              setPoint(o, coords, x + offset[0] * step, y + offset[1] * step);
+              return;
+            }
             moveItems(
               selection().map((t) => ({ ...t })),
               offset[0] * step,
@@ -8275,14 +9489,14 @@ THE SOFTWARE.
                 localKey,
                 JSON.stringify({
                   library: librarySnapshot(),
-                  inspector: { model, grid, zoom, route, copies, showBleed },
+                  inspector: { model, grid, zoom, route, copies, showBleed, snaps },
                 }),
               );
             } catch {}
             return;
           }
           if (!window.openai?.setWidgetState) return;
-          const state = { model, grid, zoom, route, copies, showBleed };
+          const state = { model, grid, zoom, route, copies, showBleed, snaps: { ...snaps } };
           window.openai
             .setWidgetState({ modelContent: null, privateContent: { inspector: state, library: librarySnapshot() } })
             .catch(() => {});
@@ -8301,7 +9515,9 @@ THE SOFTWARE.
           )
             return;
           const visible = typeof s.showBleed === 'boolean' ? s.showBleed : showBleed;
+          for (const k of Object.keys(snaps)) if (typeof s.snaps?.[k] === 'boolean') snaps[k] = s.snaps[k];
           if (
+            page !== 'guides' &&
             !updated &&
             s.model === model &&
             s.zoom === zoom &&
@@ -8319,10 +9535,25 @@ THE SOFTWARE.
           if (['Direct browser', 'Cloud', 'Local service'].includes(s.route)) route = s.route;
           render();
         }
-        function openView() {
-          const hash = localApp ? location.hash : '#batch';
+        function openView(initial = false) {
+          const hash = localApp ? location.hash : '#image';
           if (
-            !['#shortcuts', '#batch', '#documents', '#import', '#layers', '#data', '#mbs-assets'].includes(hash) ||
+            ![
+              '#image',
+              '#barcode',
+              '#qr',
+              '#export',
+              '#guides',
+              '#path',
+              '#text',
+              '#shortcuts',
+              '#batch',
+              '#documents',
+              '#import',
+              '#layers',
+              '#data',
+              '#mbs-assets',
+            ].includes(hash) ||
             intake?.saving
           )
             return;
@@ -8331,6 +9562,39 @@ THE SOFTWARE.
           draft = null;
           renaming = 0;
           ink = drag = null;
+          nodeDrag = null;
+          plot = [];
+          pen = false;
+          const demo = ['#image', '#barcode', '#qr', '#export'].includes(hash) ? pine : summit;
+          const example = {
+            '#guides': [8, 'guides'],
+            '#text': [7, 'advanced'],
+            '#path': [3, 'path'],
+            '#image': [2, 'crop'],
+            '#barcode': [5, 'edit'],
+            '#qr': [6, 'edit'],
+            '#export': [0, 'export'],
+          }[hash];
+          if (example) {
+            const [id, view] = example,
+              layer = itemById(id);
+            // Switching inspectors on the sample should keep edits and undo history.
+            if (
+              doc.sample !== demo.sample ||
+              (id &&
+                (!layer ||
+                  layer.hidden ||
+                  layer.locked ||
+                  layer.bundle ||
+                  layer.type !== demo.items.find((o) => o.id === id).type))
+            ) {
+              openDocument(demo, !initial);
+            }
+            single(id);
+            page = view;
+            if (view === 'export') startExport();
+            if (view === 'path') nodeIndex = Math.min(3, current().points.length - 1);
+          }
           if (hash === '#shortcuts') {
             beforeKeys = 'edit';
             page = 'shortcuts';
@@ -8352,7 +9616,7 @@ THE SOFTWARE.
             else page = 'library';
           }
         }
-        openView();
+        openView(true);
         if (localApp)
           window.addEventListener('hashchange', () => {
             openView();
