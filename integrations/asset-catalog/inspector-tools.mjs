@@ -2,6 +2,61 @@
 export { encodeBarcode, encodeQr } from '../../packages/label-editor/src/lib/encoders.ts';
 export { pineRidge, cropGeometry, toneImage };
 
+export function rotateVector(x, y, angle = 0) {
+  const radians = (angle * Math.PI) / 180;
+  const c = Math.cos(radians),
+    s = Math.sin(radians);
+  return { x: x * c - y * s, y: x * s + y * c };
+}
+
+// Model dimensions are local to the layer. Snapping and print checks use the
+// outer edges of the rotated box in label coordinates.
+export function bounds({ x, y, w, h, angle }) {
+  if (!angle) return { x, y, w, h };
+  const a = rotateVector(w, 0, angle),
+    b = rotateVector(0, h, angle);
+  const width = Math.abs(a.x) + Math.abs(b.x),
+    height = Math.abs(a.y) + Math.abs(b.y);
+  return { x: x + (w - width) / 2, y: y + (h - height) / 2, w: width, h: height };
+}
+
+// Resize in the object's own axes. Moving the centre by half the rotated
+// change keeps the opposite corner stationary, including when constrained.
+export function resizeCorner(base, corner, dx, dy, linked, media) {
+  const sx = corner[1] === 'l' ? -1 : 1,
+    sy = corner[0] === 't' ? -1 : 1;
+  const delta = rotateVector(dx, dy, -(base.angle || 0));
+  let dw = Math.max(0.1 - base.w, sx * delta.x),
+    dh = Math.max(0.1 - base.h, sy * delta.y);
+  if (linked) {
+    const change = Math.max(
+      0.1 / Math.min(base.w, base.h) - 1,
+      (dw * base.w + dh * base.h) / (base.w ** 2 + base.h ** 2),
+    );
+    dw = base.w * change;
+    dh = base.h * change;
+  }
+  const offset = rotateVector((sx * dw) / 2, (sy * dh) / 2, base.angle);
+  const at = (t) => ({
+    x: base.x + t * (offset.x - dw / 2),
+    y: base.y + t * (offset.y - dh / 2),
+    w: base.w + t * dw,
+    h: base.h + t * dh,
+  });
+  const edges = (o) => {
+    const { x, y, w, h } = bounds(o);
+    return [x, y, media.w - x - w, media.h - y - h];
+  };
+  // All four clearances are linear along a drag. Stop at the first edge.
+  const before = edges(base),
+    after = edges({ ...at(1), angle: base.angle });
+  let t = 1;
+  for (const [i, gap] of after.entries()) {
+    if (gap < 0 && gap < before[i] - 1e-8) t = Math.min(t, Math.max(0, before[i] / (before[i] - gap)));
+  }
+  return at(t);
+}
+
 // Keep sheet coordinates in millimetres, relative to the upper left corner.
 // The first sheet may already have some stock peeled off.
 export function sheetPlan({ w, h }, { paper, landscape, margin, gap, start, copies, lines }, rows) {
