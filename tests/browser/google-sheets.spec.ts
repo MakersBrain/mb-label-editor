@@ -251,7 +251,7 @@ const badge = {
     { ...JSON.parse(template.buffer.toString()).elements[3], text: '€' },
   ],
 };
-async function chooseTemplate(page: Page, baseURL: string, fromDrive = false) {
+async function chooseTemplate(page: Page, baseURL: string, fromDrive = false, layout = badge) {
   const sidebar = readFileSync(
     resolve(import.meta.dirname, '../../integrations/google-sheets/addon/Columns.html'),
     'utf8',
@@ -283,7 +283,10 @@ async function chooseTemplate(page: Page, baseURL: string, fromDrive = false) {
   await expect(picker).toHaveURL(baseURL + '/#google-sheets/template/en');
   if (fromDrive) await picker.getByRole('button', { name: 'Open template from Drive' }).click();
   else
-    await picker.locator('input[type=file]').setInputFiles({ ...template, buffer: Buffer.from(JSON.stringify(badge)) });
+    await picker
+      .locator('input[type=file]')
+      .setInputFiles({ ...template, buffer: Buffer.from(JSON.stringify(layout)) });
+  if (!fromDrive) await expect(picker.getByText(`${layout.widthMm} × ${layout.heightMm} mm · 203 dpi`)).toBeVisible();
   await expect(picker.getByText('qr · color · department')).toBeVisible();
   await picker.getByRole('button', { name: 'Use this template' }).click();
   await expect(frame.getByLabel('{{color}}')).toHaveValue('Couleur');
@@ -431,6 +434,85 @@ test('edit a Sheets print selection in the label editor and recheck the local ba
   await review.evaluate(() => (location.hash = 'closed'));
   await expect(review.getByText(/Preview closed/)).toBeVisible();
   await expect(review.getByLabel('Document title')).toHaveCount(0);
+});
+
+async function editLabelMedia(review: Page) {
+  await review.getByRole('button', { name: 'Edit in Label Editor' }).click();
+  await review.getByLabel('Editor menus').getByText('Label', { exact: true }).click();
+  await review.getByRole('button', { name: 'Media & zones…' }).click();
+  return review.getByRole('dialog', { name: 'Media & zones' });
+}
+
+async function exportSinglePage(review: Page) {
+  const download = review.waitForEvent('download');
+  await review.getByRole('button', { name: 'Export PDF' }).click();
+  const pdf = await PDFDocument.load(readFileSync(await (await download).path()));
+  expect(pdf.getPageCount()).toBe(1);
+  const { width, height } = pdf.getPage(0).getSize();
+  return { width: (width * 25.4) / 72, height: (height * 25.4) / 72 };
+}
+
+test('Sheets keeps a custom label size through editing and PDF export beyond the printer width', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const input = await chooseTemplate(page, baseURL!, false, { ...badge, widthMm: 40, heightMm: 25 });
+  const frame = await loadDialog(page, baseURL!, input, addonOrigin, 'en');
+  await mockUsb(context);
+  const pending = context.waitForEvent('page');
+  await frame.getByText('Prepare labels').click();
+  const review = await pending;
+  const connect = review.getByRole('button', { name: 'Connect printer' });
+  await expect(review.getByText('40 × 25 mm · 203 dpi')).toBeVisible();
+  await expect(review.locator('canvas')).toHaveAttribute('width', '320');
+  await expect(connect).toBeEnabled();
+  const media = await editLabelMedia(review);
+  await media.getByLabel('Width (mm)').fill('80');
+  await media.getByLabel('Height (mm)').fill('40');
+  await media.getByRole('button', { name: 'Close Media & zones' }).click();
+  await review.getByRole('button', { name: 'Review changes' }).click();
+  await expect(review.getByText('80 × 40 mm · 203 dpi')).toBeVisible();
+  await expect(review.locator('canvas')).toHaveAttribute('width', '639');
+  await expect(review.getByText(/does not fit the selected/)).toBeVisible();
+  await expect(connect).toBeDisabled();
+  await review.setViewportSize({ width: 360, height: 800 });
+  expect(await review.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  const size = await exportSinglePage(review);
+  expect(size.width).toBeCloseTo(80, 3);
+  expect(size.height).toBeCloseTo(40, 3);
+});
+
+test('Sheets preview resolves continuous stock and exports its cut length at 300 dpi', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const input = await chooseTemplate(page, baseURL!);
+  const frame = await loadDialog(page, baseURL!, { ...input, type: 'labels.preview' }, addonOrigin, 'en');
+  const pending = context.waitForEvent('page');
+  await frame.getByRole('button', { name: 'Open preview' }).click();
+  const review = await pending;
+  const media = await editLabelMedia(review);
+  await media.getByLabel('DPI').fill('300');
+  await media.getByLabel('Shape').selectOption('continuous');
+  await media.getByLabel('Cut length (mm)').fill('45.5');
+  await media.getByLabel('Cut length (mm)').press('Tab');
+  await media.getByRole('button', { name: 'Close Media & zones' }).click();
+  await review.getByRole('button', { name: 'Review changes' }).click();
+  await expect(review.getByText('30 × 45.5 mm · 300 dpi')).toBeVisible();
+  await expect(review.locator('canvas')).toHaveAttribute('height', '537');
+  const size = await exportSinglePage(review);
+  expect(size.height).toBeCloseTo(45.5, 3);
+  const roll = await editLabelMedia(review);
+  await roll.getByLabel('Length mode').selectOption('fit-content');
+  await roll.getByRole('button', { name: 'Close Media & zones' }).click();
+  await review.getByRole('button', { name: 'Review changes' }).click();
+  await expect(review.getByText('30 mm × fit content · 300 dpi')).toBeVisible();
+  const fitted = await exportSinglePage(review);
+  expect(fitted.height).toBeLessThan(size.height);
+  expect(fitted.width).toBeCloseTo(30, 3);
+  await expect(review.locator('canvas')).toHaveAttribute('height', String(Math.round((fitted.height * 300) / 25.4)));
 });
 
 test('Labels from Sheets exports 1,000 physical pages from reviewed previews without a printer', async ({
@@ -1138,7 +1220,7 @@ test('a Drive layout populates only the isolated review and the library keeps no
   expect(mock.writes).toEqual([]);
 });
 
-test('Drive denial, cancellation, expiry, incompatible stock and oversized imports keep the previous review', async ({
+test('Drive accepts a new label width and keeps the review on denial, cancellation, expiry or oversized imports', async ({
   page,
   context,
   baseURL,
@@ -1167,7 +1249,8 @@ test('Drive denial, cancellation, expiry, incompatible stock and oversized impor
   mock.status = 200;
   mock.data = JSON.stringify({ ...JSON.parse(mock.data), widthMm: 40 });
   await drive.click();
-  await expect(review.getByText(/modèle rectangulaire/)).toBeVisible();
+  await expect(review.getByText('40 × 20 mm · 203 dpi')).toBeVisible();
+  await expect(review.locator('canvas').first()).toHaveAttribute('width', '320');
   mock.data = 'X'.repeat(8 * 1024 * 1024 + 1);
   await drive.click();
   await expect(review.getByText(/fichier plus petit/)).toBeVisible();

@@ -40,8 +40,8 @@ Both routes use the same origin checks and message format.
    Check the editor destination shown in the sidebar.
 2. In the editor, choose a Drive file, a local JSON file or a browser library
    document. **Create a label** opens the full editor. Save the new label
-   to the browser and refresh the list. Use a rectangular 30 × 20 mm label
-   at 203 dpi. The file limit is 8 MiB.
+   to the browser and refresh the list. Check the template dimensions and
+   resolution before selecting it. The file limit is 8 MiB.
 3. Review the fields and click **Use this template**. The editor sends the
    template source, ID, title and field names to the sidebar. A local file is
    saved as a new browser library copy without embedded data rows. For Drive,
@@ -100,7 +100,11 @@ To keep a new layout, choose **Label → Library → Save template without data*
 while editing. Closing the review discards the working copy.
 
 Choose **Export PDF** to download `labels.pdf` without connecting a printer.
-The browser creates one 30 × 20 mm page for each copy, up to 1,000 pages.
+The browser creates one page at the label's actual size for each copy, up to
+1,000 pages. To resize the batch, choose **Edit in Label Editor → Label →
+Media & zones** and then **Review changes**. Direct printing requires media
+and resolution supported by the selected printer. PDF export remains available
+when the label exceeds the printer's limits.
 Copies stay together in row order. Blank and zero quantities are skipped.
 When printing the PDF, select matching stock and **Actual size** or **100%**.
 
@@ -199,8 +203,10 @@ importés. Les modifications restent dans cet onglet. Pour conserver le
 modèle sans les données, utilisez **Label → Library → Save template without data**.
 
 **Exporter en PDF** télécharge `labels.pdf` sans connexion à une imprimante.
-Chaque exemplaire occupe une page de 30 × 20 mm, dans l’ordre des lignes,
+Chaque exemplaire occupe une page au format de l’étiquette, dans l’ordre des lignes,
 jusqu’à 1 000 pages. Choisissez **Taille réelle** ou **100 %** à l’impression.
+L’impression directe nécessite un format et une résolution compatibles avec
+l’imprimante sélectionnée. L’export PDF reste disponible pour les autres formats.
 
 Dans l’aperçu, **Taille du QR code** s’applique à tous les codes du lot en
 cours. **Pleine taille (sans marge)** remplit le plus grand carré possible

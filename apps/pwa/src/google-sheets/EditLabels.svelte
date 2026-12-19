@@ -6,7 +6,7 @@
   import { tr } from '../locale.js';
   import { loadPrinterSdk, type BrowserSdk } from '../sdk.js';
   import type { SheetDraft } from './editing.js';
-  import { stockMatches } from './preview.js';
+  import { invalidMediaMessage, validMedia } from './preview.js';
 
   let { draft, onClose }: { draft: SheetDraft; onClose: (result?: SheetDraft) => void } = $props();
   // The standalone editor's recovery and autosave session must never own Sheets data.
@@ -15,8 +15,8 @@
   const count = $derived(editor.document.template?.records.length ?? 0);
   const quantity = $derived(editor.document.template?.fields.includes(draft.quantity));
   const problem = $derived(
-    !stockMatches(editor.document)
-      ? tr('Use a 30 × 20 mm rectangle at 203 dpi.', 'Utilisez un rectangle de 30 × 20 mm à 203 dpi.')
+    !validMedia(editor.document)
+      ? invalidMediaMessage()
       : count < 1 || count > 100
         ? tr('Use 1 to 100 data rows.', 'Utilisez de 1 à 100 lignes de données.')
         : '',

@@ -88,6 +88,7 @@ export async function printReviewed(
       return tr('Connect the printer and check the labels.', 'Connectez l’imprimante et vérifiez les étiquettes.');
     for (const job of jobs) {
       if (signal.aborted) return tr('Cancelled before sending.', 'Annulé avant envoi.');
+      if (job.printIssue) return job.printIssue;
       try {
         await session.check(job);
       } catch {

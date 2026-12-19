@@ -5,7 +5,7 @@
   import { configuredDrive, driveMessage, DriveError } from '../google-drive/index.js';
   import { tr } from '../locale.js';
   import { describeLayout, readLayout } from './templates.js';
-  import { maxTemplateBytes, stockMatches } from './preview.js';
+  import { maxTemplateBytes, mediaSize, validMedia } from './preview.js';
   import type { TemplateRef } from './handoff.js';
 
   let { send }: { send: (ref: TemplateRef) => void } = $props();
@@ -13,7 +13,7 @@
   const drive = configuredDrive();
   let library = $state.raw<LabelDocument[]>([]);
   let fileInput: HTMLInputElement;
-  let choice = $state.raw<{ ref: TemplateRef; local?: LabelDocument }>();
+  let choice = $state.raw<{ ref: TemplateRef; layout: LabelDocument; save?: boolean }>();
   let error = $state('');
   let busy = $state(false);
   let browserId = $state('');
@@ -32,7 +32,7 @@
     }
     error = '';
     try {
-      library = (await db.listDocuments()).filter(stockMatches);
+      library = (await db.listDocuments()).filter(validMedia);
     } catch {
       error = tr('Browser library unavailable.', 'Bibliothèque indisponible.');
     }
@@ -45,7 +45,7 @@
     try {
       if (source === 'library') {
         const layout = library.find((doc) => doc.id === browserId);
-        if (layout) choice = { ref: describeLayout(layout) };
+        if (layout) choice = { ref: describeLayout(layout), layout };
         return;
       }
       browserId = '';
@@ -55,13 +55,13 @@
         const file = await drive.pickFile('label');
         if (!file || stopped) return;
         const layout = await readLayout(await drive.open(file, maxTemplateBytes));
-        choice = { ref: describeLayout(layout, file.id) };
+        choice = { ref: describeLayout(layout, file.id), layout };
       } else {
         const file = fileInput.files?.[0];
         fileInput.value = '';
         if (!file) return;
-        const local = await readLayout(file);
-        choice = { ref: describeLayout(local), local };
+        const layout = await readLayout(file);
+        choice = { ref: describeLayout(layout), layout, save: true };
       }
     } catch (reason) {
       error = reason instanceof Error && !(reason instanceof DriveError) ? reason.message : driveMessage(reason);
@@ -75,7 +75,7 @@
     if (!choice || busy) return;
     busy = true;
     try {
-      if (choice.local) await db.saveDocument(choice.local);
+      if (choice.save) await db.saveDocument(choice.layout);
       if (!stopped) send(choice.ref);
     } catch {
       error = tr(
@@ -90,8 +90,8 @@
 <section class="mb-card">
   <p>
     {tr(
-      'Choose a 30 × 20 mm label at 203 dpi. Only its title, reference and field names go to Sheets.',
-      'Choisissez une étiquette de 30 × 20 mm à 203 dpi. Seuls son titre, sa référence et ses noms de champs sont transmis à Sheets.',
+      'Choose a label template. Only its title, reference and field names go to Sheets.',
+      'Choisissez un modèle d’étiquette. Seuls son titre, sa référence et ses noms de champs sont transmis à Sheets.',
     )}
   </p>
   <div class="sources">
@@ -122,6 +122,7 @@
   </p>
   {#if choice}
     <h2>{choice.ref.title}</h2>
+    <span>{mediaSize(choice.layout)} · {choice.layout.media.dpi} dpi</span>
     <p>
       {choice.ref.fields.join(' · ') ||
         tr(
@@ -129,7 +130,7 @@
           'Aucun champ. Choisissez une colonne de quantité dans Sheets.',
         )}
     </p>
-    {#if choice.local}
+    {#if choice.save}
       <p>
         {tr(
           'This saves a copy without data rows in this browser’s library.',

@@ -23,7 +23,14 @@
   import type { Snapshot, InventoryRow } from './handoff.js';
   import { mappedLayout, readLayout } from './templates.js';
   import { ceramics, reviewInventory, reviewMapped } from './inventory.js';
-  import { maxTemplateBytes, preparePreviews, stockMatches, type Preview } from './preview.js';
+  import {
+    invalidMediaMessage,
+    maxTemplateBytes,
+    mediaSize,
+    preparePreviews,
+    validMedia,
+    type Preview,
+  } from './preview.js';
   import { sheetRenderer } from './thermal.js';
   import { reviewDraft, startDraft, type SheetDraft } from './editing.js';
 
@@ -113,8 +120,8 @@
       draft,
       data: {
         fields,
-        rows: records.map(record => fields.map(field => record[field] ?? '')),
-        rowNumbers: review.items.map(item => item.source.row),
+        rows: records.map((record) => fields.map((field) => record[field] ?? '')),
+        rowNumbers: review.items.map((item) => item.source.row),
       },
     };
   }
@@ -127,7 +134,7 @@
     if (!choosing || !selection.length) return;
     const { draft } = choosing;
     const template = draft.document.template!;
-    const records = selection.map(i => template.records[i]);
+    const records = selection.map((i) => template.records[i]);
     applyChanges({ ...draft, document: { ...draft.document, template: { ...template, records, currentRecord: 0 } } });
     choosing = undefined;
   }
@@ -155,7 +162,7 @@
     }
     const request = generation;
     try {
-      const saved = (await database.listDocuments()).filter(stockMatches);
+      const saved = (await database.listDocuments()).filter(validMedia);
       library = saved.map(emptyLayout);
       if (printing && request === generation) {
         const preferred = localStorage.getItem('makersbrain.sheets.layout');
@@ -270,11 +277,8 @@
       const document = await readLayout(file);
       if (request !== generation) return;
       if (ref) return useMapped(document);
-      if (!stockMatches(document)) {
-        libraryMessage = tr(
-          'Choose a rectangular 30 × 20 mm template at 203 dpi.',
-          'Choisissez un modèle rectangulaire de 30 × 20 mm à 203 dpi.',
-        );
+      if (!validMedia(document)) {
+        libraryMessage = invalidMediaMessage();
         return;
       }
       // Give the layout its own Library identity. Never persist embedded data rows or the resolved label.
@@ -322,7 +326,7 @@
   $effect(() => {
     const layout = printLayout;
     const input = review;
-    const printer = model;
+    const printer = printing ? model : null;
     previews = {};
     jobs = [];
     pdfMessage = '';
@@ -351,7 +355,7 @@
           // A partial preview is safe to show. Only a fully checked batch can be exported or printed.
           jobs = input.printable.map((item) => result[item.row]);
           status =
-            tr(`${printer.toUpperCase()} previews ready.`, `Aperçus ${printer.toUpperCase()} prêts.`) +
+            tr('Previews ready.', 'Aperçus prêts.') +
             (printing ? '' : tr(' No labels sent.', ' Aucune étiquette envoyée.'));
         } catch (reason) {
           if (signal.aborted) return;
@@ -403,7 +407,9 @@
 <fieldset class="mb-card" aria-label={tr('Preview settings', 'Réglages de l’aperçu')} disabled={busy || exporting}>
   <div class="mb-panel-head">
     <h2 class="mb-panel-title">{addon ? 'MakersBrain Labels' : tr('Ceramics', 'Céramique')}</h2>
-    <span>Phomemo {model.toUpperCase()} · 30 × 20 mm · 203 dpi</span>
+    {#if template}
+      <span>{mediaSize(template)} · {template.media.dpi} dpi</span>
+    {/if}
   </div>
   <div class="controls">
     {#if mapped}
@@ -561,18 +567,28 @@
       {exporting ? tr('Preparing PDF…', 'Préparation du PDF…') : tr('Export PDF', 'Exporter en PDF')}
     </button>
     <span class="mb-panel-subtitle">
-      {tr('One 30 × 20 mm page per label. Print at 100%.', 'Une page de 30 × 20 mm par étiquette. Imprimez à 100 %.')}
+      {tr(
+        'One page per label at actual size. Print at 100%.',
+        'Une page par étiquette à taille réelle. Imprimez à 100 %.',
+      )}
     </span>
     <span role="status">{pdfMessage}</span>
   </div>
-  <Modal open={!!choosing} title={tr('Choose rows', 'Choisir les lignes')} size="full" onClose={() => choosing = undefined}>
+  <Modal
+    open={!!choosing}
+    title={tr('Choose rows', 'Choisir les lignes')}
+    size="full"
+    onClose={() => (choosing = undefined)}
+  >
     {#if choosing}
       <section class="choose-rows">
         <DataGrid table={choosing.data} bind:selection french={language === 'fr'} />
         <div class="controls">
-          <button onclick={() => choosing = undefined}>{tr('Cancel','Annuler')}</button>
+          <button onclick={() => (choosing = undefined)}>{tr('Cancel', 'Annuler')}</button>
           <button class="primary" disabled={!selection.length} onclick={applySelection}>
-            {selection.length === 1 ? tr('Use 1 row', 'Utiliser 1 ligne') : tr(`Use ${selection.length} rows`, `Utiliser ${selection.length} lignes`)}
+            {selection.length === 1
+              ? tr('Use 1 row', 'Utiliser 1 ligne')
+              : tr(`Use ${selection.length} rows`, `Utiliser ${selection.length} lignes`)}
           </button>
         </div>
       </section>
@@ -704,6 +720,8 @@
     font-variant-numeric: tabular-nums;
   }
   .output {
+    min-width: 0;
+    max-width: 100%;
     justify-self: end;
   }
   .warning {
@@ -715,6 +733,7 @@
   canvas {
     display: block;
     max-width: 100%;
+    height: auto;
     outline: var(--mb-border);
     box-shadow: var(--mb-shadow-sm);
   }

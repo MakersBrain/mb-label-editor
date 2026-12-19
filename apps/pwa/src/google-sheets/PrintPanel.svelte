@@ -13,10 +13,11 @@
     type Method,
     type Recovery,
   } from './printing.js';
-  import type { Preview } from './preview.js';
+  import { mediaSize, type Preview } from './preview.js';
   import type { PrinterDefinition } from '@makersbrain/label-editor';
   let { jobs, model, onBusy }: { jobs: Preview[]; model: string; onBusy: (busy: boolean) => void } = $props();
   const total = $derived(jobs.reduce((n, j) => n + j.copies, 0));
+  const printIssue = $derived(jobs.find((job) => job.printIssue)?.printIssue);
   const methods = [
     {
       id: 'bluetooth',
@@ -94,7 +95,7 @@
     void disconnect();
   });
   async function connect() {
-    if (!printer || blocked || busy || session || !jobs.length) return;
+    if (!printer || blocked || printIssue || busy || session || !jobs.length) return;
     setBusy(true);
     message = tr(
       'Select the printer in the browser window.',
@@ -108,9 +109,10 @@
         return;
       }
       session = next;
+      const size = mediaSize(jobs[0].document);
       message = tr(
-        'Connected. Check the 30 × 20 mm roll and label count before printing.',
-        'Connectée. Vérifiez le rouleau de 30 × 20 mm et le nombre d’étiquettes avant de lancer l’impression.',
+        `Connected. Check the ${size} roll and label count before printing.`,
+        `Connectée. Vérifiez le rouleau de ${size} et le nombre d’étiquettes avant de lancer l’impression.`,
       );
     } catch {
       message = tr(
@@ -122,7 +124,7 @@
     }
   }
   async function send() {
-    if (!session || busy || blocked || recovery || !jobs.length) return;
+    if (!session || busy || blocked || printIssue || recovery || !jobs.length) return;
     const run = session;
     const list = jobs.slice();
     abort = new AbortController();
@@ -206,9 +208,11 @@
             message = tr('Printer disconnected.', 'Imprimante déconnectée.');
           }}>{tr('Disconnect', 'Déconnecter')}</button
         >
-        <button class="send" disabled={busy || !total} onclick={send}>{tr('Print', 'Imprimer')} {labels(total)}</button>
+        <button class="send" disabled={busy || !!printIssue || !total} onclick={send}
+          >{tr('Print', 'Imprimer')} {labels(total)}</button
+        >
       {:else}
-        <button disabled={busy || blocked || !printer || !total} onclick={connect}
+        <button disabled={busy || blocked || !!printIssue || !printer || !total} onclick={connect}
           >{tr('Connect printer', 'Connecter l’imprimante')}</button
         >
       {/if}
@@ -220,6 +224,7 @@
         'Terminez les aperçus et corrigez les lignes invalides avant d’imprimer.',
       )}
     </p>{/if}
+  {#if printIssue}<p class="mb-notice warn" role="alert">{printIssue}</p>{/if}
   <p role="status">{message}</p>
 </section>
 

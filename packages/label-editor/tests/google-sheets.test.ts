@@ -430,14 +430,37 @@ describe('ceramics review', () => {
       expect(sdk.plan).toHaveBeenNthCalledWith(index + 1, doc, expect.objectContaining({ id: 'm110' }), { copies });
     }
   });
-  it('rejects excessive work or incompatible stock before requesting any labels', async () => {
+  it('accepts custom dimensions and separates PDF previews from direct printer limits', async () => {
+    const { sdk, template, input } = fixture();
+    const signal = new AbortController().signal;
+    Object.assign(template.media, { width: 70, height: 45, dpi: 300 });
+    const pdf = await preparePreviews(template, input, sdk, signal, null);
+    expect(pdf[2].document.media).toMatchObject({ width: 70, height: 45, dpi: 300 });
+    expect(pdf[2].printIssue).toBeUndefined();
+    expect(sdk.printerDefinitions).not.toHaveBeenCalled();
+    expect(sdk.plan).not.toHaveBeenCalled();
+    const highResolution = await preparePreviews(template, input, sdk, signal);
+    expect(highResolution[2].printIssue).toContain('203 dpi');
+    template.media.dpi = 203;
+    const wide = await preparePreviews(template, input, sdk, signal);
+    expect(wide[2].printIssue).toContain('70 × 45 mm');
+    expect(sdk.plan).not.toHaveBeenCalled();
+    template.media.width = 40;
+    const printable = await preparePreviews(template, input, sdk, signal);
+    expect(printable[2].printIssue).toBeUndefined();
+    expect(sdk.plan).toHaveBeenCalledTimes(input.printable.length);
+  });
+  it('rejects excessive work or invalid dimensions before requesting any labels', async () => {
     const { sdk, template, input } = fixture();
     const signal = new AbortController().signal;
     const large = Array.from({ length: 11 }, (_, i) => ({ ...row, row: i + 2, quantityOnHand: 100 }));
     await expect(preparePreviews(template, reviewInventory(large, 'quantityOnHand', ''), sdk, signal)).rejects.toThrow(
       '1 000',
     );
-    await expect(preparePreviews(defaultDocument(), input, sdk, signal)).rejects.toThrow('30 × 20');
+    for (const width of [0, -1, NaN, Infinity]) {
+      const invalid = { ...template, media: { ...template.media, width } };
+      await expect(preparePreviews(invalid, input, sdk, signal)).rejects.toThrow('positives');
+    }
     const heavy = { ...template, extensions: { artwork: 'a'.repeat(2 * 1024 * 1024) } };
     await expect(preparePreviews(heavy, input, sdk, signal)).rejects.toThrow('Modèle trop volumineux');
     expect(sdk.materializeRecord).not.toHaveBeenCalled();
@@ -454,10 +477,12 @@ describe('ceramics review', () => {
     });
     expect(sdk.plan).not.toHaveBeenCalled();
     sdk.plan.mockRejectedValueOnce(new Error(row.name));
-    await expect(preparePreviews(template, input, sdk, new AbortController().signal)).rejects.toThrow(
-      /^Aperçu M110 impossible pour la ligne 2\. Vérifiez le modèle et les champs\.$/,
+    const previews = await preparePreviews(template, input, sdk, new AbortController().signal);
+    expect(previews[2].printIssue).toBe(
+      'Impression impossible pour la ligne 2 sur M110. Vérifiez le modèle et le rouleau.',
     );
-    expect(sdk.plan).toHaveBeenCalledOnce();
+    expect(previews[3].printIssue).toBeUndefined();
+    expect(Object.keys(previews)).toHaveLength(input.printable.length);
   });
   it('never publishes a stale row or completes a batch cancelled during preflight', async () => {
     const { sdk, template, input } = fixture();
