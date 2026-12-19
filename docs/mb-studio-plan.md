@@ -66,9 +66,11 @@ service is registered once, under the Studio name.
       service names and the public container. Serve
       `studio.staging.makersbrain.net` and `studio.makersbrain.app`.
       Remove the `labels` hosts instead of redirecting them.
-- [ ] Register the Studio origins with Google sign-in, the Drive
-      [Open with][launch] URL, the Sheets add-on, the asset catalog and
-      printer access. Remove the `labels` origins.
+- [x] Register the Studio origins with Google sign-in and the Drive
+      [Open with][launch] URL.
+- [ ] Allow the Studio origins for the Sheets add-on, the asset catalog
+      and printer access. `mb-infra` already lets the catalog accept both
+      editors. Remove the `labels` origins everywhere in phase 2.
 - [ ] Convert the one existing Studio file to the current format. Remove
       the import paths for older formats and their fixtures.
 - [ ] Deploy to staging, then production, with the existing [release
@@ -133,6 +135,10 @@ what passed and the next task. Keep credentials and user files out of it.
   signatures are excluded. Evaluate PdfCraft and VectorCraft first.
 - 2026-12-19 — Rewrote step 3: rename to Studio before the UI port, with
   no data migration. The Studio prototype is on branch `studio-prototype`.
+- 2026-12-19 — Merged the Drive, Studio host and prototype work into
+  `main`. `mb-infra` adds the Studio service next to `labels` (phase 1,
+  not applied). Google origins are registered. Next: apply phase 1 in
+  staging using `mb-infra/docs/toxora.md`.
 
 [library]: ../packages/label-editor/src/lib/asset-library.svelte.ts
 [drive]: ../apps/pwa/src/google-drive/
