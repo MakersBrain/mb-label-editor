@@ -33,7 +33,7 @@ continues to use the default `runtime` target.
 1. Follow the [add-on origin checks](integrations/google-sheets/addon/README.md#approve-the-add-on-separately-in-the-editor)
    for the production script. Verify the sidebar and dialog separately. Put
    the exact origins on one comma-separated line in the private file
-   `~/.config/makersbrain/label-editor-addon/labels.makersbrain.app.origins`.
+   `~/.config/makersbrain/label-editor-addon/studio.makersbrain.app.origins`.
 2. Check out the reviewed commits of the editor, printer SDK and UI in
    sibling directories. From the editor checkout run the build below.
    The build uses committed sources, including the Docker and nginx recipes.
@@ -44,7 +44,7 @@ continues to use the default `runtime` target.
      -c bash scripts/build-public-editor.sh
    ```
 
-3. Configure an exact HTTPS route for `labels.makersbrain.app` to port
+3. Configure an exact HTTPS route for `studio.makersbrain.app` to port
    8080 on the private container network, ahead of any tenant wildcard.
    Preserve the opener relationship between Sheets and the editor. Keep the
    previous image available until the new release passes the following checks.
@@ -66,14 +66,14 @@ variables below are also read at build time.
 1. Select `build-staging`. The workflow checks both dependency pins against
    their repositories, smoke-tests the image and signs its GHCR digest.
 2. From the infrastructure repository, run
-   `bash scripts/deploy-service.sh staging labels sha256:…` using the digest
+   `bash scripts/deploy-service.sh staging studio sha256:…` using the digest
    from the workflow summary. Verify the staging editor at
-   `https://labels.staging.makersbrain.net`. The production Sheets script
+   `https://studio.staging.makersbrain.net`. The production Sheets script
    continues to open its approved production URL.
 3. Select `promote-production` with that digest. The workflow checks the
    staging signature, live release digest, editor, service worker and API
    isolation before signing the same digest for production. The operator
-   activates it with `bash scripts/deploy-service.sh production labels sha256:…`.
+   activates it with `bash scripts/deploy-service.sh production studio sha256:…`.
    Repeat the workbook checks above. To roll back, activate an earlier
    production-approved digest.
 
@@ -90,7 +90,7 @@ without either catalog.
    [Drive UI integration](https://developers.google.com/workspace/drive/api/guides/enable-sdk).
    Set the app name to **MakersBrain Studio** and use the deployed HTTPS origin
    followed by `/drive-open` as the **Open URL**, for example
-   `https://labels.makersbrain.app/drive-open`. Keep the automatic consent,
+   `https://studio.makersbrain.app/drive-open`. Keep the automatic consent,
    Google Workspace import and file creation options off.
 2. Register `mbs.json` as the Studio file extension, without a leading dot.
    Files contain ordinary `application/json`. Test with a real

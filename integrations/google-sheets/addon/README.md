@@ -257,9 +257,9 @@ Keep the verified digest with the commit and Apps Script version.
 
 | Target | Standalone project title | Default editor destination |
 | --- | --- | --- |
-| dev | MakersBrain Labels (dev) | `https://labels.dev1.makersbrain.net` |
-| staging | MakersBrain Labels (staging) | `https://labels.staging.makersbrain.net` |
-| prod | MakersBrain Labels | `https://labels.makersbrain.app` |
+| dev | MakersBrain Labels (dev) | `https://studio.dev1.makersbrain.net` |
+| staging | MakersBrain Labels (staging) | `https://studio.staging.makersbrain.net` |
+| prod | MakersBrain Labels | `https://studio.makersbrain.app` |
 
 Confirm that the target editor is hosted and approved for the intended
 accounts. Building a bundle does not verify a route or change Google.
@@ -314,7 +314,7 @@ For the MakersBrain dev1 stack, save the verified comma-separated list on
 one line in the following private file.
 
 ```text
-${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/label-editor-addon/labels.dev1.makersbrain.net.origins
+${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/label-editor-addon/studio.dev1.makersbrain.net.origins
 ```
 
 Rebuild the editor with the workspace's usual Drive settings. Keep the

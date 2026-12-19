@@ -16,7 +16,7 @@ permissions: { contents: read }
 concurrency: { group: service-release, cancel-in-progress: false }
 env:
   IMAGE: ghcr.io/makersbrain/mb-label-editor
-  STAGING: https://labels.staging.makersbrain.net
+  STAGING: https://studio.staging.makersbrain.net
 
 jobs:
   build:
