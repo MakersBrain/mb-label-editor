@@ -3358,6 +3358,9 @@
         min-height: 640px;
         height: auto;
       }
+      .mbx .workspace.keys-home {
+        min-height: max-content;
+      }
       .mbx .doc-menu.panel-inner {
         gap: 13px;
       }
@@ -4995,6 +4998,1154 @@
           min-height: 53px;
         }
       }
+      .mbx .frame:has(.spin) {
+        overflow: visible;
+      }
+      .mbx .spin {
+        position: absolute;
+        left: 50%;
+        bottom: calc(100% + 15px);
+        transform: translateX(-50%);
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--mb-bg);
+        color: var(--mb-accent);
+        border: 1.5px solid var(--mb-selection);
+        cursor: grab;
+      }
+      .mbx .spin:after {
+        content: '';
+        position: absolute;
+        top: 100%;
+        height: 15px;
+        width: 1.5px;
+        background: var(--mb-selection);
+      }
+      .mbx .spin:active {
+        cursor: grabbing;
+      }
+      .mbx .spin .glyph {
+        pointer-events: none;
+        width: 14px;
+        height: 14px;
+      }
+      .mbx .transform-panel .size-pair {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: end;
+        gap: 6px;
+      }
+      .mbx .transform-panel .size-pair .icon {
+        padding: 0;
+      }
+      .mbx .transform-panel .rotation {
+        display: grid;
+        gap: 10px;
+      }
+      .mbx .transform-panel .degrees {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        position: relative;
+      }
+      .mbx .transform-panel .degrees:after {
+        content: '°';
+        position: absolute;
+        right: 11px;
+        top: 7px;
+        font-size: 15px;
+      }
+      .mbx .transform-panel .degrees input {
+        width: 86px;
+        padding-right: 24px;
+        text-align: right;
+        appearance: textfield;
+      }
+      .mbx .transform-panel .degrees input::-webkit-inner-spin-button {
+        display: none;
+      }
+      .mbx .transform-panel input[type='range'] {
+        accent-color: var(--mb-accent);
+        width: 100%;
+        margin: 0;
+      }
+      .mbx .turns {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .mbx .turns button {
+        padding: 0 6px;
+      }
+      .mbx .transform-error {
+        align-items: center;
+        justify-content: space-between;
+      }
+      .mbx .transform-error[hidden] {
+        display: none;
+      }
+      @media (pointer: coarse) {
+        .mbx .spin {
+          width: 30px;
+          height: 30px;
+          bottom: calc(100% + 12px);
+        }
+        .mbx .grab {
+          width: 30px;
+          height: 30px;
+          margin: -6px;
+        }
+        .mbx .grab:before {
+          width: 11px;
+          height: 11px;
+        }
+      }
+      .mbx .artboard {
+        overflow: clip;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+      }
+      .mbx .artboard.pan,
+      .mbx .artboard.pan * {
+        cursor: grab;
+        touch-action: none;
+      }
+      .mbx .artboard.panning,
+      .mbx .artboard.panning * {
+        cursor: grabbing;
+        touch-action: none;
+      }
+      .mbx .zoom [data-do='zoom'] {
+        min-width: 44px;
+      }
+      .mbx .zoom [data-do='pan'] {
+        margin-right: 5px;
+      }
+      @container desk (max-width:390px) {
+        .mbx .view-options [data-do='printers'] .tiny,
+        .mbx .view-options [data-do='bleed'] svg {
+          display: none;
+        }
+        .mbx .meta,
+        .mbx .zoom,
+        .mbx .view-options {
+          gap: 0;
+        }
+        .mbx .zoom [data-do='pan'] {
+          margin-right: 0;
+        }
+        .mbx .zoom button {
+          padding: 0 3px;
+        }
+      }
+      .mbx .canvas-menu {
+        position: absolute;
+        z-index: 6;
+        display: grid;
+        min-width: 208px;
+        gap: 1px;
+        color: var(--mb-ink);
+        background: var(--mb-bg);
+        border-radius: calc(var(--mb-radius) + 3px);
+        border: 1px solid var(--mb-line);
+        padding: 5px;
+        box-shadow:
+          0 6px 24px #21150922,
+          0 1px 5px #21150912;
+      }
+      .mbx .canvas-menu button {
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 0 10px;
+        min-height: 34px;
+      }
+      .mbx .canvas-menu button span {
+        margin-left: auto;
+        color: var(--mb-soft);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .canvas-menu .divider-line {
+        margin: 4px 5px;
+        height: 1px;
+      }
+      .mbx .canvas-menu [data-do='quick-delete'] {
+        color: var(--mb-accent);
+      }
+      @media (pointer: coarse) {
+        .mbx .canvas-menu button {
+          min-height: 42px;
+        }
+      }
+      @container mb (max-width:700px) {
+        .mbx .desk:has(.canvas-menu) {
+          z-index: 5;
+        }
+        .mbx .canvas-menu {
+          top: calc(100% + 6px) !important;
+          left: 6px !important;
+          width: calc(100% - 12px);
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          padding: 8px;
+          gap: 4px;
+        }
+        .mbx .canvas-menu .divider-line,
+        .mbx .canvas-menu button span {
+          display: none;
+        }
+        .mbx .canvas-menu button {
+          font-size: 13px;
+          gap: 7px;
+          min-height: 44px;
+          background: var(--mb-fill);
+          padding: 0 6px;
+        }
+      }
+      .mbx .selection-panel {
+        gap: 16px;
+      }
+      .mbx .selection-panel .arrange-block {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+      }
+      .mbx .selection-panel .arrange-block + .arrange-block,
+      .mbx .selection-panel .group-actions {
+        border-top: 1px solid var(--mb-line);
+        padding-top: 16px;
+      }
+      .mbx .selection-panel .align-rows {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+      }
+      .mbx .selection-panel .align {
+        gap: 1px;
+      }
+      .mbx .selection-panel .align .glyph {
+        width: 18px;
+        height: 18px;
+      }
+      .mbx .selection-panel .duo {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+      }
+      .mbx .selection-panel .duo button {
+        padding: 0 6px;
+        gap: 6px;
+        min-height: max(37px, var(--mb-target));
+        font-size: 13px;
+      }
+      .mbx .selection-panel .inline-setting {
+        display: grid;
+        align-items: center;
+        grid-template-columns: 70px minmax(0, 1fr);
+        font-weight: 550;
+        font-size: 13px;
+        color: var(--mb-ink);
+      }
+      .mbx .selection-panel .inline-setting :is(select, input) {
+        font-size: 13px;
+        font-weight: 400;
+        width: 100%;
+        text-overflow: ellipsis;
+      }
+      .mbx .paper .hit.multiple.reference {
+        box-shadow: 0 0 0 2.5px var(--mb-accent);
+        background: color-mix(in srgb, var(--mb-selection) 11%, transparent);
+        z-index: 2;
+      }
+      .mbx .paper .hit.multiple.reference:after {
+        content: '';
+        position: absolute;
+        top: -6px;
+        left: -6px;
+        width: 10px;
+        height: 10px;
+        background: var(--mb-accent);
+        border: 1.5px solid var(--mb-bg);
+        border-radius: 50%;
+      }
+      .mbx .edit-feedback {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        bottom: 10px;
+        justify-self: center;
+        max-width: calc(100% - 16px);
+        font-size: 13px;
+        background: var(--mb-bg);
+        color: var(--mb-ink);
+        padding: 4px 5px 4px 13px;
+        border: 1px solid var(--mb-line);
+        border-radius: calc(var(--mb-radius) + 2px);
+        box-shadow: var(--mb-elevation);
+        z-index: 8;
+      }
+      .mbx .edit-feedback .quiet {
+        color: var(--mb-accent);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .mbx .edit-feedback button {
+        padding: 0 6px;
+        flex-shrink: 0;
+      }
+      .mbx .edit-feedback .icon .glyph {
+        width: 14px;
+        height: 14px;
+      }
+      .mbx .canvas-menu button span {
+        padding-left: 8px;
+      }
+      @media (pointer: coarse) {
+        .mbx .selection-panel .inline-setting :is(select, input) {
+          font-size: 16px;
+        }
+        .mbx .selection-panel .align button {
+          min-height: 44px;
+        }
+      }
+      @container mb (max-width:700px) {
+        .mbx .selection-panel {
+          gap: 11px;
+        }
+        .mbx .selection-panel .arrange-block + .arrange-block,
+        .mbx .selection-panel .group-actions {
+          padding-top: 12px;
+        }
+        .mbx .selection-panel .inline-setting {
+          grid-template-columns: 84px minmax(0, 1fr);
+        }
+        .mbx .canvas-menu button {
+          white-space: normal;
+        }
+      }
+      .mbx .workspace.collection-home {
+        min-height: max-content;
+      }
+      @container mb (min-width:701px) {
+        .mbx .body > .panel {
+          overflow-y: auto;
+          min-height: 0;
+        }
+        .mbx .selection-panel {
+          padding-block: 14px;
+          gap: 12px;
+        }
+        .mbx .selection-panel .arrange-block + .arrange-block,
+        .mbx .selection-panel .group-actions {
+          padding-top: 12px;
+        }
+      }
+      .mbx .guide-panel.panel-inner {
+        gap: 12px;
+        padding-block: 15px;
+      }
+      .mbx .aid-tabs button {
+        font-size: 13px;
+        font-weight: 500;
+        min-height: var(--mb-target);
+      }
+      .mbx .line-panel .duo {
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+      }
+      .mbx .line-panel .duo button {
+        padding: 0 6px;
+        font-size: 13px;
+        gap: 5px;
+      }
+      .mbx .line-panel .line-position {
+        align-items: end;
+        gap: 8px;
+      }
+      .mbx .line-position .field {
+        flex: 1;
+      }
+      .mbx .line-panel .line-position .icon {
+        height: max(38px, var(--mb-target));
+      }
+      .mbx .measures-panel [data-readings] {
+        gap: 0;
+        min-height: 150px;
+        border-bottom: 1px solid var(--mb-line);
+        padding-block: 9px;
+      }
+      .mbx .measures-panel [data-readings] .spread {
+        min-height: 34px;
+        color: var(--mb-soft);
+        font-size: 13px;
+      }
+      .mbx .measures-panel [data-readings] .spread span:last-child {
+        color: var(--mb-ink);
+        font-weight: 550;
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .layout-aids {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 6;
+        --line-ink: light-dark(#087583, #7fdae3);
+        --line-core: light-dark(#008697, #4ec1cb);
+        --scale: 24px;
+      }
+      .mbx .axis-strip,
+      .mbx .axis-unit {
+        position: absolute;
+        background: var(--mb-bg);
+        color: var(--mb-soft);
+        font:
+          500 11px/1 Inter,
+          Arial,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .axis-strip {
+        touch-action: none;
+        pointer-events: auto;
+        overflow: hidden;
+        user-select: none;
+        z-index: 1;
+      }
+      .mbx .axis-strip.across {
+        inset: 0 0 auto;
+        height: var(--scale);
+        border-bottom: 1px solid var(--mb-line);
+        cursor: row-resize;
+      }
+      .mbx .axis-strip.along {
+        inset: 0 auto 0 0;
+        width: var(--scale);
+        border-right: 1px solid var(--mb-line);
+        cursor: col-resize;
+      }
+      .mbx .axis-strip i {
+        position: absolute;
+        display: block;
+        background: var(--mb-input);
+        font-style: normal;
+      }
+      .mbx .axis-strip .major {
+        background: var(--mb-soft);
+      }
+      .mbx .axis-strip i span {
+        position: absolute;
+      }
+      .mbx .axis-strip.across i {
+        width: 1px;
+        height: 4px;
+        bottom: 0;
+      }
+      .mbx .axis-strip.across .major {
+        height: 7px;
+      }
+      .mbx .axis-strip.across span {
+        bottom: 9px;
+        transform: translateX(-50%);
+      }
+      .mbx .axis-strip.along i {
+        height: 1px;
+        width: 4px;
+        right: 0;
+      }
+      .mbx .axis-strip.along .major {
+        width: 6px;
+      }
+      .mbx .axis-strip.along span {
+        right: 8px;
+        transform: translateY(-50%) rotate(-90deg);
+        width: 11px;
+        text-align: center;
+        display: flex;
+        justify-content: center;
+      }
+      .mbx .axis-unit {
+        inset: 0 auto auto 0;
+        width: var(--scale);
+        height: var(--scale);
+        display: grid;
+        place-items: center;
+        z-index: 4;
+        border: 1px solid var(--mb-line);
+        border-width: 0 1px 1px 0;
+      }
+      .mbx .layout-aids .user-guide {
+        position: absolute;
+        touch-action: none;
+        padding: 0;
+        min-height: 0;
+        min-width: 0;
+        border-radius: 0;
+        z-index: 2;
+      }
+      .mbx .layout-aids .user-guide.editable:enabled,
+      .mbx .user-guide:enabled i {
+        pointer-events: auto;
+      }
+      .mbx .layout-aids .user-guide:enabled:hover {
+        background: transparent;
+      }
+      .mbx .user-guide.vert {
+        top: var(--scale);
+        bottom: 0;
+        width: 15px;
+        margin-left: -7.5px;
+        cursor: col-resize;
+      }
+      .mbx .user-guide.horiz {
+        left: var(--scale);
+        right: 0;
+        height: 15px;
+        margin-top: -7.5px;
+        cursor: row-resize;
+      }
+      .mbx .layout-aids:not(.with-scales) {
+        --scale: 0px;
+      }
+      .mbx .user-guide:before {
+        content: '';
+        position: absolute;
+        background: var(--line-core);
+        opacity: 0.65;
+      }
+      .mbx .user-guide.vert:before {
+        width: 1px;
+        left: 7px;
+        inset-block: 0;
+      }
+      .mbx .user-guide.horiz:before {
+        height: 1px;
+        top: 7px;
+        inset-inline: 0;
+      }
+      .mbx .user-guide:is(.picked, :hover):before {
+        opacity: 1;
+        box-shadow: 0 0 0 0.45px var(--line-core);
+      }
+      .mbx .user-guide i {
+        display: block;
+        position: absolute;
+        width: 14px;
+        height: 12px;
+        background: var(--line-core);
+        clip-path: polygon(5% 0, 95% 0, 95% 52%, 50% 100%, 5% 52%);
+      }
+      .mbx .user-guide.vert i {
+        top: -7px;
+        left: 0.5px;
+      }
+      .mbx .user-guide.horiz i {
+        left: -8px;
+        top: 1.5px;
+        transform: rotate(-90deg);
+      }
+      .mbx .line-tag,
+      .mbx .distance b {
+        position: absolute;
+        white-space: nowrap;
+        line-height: 1;
+        font-size: 12px;
+        font-weight: 550;
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .line-tag {
+        top: 12px;
+        left: 14px;
+        padding: 5px;
+        background: var(--mb-bg);
+        color: var(--line-ink);
+        border-radius: 4px;
+      }
+      .mbx .distance,
+      .mbx .measure-link {
+        position: absolute;
+        background: var(--line-core);
+        display: grid;
+        place-items: center;
+      }
+      .mbx .distance.horiz,
+      .mbx .measure-link {
+        height: 1px;
+      }
+      .mbx .distance.vert {
+        width: 1px;
+      }
+      .mbx .distance:after,
+      .mbx .distance:before,
+      .mbx .measure-link:before,
+      .mbx .measure-link:after {
+        content: '';
+        position: absolute;
+        background: inherit;
+      }
+      .mbx .distance.horiz:before,
+      .mbx .distance.horiz:after {
+        height: 9px;
+        width: 1px;
+        left: 0;
+      }
+      .mbx .distance.horiz:after,
+      .mbx .measure-link:after {
+        left: auto;
+        right: 0;
+      }
+      .mbx .distance.vert:before,
+      .mbx .distance.vert:after {
+        height: 1px;
+        width: 9px;
+        top: 0;
+      }
+      .mbx .distance.vert:after {
+        top: auto;
+        bottom: 0;
+      }
+      .mbx .distance b {
+        background: var(--mb-desk);
+        padding: 3px;
+        color: var(--line-ink);
+      }
+      .mbx .measure-target {
+        position: absolute;
+        outline: 1.5px dashed var(--line-ink);
+      }
+      .mbx .measure-link {
+        height: 2px;
+        transform-origin: left center;
+      }
+      .mbx .measure-link:before,
+      .mbx .measure-link:after {
+        border-radius: 100%;
+        width: 7px;
+        height: 7px;
+      }
+      .mbx .measure-link:before {
+        left: 0;
+      }
+      @media (pointer: coarse) {
+        .mbx .layout-aids.with-scales {
+          --scale: 29px;
+        }
+        .mbx .aid-tabs button {
+          min-height: 40px;
+        }
+      }
+      @container mb (max-width:700px) {
+        .mbx .measures-panel > .field {
+          grid-column: span 1;
+        }
+        .mbx .measures-panel [data-readings] {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 2px 19px;
+          min-height: auto;
+        }
+        .mbx .measures-panel .spread {
+          flex-wrap: wrap;
+        }
+        .mbx .guide-panel .snap-choices,
+        .mbx .guide-panel .snap-view,
+        .mbx .line-panel .section:first-of-type {
+          gap: 0;
+        }
+      }
+      @container mb (min-width:701px) and (max-width:880px) {
+        .mbx .guide-panel.panel-inner {
+          gap: 8px;
+          padding-block: 10px;
+        }
+        .mbx .measures-panel [data-readings] {
+          padding-block: 3px;
+          min-height: auto;
+        }
+        .mbx .measures-panel [data-readings] .spread {
+          min-height: 31px;
+        }
+        .mbx .guide-panel .check {
+          min-height: 37px;
+        }
+      }
+      @container mb (max-width:415px) {
+        .mbx .measures-panel [data-readings] .spread {
+          display: grid;
+          gap: 3px;
+          align-content: center;
+          min-height: 44px;
+        }
+        .mbx .measures-panel [data-readings] {
+          row-gap: 7px;
+        }
+      }
+      /* Studio proposal: Home, Data rows, mode switch and Assets chooser */
+      .mbx .modes {
+        flex: 0 0 auto;
+        margin-left: 6px;
+      }
+      .mbx .modes button {
+        padding: 0 12px;
+        font-weight: 500;
+      }
+      .mbx .modes button.current {
+        color: var(--mb-ink);
+        font-weight: 600;
+      }
+      .mbx .studio-home .home-main {
+        gap: 20px;
+      }
+      .mbx .studio-home h3 {
+        margin: 6px 0 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .mbx .start-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .mbx .start-card {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--mb-line);
+        border-radius: 11px;
+        background: var(--mb-bg);
+        overflow: hidden;
+      }
+      .mbx .start-card:hover,
+      .mbx .start-card:focus-within {
+        border-color: var(--mb-accent);
+      }
+      .mbx .start-main {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: flex-start;
+        text-align: left;
+        gap: 12px;
+        padding: 16px;
+        flex: 1;
+        border-radius: 0;
+        white-space: normal;
+      }
+      .mbx .start-icon {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 9px;
+        background: var(--mb-highlight);
+        color: var(--mb-accent);
+      }
+      .mbx .start-text {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .mbx .start-text strong {
+        font-size: 14px;
+      }
+      .mbx .start-text small {
+        color: var(--mb-soft);
+        font-size: 12px;
+        line-height: 1.45;
+        font-weight: 400;
+      }
+      .mbx .size-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 0 16px 14px;
+      }
+      .mbx .size-chip {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1px;
+        padding: 6px 9px;
+        border: 1px solid var(--mb-line);
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      .mbx .size-chip small {
+        color: var(--mb-soft);
+        font-weight: 400;
+        font-size: 11px;
+      }
+      .mbx .asset-origin {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: var(--mb-radius);
+        background: var(--mb-fill);
+        font-size: 12px;
+      }
+      .mbx .asset-origin span {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .mbx .asset-origin small {
+        color: var(--mb-soft);
+      }
+      .mbx .page-starts button {
+        flex: 1;
+      }
+      .mbx .rows-source .quiet {
+        font-size: 13px;
+      }
+      .mbx .home-tiles {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        min-height: 0;
+      }
+      .mbx .home-tiles .doc-art canvas {
+        max-height: clamp(84px, 8cqi, 116px);
+      }
+      .mbx .doc-caption .where {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .mbx .home-assets {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 16px;
+        border-radius: 11px;
+        background: var(--mb-desk);
+      }
+      .mbx .home-assets > div {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        flex: 1;
+        min-width: 0;
+      }
+      .mbx .home-assets > .glyph {
+        color: var(--mb-accent);
+        flex-shrink: 0;
+      }
+      .mbx .rows-view {
+        background: var(--mb-bg);
+      }
+      .mbx .rows-doc {
+        max-width: 22ch;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .mbx .rows-list {
+        gap: 14px;
+      }
+      .mbx .rows-tools {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+      }
+      .mbx .rows-tools .lib-search {
+        flex: 1;
+      }
+      .mbx .rows-count {
+        gap: 14px;
+        color: var(--mb-soft);
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .rows-table td:first-child,
+      .mbx .rows-table th:first-child {
+        width: 34px;
+        padding-right: 0;
+      }
+      .mbx .rows-table input[type='checkbox'] {
+        width: 17px;
+        height: 17px;
+        accent-color: var(--mb-accent);
+      }
+      .mbx .rows-table tr.current td {
+        background: var(--mb-highlight);
+      }
+      .mbx .row-pick {
+        display: grid;
+        place-items: center;
+        min-width: var(--mb-target);
+        min-height: var(--mb-target);
+      }
+      .mbx .row-number {
+        min-width: var(--mb-target);
+        padding: 0 6px;
+        font-variant-numeric: tabular-nums;
+        color: var(--mb-soft);
+      }
+      .mbx .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .mbx .rows-empty {
+        margin: auto;
+        max-width: 420px;
+        padding: 40px 24px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 12px;
+      }
+      .mbx .rows-empty h2 {
+        margin: 0;
+        font-size: 22px;
+        letter-spacing: -0.03em;
+      }
+      .mbx .rows-empty > .glyph {
+        width: 30px;
+        height: 30px;
+        color: var(--mb-accent);
+      }
+      .mbx .chooser .chooser-for {
+        color: var(--mb-soft);
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mbx .chooser .lib-nav button {
+        justify-content: flex-start;
+      }
+      .mbx .chooser .lib-nav button > span {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        line-height: 1.25;
+      }
+      .mbx .chooser .lib-nav button small {
+        color: var(--mb-soft);
+        font-size: 11px;
+        font-weight: 400;
+      }
+      .mbx .prototype-switches {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .mbx .prototype-switches .check {
+        font-size: 12px;
+        padding-inline: 10px;
+      }
+      .mbx .chooser-view {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .mbx .source-intro {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 24px 8px;
+        padding: 12px 14px;
+        border-radius: 9px;
+        background: var(--mb-fill);
+      }
+      .mbx .source-intro > div {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        flex: 1;
+        min-width: 0;
+      }
+      .mbx .source-intro span {
+        font-size: 12px;
+        color: var(--mb-soft);
+      }
+      .mbx .source-intro > .glyph {
+        color: var(--mb-accent);
+        flex-shrink: 0;
+      }
+      .mbx .chooser-results {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 4px 24px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .mbx .chooser-status {
+        font-size: 12px;
+        color: var(--mb-soft);
+      }
+      .mbx .asset-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+        gap: 12px;
+      }
+      .mbx .asset-card {
+        border: 1px solid var(--mb-line);
+        border-radius: 10px;
+        background: var(--mb-bg);
+        overflow: hidden;
+      }
+      .mbx .asset-card.picked {
+        border-color: var(--mb-accent);
+        box-shadow: 0 0 0 1px var(--mb-accent);
+      }
+      .mbx .asset-choose {
+        display: grid;
+        grid-template-rows: auto auto;
+        grid-template-columns: minmax(0, 1fr) auto;
+        width: 100%;
+        padding: 0;
+        gap: 0;
+        border-radius: 0;
+        text-align: left;
+        align-items: center;
+      }
+      .mbx .asset-art {
+        grid-column: 1 / -1;
+        display: grid;
+        place-items: center;
+        aspect-ratio: 4 / 3;
+        background: #fff;
+        border-bottom: 1px solid var(--mb-line);
+        padding: 14px;
+      }
+      .mbx .asset-art :is(img, svg) {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .mbx .asset-name {
+        display: flex;
+        flex-direction: column;
+        padding: 8px 10px;
+        min-width: 0;
+      }
+      .mbx .asset-name strong {
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mbx .asset-name small {
+        font-size: 11px;
+        color: var(--mb-soft);
+        font-weight: 400;
+      }
+      .mbx .chooser .lib-top .tabs {
+        margin-left: 18px;
+      }
+      .mbx .asset-choose.fonts .asset-art {
+        background: var(--mb-bg);
+      }
+      .mbx .font-aa {
+        font-size: 44px;
+        line-height: 1;
+        color: var(--mb-ink);
+      }
+      .mbx .asset-choose.templates .asset-art {
+        background: var(--mb-desk);
+      }
+      .mbx .asset-choose.templates .asset-art {
+        container-type: size;
+      }
+      .mbx .asset-art canvas {
+        display: block;
+        max-width: 100cqw;
+        max-height: 100cqh;
+        aspect-ratio: var(--ratio);
+        border-radius: 4px;
+        box-shadow: 0 1px 4px #24190921;
+      }
+      .mbx .asset-choose > .glyph {
+        margin-right: 10px;
+        color: var(--mb-good);
+      }
+      .mbx .chooser-bar .asset-key {
+        font-family: 'IBM Plex Mono', ui-monospace, monospace;
+      }
+      .mbx .chooser-bar button[disabled] {
+        opacity: 0.6;
+      }
+      @container mb (max-width:900px) {
+        .mbx .start-grid,
+        .mbx .home-tiles {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @container mb (max-width:900px) {
+        .mbx .bar:has(.modes) .new-action {
+          display: none;
+        }
+        .mbx .modes button {
+          padding: 0 8px;
+        }
+        .mbx .bar:has(.modes) .doc span {
+          max-width: 14ch;
+        }
+      }
+      .mbx .rows-count {
+        flex-wrap: wrap;
+        row-gap: 4px;
+      }
+      .mbx .rows-count > span {
+        white-space: nowrap;
+      }
+      @container mb (max-width:700px) {
+        .mbx .bar:has(> .modes) {
+          flex-wrap: wrap;
+          height: auto;
+          row-gap: 6px;
+          padding-bottom: 8px;
+        }
+        .mbx .bar > .modes {
+          order: 9;
+          flex: 1 0 100%;
+          margin: 0;
+        }
+        .mbx .start-grid,
+        .mbx .home-tiles {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .mbx .start-main {
+          flex-direction: row;
+          align-items: center;
+        }
+        .mbx .modes button {
+          padding: 0 8px;
+        }
+        .mbx .rows-doc,
+        .mbx .chooser .chooser-for {
+          display: none;
+        }
+        .mbx .source-intro,
+        .mbx .chooser-results {
+          margin-inline: 12px;
+          padding-inline: 0;
+        }
+        .mbx .source-intro {
+          flex-wrap: wrap;
+        }
+        .mbx .asset-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .mbx .chooser-bar {
+          flex-wrap: wrap;
+        }
+        .mbx .chooser-bar .asset-key {
+          display: none;
+        }
+        .mbx .rows-view .sheet-layout {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .mbx .rows-view .sheet-preview {
+          display: none;
+        }
+      }
     </style>
     <template id="mb-ref-bolt">
       <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -5065,7 +6216,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 */
-        'use strict';
         'use strict'; /* OUTPUT_MODULE */
         const host = document.getElementById('mb-inspector');
         const mark = document.getElementById('mb-ref-mark').innerHTML;
@@ -5151,8 +6301,10 @@ THE SOFTWARE.
           '</button>';
         const options = (values, active) =>
           values.map((v) => '<option ' + (v === active ? 'selected' : '') + '>' + escape(v) + '</option>').join('');
-        const pick = (label, key, values, value) =>
-          '<label class="field">' +
+        const pick = (label, key, values, value, cls = '') =>
+          '<label class="field ' +
+          cls +
+          '">' +
           label +
           '<select data-change="' +
           key +
@@ -5298,7 +6450,7 @@ THE SOFTWARE.
         let doc = structuredClone(template),
           selected = 7,
           model = 0,
-          page = 'new',
+          page = 'home',
           origin = 'edit',
           draft = null;
         let showBleed = true,
@@ -5308,7 +6460,7 @@ THE SOFTWARE.
           route = 'Local service',
           rowPage = 0,
           editId = 0;
-        let lens = { x: 7.8, y: 6 },
+        let lens = null,
           drag = null;
         const undo = [],
           redo = [];
@@ -5331,9 +6483,20 @@ THE SOFTWARE.
           ].includes(page);
         const editing = () =>
           !output() &&
-          !['media', 'new', 'library', 'import', 'table', 'documents', 'shortcuts', 'gallery', 'recovery'].includes(
-            page,
-          );
+          ![
+            'media',
+            'new',
+            'library',
+            'import',
+            'table',
+            'documents',
+            'shortcuts',
+            'gallery',
+            'recovery',
+            'home',
+            'chooser',
+            'rows',
+          ].includes(page);
         const media = () => draft || doc;
         const dpi = () => printer().dpi;
         const dots = (v) => Math.round((v * (page === 'export' ? fileDpi : dpi())) / 25.4);
@@ -5494,6 +6657,66 @@ THE SOFTWARE.
           turnright: 'M16 3 21 8l-5 5M21 8H11a7 7 0 1 0 6 10',
           flipart: 'M12 3v3m0 4v4m0 4v3M3 19 8 5v14zM21 19 16 5v14z',
         });
+        const seedPacket = {
+          sample: 'seedPacket',
+          name: 'Basil seeds',
+          w: 48,
+          h: 32,
+          bleed: 1,
+          row: 0,
+          records: [],
+          items: [
+            {
+              id: 1,
+              type: 'rect',
+              name: 'Frame',
+              x: 1.3,
+              y: 1.3,
+              w: 45.4,
+              h: 29.4,
+              radius: 2.1,
+              stroke: 0.27,
+              locked: true,
+            },
+            { ...literal(2, 'SEED LIBRARY', 4, 4, 22, 3.8, 6.6, true, 'Inter', 'left'), space: 0.16 },
+            { id: 3, type: 'image', art: 'sprig', name: 'Basil sprig', angle: 16, x: 26.5, y: 6.25, w: 15, h: 15 },
+            { ...literal(4, 'Basil', 3.6, 8.2, 22, 9, 24, true, 'Fraunces', 'left'), space: -0.04 },
+            literal(5, 'Genovese', 4, 17.4, 21, 4.4, 9, false, 'Fraunces', 'left'),
+            { id: 6, type: 'line', name: 'Rule', x: 4, y: 23.6, w: 40, h: 0.2 },
+            { ...literal(7, 'OCIMUM BASILICUM', 4, 24.5, 26, 4.3, 5.9, true, 'IBM Plex Mono', 'left'), space: 0.06 },
+            { ...literal(8, '50 SEEDS', 31, 24.5, 13, 4.3, 5.9, true, 'IBM Plex Mono', 'right'), space: 0.06 },
+          ],
+        };
+        const careLabel = {
+          sample: 'careLabel',
+          name: 'Garment care',
+          w: 48,
+          h: 32,
+          bleed: 1,
+          row: 0,
+          records: [],
+          items: [
+            {
+              id: 1,
+              type: 'rect',
+              name: 'Border',
+              x: 1.35,
+              y: 1.35,
+              w: 45.3,
+              h: 29.3,
+              radius: 1.7,
+              stroke: 0.27,
+              locked: true,
+            },
+            { ...literal(2, 'Loom & Field', 3, 2.7, 42, 8, 18, true, 'Fraunces', 'center'), space: -0.035 },
+            { ...literal(3, '100% ORGANIC COTTON', 3, 10.9, 42, 3.8, 6, true, 'Inter', 'center'), space: 0.19 },
+            { id: 4, type: 'line', name: 'Rule', x: 4, y: 16.05, w: 40, h: 0.2 },
+            { id: 5, type: 'image', art: 'wash30', name: 'Wash at 30°', x: 4, y: 18.9, w: 8.5, h: 8.5 },
+            { id: 6, type: 'image', art: 'bleach', name: 'Do not bleach', x: 13.9, y: 18, w: 8, h: 8 },
+            { id: 7, type: 'image', art: 'flatdry', name: 'Dry flat', x: 26.8, y: 19.1, w: 7.6, h: 7.6 },
+            { id: 8, type: 'image', art: 'iron', name: 'Cool iron', x: 36, y: 19.8, w: 8, h: 8 },
+          ],
+        };
         const herbs = {
           name: 'Kitchen garden',
           sample: 'herbs',
@@ -5520,7 +6743,15 @@ THE SOFTWARE.
             },
             { ...literal(2, 'KITCHEN GARDEN', 5, 3.8, 34, 4, 7, true, 'Inter', 'center'), space: 0.21 },
             { id: 3, type: 'image', art: 'sprig', x: 14, y: 7.8, w: 16, h: 15.6 },
-            ...[7.4, 29.4].map((x, i) => ({ id: 4 + i, type: 'line', x, y: 16.5, w: 7.2, h: 0.24 })),
+            ...[7.4, 29.4].map((x, i) => ({
+              id: 4 + i,
+              type: 'line',
+              name: i ? 'Right rule' : 'Left rule',
+              x,
+              y: 16.5,
+              w: 7.2,
+              h: 0.24,
+            })),
             textBox(6, 'herb', 3.8, 23.2, 36.4, 8.2, 19, true, 'Fraunces', 'center'),
             { ...textBox(7, 'lot', 6, 32.6, 32, 3.5, 6.6, true, 'IBM Plex Mono', 'center'), space: 0.08 },
           ],
@@ -5574,6 +6805,9 @@ THE SOFTWARE.
           pen = false,
           ink = null,
           inkWidth = 0.45;
+        let alignTo = 'selection',
+          spacingMode = 'Equal gaps',
+          gapSize = 2;
         const selection = () => doc.items.filter((o) => o.id === selected || otherIds.includes(o.id));
         const isSelected = (o) => o.id === selected || otherIds.includes(o.id);
         const itemById = (id) => doc.items.find((o) => o.id === +id);
@@ -5582,12 +6816,14 @@ THE SOFTWARE.
         const layerName = (o) => (o.bundle ? o.bundleName || 'Group' : o.name || title(o));
         const layerRoot = (o) => (o?.bundle ? itemById(o.bundle) : o);
         function single(id) {
+          alignTo = 'selection';
           const members = family(itemById(id));
           selected = members.pop()?.id || 0;
           otherIds = members.map((o) => o.id);
           multi = false;
         }
         function togglePick(id) {
+          alignTo = 'selection';
           const ids = family(itemById(id)).map((o) => o.id);
           const picked = selection().map((o) => o.id);
           const next = picked.includes(id) ? picked.filter((n) => !ids.includes(n)) : picked.concat(ids);
@@ -5613,6 +6849,7 @@ THE SOFTWARE.
           const picked = selection();
           if (picked.length < 2) return;
           checkpoint();
+          alignTo = 'selection';
           if (join) {
             const top = picked.at(-1),
               i = doc.items.indexOf(top);
@@ -5669,7 +6906,7 @@ THE SOFTWARE.
             .join('');
           const sizes = stocks.map(([a, b], i) => `<option value="${i}">${a} × ${b} mm</option>`).join('');
           return `<div class="workspace">
-      <div class="bar new-bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>New label</strong>${spacer}${drafts.length ? btn('recovery', 'Drafts', 'return-drafts', 'clock') : ''}${action('documents', 'files', 'My labels')}${btn('cancelnew', fromData ? 'Back to data' : homePage === 'documents' ? 'Back to labels' : 'Back to editor', 'view-btn', 'back')}</div>
+      <div class="bar new-bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>New label</strong>${spacer}${drafts.length ? btn('recovery', 'Drafts', 'return-drafts', 'clock') : ''}${action('documents', 'files', 'My labels')}${btn('cancelnew', fromData ? 'Back to data' : homePage === 'documents' ? 'Back to labels' : homePage === 'home' ? 'Home' : 'Back to editor', 'view-btn', 'back')}</div>
       <div class="body">
         <section class="starter"><div class="starter-title spread">Choose a starting point${fromData ? '' : btn('gallery', 'Templates', 'outlined', 'files')}</div><div class="templates" role="group" aria-label="Label templates">${choices}</div></section>
         <aside class="panel" aria-label="Label setup">${content(
@@ -5713,7 +6950,7 @@ THE SOFTWARE.
             if (custom) start.name = name;
           }
           if (act === 'turn') [start.w, start.h] = [start.h, start.w];
-          if (act === 'cancelnew') page = fromData ? 'data' : homePage;
+          if (act === 'cancelnew') page = fromData ? (dataFirst ? 'rows' : 'data') : homePage;
           if (act === 'create') {
             if ($('.new-form .wide').disabled) return;
             flushAuto();
@@ -5742,8 +6979,9 @@ THE SOFTWARE.
             mappingPage = 0;
             dataNote = '';
             single(items.at(-1)?.id || 0);
-            rowPage = zoom = 0;
-            lens = { x: doc.w * 0.2, y: doc.h * 0.2 };
+            rowPage = 0;
+            resetView();
+            lens = null;
             page = carryData ? 'data' : 'edit';
             queueDraft();
           }
@@ -5766,23 +7004,26 @@ THE SOFTWARE.
         });
         function checkpoint(edited = true) {
           if (edited) queueDraft();
-          undo.push({ doc: structuredClone(doc), selected, otherIds: [...otherIds], activeDraft });
+          undo.push({ doc: structuredClone(doc), selected, otherIds: [...otherIds], activeDraft, alignTo, guideIndex });
           if (undo.length > 48) undo.shift();
           redo.length = 0;
         }
         function travel(from, to) {
           if (!from.length) return;
           flushAuto();
-          to.push({ doc: structuredClone(doc), selected, otherIds: [...otherIds], activeDraft });
+          to.push({ doc: structuredClone(doc), selected, otherIds: [...otherIds], activeDraft, alignTo, guideIndex });
           const old = from.pop();
           doc = old.doc;
           activeDraft = old.activeDraft;
+          alignTo = old.alignTo;
           queueDraft();
           selected = old.selected;
           otherIds = old.otherIds;
           multi = false;
           editId = 0;
           rowPage = 0;
+          guideIndex = clamp(old.guideIndex, 0, Math.max(0, guidesOnPage().length - 1));
+          if (page === 'position' && current() && !otherIds.length) return;
           if (page === 'advanced' && current()?.type === 'text' && !otherIds.length) return;
           if (page === 'crop' && current()?.type === 'image' && !otherIds.length) return;
           if (page === 'path' && current()?.type === 'pen' && !otherIds.length) {
@@ -5817,12 +7058,13 @@ THE SOFTWARE.
             .map((o) => (record && o.field ? { ...o, field: '', value: record[o.field] ?? '' } : o));
           if (items.some((o) => o.type === 'image' && !shapes[o.art] && !imported.has(o.art)))
             return { error: true, message: 'A graphic is unavailable. Replace it to continue.' };
-          if (items.some((o) => o.x < 0 || o.y < 0 || o.x + o.w > m.w + 0.01 || o.y + o.h > m.h + 0.01))
+          const boxes = items.map(bounds);
+          if (boxes.some((o) => outside(o, m)))
             return { error: true, message: 'Artwork extends past the label. Fit the design or choose a larger size.' };
           const [ox, oy] = printOffset();
           if (
             (ox || oy) &&
-            items.some(
+            boxes.some(
               (o) =>
                 o.x + (ox * 25.4) / p.dpi < m.w - p.head - 0.01 ||
                 o.y + (oy * 25.4) / p.dpi < -0.01 ||
@@ -5831,7 +7073,7 @@ THE SOFTWARE.
             )
           )
             return { error: true, message: 'Offsets clip the label. Adjust calibration or move the artwork.' };
-          if (items.some((o) => o.x < m.w - p.head - 0.01))
+          if (boxes.some((o) => o.x < m.w - p.head - 0.01))
             return {
               error: true,
               message: `Artwork crosses the ${p.head} mm print area. Move it right or choose a wider printer.`,
@@ -6231,6 +7473,27 @@ THE SOFTWARE.
           ],
           ['bolt', 'Socket screw', bolt],
           ['nut', 'Hex nut', nut],
+          [
+            'wash30',
+            'Wash at 30°',
+            artwork(
+              'M7 25 22 96H98L113 25M11 43Q24 34 36 43T60 43T84 43T109 43M38 61C53 50 61 67 46 69C61 69 55 88 38 79M65 70a9 12 0 1 0 18 0a9 12 0 1 0-18 0',
+            ),
+            'garment laundry care clothing',
+          ],
+          [
+            'bleach',
+            'Do not bleach',
+            artwork('M60 14 112 102H8ZM12 21 108 105M108 21 12 105'),
+            'garment laundry care clothing',
+          ],
+          ['flatdry', 'Dry flat', artwork('M13 13H107V107H13ZM31 60H89'), 'garment laundry care clothing'],
+          [
+            'iron',
+            'Cool iron',
+            artwork('M31 22H90L113 94H7Q11 51 58 51H99M65 73a3 3 0 1 0 6 0a3 3 0 1 0-6 0'),
+            'garment laundry care clothing',
+          ],
           [
             'package',
             'Shipping box',
@@ -6756,6 +8019,7 @@ THE SOFTWARE.
           const result = entries.filter(
             (a) =>
               a.kind === lib.kind &&
+              a.source !== 'studio' &&
               ((source === 'all' && (a.source !== 'mbs' || keep(a.id))) ||
                 source === a.source ||
                 (source === 'local' && a.source !== 'system' && keep(a.id)) ||
@@ -6870,7 +8134,7 @@ THE SOFTWARE.
             heading(t) +
               libSearch() +
               `<div class="quick-filter">${quickFilter()}</div><div class="lib-list">${compactItems()}</div>
-      <div class="lib-foot">${btn('libmbs', 'mbs-assets' + modeChip() + icon('right', 'tiny'), 'server-shortcut', 'server', 'aria-label="Browse mbs-assets"')}<div class="quick-commands">${btn('libopen', 'Browse library', 'outlined wide', 'expand')}${action('libimport', 'upload', 'Import file')}${action('libsettings', 'controls', 'Storage and sync')}</div></div>`,
+      <div class="lib-foot">${btn('libmbs', 'mbs-assets' + modeChip() + icon('right', 'tiny'), 'server-shortcut', 'server', 'aria-label="Browse mbs-assets"')}<div class="quick-commands">${btn('chooser', 'All sources', 'outlined wide', 'expand')}${lib.kind === 'fonts' ? action('libopen', 'type', 'Full font catalog') : ''}${action('libimport', 'upload', 'Import file')}${action('libsettings', 'controls', 'Storage and sync')}</div></div>`,
             'quick',
           );
         }
@@ -7735,7 +8999,10 @@ THE SOFTWARE.
           plot = [];
         const pointCoords = (o) => {
           const s = Math.min(o.w, o.h, o.stroke || 0.35);
-          return o.points.map(([x, y]) => [o.x + s / 2 + x * (o.w - s), o.y + s / 2 + y * (o.h - s)]);
+          return o.points.map(([x, y]) => {
+            const v = rotateVector((x - 0.5) * (o.w - s), (y - 0.5) * (o.h - s), o.angle);
+            return [o.x + o.w / 2 + v.x, o.y + o.h / 2 + v.y];
+          });
         };
         function pathShape(coords, width, id) {
           const s = width / 2;
@@ -7753,6 +9020,7 @@ THE SOFTWARE.
             y,
             w,
             h,
+            angle: 0,
             stroke: width,
             points: points.map(([a, b]) => [
               clamp((a - x - s) / (w - width || 1), 0, 1),
@@ -7946,7 +9214,243 @@ THE SOFTWARE.
           ink = null;
           render();
         }
-        const snaps = { label: true, objects: true, grid: false, show: true };
+        const snaps = {
+          label: true,
+          objects: true,
+          grid: false,
+          show: true,
+          rulers: false,
+          lines: true,
+          snaplines: true,
+          locklines: false,
+        };
+        let guideMode = 'snap',
+          guideIndex = 0,
+          guideDrag = null,
+          measureTo = 0;
+        const guideLimit = (axis) => (axis === 'x' ? doc.w : doc.h);
+        const guidesOnPage = () => doc.guides || [];
+        const lineMode = () => page === 'guides' && guideMode === 'lines';
+        const measuring = () => page === 'guides' && guideMode === 'measure';
+        const guideName = (axis) => (axis === 'x' ? 'Vertical' : 'Horizontal');
+        const guideCaption = (g) => `${guideName(g.axis)} · ${g.at} mm`;
+        function linePanel(control) {
+          const lines = guidesOnPage();
+          guideIndex = clamp(guideIndex, 0, Math.max(0, lines.length - 1));
+          const active = lines[guideIndex],
+            locked = snaps.locklines ? 'disabled' : '';
+          const choices = lines
+            .map((g, i) => `<option value="${i}" ${guideIndex === i ? 'selected' : ''}>${guideCaption(g)}</option>`)
+            .join('');
+          return `<section class="section">${control('rulers', 'Show rulers')}${control('lines', 'Show guides')}${control('snaplines', 'Snap to visible guides')}${control('locklines', 'Lock guides')}</section>
+      <section class="section place-tools">
+        <strong>Add guide</strong>
+        <div class="duo">${btn('newline-x', 'Vertical', 'outlined', 'plus', locked)}${btn('newline-y', 'Horizontal', 'outlined', 'plus', locked)}</div>
+        ${
+          active
+            ? `<label class="field">Guide<select data-change="guideindex">${choices}</select></label>
+          <div class="row line-position">${field(active.axis === 'x' ? 'From left (mm)' : 'From top (mm)', 'guideat', active.at, `type="number" step="0.1" min="0" max="${guideLimit(active.axis)}" ${locked}`)}${action('deleteline', 'trash', 'Delete guide', false, !!locked)}</div>`
+            : ''
+        }
+      </section>
+      <div class="hint">${snaps.locklines ? 'Unlock guides to move or remove them.' : snaps.rulers ? 'Drag from a ruler to add a guide. Guides never print.' : 'Guides are saved with the label and never print.'}</div>`;
+        }
+        function addGuide(axis, at) {
+          if (snaps.locklines) return;
+          checkpoint();
+          const lines = (doc.guides ??= []);
+          lines.push({ axis, at: round(at) });
+          guideIndex = lines.length - 1;
+          snaps.lines = true;
+          guideMode = 'lines';
+          page = 'guides';
+        }
+        function removeGuide() {
+          if (!guidesOnPage()[guideIndex] || snaps.locklines) return;
+          checkpoint();
+          doc.guides.splice(guideIndex, 1);
+          guideIndex = Math.max(0, guideIndex - 1);
+        }
+        function beginGuide(e, art) {
+          const handle = e.target.closest('[data-guideline],[data-scale]');
+          if (!handle) return false;
+          e.preventDefault();
+          if (snaps.locklines) {
+            feedback('Guides are locked.');
+            return true;
+          }
+          const index = handle.hasAttribute('data-guideline') ? +handle.dataset.guideline : -1;
+          const line = guidesOnPage()[index],
+            axis = line?.axis || handle.dataset.scale;
+          const pos = positionFromPointer(e, $('.paper'))[axis];
+          guideDrag = { id: e.pointerId, index, axis, offset: line ? line.at - pos : 0, at: line?.at ?? null };
+          art.setPointerCapture(e.pointerId);
+          drawAids();
+          return true;
+        }
+        function moveGuide(e) {
+          if (e.pointerId !== guideDrag.id) return;
+          const { axis, offset } = guideDrag;
+          const v = positionFromPointer(e, $('.paper'))[axis] + offset;
+          guideDrag.at =
+            v < 0 || v > guideLimit(axis) ? null : round(e.shiftKey ? Math.round(v) : Math.round(v * 10) / 10);
+          drawAids();
+          const field = $('[data-field="guideat"]');
+          if (field && guideDrag.index === guideIndex && guideDrag.at !== null) field.value = guideDrag.at;
+        }
+        function endGuide(e) {
+          if (e.pointerId !== guideDrag.id) return;
+          const { index, axis, at } = guideDrag;
+          guideDrag = null;
+          if (at !== null) {
+            if (index === -1) addGuide(axis, at);
+            else {
+              const line = guidesOnPage()[index];
+              if (line.at !== at) {
+                checkpoint();
+                line.at = at;
+              }
+              guideIndex = index;
+              guideMode = 'lines';
+              page = 'guides';
+            }
+          }
+          render();
+          persist();
+        }
+        function measurementPanel() {
+          const items = stackRows()
+            .filter((o) => !o.hidden)
+            .reverse();
+          const available = items.filter((o) => !o.locked);
+          const option = (o, chosen) =>
+            `<option value="${o.id}" ${o.id === chosen ? 'selected' : ''}>${escape(layerName(o))}</option>`;
+          const selection = selectionUnits(),
+            source = selection.length === 1 ? selection[0].id : 0;
+          const target = items.find((o) => o.id === measureTo && !isSelected(o));
+          if (!target) measureTo = 0;
+          if (!available.length) return '<p class="hint">Add an object or unlock a layer to start measuring.</p>';
+          const from = `<label class="field">Measure from<select data-change="measurefrom">
+      ${source ? '' : `<option value="selection">${selection.length ? 'Current selection' : 'Choose an object'}</option>`}
+      ${available.map((o) => option(o, source)).join('')}</select></label>`;
+          if (!selected) return from + '<div class="hint">Select an object on the label to see its distances.</div>';
+          return (
+            from +
+            `<label class="field">Measure to<select data-change="measureto"><option value="0">Label edges</option>
+      ${items
+        .filter((o) => !isSelected(o))
+        .map((o) => option(o, measureTo))
+        .join('')}</select></label>
+      <section class="section place-tools" data-readings aria-live="polite"></section>
+      <div class="hint">${target ? 'Gaps use the closest edges of the two bounding boxes.' : 'Distances run from the selection bounds to the cut edge, excluding bleed.'}</div>
+      ${check('snaprulers', 'Show rulers', snaps.rulers)}`
+          );
+        }
+        function measureOverlay(x, y, sx, sy) {
+          const from = groupBox(selection()),
+            target = itemById(measureTo);
+          const readout = $('[data-readings]');
+          const mm = (v) => round(v) + ' mm';
+          const margin = showBleed ? doc.bleed * sx + 17 : 17;
+          let rows,
+            html = '';
+          if (!target || isSelected(target)) {
+            const right = doc.w - from.x - from.w,
+              bottom = doc.h - from.y - from.h;
+            rows = [
+              ['Left', from.x],
+              ['Right', right],
+              ['Top', from.y],
+              ['Bottom', bottom],
+            ];
+            const gap = (vertical, start, len) => {
+              if (len <= 0) return '';
+              const pixels = len * (vertical ? sy : sx);
+              const pos = vertical
+                ? `top:${y + start * sy}px;left:${x + doc.w * sx + margin}px;height:${pixels}px`
+                : `left:${x + start * sx}px;top:${y + doc.h * sy + margin}px;width:${pixels}px`;
+              const caption =
+                pixels >= (vertical ? 23 : String(round(len)).length * 7 + 12) ? `<b>${round(len)}</b>` : '';
+              return `<div class="distance ${vertical ? 'vert' : 'horiz'}" style="${pos}">${caption}</div>`;
+            };
+            html =
+              gap(false, 0, from.x) +
+              gap(false, doc.w - right, right) +
+              gap(true, 0, from.y) +
+              gap(true, doc.h - bottom, bottom);
+          } else {
+            const to = groupBox(family(target));
+            const closest = (a, w, b, h) => {
+              if (a + w < b) return [a + w, b];
+              if (b + h < a) return [a, b + h];
+              const overlap = (Math.max(a, b) + Math.min(a + w, b + h)) / 2;
+              return [overlap, overlap];
+            };
+            const [ax, bx] = closest(from.x, from.w, to.x, to.w);
+            const [ay, by] = closest(from.y, from.h, to.y, to.h);
+            const dx = ax - bx,
+              dy = ay - by;
+            const centers = Math.hypot(from.x - to.x + (from.w - to.w) / 2, from.y - to.y + (from.h - to.h) / 2);
+            rows = [
+              ['Horizontal gap', Math.abs(dx)],
+              ['Vertical gap', Math.abs(dy)],
+              ['Shortest gap', Math.hypot(dx, dy)],
+              ['Center distance', centers],
+            ];
+            const angle = Math.atan2(dy * sy, dx * sx);
+            html = `<div class="measure-target" style="left:${x + to.x * sx}px;top:${y + to.y * sy}px;width:${to.w * sx}px;height:${to.h * sy}px"></div>`;
+            if (dx || dy)
+              html += `<div class="measure-link" style="left:${x + bx * sx}px;top:${y + by * sy}px;width:${Math.hypot(dx * sx, dy * sy)}px;transform:rotate(${angle}rad)"></div>`;
+          }
+          if (readout) readout.innerHTML = rows.map(([name, v]) => pair(name, mm(v))).join('');
+          return html;
+        }
+        function rulerTicks(origin, px, limit, vertical) {
+          const major = [1, 2, 5, 10, 20, 50, 100].find((n) => n * px >= 33) || 100;
+          const minor = px >= 4 ? 1 : major / 5;
+          let ticks = '';
+          for (let n = 0; n <= limit; n += minor) {
+            const large = n % major === 0,
+              pos = origin + n * px;
+            ticks += `<i class="${large ? 'major' : ''}" style="${vertical ? 'top' : 'left'}:${pos}px">${large ? `<span>${n}</span>` : ''}</i>`;
+          }
+          return ticks;
+        }
+        function drawAids() {
+          const paper = $('.paper'),
+            art = $('.artboard');
+          if (!art || !paper || !editing()) return;
+          $('.layout-aids')?.remove();
+          const lines = snaps.lines ? guidesOnPage() : [];
+          const rulers = snaps.rulers;
+          if (!rulers && !lines.length && !guideDrag && !measuring()) return;
+          const area = art.getBoundingClientRect(),
+            box = paper.getBoundingClientRect();
+          const x = box.left - area.left,
+            y = box.top - area.top,
+            sx = box.width / doc.w,
+            sy = box.height / doc.h;
+          let html = '';
+          if (rulers) {
+            html = `<div class="axis-strip across" data-scale="y" aria-hidden="true">${rulerTicks(x, sx, doc.w, false)}</div>
+        <div class="axis-strip along" data-scale="x" aria-hidden="true">${rulerTicks(y, sy, doc.h, true)}</div>
+        <div class="axis-unit">mm</div>`;
+          }
+          const marker = ({ axis, at }, i, moving = false) => {
+            if (at === null) return '';
+            const v = axis === 'x',
+              pos = v ? x + at * sx : y + at * sy;
+            const active = moving || (lineMode() && guideIndex === i);
+            const badge = moving ? `<span class="line-tag">${at} mm</span>` : '';
+            return `<button type="button" class="user-guide ${v ? 'vert' : 'horiz'} ${active ? 'picked' : ''} ${lineMode() ? 'editable' : ''}" data-guideline="${i}" aria-label="${guideName(axis)} guide at ${at} mm" aria-pressed="${active}" style="${v ? 'left' : 'top'}:${pos}px" ${snaps.locklines ? 'disabled' : ''}>${rulers ? '<i></i>' : ''}${badge}</button>`;
+          };
+          lines.forEach((g, i) => {
+            if (guideDrag?.index !== i) html += marker(g, i);
+          });
+          if (guideDrag) html += marker(guideDrag, guideDrag.index, true);
+          if (measuring() && selected) html += measureOverlay(x, y, sx, sy);
+          art.insertAdjacentHTML('beforeend', `<div class="layout-aids ${rulers ? 'with-scales' : ''}">${html}</div>`);
+        }
         function guidePanel() {
           const align = (k, title) =>
             btn(
@@ -7957,8 +9461,21 @@ THE SOFTWARE.
               `aria-label="Align to ${title} of label" data-tooltip="${title}" ${selected ? '' : 'disabled'}`,
             );
           const control = (k, title) => check('snap' + k, title, snaps[k]);
+          const tabs = [
+            ['snap', 'Snap'],
+            ['lines', 'Guides'],
+            ['measure', 'Measure'],
+          ]
+            .map(([key, title]) =>
+              btn('aid-' + key, title, key === guideMode ? 'current' : '', '', `aria-pressed="${guideMode === key}"`),
+            )
+            .join('');
+          const head = `<div class="panel-title"><span class="heading">Layout tools</span><div class="row"><div class="phone-undo">${action('undo', 'undo', 'Undo', false, !undo.length)}${action('redo', 'redo', 'Redo', false, !redo.length)}</div>${action('close', 'close', 'Close')}</div></div><div class="align aid-tabs">${tabs}</div>`;
+          const done = btn('edit', 'Done', 'primary foot-action', 'tick');
+          if (lineMode()) return content(head + linePanel(control) + done, 'guide-panel line-panel');
+          if (measuring()) return content(head + measurementPanel() + done, 'guide-panel measures-panel');
           return content(
-            heading('Guides & snapping') +
+            head +
               `
       <section class="section snap-choices"><strong>Snap to</strong>${control('label', 'Label edges and center')}${control('objects', 'Other layers')}${control('grid', '1 mm grid')}</section>
       <section class="section snap-view">${control('show', 'Show alignment guides')}${check('grid', 'Show grid', grid)}</section>
@@ -7967,7 +9484,7 @@ THE SOFTWARE.
         <div class="align">${align('top', 'Top')}${align('middle', 'Vertical center')}${align('bottom', 'Bottom')}</div>
       </div>
       <div class="hint" role="status" data-snap-status>${selected ? 'Hold Alt while dragging to bypass snapping.' : 'Select a layer to align it.'}</div>
-      ${btn('edit', 'Done', 'primary foot-action', 'tick')}`,
+      ${done}`,
             'guide-panel',
           );
         }
@@ -7985,16 +9502,19 @@ THE SOFTWARE.
           const max = doc[span],
             targets = [];
           if (snaps.label) targets.push(0, max / 2, max);
+          if (snaps.lines && snaps.snaplines) for (const g of guidesOnPage()) if (g.axis === axis) targets.push(g.at);
           if (snaps.objects)
             for (const o of doc.items) {
               if (o.hidden || isSelected(o)) continue;
-              targets.push(o[axis], o[axis] + o[span] / 2, o[axis] + o[span]);
+              const b = bounds(o);
+              targets.push(b[axis], b[axis] + b[span] / 2, b[axis] + b[span]);
             }
           return targets;
         }
         function snapCoord(axis, span, value, width, threshold, bypass = false) {
           const max = doc[span] - width,
             start = clamp(value, 0, max);
+          if (max < 0) return max / 2;
           if (bypass) return round(start);
           let best = threshold,
             position = start;
@@ -8015,7 +9535,14 @@ THE SOFTWARE.
           const paper = $('.paper');
           if (!paper) return;
           paper.querySelector('.snap-lines')?.remove();
-          if (!selected || !editing() || page === 'crop' || (page !== 'guides' && !drag?.moved)) return;
+          drawAids();
+          if (
+            !selected ||
+            !editing() ||
+            page === 'crop' ||
+            ((page !== 'guides' || guideMode !== 'snap') && !drag?.moved)
+          )
+            return;
           const box = groupBox(selection()),
             status = $('[data-snap-status]');
           if (status && drag?.moved)
@@ -8039,7 +9566,8 @@ THE SOFTWARE.
           if (markup)
             paper.insertAdjacentHTML('beforeend', `<div class="snap-lines" aria-hidden="true">${markup}</div>`);
         }
-        function groupBox(items) {
+        function groupBox(layers) {
+          const items = layers.map(bounds);
           const x = Math.min(...items.map((o) => o.x)),
             y = Math.min(...items.map((o) => o.y));
           return {
@@ -8051,8 +9579,8 @@ THE SOFTWARE.
         }
         function moveItems(from, dx, dy) {
           const b = groupBox(from);
-          dx = clamp(dx, -b.x, doc.w - b.x - b.w);
-          dy = clamp(dy, -b.y, doc.h - b.y - b.h);
+          dx = b.w > doc.w ? 0 : clamp(dx, -b.x, doc.w - b.x - b.w);
+          dy = b.h > doc.h ? 0 : clamp(dy, -b.y, doc.h - b.y - b.h);
           for (const src of from) {
             const o = doc.items.find((v) => v.id === src.id);
             o.x = round(src.x + dx);
@@ -8061,9 +9589,44 @@ THE SOFTWARE.
             if (target) target.style.cssText = inset(o);
           }
         }
+        Object.assign(paths, {
+          gapX: 'M3 4v16M21 4v16M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3',
+          gapY: 'M4 3h16M4 21h16M12 6v12m-3-9 3-3 3 3m-6 6 3 3 3-3',
+          cut: 'M20 4 8.5 15.5M20 20 8.5 8.5M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+          paste: 'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6M9 16h4',
+        });
+        // Each group contributes one set of edges, regardless of its member count.
+        function selectionUnits() {
+          return stackRows()
+            .filter(isSelected)
+            .reverse()
+            .map((root) => {
+              const layers = family(root);
+              return { id: root.id, root, layers, ...groupBox(layers) };
+            });
+        }
+        function applyPositions(units, axis, positions) {
+          const len = axis === 'x' ? 'w' : 'h';
+          if (positions.some((pos, i) => pos < -0.01 || pos + units[i][len] > doc[len] + 0.01)) {
+            feedback('That would move an object off the label.');
+            return false;
+          }
+          const deltas = positions.map((pos, i) => pos - units[i][axis]);
+          if (deltas.every((n) => Math.abs(n) < 0.005)) return true;
+          checkpoint();
+          units.forEach((unit, i) => {
+            if (Math.abs(deltas[i]) < 0.005) return;
+            for (const o of unit.layers) o[axis] = round(o[axis] + deltas[i]);
+          });
+          return true;
+        }
         function alignGroup(dir) {
-          const items = selection(),
-            box = groupBox(items);
+          const units = selectionUnits();
+          if (alignTo === 'label' || units.length === 1) {
+            placeOnLabel(dir);
+            return;
+          }
+          const target = units.find((u) => u.id === +alignTo) || groupBox(selection());
           const [axis, len, frac] = {
             left: ['x', 'w', 0],
             center: ['x', 'w', 0.5],
@@ -8072,56 +9635,184 @@ THE SOFTWARE.
             middle: ['y', 'h', 0.5],
             bottom: ['y', 'h', 1],
           }[dir];
-          checkpoint();
-          for (const o of items) o[axis] = round(box[axis] + (box[len] - o[len]) * frac);
+          applyPositions(
+            units,
+            axis,
+            units.map((u) => target[axis] + (target[len] - u[len]) * frac),
+          );
+        }
+        function distribute(axis) {
+          const len = axis === 'x' ? 'w' : 'h',
+            units = selectionUnits();
+          const fixed = units.length === 2 || spacingMode === 'Fixed gap',
+            centers = !fixed && spacingMode === 'Equal centers';
+          if (units.length < (fixed ? 2 : 3)) return;
+          const edge = (u) => u[axis] + (centers ? u[len] / 2 : 0);
+          units.sort((a, b) => edge(a) - edge(b));
+          const first = units[0],
+            last = units.at(-1),
+            span = edge(last) - edge(first);
+          const total = units.reduce((sum, u) => sum + u[len], 0);
+          const gap = fixed ? gapSize : (centers ? span : span + last[len] - total) / (units.length - 1);
+          if (!Number.isFinite(gap) || gap < -0.01) {
+            feedback('Too little space. Move the outer objects apart or set a fixed gap.');
+            return;
+          }
+          let next = first[axis];
+          const starts = units.map((u, i) => {
+            if (centers) return edge(first) + i * gap - u[len] / 2;
+            const pos = next;
+            next += u[len] + Math.max(0, gap);
+            return pos;
+          });
+          const ref = units.findIndex((u) => u.id === +alignTo);
+          // Keep the reference stationary. Without one, shift a fixed run just
+          // enough to clear the far edge of the label.
+          const delta =
+            ref !== -1 ? units[ref][axis] - starts[ref] : fixed ? Math.min(0, doc[len] - starts.at(-1) - last[len]) : 0;
+          if (
+            applyPositions(
+              units,
+              axis,
+              starts.map((pos) => pos + delta),
+            )
+          ) {
+            feedback(`${round(Math.max(0, gap))} mm between ${centers ? 'centers' : 'objects'}`);
+          }
+        }
+        function reference(id) {
+          const root = layerRoot(itemById(id));
+          if (!root || !isSelected(root) || selectionUnits().length < 2) return;
+          alignTo = +alignTo === root.id ? 'selection' : String(root.id);
+          render();
         }
         function groupPanel() {
-          const items = selection(),
-            box = groupBox(items);
-          const buttons = (ids) =>
-            ids
-              .map((id) =>
-                btn(
-                  'arrange-' + id,
-                  icon('edge' + id[0].toUpperCase() + id.slice(1)),
-                  '',
-                  '',
-                  `aria-label="Align ${id}" data-tooltip="Align ${id}"`,
-                ),
-              )
-              .join('');
-          return `<div class="panel-title"><span class="heading">${items.length} selected</span><div class="row">${action('duplicate', 'copy', 'Duplicate selection')}${action('delete', 'trash', 'Delete selection')}</div></div>
-      <div class="field half">Align horizontally<div class="align">${buttons(['left', 'center', 'right'])}</div></div>
-      <div class="field half">Align vertically<div class="align">${buttons(['top', 'middle', 'bottom'])}</div></div>
-      <div class="spread subtle"><span>Selection size</span><span>${round(box.w)} × ${round(box.h)} mm</span></div>
-      ${btn('layers', 'Choose layers', 'outlined', 'layers')}${btn('select', 'Deselect all', 'outlined foot-action')}`;
+          const units = selectionUnits(),
+            one = units.length === 1;
+          const anchor = units.find((u) => u.id === +alignTo);
+          const option = (id, name) =>
+            `<option value="${id}" ${String(id) === alignTo ? 'selected' : ''}>${escape(name)}</option>`;
+          const options = units.map(({ id, root }, i) => option(id, i + 1 + ' · ' + layerName(root))).join('');
+          const controls = (ids) =>
+            `<div class="align">${ids.map((id) => btn('arrange-' + id, icon('edge' + id[0].toUpperCase() + id.slice(1)), '', '', `aria-label="Align ${id}" data-tooltip="Align ${id}"`)).join('')}</div>`;
+          const note = anchor
+            ? 'The highlighted object stays in place.'
+            : alignTo === 'label' || one
+              ? 'Move the selection together on the label.'
+              : multi
+                ? 'Choose a reference from the list.'
+                : 'Tap a selected object to make it the reference.';
+          const name = one ? 'Group' : units.length + ' selected';
+          const gapOptions = ['Equal gaps', 'Equal centers', 'Fixed gap'];
+          const mode = units.length === 2 ? 'Fixed gap' : spacingMode;
+          return `<div class="panel-title"><span class="heading">${name}</span><div class="row">${action('duplicate', 'copy', 'Duplicate selection')}${action('delete', 'trash', 'Delete selection')}${moreActions()}</div></div>
+      <section class="arrange-block">
+        ${one ? '<strong>Align to label</strong>' : `<label class="field inline-setting">Align to<select data-change="alignTo">${option('selection', 'Selection')}${option('label', 'Label')}<optgroup label="Reference object">${options}</optgroup></select></label>`}
+        <div class="align-rows">${controls(['left', 'center', 'right'])}${controls(['top', 'middle', 'bottom'])}</div>
+        <div class="hint" role="status">${note}</div>
+      </section>
+      ${
+        one
+          ? ''
+          : `<section class="arrange-block">
+        ${units.length === 2 ? '' : pick('Distribute', 'spacing', gapOptions, mode, 'inline-setting')}
+        ${mode === 'Fixed gap' ? numeric('Gap (mm)', 'gap', gapSize, 0, Math.max(doc.w, doc.h), 0.01, 'inline-setting') : ''}
+        <div class="duo spacing-actions">${btn('distribute-x', 'Horizontal', 'outlined', 'gapX')}${btn('distribute-y', 'Vertical', 'outlined', 'gapY')}</div>
+      </section>`
+      }
+      <div class="duo group-actions">${btn(one ? 'ungroup' : 'group', one ? 'Ungroup' : 'Group', 'outlined', 'group')}${btn('layers', 'Layers', 'outlined', 'layers')}</div>
+      ${btn('select', 'Deselect all', 'quiet foot-action')}`;
         }
         const nextId = () => Math.max(0, ...doc.items.map((o) => o.id)) + 1;
-        function cloneSelection() {
-          const items = selection(),
-            b = groupBox(items);
-          if (!items.length) return;
-          checkpoint();
-          const newIds = new Map(items.map((o, i) => [o.id, nextId() + i]));
-          const clones = items.map((o) => {
-            const clone = {
-              ...structuredClone(o),
-              id: nextId(),
-              x: round(o.x + clamp(1.5, -b.x, doc.w - b.w - b.x)),
-              y: round(o.y + clamp(1.5, -b.y, doc.h - b.h - b.y)),
-              value: value(o),
-              field: '',
-              hidden: false,
-            };
-            if (o.bundle) clone.bundle = newIds.get(o.bundle);
-            doc.items.push(clone);
-            return clone.id;
+        // Store a snapshot in this editor tab. Inputs retain native clipboard behavior.
+        let clipboard = null,
+          pastePoint = null;
+        function feedback(text, action = '', label = '') {
+          queueMicrotask(() => {
+            const desk = $('.artboard');
+            if (!desk) return;
+            $('.edit-feedback')?.remove();
+            desk.insertAdjacentHTML(
+              'beforeend',
+              `<div class="edit-feedback"><span role="status">${escape(text)}</span>${action ? btn(action, label, 'quiet') : ''}${tool('dismiss', 'Dismiss', 'close')}</div>`,
+            );
+            const notice = $('.edit-feedback');
+            if (action !== 'fitpaste') setTimeout(() => notice.remove(), 4000);
           });
-          selected = clones.pop();
-          otherIds = clones;
+        }
+        function captureSelection() {
+          const items = selection().map((o) => ({ ...structuredClone(o), value: value(o) }));
+          return { items, draft: activeDraft, key: doc.key, source: doc.sourceName, offset: 1 };
+        }
+        function copySelection(cut) {
+          if (!current()) return;
+          clipboard = captureSelection();
+          const count = selectionUnits().length;
+          if (cut) {
+            clipboard.offset = 0;
+            removeSelection();
+          }
+          feedback(`${cut ? 'Cut' : 'Copied'} ${count} ${count === 1 ? 'object' : 'objects'}`, 'paste', 'Paste');
+        }
+        function removeSelection() {
+          if (!current()) return;
+          checkpoint();
+          doc.items = doc.items.filter((o) => !isSelected(o));
+          single(0);
+          if (page !== 'layers') page = 'edit';
+        }
+        function pasteSelection(mode) {
+          const duplicate = mode === 'duplicate';
+          const source = duplicate ? captureSelection() : clipboard;
+          if (!source?.items.length) {
+            feedback('Copy an object in this tab first.');
+            return;
+          }
+          const same = source.draft === activeDraft || (source.key && source.key === doc.key);
+          const items = structuredClone(source.items);
+          const box = groupBox(items);
+          const scale = Math.min(1, doc.w / box.w, doc.h / box.h);
+          if (scale < 1 - 1e-6 && mode !== 'fitpaste') {
+            if (duplicate) feedback('The selection is larger than this label.');
+            else feedback('The copied objects are larger than this label.', 'fitpaste', 'Fit and paste');
+            return;
+          }
+          const here = mode === 'pastehere' && pastePoint;
+          const delta = mode === 'paste' || duplicate ? source.offset * 1.5 : 0;
+          const position = (axis, len) => {
+            const free = Math.max(0, doc[len] - box[len] * scale);
+            if (mode === 'fitpaste') return free / 2;
+            if (here) return clamp(here[axis] - box[len] / 2, 0, free);
+            return clamp(box[axis] + delta, 0, free);
+          };
+          const x = position('x', 'w'),
+            y = position('y', 'h');
+          const start = nextId(),
+            ids = new Map(items.map((o, i) => [o.id, start + i]));
+          let detached = false;
+          for (const o of items) {
+            o.id = ids.get(o.id);
+            if (o.bundle) o.bundle = ids.get(o.bundle);
+            if (o.field && (duplicate || !same || source.source !== doc.sourceName || !columns().includes(o.field))) {
+              detached = true;
+              o.field = '';
+              delete o.columnHint;
+              if (source.source) o.fromCSV = true;
+            }
+            o.x = x + (o.x - box.x) * scale;
+            o.y = y + (o.y - box.y) * scale;
+            for (const k of ['w', 'h', 'pt', 'stroke', 'radius']) if (o[k]) o[k] *= scale;
+          }
+          checkpoint();
+          doc.items.push(...items);
+          selected = items.at(-1).id;
+          otherIds = items.slice(0, -1).map((o) => o.id);
           multi = false;
+          alignTo = 'selection';
+          if (mode === 'paste') source.offset++;
           if (page !== 'layers') page = 'edit';
           else stackFocus();
+          if (detached) feedback('Data fields became fixed values.');
         }
         function paint() {
           if (page === 'sheets') {
@@ -8167,20 +9858,21 @@ THE SOFTWARE.
         }
         function paintLabel(canvas, items, thumbnail, m = media(), sample = null, proof = null) {
           const raster = !!proof || (thumbnail && !sample) || output();
+          const pixelRatio = Math.min(2, 4096 / Math.max(canvas.clientWidth, canvas.clientHeight, 1));
           canvas.width = proof
             ? Math.round((m.w * proof.dpi) / 25.4)
             : sample && !batching()
               ? Math.round(m.w * 14)
               : raster
                 ? dots(m.w)
-                : Math.max(1, Math.round(canvas.clientWidth * 2));
+                : Math.max(1, Math.round(canvas.clientWidth * pixelRatio));
           canvas.height = proof
             ? Math.round((m.h * proof.dpi) / 25.4)
             : sample && !batching()
               ? Math.round(m.h * 14)
               : raster
                 ? dots(m.h)
-                : Math.max(1, Math.round(canvas.clientHeight * 2));
+                : Math.max(1, Math.round(canvas.clientHeight * pixelRatio));
           const scale = canvas.width / m.w;
           const ctx = canvas.getContext('2d', { willReadFrequently: true });
           ctx.fillStyle = '#fff';
@@ -8199,6 +9891,17 @@ THE SOFTWARE.
             ctx.save();
             ctx.translate(x, y);
             ctx.fillStyle = ctx.strokeStyle = '#121110';
+            if (o.angle) {
+              ctx.translate(w / 2, h / 2);
+              ctx.rotate((o.angle * Math.PI) / 180);
+              ctx.translate(-w / 2, -h / 2);
+              if (!(o.angle % 90)) {
+                const t = ctx.getTransform();
+                t.e = Math.round(t.e);
+                t.f = Math.round(t.f);
+                ctx.setTransform(t);
+              }
+            }
             ctx.beginPath();
             ctx.rect(0, 0, w, h);
             ctx.clip();
@@ -8233,6 +9936,24 @@ THE SOFTWARE.
           if (!out || !canvas) return;
           const w = Math.min(dots(10), canvas.width),
             h = Math.min(Math.round(w / 3.2), canvas.height);
+          if (!lens) {
+            // Start on printed detail, including labels with a large white margin.
+            const candidates = [current(), ...doc.items.filter((o) => o.type === 'text'), ...doc.items];
+            const ctx = canvas.getContext('2d');
+            for (const o of candidates) {
+              if (!o || o.hidden) continue;
+              const x = o.x + o.w / 2,
+                y = o.y + o.h / 2;
+              const sample = ctx.getImageData(Math.round(dots(x) - w / 2), Math.round(dots(y) - h / 2), w, h);
+              let ink = 0;
+              for (let i = 0; i < sample.data.length; i += 4) if (sample.data[i] === 0 && sample.data[i + 3]) ink++;
+              if (ink > 0.07 * w * h && ink < 0.95 * w * h) {
+                lens = { x, y };
+                break;
+              }
+            }
+            lens ??= { x: doc.w / 2, y: doc.h / 2 };
+          }
           const x = clamp(dots(lens.x) - Math.floor(w / 2), 0, canvas.width - w),
             y = clamp(dots(lens.y) - Math.floor(h / 2), 0, canvas.height - h);
           out.width = w;
@@ -8356,7 +10077,7 @@ THE SOFTWARE.
               return btn('output-' + id, label, active ? 'current' : '', symbol, `aria-pressed="${active}"`);
             })
             .join('');
-          return `<div class="bar output-bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<div class="align" role="group" aria-label="Output">${tabs}</div>${spacer}${batching() ? btn('data', 'Data', 'view-btn', 'data') : page === 'print' ? btn('preview', 'Preview', 'view-btn', 'eye') : ''}${btn('edit', 'Edit', 'view-btn', 'back')}</div>`;
+          return `<div class="bar output-bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<div class="align" role="group" aria-label="Output">${tabs}</div>${batching() ? modeSwitch() : ''}${spacer}${batching() ? '' : (page === 'print' ? btn('preview', 'Preview', 'view-btn', 'eye') : '') + btn('edit', 'Edit', 'view-btn', 'back')}</div>`;
         }
         let printBack = 'print',
           sheetDesign = null;
@@ -9103,8 +10824,85 @@ THE SOFTWARE.
             'media-settings',
           );
         }
+        const { rotateVector, bounds, resizeCorner } = MBOutput;
+        const isCode = (o) => ['qr', 'barcode'].includes(o.type);
+        const proportional = (o) => o.type === 'qr' || (o.linked ?? o.type === 'image');
+        const outside = (b, m = doc) => b.x < -0.01 || b.y < -0.01 || b.x + b.w > m.w + 0.01 || b.y + b.h > m.h + 0.01;
+        function contain(o) {
+          const b = bounds(o);
+          for (const [axis, len] of [
+            ['x', 'w'],
+            ['y', 'h'],
+          ]) {
+            const space = doc[len] - b[len];
+            o[axis] = round(o[axis] - b[axis] + (space < 0 ? space / 2 : clamp(b[axis], 0, space)));
+          }
+        }
+        function rotateObject(o, degrees) {
+          const step = isCode(o) ? 90 : 1;
+          const turn = Math.round(degrees / step) * step;
+          o.angle = turn > 180 ? turn - 360 : turn < -180 ? turn + 360 : turn;
+          contain(o);
+        }
+        function handles() {
+          return (
+            ['tl', 'tr', 'bl', 'br'].map((dir) => `<span class="grab ${dir}" data-grab="${dir}"></span>`).join('') +
+            `<span class="spin" data-grab="rotate" aria-hidden="true">${icon('turnright', 'tiny')}</span>`
+          );
+        }
+        function syncTransform(o, skip) {
+          const layer = $(`[data-layer="${o.id}"]`);
+          if (layer) layer.style.cssText = inset(o);
+          const b = bounds(o);
+          const fields = { 'pos-x': b.x, 'pos-y': b.y, 'pos-w': o.w, 'pos-h': o.h, angle: o.angle || 0 };
+          for (const field of host.querySelectorAll('[data-field^="pos-"],[data-field="angle"]')) {
+            if (field !== skip) field.value = round(fields[field.dataset.field]);
+          }
+          const warning = $('.transform-error');
+          if (warning) warning.hidden = !outside(b);
+          const reset = $('[data-do="rotstep-reset"]');
+          if (reset) reset.disabled = !o.angle;
+        }
+        function setDimension(o, k, n) {
+          const b = bounds(o);
+          if (k === 'x' || k === 'y') o[k] += n - b[k];
+          else {
+            const other = k === 'w' ? 'h' : 'w';
+            if (proportional(o)) o[other] = Math.max(0.1, round((o[other] * n) / o[k]));
+            o[k] = n;
+          }
+          contain(o);
+        }
+        function transformPanel(o) {
+          const b = bounds(o),
+            linked = proportional(o),
+            angle = o.angle || 0;
+          const edge = Math.max(doc.w, doc.h);
+          const link = tool(
+            'linksize',
+            o.type === 'qr' ? 'QR codes stay square' : 'Keep proportions',
+            'connect',
+            linked,
+            `aria-pressed="${linked}" ${o.type === 'qr' ? 'disabled' : ''}`,
+          );
+          return content(
+            heading('Transform', 'back') +
+              `<div class="duo">${numeric('X (mm)', 'pos-x', round(b.x), 0, doc.w)}${numeric('Y (mm)', 'pos-y', round(b.y), 0, doc.h)}</div>
+       <div class="size-pair">${numeric('Width (mm)', 'pos-w', round(o.w), 0.1, edge)}${link}${numeric('Height (mm)', 'pos-h', round(o.h), 0.1, edge)}</div>
+       <div class="divider-line"></div>
+       <div class="rotation">
+         ${field('Rotation', 'angle', angle, `type="number" step="${isCode(o) ? 90 : 1}" min="-180" max="180" ${isCode(o) ? 'readonly' : ''}`, 'degrees')}
+         ${isCode(o) ? '' : `<input type="range" min="-180" max="180" step="1" value="${angle}" data-field="angle" aria-label="Rotation in degrees">`}
+         <div class="turns">${btn('rotstep-left', '90°', 'outlined', 'turnleft', 'aria-label="Rotate left 90 degrees"')}${btn('rotstep-right', '90°', 'outlined', 'turnright', 'aria-label="Rotate right 90 degrees"')}${btn('rotstep-reset', 'Reset', 'quiet', '', angle ? '' : 'disabled')}</div>
+       </div>
+       <div class="transform-error note warn" role="status" ${outside(b) ? '' : 'hidden'}>Outside the label${btn('shrink', 'Fit inside', 'outlined')}</div>
+       <div class="hint">${isCode(o) ? 'Rotate in quarter turns to keep modules aligned to printer dots.' : matchMedia('(pointer:coarse)').matches ? 'Drag a corner to resize or the round handle to rotate.' : 'Hold Shift while dragging to resize proportionally or rotate in 15° steps.'}</div>` +
+              btn('edit', 'Done', 'primary foot-action', 'tick'),
+            'transform-panel',
+          );
+        }
         function inset(o) {
-          return `left:${(o.x / doc.w) * 100}%;top:${(o.y / doc.h) * 100}%;width:${(o.w / doc.w) * 100}%;height:${(o.h / doc.h) * 100}%`;
+          return `left:${(o.x / doc.w) * 100}%;top:${(o.y / doc.h) * 100}%;width:${(o.w / doc.w) * 100}%;height:${(o.h / doc.h) * 100}%;transform:rotate(${o.angle || 0}deg)`;
         }
         function overlays() {
           if (page === 'path' || page === 'plot') return nodeOverlay();
@@ -9117,7 +10915,7 @@ THE SOFTWARE.
                 const active = isSelected(o);
                 if (page === 'crop' && active)
                   return `<button type="button" class="hit selected cropping" aria-label="Pan image" data-layer="${selected}" style="${inset(o)}"></button>`;
-                return `<button type="button" class="hit ${active ? (otherIds.length ? 'multiple' : 'selected') : ''} ${o.type === 'line' ? 'thin' : ''}" aria-label="${escape(title(o))}" aria-pressed="${active}" data-layer="${o.id}" style="${inset(o)}">${active && !otherIds.length ? ['tl', 'tr', 'bl', 'br'].map((dir) => `<span class="grab ${dir}" data-grab="${dir}"></span>`).join('') : ''}</button>`;
+                return `<button type="button" class="hit ${active ? (otherIds.length ? 'multiple' : 'selected') : ''} ${o.type === 'line' ? 'thin' : ''} ${active && page === 'edit' && layerRoot(o).id === +alignTo ? 'reference' : ''}" aria-label="${escape(title(o))}" aria-pressed="${active}" data-layer="${o.id}" style="${inset(o)}">${active && !otherIds.length && page !== 'guides' ? handles() : ''}</button>`;
               })
               .join('') +
             (page === 'advanced' && current()?.layout === 'Arc'
@@ -9136,8 +10934,254 @@ THE SOFTWARE.
             `aria-label="${name}" data-tooltip="${active ? 'Hide bleed guide' : name}"` +
               (doc.bleed ? ` aria-pressed="${active}"` : ''),
           );
+          if (isDesign())
+            return `<div class="view-options"><span class="tag">${icon('paper', 'tiny')}Output is chosen at export</span>${doc.bleed ? sep + control : ''}</div>`;
           return `<div class="view-options">${btn('printers', `${printer().name}<span class="resolution"> · ${dpi()} dpi</span>` + icon('down', 'tiny'), '', 'print')}${sep}${control}</div>`;
         }
+        Object.assign(paths, {
+          hand: 'M8 12V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v6a7 7 0 0 1-7 7h-1c-3 0-5-2-6-4l-3-5a1.7 1.7 0 0 1 3-2l2 3',
+          more: 'M5 11a1 1 0 1 1 0 2 1 1 0 0 1 0-2m7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2m7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2',
+          forward: 'M4 10V4h10v10H4zM10 17v3h10V10h-3',
+          backward: 'M10 10h10v10H10zM14 7V4H4v10h3',
+        });
+        const zoomLevels = [60, 80, 100, 125, 150, 200, 300, 400];
+        let panX = 0,
+          panY = 0,
+          hand = false,
+          spacePan = false,
+          panning = null,
+          proofZoom = 0;
+        const magnification = () => (editing() ? zoomLevels[zoom + 2] : [80, 100, 120][proofZoom + 1]);
+        function resetView() {
+          zoom = panX = panY = proofZoom = 0;
+          hand = spacePan = false;
+          panning = null;
+        }
+        function navigation() {
+          const step = editing() ? zoom : proofZoom;
+          const label = step ? magnification() + '%' : 'Fit';
+          const pan = editing() ? tool('pan', 'Pan canvas', 'hand', hand, `aria-pressed="${hand}"`) : '';
+          return (
+            pan +
+            action('out', 'minus', 'Zoom out', false, step === (editing() ? -2 : -1)) +
+            btn('zoom', label, '', '', "aria-label='Fit label' data-tooltip='Fit label'") +
+            action('in', 'plus', 'Zoom in', false, step === (editing() ? 5 : 1))
+          );
+        }
+        function positionPaper() {
+          const art = $('.artboard'),
+            paper = $('.paper');
+          if (!art || !paper || !editing() || !art.clientWidth || !art.clientHeight) return;
+          const limit = (v, d, side) => clamp(v, -(d + side) / 2 + 48, (d + side) / 2 - 48);
+          panX = limit(panX, art.clientWidth, paper.offsetWidth);
+          panY = limit(panY, art.clientHeight, paper.offsetHeight);
+          paper.style.translate = `${panX}px ${panY}px`;
+          art.classList.toggle('pan', hand || spacePan);
+          art.classList.toggle('panning', !!panning);
+          if (panning) drawAids();
+        }
+        function navigate(action, point) {
+          const art = $('.artboard');
+          if (!art) return;
+          const direction = action === 'in' ? 1 : -1;
+          if (!editing()) proofZoom = action === 'zoom' ? 0 : clamp(proofZoom + direction, -1, 1);
+          else if (action === 'pan') hand = !hand;
+          else if (action === 'zoom') resetView();
+          else {
+            const prior = magnification();
+            zoom = clamp(zoom + direction, -2, 5);
+            if (prior === magnification()) return;
+            const r = art.getBoundingClientRect(),
+              factor = magnification() / prior;
+            const x = point ? point.clientX - r.left - r.width / 2 : 0,
+              y = point ? point.clientY - r.top - r.height / 2 : 0;
+            panX = x + (panX - x) * factor;
+            panY = y + (panY - y) * factor;
+          }
+          $('.zoom').innerHTML = navigation();
+          $('.rail [data-do=select]')?.classList.toggle('chosen', page === 'edit' && !multi && !hand);
+          fit();
+          persist();
+        }
+        let wheelTime = 0;
+        host.addEventListener(
+          'wheel',
+          (e) => {
+            if (
+              !editing() ||
+              !e.target.closest('.artboard') ||
+              guideDrag ||
+              drag ||
+              ink ||
+              nodeDrag ||
+              panning ||
+              !e.deltaY ||
+              editId
+            )
+              return;
+            if (!localApp && !e.ctrlKey && !e.metaKey) return;
+            e.preventDefault();
+            if (performance.now() - wheelTime < 65) return;
+            wheelTime = performance.now();
+            closeActions();
+            navigate(e.deltaY < 0 ? 'in' : 'out', e);
+          },
+          { passive: false },
+        );
+        function stopPan() {
+          if (guideDrag) {
+            guideDrag = null;
+            render();
+          }
+          panning = null;
+          spacePan = false;
+          positionPaper();
+        }
+        window.addEventListener('blur', stopPan);
+        document.addEventListener('keyup', (e) => {
+          if (e.code === 'Space') {
+            spacePan = false;
+            positionPaper();
+          }
+        });
+        let menuPreview = false,
+          centerSelection = false;
+        const moreActions = () => tool('actions', 'More actions', 'more', false, 'aria-haspopup="menu"');
+        function closeActions(restoreFocus = false) {
+          const menu = $('.canvas-menu');
+          if (!menu) return;
+          menu.remove();
+          if (restoreFocus)
+            ($('.hit.selected,.hit.multiple') || $('[data-do="actions"]'))?.focus({ preventScroll: true });
+        }
+        function showActions(point, keyboard = false) {
+          closeActions();
+          const o = current(),
+            rows = stackRows(),
+            pos = rows.indexOf(layerRoot(o));
+          const multiple = !!otherIds.length,
+            grouped = multiple && o?.bundle && selection().every((t) => t.bundle === o.bundle);
+          const item = (act, name, symbol, key = '', disabled = false) =>
+            btn(
+              'quick-' + act,
+              name + (key ? `<span>${keyName(key)}</span>` : ''),
+              '',
+              symbol,
+              'role="menuitem"' + (disabled ? ' disabled' : ''),
+            );
+          const divider = '<div class="divider-line"></div>';
+          pastePoint = !o && point ? positionFromPointer(point, $('.paper')) : null;
+          if (pastePoint && (pastePoint.x < 0 || pastePoint.y < 0 || pastePoint.x > doc.w || pastePoint.y > doc.h))
+            pastePoint = null;
+          let actions = '';
+          if (o) {
+            if (!multiple) actions += item('position', 'Transform', 'controls');
+            else actions += grouped ? item('ungroup', 'Ungroup', 'multi') : item('group', 'Group', 'group');
+            actions +=
+              item('duplicate', 'Duplicate', 'copy', 'Mod D') +
+              divider +
+              item('cut', 'Cut', 'cut', 'Mod X') +
+              item('copy', 'Copy', 'copy', 'Mod C') +
+              item('paste', 'Paste', 'paste', 'Mod V', !clipboard);
+            if (clipboard) actions += item('pasteplace', 'Paste in place', 'paste', 'Mod Shift V');
+            if (!multiple || grouped)
+              actions +=
+                divider +
+                item('up', 'Bring forward', 'forward', '', pos <= 0) +
+                item('down', 'Send backward', 'backward', '', pos === rows.length - 1) +
+                divider +
+                item('lock-' + o.id, 'Lock', 'lock');
+            actions += item('delete', 'Delete', 'trash', 'Delete');
+          } else {
+            actions =
+              item(
+                pastePoint ? 'pastehere' : 'paste',
+                pastePoint ? 'Paste here' : 'Paste',
+                'paste',
+                pastePoint ? '' : 'Mod V',
+                !clipboard,
+              ) +
+              item('pasteplace', 'Paste in place', 'paste', 'Mod Shift V', !clipboard) +
+              divider +
+              item('add-text', 'Add text', 'type', 'T') +
+              item('assets', 'Add graphic', 'image', 'I') +
+              divider +
+              item('selectall', 'Select all', 'multi', 'Mod A', !doc.items.some((t) => !t.hidden && !t.locked)) +
+              item('grid', grid ? 'Hide grid' : 'Show grid', 'grid', 'G') +
+              item('zoom', 'Fit label', 'inspect', '0') +
+              divider +
+              item('media', 'Media size', 'paper');
+          }
+          const desk = $('.desk');
+          if (!desk) return;
+          desk.insertAdjacentHTML(
+            'beforeend',
+            `<div class="canvas-menu" role="menu" aria-label="${o ? 'Selection' : 'Canvas'} actions">${actions}</div>`,
+          );
+          const menu = $('.canvas-menu'),
+            area = desk.getBoundingClientRect();
+          const target =
+            $('.hit.selected,.hit.multiple')?.getBoundingClientRect() || $('.paper').getBoundingClientRect();
+          const width = menu.offsetWidth,
+            height = menu.offsetHeight;
+          let x = point ? point.clientX - area.left : target.right - area.left + 12;
+          if (x + width > area.width - 8) x = (point ? x : target.left - area.left) - width - 12;
+          const y = (point ? point.clientY : target.top + target.height / 2 - height / 2) - area.top;
+          menu.style.left = clamp(x, 8, area.width - width - 8) + 'px';
+          menu.style.top = clamp(y, 8, area.height - height - 8) + 'px';
+          if (keyboard) menu.querySelector('button:enabled').focus({ preventScroll: true });
+        }
+        function menuKeys(e) {
+          const menu = $('.canvas-menu');
+          if (!menu) return false;
+          if ((e.ctrlKey || e.metaKey) && ['c', 'v', 'x', 'd'].includes(e.key.toLowerCase())) {
+            closeActions();
+            return false;
+          }
+          if (['Escape', 'Tab'].includes(e.key)) {
+            closeActions(true);
+            e.preventDefault();
+            return true;
+          }
+          if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+            e.preventDefault();
+            const items = Array.from(menu.querySelectorAll('button:enabled')),
+              i = items.indexOf(e.target);
+            const n =
+              e.key === 'Home'
+                ? 0
+                : e.key === 'End'
+                  ? items.length - 1
+                  : (i + items.length + (e.key === 'ArrowUp' ? -1 : 1)) % items.length;
+            items[n].focus({ preventScroll: true });
+          }
+          return true;
+        }
+        document.addEventListener(
+          'pointerdown',
+          (e) => {
+            if (!e.target.closest('.canvas-menu')) closeActions();
+          },
+          true,
+        );
+        host.addEventListener('contextmenu', (e) => {
+          if (
+            !editing() ||
+            !e.target.closest('.artboard') ||
+            e.target.closest('input') ||
+            pen ||
+            ['plot', 'path'].includes(page)
+          )
+            return;
+          e.preventDefault();
+          const o = itemById(e.target.closest('[data-layer]')?.dataset.layer);
+          if (!o || !isSelected(o)) single(o?.id || 0);
+          page = 'edit';
+          drag = null;
+          hand = false;
+          render();
+          showActions(e, true);
+        });
         function stage() {
           const m = media();
           const ruler =
@@ -9147,29 +11191,38 @@ THE SOFTWARE.
             : page === 'media'
               ? `<span>${size()}</span>`
               : viewOptions();
-          const scale = zoom === 0 ? 'Fit' : zoom > 0 ? '120%' : '80%';
+
           const edge = ((m.w - printer().head) / m.w) * 100;
           return `<div class="desk"><div class="artboard"><div class="paper ${output() ? 'thermal' : ''} ${pen ? 'drawing' : ''}"><canvas aria-label="${size()} label"></canvas>
       ${ruler ? `<div class="measure horizontal">${m.w} mm</div><div class="measure vertical">${m.h} mm</div>` : ''}
       ${edge > 0 && ruler && page !== 'export' ? `<div class="warning-edge" style="width:${edge}%"></div>` : ''}<div class="frame">${overlays()}</div></div></div>
-      <div class="meta">${meta}<div class="zoom">${action('out', 'minus', 'Zoom out', false, zoom === -1)}${btn('zoom', scale, '', '', "aria-label='Fit label'")}${action('in', 'plus', 'Zoom in', false, zoom === 1)}</div></div></div>`;
+      <div class="meta">${meta}<div class="zoom">${navigation()}</div></div></div>`;
         }
         function fit() {
           const art = $('.artboard'),
             paper = $('.paper');
-          if (!art || !paper) return;
+          if (!art || !paper || !art.clientWidth || !art.clientHeight) return;
           const m = media(),
             ruler = !editing(),
             small = art.clientWidth < 520;
-          const freeW = art.clientWidth - (ruler ? 90 : 40),
-            freeH = art.clientHeight - (ruler ? 84 : 36);
+          const reserve = measuring() ? 86 : editing() && snaps.rulers ? 62 : 0;
+          const freeW = art.clientWidth - (ruler ? 90 : reserve || 40),
+            freeH = art.clientHeight - (ruler ? 84 : reserve || 36);
           // Reserve the same space with the guide hidden so toggling it never moves the label.
           const allowance = output() ? 0 : m.bleed;
           const bound = Math.min(freeW / (m.w + 2 * allowance), freeH / (m.h + 2 * allowance));
-          const z = zoom === 0 ? 1 : zoom > 0 ? 1.2 : 0.8;
-          const px = Math.min(bound, Math.min((freeW * (small ? 0.94 : 0.75)) / m.w, (freeH * 0.86) / m.h) * z);
+          const z = magnification() / 100;
+          const base = Math.min((freeW * (small ? 0.94 : 0.75)) / m.w, (freeH * 0.86) / m.h);
+          const px = editing() ? Math.min(bound, base) * z : Math.min(bound, base * z);
           paper.style.width = m.w * px + 'px';
           paper.style.height = m.h * px + 'px';
+          if (centerSelection && current()) {
+            const o = current();
+            panX = (doc.w / 2 - o.x - o.w / 2) * px;
+            panY = (doc.h / 2 - o.y - o.h / 2) * px;
+            centerSelection = false;
+          }
+          positionPaper();
           paper.classList.toggle('magnified', output() && px > (dpi() / 25.4) * 1.1);
           paper.style.setProperty('--corners', Math.min(px * 1.1, 14) + 'px');
           paper.querySelector('.bleed-guide')?.remove();
@@ -9192,16 +11245,26 @@ THE SOFTWARE.
               `<div class="tool-help">${o ? 'Select another object to move or align them together.' : 'Select two or more objects on the label.'}</div>` +
               btn('layers', 'Choose layers', 'outlined', 'layers')
             );
+          if (!o && isDesign())
+            return (
+              `<div class="panel-title"><span class="heading">Page</span>${moreActions()}</div>` +
+              (doc.items.length
+                ? ''
+                : `<div class="row page-starts">${btn('add-text', 'Add text', 'outlined', 'type')}${btn('chooser', 'Add a logo', 'outlined', 'image')}</div>`) +
+              btn('media', size() + icon('right', 'end'), 'media-line', 'paper') +
+              check('grid', 'Show grid', grid) +
+              btn('home', 'New design', 'outlined foot-action', 'plus')
+            );
           if (!o)
             return (
-              heading('Label', null) +
+              `<div class="panel-title"><span class="heading">Label</span>${moreActions()}</div>` +
               (doc.items.length ? '' : btn('add-text', 'Add text', 'outlined', 'type')) +
               btn('media', size() + icon('right', 'end'), 'media-line', 'paper') +
               printerField() +
               check('grid', 'Show grid', grid) +
               btn('new', 'New label', 'outlined foot-action', 'plus')
             );
-          const tools = `<div class="row">${action('duplicate', 'copy', 'Duplicate')}${action('delete', 'trash', 'Delete')}</div>`;
+          const tools = `<div class="row">${action('duplicate', 'copy', 'Duplicate')}${action('delete', 'trash', 'Delete')}${moreActions()}</div>`;
           let text = `<div class="panel-title"><span class="heading">${{ text: 'Text', image: 'Graphic', barcode: 'Barcode' }[o.type] || title(o)}</span>${tools}</div>`;
           if (o.type === 'text') {
             const align = ['left', 'center', 'right']
@@ -9224,6 +11287,9 @@ THE SOFTWARE.
       <div class="field">Alignment<div class="align">${align}</div></div>`;
           } else if (o.type === 'image')
             text +=
+              (o.origin
+                ? `<div class="asset-origin" data-origin="${escape(o.origin)}">${icon(o.origin.startsWith('drive:') ? 'cloud' : o.origin.startsWith('browser:') ? 'laptop' : 'image', 'tiny')}<span>${escape(o.name || 'Graphic')}<small>From ${escape(sourceName(o.origin.split(':')[0]))}</small></span></div>`
+                : '') +
               btn('crop', 'Adjust image', 'outlined', 'crop') +
               btn('replace', 'Change graphic', 'outlined', 'image') +
               check('mirror', 'Flip horizontally', !!o.mirror);
@@ -9247,7 +11313,7 @@ THE SOFTWARE.
             );
           return (
             text +
-            `<div class="folds">${line('position', 'Position & size')}${o.type === 'text' ? line('advanced', 'Advanced') : ''}</div>`
+            `<div class="folds">${line('position', 'Transform')}${o.type === 'text' ? line('advanced', 'Advanced') : ''}</div>`
           );
         }
         Object.assign(paths, {
@@ -9425,9 +11491,9 @@ THE SOFTWARE.
           const active = doc;
           try {
             const data = parseCSV(await file.text());
-            if (page === 'data' && doc === active) changeSource(data, file.name);
+            if (['data', 'rows'].includes(page) && doc === active) changeSource(data, file.name);
           } catch (err) {
-            if (page === 'data' && doc === active) {
+            if (['data', 'rows'].includes(page) && doc === active) {
               dataNote = err.message;
               render();
             }
@@ -9448,7 +11514,7 @@ THE SOFTWARE.
             items = targets(),
             count = doc.records.length;
           const source =
-            heading('Data & templates') +
+            heading('Records') +
             '<input type="file" id="mb-csv" hidden accept=".csv,.tsv,text/csv">' +
             (dataNote ? `<div class="hint warn" role="status">${escape(dataNote)}</div>` : '');
           const templates = btn('templates', 'New from template', 'outlined foot-action', 'layers');
@@ -9605,9 +11671,9 @@ THE SOFTWARE.
         function filePanel() {
           return content(
             heading('Document') +
-              field('Label name', 'name', doc.name, 'maxlength="32"') +
-              `<div class="row">${btn('documents', 'My labels', 'outlined', 'files')}${btn('new', 'New', 'outlined', 'plus')}</div>
-      <div class="list">${btn('media', 'Media size', 'item', 'paper')}${btn('printers', 'Printer', 'item', 'print')}${btn('data', 'Data & templates', 'item', 'data')}${btn('layers', 'Layers', 'item', 'layers')}${btn('gallery', 'Templates', 'item', 'files')}${btn('recovery', 'Drafts' + spacer + `<small data-auto-state>${autoText()}</small>`, 'item', 'clock')}${btn('export', 'Export label', 'item', 'download')}${btn('shortcuts', 'Keyboard shortcuts', 'item', 'keyboard')}</div>` +
+              field(isDesign() ? 'Design name' : 'Label name', 'name', doc.name, 'maxlength="32"') +
+              `<div class="row">${btn('home', 'Home', 'outlined', 'home')}${btn('documents', 'My labels', 'outlined', 'files')}${btn('new', 'New', 'outlined', 'plus')}</div>
+      <div class="list">${btn('media', 'Media size', 'item', 'paper')}${btn('printers', 'Printer', 'item', 'print')}${btn('data', 'Records', 'item', 'data')}${btn('layers', 'Layers', 'item', 'layers')}${btn('gallery', 'Templates', 'item', 'files')}${btn('recovery', 'Drafts' + spacer + `<small data-auto-state>${autoText()}</small>`, 'item', 'clock')}${btn('export', 'Export label', 'item', 'download')}${btn('shortcuts', 'Keyboard shortcuts', 'item', 'keyboard')}</div>` +
               pick('Appearance', 'theme', ['System', 'Light', 'Dark'], design.appearance),
             'doc-menu',
           );
@@ -9621,11 +11687,12 @@ THE SOFTWARE.
           doc.row ??= 0;
           doc.bleed ??= 0;
           single(doc.items.findLast((o) => !o.locked && !o.hidden)?.id || 0);
-          rowPage = mappingPage = zoom = 0;
+          rowPage = mappingPage = 0;
+          resetView();
           batch = null;
           dataNote = '';
           page = 'edit';
-          lens = { x: doc.w * 0.2, y: doc.h * 0.2 };
+          lens = null;
         }
         const galleryKey = 'mb.single-inspector.templates.v1';
         const parcel = {
@@ -9640,9 +11707,29 @@ THE SOFTWARE.
             { ...literal(5, 'HANDLE WITH CARE', 17, 15.2, 27.2, 3.8, 6, true, 'Inter', 'left'), space: 0.03 },
           ],
         };
-        const baseDesigns = [pine, starters[2], summit, starters[1], starters[3], parcel, herbs].map((d, i) => ({
+        const baseDesigns = [
+          pine,
+          starters[2],
+          summit,
+          starters[1],
+          starters[3],
+          parcel,
+          herbs,
+          seedPacket,
+          careLabel,
+        ].map((d, i) => ({
           id: 'base' + i,
-          category: ['Product', 'Inventory', 'Product', 'Inventory', 'Product', 'Shipping', 'Garden'][i],
+          category: [
+            'Product',
+            'Inventory',
+            'Product',
+            'Inventory',
+            'Product',
+            'Shipping',
+            'Garden',
+            'Garden',
+            'Product',
+          ][i],
           design: d,
         }));
         function readList(key) {
@@ -9673,7 +11760,7 @@ THE SOFTWARE.
         };
         function showGallery() {
           Object.assign(gallery, {
-            from: page === 'new' ? 'new' : page === 'documents' ? 'documents' : 'edit',
+            from: ['new', 'documents', 'home'].includes(page) ? page : 'edit',
             scope: 'All',
             filter: '',
             query: '',
@@ -9726,7 +11813,7 @@ THE SOFTWARE.
         }
         function galleryPage() {
           const back = gallery.from;
-          const nav = `<div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}${btn('documents', 'My labels', 'gallery-shelf', 'files')}${btn('recovery', 'Drafts', 'gallery-shelf', 'clock')}${spacer}${btn('exitgallery', back === 'new' ? 'New label' : back === 'documents' ? 'Back' : 'Back to editor', 'view-btn', 'back')}</div>`;
+          const nav = `<div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}${btn('documents', 'My labels', 'gallery-shelf', 'files')}${btn('recovery', 'Drafts', 'gallery-shelf', 'clock')}${spacer}${btn('exitgallery', back === 'new' ? 'New label' : back === 'documents' ? 'Back' : back === 'home' ? 'Home' : 'Back to editor', 'view-btn', 'back')}</div>`;
           if (gallery.form) return `<div class="workspace collection-home">${nav}${templateForm()}</div>`;
           const categories = [...new Set(catalog().map((t) => t.category))].sort();
           const tabs = ['All', 'Starred', 'Mine']
@@ -9766,7 +11853,14 @@ THE SOFTWARE.
           }
         }
         function toPattern() {
-          const design = { name: doc.name, w: doc.w, h: doc.h, bleed: doc.bleed, items: structuredClone(doc.items) };
+          const design = {
+            name: doc.name,
+            w: doc.w,
+            h: doc.h,
+            bleed: doc.bleed,
+            items: structuredClone(doc.items),
+            guides: structuredClone(guidesOnPage()),
+          };
           for (const o of design.items)
             if (o.field) {
               o.value =
@@ -9869,7 +11963,7 @@ THE SOFTWARE.
           try {
             autosave = localStorage.getItem(recoveryKey + '.enabled') !== 'false';
           } catch {}
-        const tabDraft = (d) => !durable || ephemeral(d) || d.sourceName != null;
+        const tabDraft = (d) => !durable || ephemeral(d) || d.sourceName != null || d.items.some((o) => o.fromCSV);
         function autoText() {
           if (!autosave) return 'Autosave off';
           if (waiting) return 'Saving…';
@@ -10089,21 +12183,29 @@ THE SOFTWARE.
             'multi',
             [
               ['Select all', 'Mod A', 'selectall'],
+              ['Cut', 'Mod X', 'cut'],
+              ['Copy', 'Mod C', 'copy'],
+              ['Paste', 'Mod V', 'paste'],
+              ['Paste in place', 'Mod Shift V', 'pasteplace'],
               ['Duplicate', 'Mod D', 'duplicate'],
               ['Delete', 'Delete', 'delete'],
               ['Nudge 0.1 mm', 'Arrows'],
               ['Nudge 1 mm', 'Shift Arrows'],
               ['Rename in Layers', 'F2'],
               ['Reorder in Layers', 'Alt ↑/↓'],
+              ['More actions', 'Shift F10'],
             ],
           ],
           [
             'View',
             'inspect',
             [
-              ['Guides & snapping', 'S', 'guides'],
+              ['Layout tools', 'S', 'guides'],
+              ['Show rulers', 'Shift R', 'rulers'],
+              ['Measure', 'M', 'aid-measure'],
               ['Toggle grid', 'G', 'grid'],
               ['Bleed guide', 'B', 'bleed'],
+              ['Pan canvas', 'H', 'pan'],
               ['Fit to view', '0', 'zoom'],
               ['Zoom in', '+', 'in'],
               ['Zoom out', '-', 'out'],
@@ -10143,6 +12245,19 @@ THE SOFTWARE.
           }
           const input = e.target.matches('input:not([type=checkbox]),textarea,select') || e.target.isContentEditable;
           if (input && !(mod && k.toLowerCase() === 's' && (editing() || page === 'documents'))) return false;
+          if (editing() && $('.artboard')) {
+            if (e.code === 'Space' && !mod && !e.target.closest('button:not(.hit),input,select,textarea')) {
+              e.preventDefault();
+              spacePan = true;
+              positionPaper();
+              return true;
+            }
+            if (k === 'Escape' && hand) {
+              e.preventDefault();
+              navigate('pan');
+              return true;
+            }
+          }
           if (batching() && ['ArrowRight', 'ArrowLeft'].includes(k) && !mod) {
             e.preventDefault();
             transition(k === 'ArrowRight' ? 'stepnext' : 'stepback');
@@ -10154,6 +12269,13 @@ THE SOFTWARE.
             (k === '=' ? '+' : k.length === 1 ? k.toUpperCase() : k);
           const cmd = chords.find(([, keys]) => keys === chord)?.[2];
           if (!cmd || cmd === 'delete') return false;
+          if (
+            ['cut', 'copy', 'paste', 'pasteplace'].includes(cmd) &&
+            (!$('.artboard') ||
+              ['path', 'plot', 'draw'].includes(page) ||
+              (['cut', 'copy'].includes(cmd) && !current()))
+          )
+            return false;
           if (
             !editing() &&
             !(page === 'documents' && ['savedoc', 'shortcuts', 'documents'].includes(cmd)) &&
@@ -10198,17 +12320,12 @@ THE SOFTWARE.
                 `<div class="tool-grid">${btn('add-barcode', 'Barcode', '', 'barcode')}${btn('add-qr', 'QR code', '', 'qr')}</div>`,
             );
           if (page === 'replace' || page === 'assets' || page === 'fonts') return quickLibrary();
-          if (page === 'position')
-            return content(
-              heading('Position & size', 'back') +
-                `<div class="duo">${['x', 'y', 'w', 'h'].map((k, i) => numeric(['X (mm)', 'Y (mm)', 'Width (mm)', 'Height (mm)'][i], 'pos-' + k, o[k], i < 2 ? 0 : 0.1, i % 2 ? doc.h : doc.w)).join('')}</div><div class="hint">Drag the selection or use the arrow keys to move it in 0.1 mm steps.</div>` +
-                btn('edit', 'Done', 'outlined foot-action'),
-            );
+          if (page === 'position') return transformPanel(o);
           if (page === 'advanced') return textLayout(o);
           if (page === 'crop') return imagePanel(o);
         }
         function rail() {
-          return `<div class="rail" role="group" aria-label="Editor tools">${action('select', 'select', 'Select', page === 'edit' && !multi)}${tool('multi', 'Select multiple', 'multi', multi, 'aria-pressed="' + multi + '"')}${sep}${action('add-text', 'type', 'Add text')}${action('shapes', 'shapes', 'Shapes and drawing', page === 'shapes' || pen)}${action('codes', 'barcode', 'Barcode or QR code', page === 'codes')}${action('assets', 'image', 'Assets and fonts', ['assets', 'replace', 'fonts'].includes(page))}${sep}${action('data', 'data', 'Data', page === 'data')}${spacer}${action('guides', 'magnet', 'Guides and snapping', page === 'guides')}${action('grid', 'grid', 'Toggle 1 mm grid', grid)}</div>`;
+          return `<div class="rail" role="group" aria-label="Editor tools">${action('select', 'select', 'Select', page === 'edit' && !multi && !hand)}${tool('multi', 'Select multiple', 'multi', multi, 'aria-pressed="' + multi + '"')}${sep}${action('add-text', 'type', 'Add text')}${action('shapes', 'shapes', 'Shapes and drawing', page === 'shapes' || pen)}${action('codes', 'barcode', 'Barcode or QR code', page === 'codes')}${action('assets', 'image', 'Assets and fonts', ['assets', 'replace', 'fonts'].includes(page))}${sep}${action('data', 'data', 'Records', page === 'data')}${spacer}${action('guides', 'magnet', 'Guides, rulers and measurements', page === 'guides')}${action('grid', 'grid', 'Toggle 1 mm grid', grid)}</div>`;
         }
         function header() {
           if (['print', 'simulated', 'connection'].includes(page)) return outputHeader();
@@ -10217,7 +12334,11 @@ THE SOFTWARE.
             ? `<div class="row history">${action('undo', 'undo', 'Undo', false, !undo.length)}${action('redo', 'redo', 'Redo', false, !redo.length)}</div>`
             : '';
           const file =
-            btn('file', `<span>${escape(doc.name || 'Label')}</span>` + icon('down', 'tiny'), 'doc') +
+            btn(
+              'file',
+              `<span>${escape(doc.name || (isDesign() ? 'Untitled design' : 'Label'))}</span>` + icon('down', 'tiny'),
+              'doc',
+            ) +
             (editing()
               ? btn('new', '<span>New</span>', 'new-action', 'plus', 'aria-label="New label" data-tooltip="New label"')
               : '');
@@ -10230,15 +12351,22 @@ THE SOFTWARE.
             'paper',
             'aria-label="Change media size"',
           );
-          const edit = output() ? btn('edit', 'Edit', 'view-btn', 'pen') : btn('preview', 'Preview', 'view-btn', 'eye');
+          const edit = output()
+            ? btn('edit', 'Edit', 'view-btn', 'pen')
+            : isDesign()
+              ? ''
+              : btn('preview', 'Preview', 'view-btn', 'eye');
           const print =
             page === 'print' || page === 'simulated'
               ? btn('preview', 'Preview', 'outlined', 'eye')
-              : btn('print', 'Print', 'primary', 'print');
-          return `<div class="bar"><div class="brand">${btn('file', mark, 'icon', '', "aria-label='Document menu'")}<span>${brandName}</span></div>${sep}${file}${editing() ? btn('recovery', `<span data-auto-state>${autoText()}</span>`, 'auto-link', 'clock') : ''}${spacer}${history}${context}${edit}${print}</div>`;
+              : isDesign() && editing()
+                ? btn('export', 'Export', 'primary', 'download')
+                : btn('print', 'Print', 'primary', 'print');
+          return `<div class="bar"><div class="brand">${btn('file', mark, 'icon', '', "aria-label='Document menu'")}<span>${brandName}</span></div>${sep}${file}${editing() ? btn('recovery', `<span data-auto-state>${autoText()}</span>`, 'auto-link', 'clock') : ''}${editing() ? modeSwitch() : ''}${spacer}${history}${context}${edit}${print}</div>`;
         }
         function render() {
           editId = 0;
+          if (editing()) lens = null;
           pen = page === 'draw';
           if (page === 'sheets') {
             host.innerHTML = sheetView();
@@ -10288,6 +12416,25 @@ THE SOFTWARE.
             host.innerHTML = importFlow();
             return;
           }
+          if (page === 'home') {
+            host.innerHTML = homeView();
+            paintHome();
+            return;
+          }
+          if (page === 'chooser') {
+            host.innerHTML = chooserPage();
+            const items = studioItems();
+            for (const c of host.querySelectorAll('[data-tpl]')) {
+              const d = items[+c.dataset.tpl]?.entry.design;
+              if (d) paintLabel(c, d.items, true, d, d.records?.[d.row] || {});
+            }
+            return;
+          }
+          if (page === 'rows') {
+            host.innerHTML = rowsPage();
+            paintRows();
+            return;
+          }
           if (page === 'new') {
             host.innerHTML = newLabel();
             refreshSetup();
@@ -10308,6 +12455,11 @@ THE SOFTWARE.
               if (chord) el.dataset.tooltip += ' · ' + keyName(chord[1]).replaceAll(' ', '+');
             }
           fit();
+          if (menuPreview) {
+            menuPreview = false;
+            showActions(null, true);
+            if (doc.sample === 'careLabel') $('[data-do="quick-copy"]')?.focus({ preventScroll: true });
+          }
         }
         const cleanNumber = (el, n) => clamp(round(n), Number(el.min), el.max ? Number(el.max) : Infinity);
         function changeContent(v) {
@@ -10321,12 +12473,20 @@ THE SOFTWARE.
           if (action === 'apply') {
             checkpoint();
             doc.items = transform();
+            if (doc.guides) {
+              const scale = Math.min(draft.w / doc.w, draft.h / doc.h);
+              for (const g of doc.guides) {
+                const limit = g.axis === 'x' ? draft.w : draft.h;
+                const at = draft.fit ? (limit - guideLimit(g.axis) * scale) / 2 + g.at * scale : g.at;
+                g.at = round(clamp(at, 0, limit));
+              }
+            }
             if (!doc.bleed && draft.bleed > 0) showBleed = true;
             doc.w = draft.w;
             doc.h = draft.h;
             doc.bleed = draft.bleed;
-            lens = { x: doc.w * 0.2, y: doc.h * 0.2 };
-            zoom = 0;
+            lens = null;
+            resetView();
           }
           draft = null;
           page = origin;
@@ -10337,6 +12497,10 @@ THE SOFTWARE.
           const occupied = doc.items
             .filter((o) => !o.hidden)
             .map((o) => {
+              if (o.angle) {
+                const b = bounds(o);
+                return { ...b, right: b.x + b.w, bottom: b.y + b.h };
+              }
               let width = o.w,
                 x = o.x;
               if (o.type === 'text') {
@@ -10384,7 +12548,7 @@ THE SOFTWARE.
           return fallback;
         }
         function placeItem(o) {
-          const others = doc.items.filter((q) => !q.hidden);
+          const others = doc.items.filter((q) => !q.hidden).map(bounds);
           if (!others.length) return;
           const gap = Math.min(0.75, doc.w * 0.035, doc.h * 0.035);
           const candidates = (axis, dimension) => {
@@ -10451,7 +12615,22 @@ THE SOFTWARE.
         function transition(id) {
           const [act, v] = id.split('-'),
             o = current();
+          if (act === 'dismiss') {
+            $('.edit-feedback')?.remove();
+            return;
+          }
+          if (act === 'actions') {
+            showActions(null, true);
+            return;
+          }
+          if (act === 'quick') {
+            closeActions();
+            transition(id.slice(6));
+            return;
+          }
+          if (studioCommand(act, v)) return;
           if (page === 'connection' && act !== 'retry') cancelRetry();
+          if (!['pan', 'zoom', 'out', 'in', 'grid', 'bleed'].includes(act)) hand = false;
           renaming = 0;
           if (batching() && ['data', 'print'].includes(act)) doc.row = batch.row;
           if (page === 'import') {
@@ -10516,6 +12695,7 @@ THE SOFTWARE.
               page = beforeKeys;
               break;
             case 'selectall': {
+              alignTo = 'selection';
               const ids = doc.items.filter((t) => !t.hidden && !t.locked).map((t) => t.id);
               selected = ids.pop() || 0;
               otherIds = ids;
@@ -10734,13 +12914,12 @@ THE SOFTWARE.
             case 'sheetnext':
               tableRow = (Math.floor(tableRow / 7) + (act === 'sheetprev' ? -1 : 1)) * 7;
               break;
+            case 'pan':
             case 'zoom':
-              zoom = 0;
-              break;
             case 'in':
             case 'out':
-              zoom = clamp(zoom + (act === 'in' ? 1 : -1), -1, 1);
-              break;
+              navigate(act);
+              return;
             case 'select':
               single(0);
               page = 'edit';
@@ -10752,6 +12931,28 @@ THE SOFTWARE.
             case 'arrange':
               alignGroup(v);
               break;
+            case 'distribute':
+              distribute(v);
+              break;
+            case 'linksize':
+              checkpoint();
+              o.linked = !proportional(o);
+              break;
+            case 'rotstep':
+              checkpoint();
+              rotateObject(o, v === 'reset' ? 0 : (o.angle || 0) + (v === 'left' ? -90 : 90));
+              break;
+            case 'shrink': {
+              checkpoint();
+              const b = bounds(o),
+                factor = Math.min(1, doc.w / b.w, doc.h / b.h);
+              o.x += (o.w * (1 - factor)) / 2;
+              o.y += (o.h * (1 - factor)) / 2;
+              o.w *= factor;
+              o.h *= factor;
+              contain(o);
+              break;
+            }
             case 'layers':
               rowPage = 0;
               stackFocus();
@@ -10803,6 +13004,19 @@ THE SOFTWARE.
             }
             case 'guides':
               page = page === 'guides' ? 'edit' : 'guides';
+              break;
+            case 'aid':
+              guideMode = v;
+              page = 'guides';
+              break;
+            case 'rulers':
+              snaps.rulers = !snaps.rulers;
+              break;
+            case 'newline':
+              addGuide(v, guideLimit(v) / 2);
+              break;
+            case 'deleteline':
+              removeGuide();
               break;
             case 'place':
               placeOnLabel(v);
@@ -10889,15 +13103,18 @@ THE SOFTWARE.
               o.align = v;
               break;
             case 'delete':
-              if (o) {
-                checkpoint();
-                doc.items = doc.items.filter((t) => !isSelected(t));
-                single(0);
-                if (page !== 'layers') page = 'edit';
-              }
+              removeSelection();
               break;
+            case 'cut':
+            case 'copy':
+              copySelection(act === 'cut');
+              break;
+            case 'paste':
+            case 'pasteplace':
+            case 'pastehere':
+            case 'fitpaste':
             case 'duplicate':
-              cloneSelection();
+              pasteSelection(act);
               break;
             case 'add':
               add(v);
@@ -10941,6 +13158,28 @@ THE SOFTWARE.
         host.addEventListener('input', (e) => {
           const el = e.target,
             k = el.dataset.field;
+          if (k === 'guideat') {
+            const g = guidesOnPage()[guideIndex];
+            if (g && !snaps.locklines && Number.isFinite(el.valueAsNumber)) {
+              const at = cleanNumber(el, el.valueAsNumber);
+              if (at === g.at) return;
+              if (!el.dataset.edited) {
+                checkpoint();
+                el.dataset.edited = 'yes';
+              } else queueDraft();
+              g.at = at;
+              drawAids();
+              historyButtons();
+              $('[data-change=guideindex]').selectedOptions[0].textContent = guideCaption(g);
+            }
+            return;
+          }
+          if (k === 'gap') {
+            if (el.value && el.validity.valid) gapSize = el.valueAsNumber;
+            for (const button of host.querySelectorAll('.spacing-actions button'))
+              button.disabled = !el.validity.valid || !el.value;
+            return;
+          }
           if (el.dataset.impose && page === 'sheets') {
             const key = el.dataset.impose;
             if (el.validity.valid) sheet[key] = el.valueAsNumber;
@@ -11025,17 +13264,11 @@ THE SOFTWARE.
             }
           } else if (Number.isFinite(n)) {
             const o = current();
-            if (k.startsWith('pos-')) {
-              const key = k.slice(-1),
-                v = cleanNumber(el, n);
-              const limit = { x: doc.w - o.w, y: doc.h - o.h, w: doc.w - o.x, h: doc.h - o.y }[key];
-              o[key] = Math.max(+el.min, round(Math.min(v, limit)));
-              if (o.type === 'qr' && (key === 'w' || key === 'h')) {
-                o.w = o.h = Math.min(o[key], round(doc.w - o.x), round(doc.h - o.y));
-                $('[data-field="pos-' + (key === 'w' ? 'h' : 'w') + '"]').value = o.w;
-              }
-              const layer = $('.hit.selected');
-              if (layer) layer.style.cssText = inset(o);
+            if (k.startsWith('pos-') || k === 'angle') {
+              const v = cleanNumber(el, n);
+              if (k === 'angle') rotateObject(o, v);
+              else setDimension(o, k.slice(-1), v);
+              syncTransform(o, el);
             } else if (page === 'path' && k === 'stroke') {
               Object.assign(o, pathShape(pointCoords(o), cleanNumber(el, n), o.id));
               $('.frame').innerHTML = nodeOverlay();
@@ -11163,6 +13396,13 @@ THE SOFTWARE.
             render();
             return;
           }
+          if (k === 'alignTo' || k === 'spacing') {
+            if (k === 'alignTo') alignTo = el.value;
+            else spacingMode = el.value;
+            render();
+            $('[data-change="' + k + '"]')?.focus({ preventScroll: true });
+            return;
+          }
           if (['negative', 'tone', 'mirror', 'caption', 'fill', 'correction', 'sym', 'quiet'].includes(k)) {
             checkpoint();
             current()[k === 'correction' ? 'level' : k] =
@@ -11184,8 +13424,17 @@ THE SOFTWARE.
           }
           if (k.startsWith('snap') && Object.hasOwn(snaps, k.slice(4))) {
             snaps[k.slice(4)] = el.checked;
-            paint();
+            if (lineMode() || k === 'snaprulers') render();
+            else paint();
             persist();
+            return;
+          }
+          if (k === 'guideindex' || k === 'measurefrom' || k === 'measureto') {
+            if (k === 'guideindex') guideIndex = +el.value;
+            if (k === 'measurefrom' && el.value !== 'selection') single(+el.value);
+            if (k === 'measureto') measureTo = +el.value;
+            render();
+            $('[data-change="' + k + '"]')?.focus({ preventScroll: true });
             return;
           }
           if (k === 'source') {
@@ -11254,11 +13503,19 @@ THE SOFTWARE.
             el.value = inkWidth;
             return;
           }
+          if (el.dataset.field === 'guideat') {
+            el.value = guidesOnPage()[guideIndex]?.at ?? '';
+            return;
+          }
           if (page === 'path' && el.dataset.field?.startsWith('node') && current()?.points) {
             el.value = round(pointCoords(current())[nodeIndex]?.[el.dataset.field === 'nodex' ? 0 : 1] ?? 0);
             return;
           }
           if (!draft && el.type === 'number' && current() && el.dataset.field) {
+            if (page === 'position') {
+              syncTransform(current());
+              return;
+            }
             const actual = current()[el.dataset.field.replace('pos-', '')];
             if (actual != null && actual !== el.valueAsNumber) el.value = actual;
           }
@@ -11297,7 +13554,25 @@ THE SOFTWARE.
         };
         let lastPick = { id: 0, at: 0 };
         host.addEventListener('pointerdown', (e) => {
-          if (e.button !== 0) return;
+          const art = e.target.closest('.artboard');
+          if (guideDrag) return;
+          if (
+            art &&
+            editing() &&
+            !drag &&
+            !ink &&
+            !nodeDrag &&
+            !panning &&
+            (e.button === 1 || (e.button === 0 && (spacePan || hand)))
+          ) {
+            e.preventDefault();
+            panning = { id: e.pointerId, x: e.clientX - panX, y: e.clientY - panY };
+            art.setPointerCapture(e.pointerId);
+            positionPaper();
+            return;
+          }
+          if (e.button !== 0 || panning || drag || ink || nodeDrag) return;
+          if (art && beginGuide(e, art)) return;
           const paper = e.target.closest('.paper');
           if (!paper) return;
           if (page === 'preview') {
@@ -11333,12 +13608,13 @@ THE SOFTWARE.
           if (page === 'crop' && obj.id !== selected) page = 'edit';
           drag = {
             layer,
+            dragStartId: selected,
             base: { ...obj },
             obj,
             grab: e.target.dataset.grab,
             pt: positionFromPointer(e, paper),
             moved: false,
-            extend: multi || e.shiftKey || e.ctrlKey || e.metaKey,
+            extend: !e.target.dataset.grab && (multi || e.shiftKey || e.ctrlKey || e.metaKey),
             group:
               isSelected(obj) && otherIds.length
                 ? selection().map((t) => ({ ...t }))
@@ -11349,6 +13625,18 @@ THE SOFTWARE.
           layer.setPointerCapture(e.pointerId);
         });
         host.addEventListener('pointermove', (e) => {
+          if (guideDrag) {
+            moveGuide(e);
+            return;
+          }
+          if (panning) {
+            if (panning.id === e.pointerId) {
+              panX = e.clientX - panning.x;
+              panY = e.clientY - panning.y;
+              positionPaper();
+            }
+            return;
+          }
           const paper = e.target.closest('.paper');
           if (!paper) return;
           const pt = positionFromPointer(e, paper);
@@ -11391,48 +13679,50 @@ THE SOFTWARE.
             drag.moved = true;
           }
           if (page === 'crop') {
-            panImage(obj, base, dx, dy);
+            const local = rotateVector(dx, dy, -(base.angle || 0));
+            panImage(obj, base, local.x, local.y);
             return;
           }
           drag.free = e.altKey;
           const threshold = (4.5 * doc.w) / paper.clientWidth;
-          const limit = (axis, span, v, min, max) =>
-            round(clamp(snapCoord(axis, span, v, 0, threshold, drag.free), min, max));
-          const move = (b, axis, span, delta) => snapCoord(axis, span, b[axis] + delta, b[span], threshold, drag.free);
-          if (drag.group) {
-            const b = groupBox(drag.group);
-            moveItems(drag.group, move(b, 'x', 'w', dx) - b.x, move(b, 'y', 'h', dy) - b.y);
-            paint();
-            return;
-          }
-          if (!grab) {
-            obj.x = move(base, 'x', 'w', dx);
-            obj.y = move(base, 'y', 'h', dy);
+          if (drag.group || !grab) {
+            const layers = drag.group || [base],
+              b = groupBox(layers);
+            const x = snapCoord('x', 'w', b.x + dx, b.w, threshold, drag.free);
+            const y = snapCoord('y', 'h', b.y + dy, b.h, threshold, drag.free);
+            moveItems(layers, x - b.x, y - b.y);
+          } else if (grab === 'rotate') {
+            const direction = (p) => Math.atan2(p.y - base.y - base.h / 2, p.x - base.x - base.w / 2);
+            const delta = ((direction(pt) - direction(drag.pt)) * 180) / Math.PI;
+            const snap = e.shiftKey ? 15 : 1;
+            Object.assign(obj, base);
+            rotateObject(obj, Math.round(((base.angle || 0) + delta) / snap) * snap);
           } else {
-            const r = base.x + base.w,
-              b = base.y + base.h;
-            if (grab[1] === 'l') {
-              obj.x = limit('x', 'w', base.x + dx, 0, r - 1);
-              obj.w = round(r - obj.x);
-            } else obj.w = round(limit('x', 'w', r + dx, base.x + 1, doc.w) - base.x);
-            if (grab[0] === 't') {
-              obj.y = limit('y', 'h', base.y + dy, 0, b - 0.2);
-              obj.h = round(b - obj.y);
-            } else obj.h = round(limit('y', 'h', b + dy, base.y + 0.2, doc.h) - base.y);
-            if (obj.type === 'qr') {
-              const left = grab[1] === 'l',
-                top = grab[0] === 't';
-              const length = Math.abs(dx) > Math.abs(dy) ? obj.w : obj.h;
-              obj.w = obj.h = round(Math.min(length, left ? r : doc.w - base.x, top ? b : doc.h - base.y));
-              if (left) obj.x = round(r - obj.w);
-              if (top) obj.y = round(b - obj.h);
+            let rx = dx,
+              ry = dy;
+            if (!base.angle && !drag.free) {
+              const x = base.x + (grab[1] === 'r' ? base.w : 0),
+                y = base.y + (grab[0] === 'b' ? base.h : 0);
+              rx = snapCoord('x', 'w', x + dx, 0, threshold) - x;
+              ry = snapCoord('y', 'h', y + dy, 0, threshold) - y;
             }
+            Object.assign(obj, resizeCorner(base, grab, rx, ry, proportional(obj) || e.shiftKey, doc));
           }
-          drag.layer.style.cssText = inset(obj);
-          for (const el of host.querySelectorAll('[data-field^="pos-"]')) el.value = obj[el.dataset.field.slice(-1)];
+          if (!drag.group) syncTransform(obj);
           paint();
         });
         host.addEventListener('pointerup', (e) => {
+          if (guideDrag) {
+            endGuide(e);
+            return;
+          }
+          if (panning) {
+            if (e.pointerId === panning.id) {
+              panning = null;
+              positionPaper();
+            }
+            return;
+          }
           if (nodeDrag) {
             if (nodeDrag.moved) queueDraft();
             nodeDrag = null;
@@ -11444,13 +13734,18 @@ THE SOFTWARE.
             return;
           }
           if (!drag) return;
-          const { obj, moved, extend, group } = drag;
+          const { obj, moved, extend, group, dragStartId } = drag;
           drag = null;
           if (moved) queueDraft();
           const keepPanel = ['layers', 'data', 'guides'].includes(page);
+          if (moved && obj.id !== dragStartId && !keepPanel) page = 'edit';
           renaming = 0;
           if (page === 'crop') {
             historyButtons();
+            return;
+          }
+          if (!moved && group && !extend && page === 'edit' && isSelected(obj) && selectionUnits().length > 1) {
+            reference(obj.id);
             return;
           }
           if (!moved && extend) togglePick(obj.id);
@@ -11463,6 +13758,7 @@ THE SOFTWARE.
           const again = !moved && lastPick.id === obj.id && performance.now() - lastPick.at < 450;
           lastPick = { id: obj.id, at: moved ? 0 : performance.now() };
           if (!keepPanel && (selected !== obj.id || !['position', 'advanced'].includes(page))) page = 'edit';
+          if (moved && outside(bounds(obj))) page = 'position';
           single(obj.id);
           stackFocus();
           focusMap();
@@ -11472,12 +13768,20 @@ THE SOFTWARE.
           if (again && !keepPanel) inlineEdit();
         });
         host.addEventListener('pointercancel', () => {
-          if (drag || ink || nodeDrag) {
-            drag = nodeDrag = ink = null;
+          stopPan();
+          if (guideDrag || drag || ink || nodeDrag) {
+            guideDrag = drag = nodeDrag = ink = null;
             render();
           }
         });
         host.addEventListener('click', (e) => {
+          const guide = e.target.closest('[data-guideline]');
+          if (guide) {
+            guideIndex = +guide.dataset.guideline;
+            transition('aid-lines');
+            $('[data-field="guideat"]')?.select();
+            return;
+          }
           if (e.target.matches('[data-node]')) {
             nodeIndex = +e.target.dataset.node;
             render();
@@ -11493,10 +13797,16 @@ THE SOFTWARE.
           if (control) {
             const id = control.dataset.do;
             transition(id);
-            if (e.detail === 0) host.querySelector(`[data-do="${id}"]`)?.focus({ preventScroll: true });
-          } else if (e.detail === 0 && e.target.dataset.layer) transition('pick-' + e.target.dataset.layer);
-          else if (
+            if (e.detail === 0 && id !== 'actions')
+              host.querySelector(`[data-do="${id}"]`)?.focus({ preventScroll: true });
+          } else if (e.detail === 0 && e.target.dataset.layer) {
+            const id = +e.target.dataset.layer;
+            if (page === 'edit' && isSelected(itemById(id)) && selectionUnits().length > 1) reference(id);
+            else transition('pick-' + id);
+          } else if (
             editing() &&
+            !hand &&
+            !spacePan &&
             !pen &&
             !['path', 'plot', 'guides', 'crop'].includes(page) &&
             e.target.matches('.artboard,.paper,.paper>canvas')
@@ -11512,7 +13822,31 @@ THE SOFTWARE.
             e.isComposing
           )
             return;
-          if (nodeDrag) return;
+          if (guideDrag) {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              guideDrag = null;
+              render();
+            }
+            return;
+          }
+          if (nodeDrag || panning || drag || menuKeys(e)) return;
+          if (
+            editing() &&
+            $('.artboard') &&
+            !pen &&
+            !['path', 'plot'].includes(page) &&
+            !e.target.closest('input,textarea,select') &&
+            (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))
+          ) {
+            e.preventDefault();
+            const hit = itemById(e.target.dataset.layer);
+            if (hit && !isSelected(hit)) single(hit.id);
+            page = 'edit';
+            render();
+            showActions(null, true);
+            return;
+          }
           if (
             !e.target.matches('input,textarea,select') &&
             page === 'plot' &&
@@ -11520,6 +13854,16 @@ THE SOFTWARE.
           ) {
             e.preventDefault();
             transition(e.key === 'Enter' ? 'endplot' : 'removeplot');
+            return;
+          }
+          if (
+            lineMode() &&
+            guidesOnPage().length &&
+            !e.target.matches('input,textarea,select') &&
+            ['Delete', 'Backspace'].includes(e.key)
+          ) {
+            e.preventDefault();
+            if (!snaps.locklines) transition('deleteline');
             return;
           }
           if (keyCommand(e)) return;
@@ -11628,6 +13972,914 @@ THE SOFTWARE.
             persist();
           }
         });
+        // Studio proposal: Home, Design/Data/Review modes and one Assets chooser across sources.
+        Object.assign(paths, {
+          home: 'M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5',
+          globe: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3c3 3 3.6 15 0 18M12 3c-3 3-3.6 15 0 18',
+          users:
+            'M9 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7M18 14.5a6 6 0 0 1 4 5.5v1',
+          blank: 'M5 3h10l4 4v14H5zM15 3v4h4',
+        });
+        const inventory = [
+          ['M3 × 12', 'Socket head screw', 'SH-0312', 'B–04', 140],
+          ['M4 × 20', 'Socket head screw', 'SH-0420', 'B–05', 96],
+          ['M5 × 25', 'Socket head screw', 'SH-0525', 'B–06', 0],
+          ['M6 × 30', 'Socket head screw', 'SH-0630', 'B–07', 52],
+          ['M3 × 8', 'Button head screw', 'BH-0308', 'B–01', 75],
+          ['M4 × 10', 'Button head screw', 'BH-0410', 'B–02', 0],
+          ['M5 × 12', 'Button head screw', 'BH-0512', 'B–03', 18],
+          ['M3', 'Hex nut', 'HN-03', 'C–01', 400],
+          ['M4', 'Hex nut', 'HN-04', 'C–02', 0],
+          ['M5', 'Hex nut', 'HN-05', 'C–03', 210],
+          ['M3', 'Flat washer', 'FW-03', 'C–08', 600],
+          ['M4', 'Flat washer', 'FW-04', 'C–09', 35],
+        ].map(([headline, desc, code, bin, stock]) => ({ headline, desc, code, bin, stock: String(stock) }));
+        const blankSizes = [
+          ['postcard', 'Postcard', 148, 105],
+          ['square', 'Square', 100, 100],
+          ['custom', 'Custom size', 120, 80],
+        ];
+        const blankDesign = (w, h) => ({
+          name: 'Untitled design',
+          kind: 'design',
+          sample: 'blank',
+          w,
+          h,
+          bleed: 0,
+          items: [],
+          records: [],
+          row: 0,
+        });
+        const isDesign = () => doc.kind === 'design';
+        const studio = {
+          from: 'home',
+          back: null,
+          kind: 'graphics',
+          source: 'all',
+          query: '',
+          chosen: '',
+          drive: false,
+          team: false,
+          offline: false,
+          notice: '',
+          removed: new Set(),
+          saved: new Set(),
+        };
+        const rowState = { query: '', only: false, focus: 0, back: 'edit' };
+        let dataFirst = false;
+
+        // Synthetic artwork. The local and Drive logos share the item ID "logo" on purpose.
+        function brandArt(variant) {
+          const c = document.createElement('canvas');
+          c.width = c.height = 480;
+          const g = c.getContext('2d');
+          g.scale(2, 2);
+          g.fillStyle = g.strokeStyle = '#10100f';
+          g.lineJoin = g.lineCap = 'round';
+          if (variant === 'stamp') {
+            g.lineWidth = 8;
+            g.strokeRect(14, 52, 212, 136);
+            g.lineWidth = 3;
+            g.strokeRect(26, 64, 188, 112);
+            g.textAlign = 'center';
+            g.font = '700 25px Georgia, serif';
+            g.fillText('FERN & KILN', 120, 116);
+            g.font = '600 17px Inter, Arial, sans-serif';
+            g.fillText('H A N D M A D E', 120, 150);
+            return c;
+          }
+          const lockup = variant === 'lockup',
+            cx = 120,
+            cy = lockup ? 92 : 120,
+            k = lockup ? 0.78 : 1;
+          g.lineWidth = 9;
+          g.beginPath();
+          g.arc(cx, cy, 96 * k, 0, Math.PI * 2);
+          g.stroke();
+          const p = (x, y) => [cx + x * k, cy + y * k];
+          g.beginPath();
+          g.moveTo(...p(-22, -50));
+          g.lineTo(...p(22, -50));
+          g.quadraticCurveTo(...p(12, -30), ...p(32, -2));
+          g.quadraticCurveTo(...p(44, 30), ...p(22, 54));
+          g.lineTo(...p(-22, 54));
+          g.quadraticCurveTo(...p(-44, 30), ...p(-32, -2));
+          g.quadraticCurveTo(...p(-12, -30), ...p(-22, -50));
+          g.fill();
+          g.strokeStyle = '#fff';
+          g.lineWidth = 4.5 * k;
+          g.beginPath();
+          g.moveTo(...p(0, 44));
+          g.quadraticCurveTo(...p(-4, 6), ...p(4, -24));
+          for (let i = 0; i < 4; i++) {
+            const y = 34 - i * 15;
+            g.moveTo(...p(-1, y));
+            g.quadraticCurveTo(...p(-14, y - 4), ...p(-20 + i * 2, y - 14));
+            g.moveTo(...p(0, y - 4));
+            g.quadraticCurveTo(...p(13, y - 8), ...p(19 - i * 2, y - 18));
+          }
+          g.stroke();
+          if (lockup) {
+            g.textAlign = 'center';
+            g.font = '700 31px Georgia, serif';
+            g.fillText('FERN & KILN', 120, 222);
+          }
+          return c;
+        }
+        for (const [id, variant, name] of [
+          ['studiologolocal', 'mark', 'Fern & Kiln logo'],
+          ['studiologodrive', 'lockup', 'Fern & Kiln logo'],
+          ['studiostamp', 'stamp', 'Shop stamp'],
+          ['studioteam', 'lockup', 'Fern & Kiln lockup'],
+        ]) {
+          const art = brandArt(variant);
+          imported.set(id, art);
+          entries.push({
+            kind: 'graphics',
+            id,
+            name,
+            url: art.toDataURL(),
+            style: 'Logo',
+            source: 'studio',
+            aliases: 'logo brand',
+          });
+        }
+        for (const id of ['pin', 'wrench', 'top', 'warning']) {
+          const base = lookup(id);
+          shapes['ext' + id] = shapes[id];
+          entries.push({ ...base, id: 'ext' + id, source: 'studio' });
+        }
+        // Synthetic fonts and templates for the other kinds. They stay out of the older Library lists.
+        faces['Fern & Kiln Display'] = faces.Fraunces;
+        const kindNames = { graphics: 'Graphics', fonts: 'Fonts', templates: 'Templates' };
+        const driveTemplate = {
+          name: 'Fern & Kiln price tag',
+          w: 50,
+          h: 30,
+          bleed: 0,
+          items: [
+            { id: 1, type: 'image', art: 'studiologodrive', x: 2.5, y: 4, w: 19, h: 19 },
+            literal(2, 'Stoneware mug', 23.5, 5, 24, 6, 10, true, 'Fraunces'),
+            literal(3, 'Glaze: ash white', 23.5, 12.5, 24, 4, 6.5, false, 'Inter'),
+            literal(4, '24.00', 23.5, 18.5, 24, 7, 14, true, 'Inter'),
+          ],
+        };
+        const teamTemplate = { ...structuredClone(starters[2]), name: 'Workshop asset tag' };
+        const studioSources = () => [
+          ['browser', 'This browser', 'laptop'],
+          ['drive', 'My Drive', 'cloud'],
+          ['makers', 'MakersBrain library', 'image'],
+          ['external', 'External sources', 'globe'],
+          ...(studio.team ? [['team', 'Team assets', 'users']] : []),
+        ];
+        const sourceName = (id) => studioSources().find(([k]) => k === id)?.[1] || id;
+        function studioItems() {
+          const items = [];
+          const put = (source, account, entry, extra = {}) => {
+            const itemId = extra.itemId || entry.id;
+            const key = [source, account, itemId].join(':');
+            if (!studio.removed.has(key))
+              items.push({ key, source, account, itemId, entry, actions: ['insert'], ...extra });
+          };
+          if (studio.kind === 'fonts') {
+            for (const a of entries.filter((a) => a.kind === 'fonts' && ['import', 'system'].includes(a.source)))
+              put('browser', 'device', a, {
+                detail: a.source === 'system' ? 'Installed on this device' : 'Imported font',
+                actions: a.source === 'import' ? ['insert', 'remove'] : ['insert'],
+              });
+            if (studio.drive)
+              put(
+                'drive',
+                'sample',
+                { id: 'display', name: 'Fern & Kiln Display', style: 'Serif' },
+                {
+                  rev: 2,
+                  detail: 'Studio assets folder · OTF',
+                  actions: ['insert', 'keep'],
+                },
+              );
+            for (const a of entries.filter((a) => a.kind === 'fonts' && a.source === 'google'))
+              put('makers', 'bundled', a, { detail: 'Bundled · ' + a.style, bundled: true });
+            return items;
+          }
+          if (studio.kind === 'templates') {
+            for (const t of custom)
+              put(
+                'browser',
+                'device',
+                { ...t.design, id: t.id, design: t.design, aliases: t.category },
+                {
+                  detail: 'Saved template · ' + t.category,
+                },
+              );
+            if (studio.drive)
+              put(
+                'drive',
+                'sample',
+                { id: 'price-tag', name: driveTemplate.name, design: driveTemplate },
+                {
+                  rev: 4,
+                  detail: 'Studio assets folder',
+                  actions: ['insert', 'keep'],
+                },
+              );
+            for (const t of baseDesigns)
+              put(
+                'makers',
+                'samples',
+                { id: t.id, name: t.design.name, design: t.design, aliases: t.category },
+                {
+                  detail: 'Sample · ' + t.category,
+                  bundled: true,
+                },
+              );
+            if (studio.team)
+              put(
+                'team',
+                'workshop',
+                { id: 'asset-tag', name: teamTemplate.name, design: teamTemplate },
+                {
+                  rev: 2,
+                  detail: 'Workshop team · Read only · No rows',
+                },
+              );
+            return items;
+          }
+          put('browser', 'device', lookup('studiologolocal'), {
+            itemId: 'logo',
+            rev: 2,
+            detail: 'Imported SVG',
+            actions: ['insert', 'remove'],
+          });
+          for (const a of entries.filter((a) => a.kind === 'graphics' && a.source === 'import'))
+            put('browser', 'device', a, {
+              detail: a.stored ? 'Imported file' : 'Imported for this session',
+              actions: ['insert'],
+            });
+          if (studio.drive) {
+            put('drive', 'sample', lookup('studiologodrive'), {
+              itemId: 'logo',
+              rev: 3,
+              detail: 'Studio assets folder',
+              actions: ['insert', 'keep'],
+            });
+            put('drive', 'sample', lookup('studiostamp'), {
+              itemId: 'stamp',
+              rev: 1,
+              detail: 'Studio assets folder',
+              actions: ['insert', 'keep'],
+            });
+          }
+          for (const a of entries.filter((a) => a.kind === 'graphics' && a.source === 'makers'))
+            put('makers', 'builtin', a, { detail: 'Built in', bundled: true });
+          for (const a of entries.filter((a) => a.kind === 'graphics' && a.source === 'mbs' && !a.session))
+            put('makers', 'mbs-assets', a, {
+              detail: 'mbs-assets catalog · ' + a.provider,
+              actions: ['insert', 'keep'],
+            });
+          for (const id of ['pin', 'wrench', 'top', 'warning'])
+            put('external', 'open-icons', lookup('ext' + id), {
+              itemId: id,
+              detail: 'Open icon set (sample) · CC0',
+              actions: ['insert', 'keep'],
+            });
+          if (studio.team)
+            put('team', 'workshop', lookup('studioteam'), {
+              itemId: 'logo',
+              rev: 5,
+              detail: 'Workshop team · Read only',
+            });
+          return items;
+        }
+        const reachable = (it) => it.source === 'browser' || it.bundled || studio.saved.has(it.key) || !studio.offline;
+        function skippedSources() {
+          const skipped = [];
+          if (!studio.drive) skipped.push('My Drive is not connected');
+          if (studio.offline) skipped.push('remote sources are offline');
+          return skipped;
+        }
+        function visibleAssets() {
+          const words = keywords(studio.query);
+          return studioItems().filter(
+            (it) =>
+              (studio.source === 'all' || it.source === studio.source) &&
+              reachable(it) &&
+              (!words.length ||
+                words.every((w) =>
+                  [it.entry.name, it.entry.aliases, it.entry.style, it.itemId, it.detail]
+                    .join(' ')
+                    .toLowerCase()
+                    .includes(w),
+                )),
+          );
+        }
+        function rememberDesign() {
+          const focus = document.activeElement?.closest?.('[data-do]')?.dataset.do;
+          studio.back = { page, selected, otherIds: [...otherIds], zoom, panX, panY, focus };
+        }
+        function returnToDesign() {
+          const b = studio.back;
+          if (!b) return (page = 'edit');
+          ({ page, selected, zoom, panX, panY } = b);
+          otherIds = [...b.otherIds];
+          return b.focus;
+        }
+        function openChooser(from, kind = 'graphics') {
+          if (from === 'design') rememberDesign();
+          studio.from = from;
+          studio.kind = kind;
+          studio.notice = '';
+          studio.query = '';
+          studio.source = 'all';
+          studio.chosen = visibleAssets()[0]?.key || '';
+          page = 'chooser';
+        }
+        function chooserCard(it, i) {
+          const active = it.key === studio.chosen;
+          const preview =
+            studio.kind === 'fonts'
+              ? `<span class="font-aa" style="font-family:${faces[keyOf(it.entry)]}">Aa</span>`
+              : studio.kind === 'templates'
+                ? `<canvas aria-hidden="true" data-tpl="${i}" style="--ratio:${it.entry.design.w / it.entry.design.h}"></canvas>`
+                : it.entry.url
+                  ? `<img src="${it.entry.url}" alt="">`
+                  : it.entry.svg;
+          const offline = it.source === 'browser' || it.bundled || studio.saved.has(it.key);
+          return `<div class="asset-card${active ? ' picked' : ''}">${btn(
+            'apick-' + i,
+            `<span class="asset-art">${preview}</span><span class="asset-name"><strong>${escape(it.entry.name)}</strong><small>${escape(sourceName(it.source))}${it.rev ? ' · Rev ' + it.rev : ''}</small></span>${offline ? icon('saved', 'tiny') : ''}`,
+            'asset-choose ' + studio.kind,
+            '',
+            `aria-pressed="${active}" aria-label="${escape(it.entry.name)}, ${escape(sourceName(it.source))}${offline ? ', available offline' : ''}"`,
+          )}</div>`;
+        }
+        function sourceIntro() {
+          const s = studio.source,
+            k = studio.kind;
+          const intro = (sym, title, text, extra = '') =>
+            `<div class="source-intro">${icon(sym)}<div><strong>${title}</strong><span>${text}</span></div>${extra}</div>`;
+          if (k === 'fonts' && s === 'browser')
+            return intro(
+              'laptop',
+              'Fonts on this device',
+              'Installed and imported fonts work offline.',
+              btn('libimport', 'Import font', 'outlined', 'upload'),
+            );
+          if (k === 'fonts' && s === 'makers')
+            return intro('type', 'Bundled fonts', 'These families ship with Studio and work offline.');
+          if (k === 'fonts' && s === 'external')
+            return intro(
+              'globe',
+              'Font catalogs',
+              'Google Fonts and the other catalogs open in the full font list. It loads previews online.',
+              btn('libopen', 'Open font catalog', 'outlined', 'expand'),
+            );
+          if (k === 'templates' && s === 'browser')
+            return intro(
+              'laptop',
+              'Templates saved in this browser',
+              'Save a design as a template from the template manager.',
+              btn('gallery', 'Manage templates', 'outlined', 'files'),
+            );
+          if (k === 'templates' && s === 'makers')
+            return intro(
+              'files',
+              'Sample templates',
+              'Examples that ship with Studio. Using one opens an independent copy.',
+            );
+          if (k === 'templates' && s === 'external')
+            return intro(
+              'globe',
+              'No external template sources',
+              'Template sources from other services are not set up.',
+            );
+          if (k === 'templates' && s === 'team')
+            return intro('users', 'Workshop team', 'Team templates contain no spreadsheet rows or account details.');
+          if (s === 'drive' && !studio.drive)
+            return `<div class="source-intro">${icon('cloud')}<div><strong>Connect My Drive</strong><span>Browse logos, fonts and templates in the folders you choose. MakersBrain asks Google only when you press Connect.</span></div>${btn('drive-on', 'Connect My Drive', 'primary', 'cloud')}</div>`;
+          if (s === 'drive')
+            return `<div class="source-intro">${icon('cloud')}<div><strong>Sample account · Studio assets</strong><span>Read from the folder you chose. Disconnecting keeps designs and offline copies.</span></div>${btn('drive-off', 'Disconnect', 'outlined', 'unplug')}</div>`;
+          if (s === 'browser')
+            return `<div class="source-intro">${icon('laptop')}<div><strong>Stored in this browser</strong><span>Works offline. Clearing site data removes these files.</span></div>${btn('libimport', 'Import file', 'outlined', 'upload')}</div>`;
+          if (s === 'makers')
+            return `<div class="source-intro">${icon('image')}<div><strong>Built-in artwork and the mbs-assets catalog</strong><span>Built-in items work offline. Save catalog items to keep them offline.</span></div></div>`;
+          if (s === 'external')
+            return `<div class="source-intro">${icon('globe')}<div><strong>Open icon set (sample)</strong><span>Check the license before publishing. Inserted copies keep their origin.</span></div></div>`;
+          if (s === 'team')
+            return `<div class="source-intro">${icon('users')}<div><strong>Workshop team</strong><span>Published copies for everyone on the team. Only editors can publish.</span></div></div>`;
+          return '';
+        }
+        function chooserStatus(count) {
+          const skipped = skippedSources();
+          const where = studio.source === 'all' ? 'all available sources' : sourceName(studio.source);
+          const lead = studio.query
+            ? `${count} ${count === 1 ? 'match' : 'matches'} in ${where}`
+            : `${count} ${count === 1 ? 'item' : 'items'}`;
+          const note =
+            studio.source === 'all' || (studio.source !== 'browser' && studio.offline)
+              ? skipped.length
+                ? '. Skipped: ' + skipped.join(', ') + '.'
+                : ''
+              : '';
+          return `<span role="status" class="chooser-status">${lead}${note}</span>`;
+        }
+        function chooserDetails(it) {
+          if (!it) return '';
+          const has = (a) => it.actions.includes(a);
+          const kept = studio.saved.has(it.key);
+          const label =
+            studio.kind === 'templates'
+              ? 'Use template'
+              : studio.from === 'home'
+                ? 'Start a design'
+                : studio.kind === 'fonts'
+                  ? current()?.type === 'text' && studio.back?.page !== 'assets'
+                    ? 'Apply font'
+                    : 'Add text'
+                  : 'Insert';
+          const extra = [
+            has('keep')
+              ? btn(
+                  'akeep',
+                  kept ? 'Saved offline' : 'Save offline',
+                  'outlined',
+                  kept ? 'saved' : 'download',
+                  kept ? 'disabled' : '',
+                )
+              : '',
+            has('remove') ? btn('aremove', 'Remove', 'outlined', 'trash') : '',
+          ].join('');
+          return `<div class="lib-bottom-bar chooser-bar"><span class="picked-details">${escape(it.entry.name)}<small>${escape(sourceName(it.source))} · ${escape(it.detail)}${it.rev ? ' · Revision ' + it.rev : ''}</small><small class="asset-key" data-tooltip="Source, account and item ID">${escape(it.key)}</small></span>${spacer}${extra}${btn('ainsert', label, 'primary', studio.from === 'home' || studio.kind === 'templates' ? 'plus' : 'tick')}</div>`;
+        }
+        function chooserPage() {
+          const list = visibleAssets();
+          if (!list.some((it) => it.key === studio.chosen)) studio.chosen = list[0]?.key || '';
+          const picked = list.find((it) => it.key === studio.chosen);
+          const nav = [['all', 'All sources', 'grid'], ...studioSources()]
+            .map(([id, label, sym], i) => {
+              const state =
+                id === 'drive'
+                  ? studio.drive
+                    ? 'Connected'
+                    : 'Not connected'
+                  : studio.offline && ['makers', 'external', 'team'].includes(id)
+                    ? 'Offline'
+                    : '';
+              return (
+                (i === 1 ? '<span class="lib-label">Sources</span>' : '') +
+                btn(
+                  'asrc-' + id,
+                  `<span>${label}</span>${state ? `<small>${state}</small>` : ''}`,
+                  studio.source === id ? 'chosen' : '',
+                  sym,
+                  `aria-pressed="${studio.source === id}"`,
+                )
+              );
+            })
+            .join('');
+          const select = `<div class="lib-mobile"><select aria-label="Asset source" data-studio="source">${[
+            ['all', 'All sources'],
+            ...studioSources(),
+          ]
+            .map(([id, name]) => `<option value="${id}" ${id === studio.source ? 'selected' : ''}>${name}</option>`)
+            .join('')}</select></div>`;
+          const back = studio.from === 'home' ? 'Home' : doc.name || 'design';
+          const cards = list
+            .map((it) =>
+              chooserCard(
+                it,
+                studioItems().findIndex((x) => x.key === it.key),
+              ),
+            )
+            .join('');
+          const empty =
+            studio.source === 'drive' && !studio.drive
+              ? ''
+              : `<div class="lib-nothing"><strong>${studio.query ? 'No matches' : 'Nothing here yet'}</strong><span>${studio.offline ? 'Only items saved in this browser are available offline.' : studio.query ? 'Try another name or source.' : 'Import a file or browse another source.'}</span></div>`;
+          return `<div class="workspace library chooser"><div class="lib-top">${mark}<strong>Assets</strong><div class="tabs" role="group" aria-label="Asset kind">${Object.entries(
+            kindNames,
+          )
+            .map(([id, name]) =>
+              btn(
+                'akind-' + id,
+                name,
+                studio.kind === id ? 'active' : '',
+                { graphics: 'image', fonts: 'type', templates: 'files' }[id],
+                `aria-pressed="${studio.kind === id}"`,
+              ),
+            )
+            .join(
+              '',
+            )}</div><span class="chooser-for">for ${escape(back)}</span>${spacer}${btn('libimport', '<span>Import file</span>', 'outlined lib-import', 'upload', 'aria-label="Import file"')}${action('aclose', 'close', studio.from === 'home' ? 'Back to Home' : 'Back to design')}</div>
+      <div class="lib-body"><nav class="lib-nav" aria-label="Asset sources"><span class="lib-label">Browse</span>${nav}
+      <div class="lib-bottom prototype-switches"><span class="lib-label">Prototype</span>${check('studio-offline', 'Work offline', studio.offline)}${check('studio-team', 'Team configured', studio.team)}</div></nav>
+      <div class="lib-view chooser-view"><div class="lib-bar"><label class="lib-search">${icon('search')}<input type="search" data-studio="search" aria-label="Search ${kindNames[studio.kind].toLowerCase()}" placeholder="${{ graphics: 'Search logos, icons and artwork', fonts: 'Search fonts by name or style', templates: 'Search templates' }[studio.kind]}" maxlength="64" autocomplete="off" value="${escape(studio.query)}"></label></div>${select}
+      ${sourceIntro()}
+      <div class="chooser-results">${chooserStatus(list.length)}${studio.notice ? `<div role="status" class="lib-notice">${escape(studio.notice)}</div>` : ''}<div class="asset-grid">${cards || empty}</div></div>
+      ${chooserDetails(picked)}</div></div></div>`;
+        }
+        function insertAsset(it) {
+          if (!it) return;
+          let focus = 'select';
+          if (studio.kind === 'templates') {
+            openDocument(it.entry.design);
+            doc.origin = it.key;
+            queueDraft();
+            return focus;
+          }
+          if (studio.kind === 'fonts') {
+            if (studio.from === 'home') {
+              openDocument(blankDesign(148, 105));
+              add('text');
+              current().value = it.entry.name;
+            } else {
+              focus = returnToDesign();
+              if (studio.back.page === 'assets') single(0);
+            }
+            applyEntry({ ...it.entry, kind: 'fonts' });
+            queueDraft();
+            return focus;
+          }
+          if (studio.from === 'home') {
+            openDocument(blankDesign(148, 105));
+            add('image', it.entry.id);
+          } else {
+            focus = returnToDesign();
+            const target = current();
+            if (studio.back?.page === 'replace' && target?.type === 'image') {
+              checkpoint();
+              target.art = it.entry.id;
+              resetImage(target);
+              page = 'edit';
+            } else add('image', it.entry.id);
+          }
+          // Keep provenance with the layer. Saved designs refer to the scoped key, not a download URL.
+          current().origin = it.key;
+          current().name = it.entry.name;
+          lib.recent = [it.entry.id, ...lib.recent.filter((id) => id !== it.entry.id)].slice(0, 40);
+          queueDraft();
+          return focus;
+        }
+        function chooserCommand(act, v) {
+          const items = studioItems(),
+            it = items.find((x) => x.key === studio.chosen);
+          studio.notice = '';
+          if (act === 'akind') {
+            studio.kind = v;
+            studio.chosen = '';
+            if (v === 'templates' && studio.source === 'external') studio.source = 'all';
+          } else if (act === 'asrc') {
+            studio.source = v;
+            studio.chosen = '';
+          } else if (act === 'gallery') {
+            if (studio.from === 'design') returnToDesign();
+            showGallery();
+            gallery.from = studio.from === 'home' ? 'home' : 'edit';
+          } else if (act === 'libopen') {
+            let back = 'home';
+            if (studio.from === 'design') {
+              returnToDesign();
+              back = page === 'fonts' ? 'fonts' : 'edit';
+            }
+            browse('fonts');
+            lib.returnTo = back;
+            page = 'library';
+          } else if (act === 'apick') {
+            studio.chosen = items[+v]?.key || '';
+          } else if (act === 'drive') {
+            studio.drive = v === 'on';
+            if (studio.drive) {
+              studio.source = 'drive';
+              studio.chosen = {
+                graphics: 'drive:sample:logo',
+                fonts: 'drive:sample:display',
+                templates: 'drive:sample:price-tag',
+              }[studio.kind];
+              studio.notice = 'Connected to a sample account. No request left this page.';
+            } else {
+              studio.notice = 'My Drive disconnected. Local assets and offline copies still work.';
+            }
+          } else if (act === 'akeep' && it) {
+            studio.saved.add(it.key);
+            studio.notice = it.entry.name + ' is saved in this browser.';
+          } else if (act === 'aremove' && it) {
+            studio.removed.add(it.key);
+            studio.notice = it.entry.name + ' removed from this browser.';
+          } else if (act === 'ainsert' && reachable(it ?? {})) {
+            const focus = insertAsset(it);
+            render();
+            // The opener can disappear when insertion selects the new layer. Fall back to the rail tool.
+            (host.querySelector(`[data-do="${focus}"]`) || host.querySelector('[data-do="assets"]'))?.focus({
+              preventScroll: true,
+            });
+            persist();
+            return;
+          } else if (act === 'aclose') {
+            const focus = studio.from === 'home' ? 'chooser' : returnToDesign();
+            if (studio.from === 'home') page = 'home';
+            render();
+            host.querySelector(`[data-do="${focus}"]`)?.focus({ preventScroll: true });
+            return;
+          } else if (act === 'libimport') {
+            beginImport();
+            return;
+          }
+          render();
+        }
+
+        // Data answers which rows to use. Records in Design shows one row on the canvas.
+        function ensureBatch() {
+          if (batch?.source !== doc.records)
+            batch = { source: doc.records, checked: new Set(doc.records.keys()), row: doc.row };
+        }
+        function rowMatches() {
+          const words = keywords(rowState.query),
+            keys = columns();
+          return [...doc.records.keys()].filter((i) =>
+            words.every((w) => keys.some((k) => String(doc.records[i][k]).toLowerCase().includes(w))),
+          );
+        }
+        const modeSwitch = () => {
+          const now = page === 'rows' ? 'rows' : batching() ? 'review' : 'edit';
+          return `<div class="align modes" role="group" aria-label="Workspace">${[
+            ['edit', 'Design'],
+            ['rows', 'Data'],
+            ['review', 'Review'],
+          ]
+            .map(([id, label]) => btn(id, label, now === id ? 'current' : '', '', `aria-pressed="${now === id}"`))
+            .join('')}</div>`;
+        };
+        function reviewLabel() {
+          if (!doc.items.length)
+            return btn('templates', 'Choose template', 'primary', 'files', batch.checked.size ? '' : 'disabled');
+          const n = batch.checked.size;
+          return btn('review', `Review ${n} ${n === 1 ? 'label' : 'labels'}`, 'primary', 'eye', n ? '' : 'disabled');
+        }
+        function rowsPage() {
+          if (!doc.records.length) {
+            return `<div class="workspace rows-view">${rowsBar('')}
+      <section class="rows-empty">${icon('data')}<h2>Start with rows</h2><p class="hint">Choose the rows you need, then map them onto a design. Use the first row for column names.</p>
+      <input type="file" id="mb-csv" hidden accept=".csv,.tsv,text/csv"><div class="row">${btn('csv', 'Choose CSV', 'primary', 'upload')}${btn('sampledata', 'Try sample data', 'outlined')}</div>${dataNote ? `<div class="hint warn" role="status">${escape(dataNote)}</div>` : ''}</section></div>`;
+          }
+          ensureBatch();
+          const keys = columns(),
+            hits = rowMatches(),
+            shown = rowState.only ? hits.filter((i) => batch.checked.has(i)) : hits,
+            all = hits.length > 0 && hits.every((i) => batch.checked.has(i));
+          rowState.focus = shown.includes(rowState.focus) ? rowState.focus : (shown[0] ?? 0);
+          const name = escape(doc.sourceName || 'fasteners.csv');
+          const body = shown
+            .map((i) => {
+              const r = doc.records[i],
+                on = batch.checked.has(i);
+              return `<tr class="${i === rowState.focus ? 'current' : ''}"><td><label class="row-pick cursor-interaction"><input type="checkbox" data-studio="row" value="${i}" aria-label="Select row ${i + 1}" ${on ? 'checked' : ''}></label></td><td>${btn('rowfocus-' + i, String(i + 1), 'row-number', '', `aria-label="Preview row ${i + 1}" aria-pressed="${i === rowState.focus}"`)}</td>${keys.map((k) => `<td><span data-tooltip="${escape(r[k])}">${escape(r[k])}</span></td>`).join('')}</tr>`;
+            })
+            .join('');
+          return `<div class="workspace rows-view">${rowsBar(reviewLabel())}
+      <div class="sheet-layout"><section class="sheet-list rows-list">
+      <div class="spread rows-source"><div class="row">${icon('data')}<strong data-tooltip="${name}">${name}</strong><input type="file" id="mb-csv" hidden accept=".csv,.tsv,text/csv">${btn('csv', 'Change source', 'quiet')}</div><span class="subtle">${doc.records.length} rows</span></div>
+      <div class="rows-tools"><label class="lib-search">${icon('search')}<input type="search" data-studio="rowsearch" aria-label="Search rows" placeholder="Search rows" maxlength="64" autocomplete="off" value="${escape(rowState.query)}"></label>${check('studio-only', 'Show selected', rowState.only)}</div>
+      <div class="row rows-count" role="status"><span>${hits.length} ${hits.length === 1 ? 'match' : 'matches'}</span><span>${batch.checked.size} selected</span>${spacer}${btn('rowsall', all ? 'Clear matches' : 'Select matches', 'quiet')}${batch.checked.size ? btn('rowsnone', 'Clear selection', 'quiet') : ''}</div>
+      <div class="sheet-scroll"><table class="record-list rows-table"><thead><tr><th><span class="visually-hidden">Selected</span></th><th>Row</th>${keys.map((k) => `<th>${escape(k)}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${keys.length + 2}" class="hint">No rows match.</td></tr>`}</tbody></table></div></section>
+      <section class="sheet-preview"><div class="spread"><strong>${doc.items.length ? 'Design preview' : 'No design yet'}</strong><span class="subtle" role="status">Row ${rowState.focus + 1}</span></div>${doc.items.length ? `<canvas aria-label="Row ${rowState.focus + 1} preview"></canvas><div class="subtle">${size()}</div>` : `<p class="hint">Choose a template next. Matching column names map automatically.</p>`}</section></div></div>`;
+        }
+        function rowsBar(primary) {
+          return `<div class="bar rows-bar"><div class="brand">${btn('file', mark, 'icon', '', "aria-label='Document menu'")}<span>${brandName}</span></div>${sep}<strong class="rows-doc">${escape(doc.name || 'Untitled design')}</strong>${modeSwitch()}${spacer}${primary}</div>`;
+        }
+        function paintRows() {
+          const canvas = $('.rows-view .sheet-preview canvas');
+          if (canvas) paintLabel(canvas, doc.items, true, doc, doc.records[rowState.focus]);
+        }
+        function openRows() {
+          if (page !== 'rows' && !batching()) rowState.back = page;
+          dataNote = '';
+          page = 'rows';
+        }
+
+        // Home offers the starting points. Label stock and printers stay inside the label flow.
+        function homeTiles() {
+          const tiles = [
+            ...(dataFirst && !doc.items.length ? [] : [{ d: doc, act: 'edit', note: 'Open now', current: true }]),
+            ...shelf.map((d, i) => ({ d, act: 'homeopen-' + i, note: d.tabOnly ? 'This session' : 'This browser' })),
+          ].slice(0, 4);
+          return tiles
+            .map(({ d, act, note, current }, i) => {
+              const name = escape(d.name || 'Untitled design');
+              return `<article class="doc-tile">${btn(act, `<span class="doc-art"><canvas aria-hidden="true" data-home="${i}"></canvas></span><span class="doc-caption"><strong data-tooltip="${name}">${name}</strong><small>${size(d)}${d.records?.length ? ' · ' + d.records.length + ' rows' : ''}</small><small class="where">${current ? icon('pen', 'tiny') : icon('laptop', 'tiny')}${note}</small></span>`, 'open-doc', '', `aria-label="Open ${name}"`)}</article>`;
+            })
+            .join('');
+        }
+        const homeDocs = () => [...(dataFirst && !doc.items.length ? [] : [doc]), ...shelf].slice(0, 4);
+        function homeView() {
+          const presets = blankSizes
+            .map(([id, name, w, h]) =>
+              btn(
+                'homeblank-' + id,
+                `${name}<small>${id === 'custom' ? 'Set later' : w + ' × ' + h + ' mm'}</small>`,
+                'size-chip',
+              ),
+            )
+            .join('');
+          const card = (act, sym, title, text, extra = '') =>
+            `<div class="start-card">${btn(act, `<span class="start-icon">${icon(sym)}</span><span class="start-text"><strong>${title}</strong><small>${text}</small></span>`, 'start-main')}${extra}</div>`;
+          return `<div class="workspace doc-home studio-home"><div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>Home</strong>${spacer}${drafts.length ? btn('recovery', 'Drafts', 'view-btn', 'clock') : ''}${btn('chooser', 'Assets', 'view-btn', 'image')}</div>
+      <section class="documents home-main"><h2>What are you making?</h2>
+      <div class="start-grid">
+        ${card('homeblank-postcard', 'blank', 'Blank design', 'An empty page in millimetres. Choose output when you review.', `<div class="size-chips" role="group" aria-label="Blank design size">${presets}</div>`)}
+        ${card('homelabel', 'paper', 'Label', 'Pick label stock and size. Printers come later in Review.')}
+        ${card('hometemplate', 'files', 'Template', 'Start from a sample, your saved templates, My Drive or your team.')}
+        ${card('homedata', 'data', 'Start with data', 'Choose rows from a spreadsheet, then pick a design.')}
+      </div>
+      <div class="spread"><h3>Recent</h3>${shelf.length ? btn('documents', 'All saved designs' + icon('right', 'tiny'), 'quiet') : ''}</div>
+      <div class="doc-tiles home-tiles">${homeTiles() || '<span class="hint">Designs you open or save appear here.</span>'}</div>
+      <div class="home-assets">${icon('image')}<div><strong>Assets</strong><span class="hint">Logos and artwork from this browser, My Drive, the MakersBrain library and external sources.</span></div>${btn('chooser', 'Browse assets', 'outlined', '', 'data-home-assets')}</div>
+      </section></div>`;
+        }
+        function paintHome() {
+          const list = homeDocs();
+          for (const c of host.querySelectorAll('[data-home]')) {
+            const d = list[+c.dataset.home];
+            if (d) paintLabel(c, d.items, true, d, d.records?.[d.row] || {});
+          }
+        }
+        function goHome() {
+          page = 'home';
+          studio.notice = '';
+        }
+        function homeCommand(act, v) {
+          if (act === 'homeblank') {
+            const [, , w, h] = blankSizes.find(([id]) => id === v) || blankSizes[0];
+            openDocument(blankDesign(w, h));
+            if (v === 'custom') startMedia();
+          } else if (act === 'homelabel') {
+            homePage = 'home';
+            fromData = carryData = false;
+            start = draftFor(0);
+            page = 'new';
+          } else if (act === 'hometemplate') {
+            openChooser('home', 'templates');
+          } else if (act === 'homedata') {
+            openDocument({
+              name: 'Untitled design',
+              kind: 'design',
+              sample: 'datafirst',
+              w: 40,
+              h: 30,
+              bleed: 0,
+              items: [],
+              records: structuredClone(inventory),
+              columns: Object.keys(inventory[0]),
+              sourceName: 'workshop-inventory.csv',
+            });
+            dataFirst = true;
+            batch = { source: doc.records, checked: new Set(), row: 0 };
+            rowState.query = '';
+            rowState.only = false;
+            openRows();
+            rowState.back = 'home';
+          } else if (act === 'homeopen') {
+            openDocument(shelf[+v]);
+          } else return false;
+          render();
+          return true;
+        }
+        function studioCommand(act, v) {
+          if (page === 'chooser') {
+            chooserCommand(act, v);
+            return true;
+          }
+          if (act === 'home') {
+            goHome();
+            render();
+            return true;
+          }
+          if (act === 'chooser') {
+            openChooser(page === 'home' ? 'home' : 'design', v || (page === 'fonts' ? 'fonts' : 'graphics'));
+            render();
+            $('[data-studio=search]')?.focus({ preventScroll: true });
+            return true;
+          }
+          if (page === 'home' && homeCommand(act, v)) return true;
+          if (act === 'rows') {
+            openRows();
+            render();
+            return true;
+          }
+          if (act === 'review') {
+            if (isDesign() && !doc.records.length) startExport();
+            else if (doc.records.length) {
+              if (!doc.items.length) return true;
+              startBatch();
+              if (!batch.checked.has(batch.row)) batch.row = [...batch.checked].sort((a, b) => a - b)[0] ?? 0;
+            } else page = 'preview';
+            render();
+            return true;
+          }
+          if (page === 'rows') {
+            if (act === 'rowfocus') rowState.focus = +v;
+            else if (act === 'rowsall' || act === 'rowsnone') {
+              const hits = rowMatches(),
+                all = hits.every((i) => batch.checked.has(i));
+              for (const i of act === 'rowsnone' ? [...batch.checked] : hits)
+                if (act === 'rowsnone' || all) batch.checked.delete(i);
+                else batch.checked.add(i);
+            } else if (act === 'templates') {
+              homePage = 'home';
+              fromData = carryData = true;
+              start = draftFor(1);
+              page = 'new';
+            } else if (act === 'sampledata') {
+              changeSource(
+                { records: structuredClone(inventory), columns: Object.keys(inventory[0]) },
+                'workshop-inventory.csv',
+              );
+              return true;
+            } else return false;
+            render();
+            if (act === 'rowfocus') $(`[data-do="rowfocus-${v}"]`)?.focus({ preventScroll: true });
+            return true;
+          }
+          return false;
+        }
+        host.addEventListener(
+          'input',
+          (e) => {
+            const k = e.target.dataset?.studio;
+            if (!k) return;
+            e.stopPropagation();
+            if (k === 'search') {
+              studio.query = e.target.value;
+              const at = e.target.selectionStart;
+              render();
+              const box = $('[data-studio=search]');
+              box.focus({ preventScroll: true });
+              box.setSelectionRange(at, at);
+            }
+            if (k === 'rowsearch') {
+              rowState.query = e.target.value;
+              const at = e.target.selectionStart;
+              render();
+              const box = $('[data-studio=rowsearch]');
+              box.focus({ preventScroll: true });
+              box.setSelectionRange(at, at);
+            }
+          },
+          true,
+        );
+        host.addEventListener(
+          'change',
+          (e) => {
+            const el = e.target,
+              k = el.dataset?.studio || el.dataset?.change;
+            if (!['source', 'row', 'search', 'rowsearch', 'studio'].includes(k) && !String(k).startsWith('studio'))
+              return;
+            e.stopPropagation();
+            if (k === 'search' || k === 'rowsearch') return;
+            if (k === 'source') {
+              chooserCommand('asrc', el.value);
+              $('[data-studio=source]')?.focus({ preventScroll: true });
+              return;
+            }
+            if (k === 'row') {
+              const i = +el.value;
+              if (el.checked) batch.checked.add(i);
+              else batch.checked.delete(i);
+              rowState.focus = i;
+            }
+            if (k === 'studio-only') rowState.only = el.checked;
+            if (k === 'studio-offline') studio.offline = el.checked;
+            if (k === 'studio-team') {
+              studio.team = el.checked;
+              if (!studio.team && studio.source === 'team') studio.source = 'all';
+            }
+            const focus = k === 'row' ? `[data-studio=row][value="${el.value}"]` : `[data-change="${k}"]`;
+            render();
+            $(focus)?.focus({ preventScroll: true });
+          },
+          true,
+        );
+        document.addEventListener(
+          'keydown',
+          (e) => {
+            if (
+              e.key !== 'Escape' ||
+              (!host.contains(e.target instanceof Element ? e.target : null) && e.target !== document.body)
+            )
+              return;
+            if (page === 'chooser') {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              transition('aclose');
+            } else if (page === 'rows' && rowState.query && e.target.matches('[data-studio=rowsearch]')) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              rowState.query = '';
+              render();
+              $('[data-studio=rowsearch]')?.focus();
+            }
+          },
+          true,
+        );
         function persist() {
           if (localApp) {
             try {
@@ -11665,7 +14917,7 @@ THE SOFTWARE.
             !s ||
             !Number.isInteger(s.model) ||
             !printers[s.model] ||
-            ![-1, 0, 1].includes(s.zoom) ||
+            !(Number.isInteger(s.zoom) && zoomLevels[s.zoom + 2]) ||
             typeof s.grid !== 'boolean'
           )
             return;
@@ -11684,10 +14936,13 @@ THE SOFTWARE.
           }
           if (page === 'calibration' && (shifted || s.model !== model)) tuning = [...adjustments[s.model]];
           const visible = typeof s.showBleed === 'boolean' ? s.showBleed : showBleed;
-          for (const k of Object.keys(snaps)) if (typeof s.snaps?.[k] === 'boolean') snaps[k] = s.snaps[k];
+          for (const k of Object.keys(snaps))
+            if (typeof s.snaps?.[k] === 'boolean' && s.snaps[k] !== snaps[k]) {
+              shifted = true;
+              snaps[k] = s.snaps[k];
+            }
           if (
             !shifted &&
-            page !== 'guides' &&
             !updated &&
             s.model === model &&
             s.zoom === zoom &&
@@ -11706,9 +14961,24 @@ THE SOFTWARE.
           render();
         }
         function openView(initial = false) {
-          const hash = localApp ? location.hash : '#sheets';
+          const hash = localApp ? location.hash : '#measure';
           if (
             ![
+              '#new',
+              '#edit',
+              '#media',
+              '#printers',
+              '#preview',
+              '#print',
+              '#rulers',
+              '#guidelines',
+              '#measure',
+              '#reference',
+              '#distribute',
+              '#clipboard',
+              '#transform',
+              '#canvas',
+              '#context',
               '#sheets',
               '#connection',
               '#history',
@@ -11729,6 +14999,15 @@ THE SOFTWARE.
               '#layers',
               '#data',
               '#mbs-assets',
+              '#home',
+              '#blank',
+              '#assets',
+              '#drive',
+              '#asset-fonts',
+              '#asset-templates',
+              '#rows',
+              '#review',
+              '#datafirst',
             ].includes(hash) ||
             intake?.saving
           )
@@ -11738,11 +15017,73 @@ THE SOFTWARE.
           draft = null;
           renaming = 0;
           ink = drag = null;
-          nodeDrag = null;
+          guideDrag = nodeDrag = null;
           plot = [];
           pen = false;
-          const demo = ['#image', '#barcode', '#qr', '#export'].includes(hash) ? pine : summit;
+          guideMode = 'snap';
+          measureTo = guideIndex = 0;
+          if (hash === '#new') {
+            start = draftFor(0);
+            homePage = 'edit';
+            fromData = carryData = false;
+            page = 'new';
+          }
+          if (['#edit', '#preview', '#print', '#printers'].includes(hash)) {
+            page = hash.slice(1);
+            origin = 'edit';
+            printBack = 'edit';
+          }
+          if (hash === '#media') {
+            page = 'edit';
+            startMedia();
+          }
+          if (['#rulers', '#guidelines', '#measure'].includes(hash)) {
+            if (
+              doc.sample !== herbs.sample ||
+              itemById(3)?.art !== 'sprig' ||
+              itemById(3)?.hidden ||
+              itemById(3)?.locked
+            )
+              openDocument(herbs, !initial);
+            resetView();
+            page = 'guides';
+            single(3);
+            guideMode = hash === '#measure' ? 'measure' : 'lines';
+            snaps.rulers = snaps.lines = true;
+            snaps.locklines = false;
+            if (hash === '#guidelines' && !doc.guides)
+              doc.guides = [
+                { axis: 'x', at: 14 },
+                { axis: 'y', at: 23.4 },
+              ];
+          }
+          if (['#reference', '#distribute', '#clipboard'].includes(hash)) {
+            const symbols = careLabel.items.slice(-4);
+            if (
+              doc.sample !== careLabel.sample ||
+              symbols.some(({ id, art }) => {
+                const item = itemById(id);
+                return !item || item.art !== art || item.bundle || item.locked || item.hidden;
+              })
+            )
+              openDocument(careLabel, !initial);
+            resetView();
+            page = 'edit';
+            single(5);
+            menuPreview = hash === '#clipboard';
+            if (!menuPreview) {
+              otherIds = [6, 7, 8];
+              if (hash === '#reference') alignTo = '5';
+              spacingMode = hash === '#distribute' ? 'Fixed gap' : 'Equal gaps';
+              gapSize = 2.5;
+            }
+          }
+          const toolsView = ['#transform', '#canvas', '#context'].includes(hash);
+          const demo = toolsView ? seedPacket : ['#image', '#barcode', '#qr', '#export'].includes(hash) ? pine : summit;
           const example = {
+            '#transform': [3, 'position'],
+            '#canvas': [3, 'edit'],
+            '#context': [3, 'edit'],
             '#guides': [8, 'guides'],
             '#text': [7, 'advanced'],
             '#path': [3, 'path'],
@@ -11768,6 +15109,14 @@ THE SOFTWARE.
             }
             single(id);
             page = view;
+            if (toolsView) {
+              resetView();
+              menuPreview = hash === '#context';
+              if (hash === '#canvas') {
+                zoom = 3;
+                hand = centerSelection = true;
+              }
+            }
             if (view === 'export') startExport();
             if (view === 'path') nodeIndex = Math.min(3, current().points.length - 1);
           }
@@ -11802,6 +15151,31 @@ THE SOFTWARE.
             page = 'data';
             focusMap();
           }
+          if (hash === '#home') goHome();
+          if (hash === '#blank') openDocument(blankDesign(148, 105), !initial);
+          if (hash === '#datafirst') {
+            page = 'home';
+            homeCommand('homedata');
+          }
+          if (['#rows', '#review'].includes(hash)) {
+            if (doc.sample !== undefined || doc.kind) openDocument(template, !initial);
+            ensureBatch();
+            batch.checked = new Set([0, 2]);
+            page = 'edit';
+            transition(hash === '#rows' ? 'rows' : 'review');
+          }
+          if (['#assets', '#drive', '#asset-fonts', '#asset-templates'].includes(hash)) {
+            if (doc.kind) openDocument(template, !initial);
+            page = 'edit';
+            single(2);
+            openChooser('design', hash.startsWith('#asset-') ? hash.slice(7) : 'graphics');
+            if (hash === '#drive') {
+              chooserCommand('drive', 'on');
+              studio.source = 'all';
+              studio.query = 'logo';
+              studio.notice = '';
+            }
+          }
           if (hash === '#mbs-assets' || hash === '#import') {
             lib.returnTo = 'assets';
             browse('graphics', 'mbs');
@@ -11822,6 +15196,22 @@ THE SOFTWARE.
           try {
             restore({ privateContent: JSON.parse(localStorage.getItem(localKey)) });
           } catch {}
+          if (
+            [
+              '#canvas',
+              '#context',
+              '#transform',
+              '#reference',
+              '#distribute',
+              '#clipboard',
+              '#measure',
+              '#rulers',
+              '#guidelines',
+            ].includes(location.hash)
+          ) {
+            openView(true);
+            render();
+          }
         }
         if (localApp && location.hash === '#connection') {
           openConnection(true);
@@ -11859,6 +15249,17 @@ THE SOFTWARE.
           priorCount = count;
           if (page === 'sheets') paintSheet();
           else fit();
+          const menu = $('.canvas-menu'),
+            desk = $('.desk');
+          if (
+            menu &&
+            desk &&
+            (menu.offsetLeft + menu.offsetWidth > desk.clientWidth ||
+              (menu.offsetTop > 0 &&
+                menu.offsetTop < desk.clientHeight &&
+                menu.offsetTop + menu.offsetHeight > desk.clientHeight))
+          )
+            showActions(null, true);
         }).observe(host);
         if (globalThis.Tweak) {
           const tweak = new Tweak({

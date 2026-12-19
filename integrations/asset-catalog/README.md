@@ -9,9 +9,124 @@ Select a font to see each score and its axes separately.
 ## Single Inspector prototype
 
 After building the inspector, open `dist/concepts/single-inspector.html` in
-Chromium. Append `#documents`, `#layers`, `#data`, `#batch`, `#shortcuts`,
-`#import`, or `#mbs-assets` to open a specific view. Press `?` in the
-editor for keyboard shortcuts.
+Chromium. It opens on the proposed **Home**. Start a blank design, a label,
+a template or a data-first design from there. Choose **Templates** to open
+one of nine example designs. The editor shows one inspector at a time.
+The label name opens the document menu. On a phone, use the MakersBrain
+mark instead. Press `?` in the editor for keyboard shortcuts.
+
+Append a fragment to the URL to open an individual view.
+
+| Fragment | What to try |
+| --- | --- |
+| `#home`, `#blank` | Start from Home, or open an empty 148 × 105 mm design without label settings. |
+| `#rows`, `#review`, `#datafirst` | Choose rows in **Data**, preview them in **Review**, or start with rows and pick a template afterwards. |
+| `#assets`, `#asset-fonts`, `#asset-templates`, `#drive` | Open the Assets chooser from Design on Graphics, Fonts or Templates. `#drive` connects the sample Drive account and searches for “logo”. |
+| `#new`, `#templates`, `#documents` | Start a label, browse examples, or open a saved design. |
+| `#edit`, `#layers` | Select an object to edit it. Use Layers to rename, reorder, lock, or group objects. |
+| `#media` | Choose stock or enter dimensions and bleed per edge. Toggle **Bleed** in the editor to hide the guide without changing the saved setting. |
+| `#printers`, `#preview` | Switch printers and inspect the resulting dots. Artwork stays in millimeters. The printer sets the resolution for preview and printing. |
+| `#print`, `#sheets`, `#history` | Try a simulated printer, download a sheet PDF, or review simulated jobs. |
+| `#data`, `#batch` | Use **Records** to link CSV columns to objects and inspect one row. Review a batch. |
+| `#import`, `#mbs-assets` | Import a file locally or browse the sample catalog. The optional server connection is read-only. |
+| `#shortcuts` | Review keyboard commands. |
+
+### Studio Home, Data and Assets
+
+These screens are a proposal for MakersBrain Studio. Everything runs in
+the page. No account, Drive or catalog request is made.
+
+- **Home** offers a blank design, a label, a template or **Start with
+  data**. Blank designs use millimeters and show no printer or label stock.
+  They export instead of printing. Label stock stays in the **Label** flow.
+- The document bar switches between **Design**, **Data** and **Review**.
+  Data chooses rows with search and checkboxes. Review previews only the
+  checked rows. Moving between the three keeps the document, the checked
+  rows, the selection and the zoom. The Design panel for one row is
+  **Records**.
+- **Start with data** opens a 12-row inventory with no design yet. Check
+  rows, then choose a template. Matching column names map automatically
+  and the checked rows carry into Review.
+- Open **Assets** from Home, from **All sources** in the graphics or font
+  panel, or from **Add a logo** on an empty design. The **Template** card
+  on Home opens it on Templates. Tabs switch between **Graphics**,
+  **Fonts** and **Templates**. Fonts apply to the selected text or add a
+  text box. A template opens as an independent copy. External fonts open
+  the full font catalog. Sources are **This browser**,
+  **My Drive**, **MakersBrain library** (built-in artwork and the sample
+  `mbs-assets` catalog) and **External sources**. **Team assets** appears
+  only after **Team configured** is checked.
+- Search covers only connected sources and says which it skipped. Drive
+  connects to a sample account when you press **Connect My Drive**. **Work
+  offline** hides remote items except those saved offline. Actions follow
+  the source. For example, team items are read-only and only local items
+  can be removed.
+- Each item has a key made of its source, account and item ID. The local
+  and Drive logos share the item ID `logo` but stay distinct. An inserted
+  graphic shows its source in the inspector. Escape or close returns to
+  the same panel, zoom and focus.
+
+### Rulers, guides and distances
+
+Press **S** or select the magnet in the toolbar to open **Layout tools**.
+The following examples use the Kitchen garden label.
+
+- `#rulers` shows millimeters from the top left of the label. Shift+R toggles
+  the rulers. They follow the label when you pan or zoom.
+- `#guidelines` starts with two guides. Drag from the top ruler for a
+  horizontal guide or from the left ruler for a vertical one. On touch
+  screens you can also use **Vertical** or **Horizontal** and enter a
+  position. Choose a guide to move, lock or delete it. Hidden guides do
+  not attract objects. Guides are saved with labels and templates and
+  scale with **Scale artwork to fit**.
+- `#measure` opens **Measure**. Press M to reach it from the editor.
+  Choose **Label edges** to see all four margins, or choose another layer
+  to compare gaps and center distance. Measurements use the outer bounds
+  of rotated objects and groups. Bleed is excluded. Layout aids never
+  appear in print or export.
+
+### Selection and object editing
+
+The Garment care sample uses four laundry symbols to demonstrate selection
+and layout. Shift-click objects, use **Select multiple**, or check layers
+in **Layers** to make your own selection.
+
+- `#reference` selects all four symbols and marks **Wash at 30°** as the
+  reference. Choose an object in **Align to** or click a selected symbol
+  with the Select tool. Try **Align middle**. The marked object stays put.
+  **Selection** uses the outer bounds of the selection. **Label** moves the
+  selection as a unit, preserving its layout.
+- `#distribute` starts with a 2.5 mm gap. Choose Horizontal or Vertical to
+  apply it. Three or more objects also support equal gaps or equal center
+  distances. A group counts as one object. If a reference is set, spacing
+  keeps it in place. The editor rejects changes that would leave the label.
+- `#clipboard` opens the object menu. Use Ctrl+X, Ctrl+C and Ctrl+V
+  (Command on macOS) to cut, copy and paste objects between labels in the
+  same tab. Ctrl+Shift+V pastes in place. Right-click a blank spot on the
+  label to paste there. **Fit and paste** scales oversized artwork only
+  when requested. Editable fields still use the system clipboard.
+
+The object clipboard clears on reload. Linked fields stay linked when
+pasted back into the same label with the same data source. On another
+label, the pasted objects use the values visible when copied.
+
+The Basil seeds sample opens in three views. Switching between these views
+keeps your edits to the sample.
+
+- `#transform` opens **Transform** for the sprig. Drag the round handle to
+  rotate, drag a corner to resize, or enter measurements in the inspector.
+  Hold Shift for 15° rotation steps or a proportional resize. The chain
+  button links the dimensions. X and Y measure from the label edges to the
+  outer bounds of the rotated object. Width and height follow its own axes.
+  QR codes stay square. Codes rotate in quarter turns to preserve the dot grid.
+- `#canvas` centers the sprig at 200% with the hand tool active. Press H
+  to toggle the hand, hold Space while dragging, or drag with the middle
+  mouse button. The wheel zooms around the pointer. The percentages are
+  relative to the fitted view. Click the percentage or press 0 to recenter.
+  Panning and zooming leave the label size and thermal output unchanged.
+- `#context` opens the selection menu. Right-click a layer or the empty
+  canvas, press Shift+F10, or use **More actions** in Properties. On small
+  screens the menu opens below the canvas. Escape closes it.
 
 Three views share the Sierra Azul sample. Switch between them in the same
 tab to keep your edits.
@@ -20,7 +135,7 @@ tab to keep your edits.
   to straight text to adjust wrapping and line spacing.
 - `#path` opens **Edit path**. Drag the mountain peaks or use the coordinate
   fields to place points in millimeters.
-- `#guides` opens **Guides & snapping**. Press `S` to open it from the editor.
+- `#guides` opens **Snap** in **Layout tools**.
   Hold Alt while dragging to bypass snapping. Alignment guides and the
   grid stay off the printed label.
 
@@ -224,7 +339,7 @@ To build the private picker and standalone prototype, use the same path
 manifest and the project's installed Node dependencies. This adds about
 2.55 GiB under `dist/concepts/font-catalog`. The prototype builder writes
 `dist/concepts/single-inspector.html`. Pass a different HTML filename to
-all three Node commands to preserve a local prototype. Browser checks use a
+every Node command to preserve a local prototype. Browser checks use a
 stubbed network for repeatable cache and failure tests.
 
 ```sh
@@ -236,6 +351,8 @@ nix develop --no-write-lock-file "$profile/web" -c \
   node "$dir/test-picker.mjs"
 nix develop --no-write-lock-file "$profile/web" -c \
   node "$dir/test-inspector.mjs"
+nix develop --no-write-lock-file "$profile/web" -c \
+  node "$dir/test-studio.mjs"
 ```
 
 ## PrintMaster review
