@@ -63,26 +63,45 @@
     editor.select(items.map((item) => item.id));
   }
   const selectedPath = $derived(
-    editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined,
+    editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path'
+      ? editor.selectedElements[0]
+      : undefined,
   );
   const selectedLines = $derived(
     editor.selectedElements.filter((element) => element.type === 'line' && !element.locked),
   );
   const insertMenuTypes = insertTypes.filter((type) => type !== 'line' && type !== 'path' && type !== 'star');
-  function pathAction(kind: 'simplify' | 'offset' | 'inset' | 'reverse' | 'join' | 'break' | 'corner' | 'smooth' | 'symmetric') {
+  function pathAction(
+    kind: 'simplify' | 'offset' | 'inset' | 'reverse' | 'join' | 'break' | 'corner' | 'smooth' | 'symmetric',
+  ) {
     if (!selectedPath) return;
     if (kind === 'reverse' || kind === 'join') {
       editor.execute(pathOperation(selectedPath.id, { kind }));
       return;
     }
     if (kind === 'break' || kind === 'corner' || kind === 'smooth' || kind === 'symmetric') {
-      const index = Number(globalThis.prompt(kind === 'break' ? 'Break after command index' : `${kind[0].toUpperCase()}${kind.slice(1)} node command index`, '1'));
-      if (Number.isInteger(index) && index > 0) editor.execute(pathOperation(selectedPath.id, { kind, commandIndex: index }));
+      const index = Number(
+        globalThis.prompt(
+          kind === 'break'
+            ? 'Break after command index'
+            : `${kind[0].toUpperCase()}${kind.slice(1)} node command index`,
+          '1',
+        ),
+      );
+      if (Number.isInteger(index) && index > 0)
+        editor.execute(pathOperation(selectedPath.id, { kind, commandIndex: index }));
       return;
     }
-    const value = Number(globalThis.prompt(kind === 'simplify' ? 'Simplify tolerance in mm' : `${kind === 'offset' ? 'Offset' : 'Inset'} distance in mm`, kind === 'simplify' ? '0.05' : '0.5'));
+    const value = Number(
+      globalThis.prompt(
+        kind === 'simplify' ? 'Simplify tolerance in mm' : `${kind === 'offset' ? 'Offset' : 'Inset'} distance in mm`,
+        kind === 'simplify' ? '0.05' : '0.5',
+      ),
+    );
     if (!Number.isFinite(value) || value <= 0) return;
-    editor.execute(pathOperation(selectedPath.id, kind === 'simplify' ? { kind, toleranceMm: value } : { kind, distanceMm: value }));
+    editor.execute(
+      pathOperation(selectedPath.id, kind === 'simplify' ? { kind, toleranceMm: value } : { kind, distanceMm: value }),
+    );
   }
 </script>
 
@@ -117,8 +136,11 @@
   >
 </Menu>
 <Menu label="Insert">
-  {#each insertMenuTypes as type}<button onclick={() => drawOnlyTypes.includes(type) ? editor.setTool(editor.tool === type ? undefined : type) : insertElement(editor, type)}
-      ><Icon name={type} />{insertLabels[type]}</button
+  {#each insertMenuTypes as type (type)}<button
+      onclick={() =>
+        drawOnlyTypes.includes(type)
+          ? editor.setTool(editor.tool === type ? undefined : type)
+          : insertElement(editor, type)}><Icon name={type} />{insertLabels[type]}</button
     >{/each}
 </Menu>
 <Menu label="Label">
@@ -129,7 +151,7 @@
 </Menu>
 <Menu label="Arrange">
   <p class="group-label">Align</p>
-  {#each alignments as [value, text]}<button onclick={() => align(value)} disabled={editor.selection.size < 2}
+  {#each alignments as [value, text] (value)}<button onclick={() => align(value)} disabled={editor.selection.size < 2}
       >{text}</button
     >{/each}
   <p class="group-label">Distribute</p>
@@ -142,7 +164,7 @@
     disabled={editor.selection.size < 3}>Vertically</button
   >
   <p class="group-label">Order</p>
-  {#each orders as [value, text]}<button onclick={() => reorder(value)} disabled={editor.selection.size !== 1}
+  {#each orders as [value, text] (value)}<button onclick={() => reorder(value)} disabled={editor.selection.size !== 1}
       >{text}</button
     >{/each}
   <p class="group-label">Path</p>
@@ -155,14 +177,21 @@
   <button onclick={() => pathAction('corner')} disabled={!selectedPath}>Make path node corner…</button>
   <button onclick={() => pathAction('smooth')} disabled={!selectedPath}>Make path node smooth…</button>
   <button onclick={() => pathAction('symmetric')} disabled={!selectedPath}>Make path node symmetric…</button>
-  <button onclick={() => selectedPath && editor.execute(regenerateGeneratedPath(selectedPath.id))} disabled={!selectedPath?.generator}>Regenerate generated path</button>
-  <button onclick={() => selectedPath && editor.execute(convertGeneratedPath(selectedPath.id))} disabled={!selectedPath?.generator}>Convert to ordinary path</button>
+  <button
+    onclick={() => selectedPath && editor.execute(regenerateGeneratedPath(selectedPath.id))}
+    disabled={!selectedPath?.generator}>Regenerate generated path</button
+  >
+  <button
+    onclick={() => selectedPath && editor.execute(convertGeneratedPath(selectedPath.id))}
+    disabled={!selectedPath?.generator}>Convert to ordinary path</button
+  >
   <button
     onclick={() => {
       editor.execute(joinLineElements(selectedLines.map((element) => element.id)));
       editor.select([selectedLines[0].id]);
     }}
-    disabled={selectedLines.length < 2}>Join selected lines into path</button>
+    disabled={selectedLines.length < 2}>Join selected lines into path</button
+  >
 </Menu>
 <Menu label="View">
   <label class="check"

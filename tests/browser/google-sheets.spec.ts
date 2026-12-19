@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { normalizePdf } from '@makersbrain/printer-sdk/node';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
@@ -1475,22 +1476,29 @@ test('a sign-in detour can return to the import view without putting rows in the
   baseURL,
 }) => {
   const frame = await loadDialog(page, baseURL!);
-  const login = 'https://login.example.test/';
-  await context.route(baseURL + '/', (route) => route.fulfill({ status: 302, headers: { location: login } }), {
-    times: 1,
+  // Playwright routes only the first URL in a redirect chain. Serve the
+  // cross-origin sign-in page on loopback so Chromium can follow a real 302.
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html' });
+    response.end(`<a href="${baseURL}/#google-sheets">Continue</a>`);
   });
-  await context.route(login, (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: `<a href="${baseURL}/#google-sheets">Continue</a>`,
-    }),
-  );
-  const popup = context.waitForEvent('page');
-  await frame.getByRole('button', { name: 'Ouvrir l’aperçu' }).click();
-  const editor = await popup;
-  await expect(editor).toHaveURL(login + '#google-sheets');
-  await expect(frame.getByRole('status')).toContainText('En attente de l’éditeur');
-  await editor.getByRole('link', { name: 'Continue' }).click();
-  await expect(frame.getByRole('status')).toContainText('Lignes reçues');
-  await expect(editor.getByText('20 étiquettes', { exact: true })).toBeVisible();
+  await new Promise<void>((ready, fail) => server.once('error', fail).listen(0, '127.0.0.1', ready));
+  try {
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Missing local sign-in address');
+    const login = `http://127.0.0.1:${address.port}/`;
+    await context.route(baseURL + '/', (route) => route.fulfill({ status: 302, headers: { location: login } }), {
+      times: 1,
+    });
+    const popup = context.waitForEvent('page');
+    await frame.getByRole('button', { name: 'Ouvrir l’aperçu' }).click();
+    const editor = await popup;
+    await expect(editor).toHaveURL(login + '#google-sheets');
+    await expect(frame.getByRole('status')).toContainText('En attente de l’éditeur');
+    await editor.getByRole('link', { name: 'Continue' }).click();
+    await expect(frame.getByRole('status')).toContainText('Lignes reçues');
+    await expect(editor.getByText('20 étiquettes', { exact: true })).toBeVisible();
+  } finally {
+    server.close();
+  }
 });

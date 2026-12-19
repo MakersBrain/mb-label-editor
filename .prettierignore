@@ -14,6 +14,7 @@ packages/label-editor/openapi
 tests/fixtures
 packages/label-editor/tests/fixtures
 .claude
+.rumdl_cache
 
 # Prose is left as written
 *.md

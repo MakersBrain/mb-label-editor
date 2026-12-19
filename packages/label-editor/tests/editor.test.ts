@@ -46,28 +46,56 @@ const shape = (id: string, x: number): LabelElement => ({
 });
 
 it('converts path segments between straight and cubic geometry', () => {
-  const line = [{ kind: 'M' as const, values: [0, 0] as [number, number] }, { kind: 'L' as const, values: [1, 1] as [number, number] }];
+  const line = [
+    { kind: 'M' as const, values: [0, 0] as [number, number] },
+    { kind: 'L' as const, values: [1, 1] as [number, number] },
+  ];
   const curve = setPathSegmentKind(line, 1, 'curve');
-  expect(curve[1]).toMatchObject({ kind: 'C', values: [0.3333333333333333, 0.3333333333333333, 0.6666666666666666, 0.6666666666666666, 1, 1] });
+  expect(curve[1]).toMatchObject({
+    kind: 'C',
+    values: [0.3333333333333333, 0.3333333333333333, 0.6666666666666666, 0.6666666666666666, 1, 1],
+  });
   expect(setPathSegmentKind(curve, 1, 'line')).toEqual(line);
 });
 
 it('rebases edited path bounds without clamping horizontal geometry', () => {
   const rebased = rebasePathCommands(
-    [{ kind: 'M', values: [0.2, 0.5] }, { kind: 'L', values: [1.5, 0.5] }],
+    [
+      { kind: 'M', values: [0.2, 0.5] },
+      { kind: 'L', values: [1.5, 0.5] },
+    ],
     { x: 10, y: 5, width: 10, height: 5, rotation: 0 },
   );
   expect(rebased.transform).toMatchObject({ x: 12, width: 13, height: 0.1 });
-  expect(rebased.commands).toEqual([{ kind: 'M', values: [0, 0.5] }, { kind: 'L', values: [1, 0.5] }]);
+  expect(rebased.commands).toEqual([
+    { kind: 'M', values: [0, 0.5] },
+    { kind: 'L', values: [1, 0.5] },
+  ]);
 });
 it('joins compatible path elements into one editable path', () => {
   const document = defaultDocument('2026-01-01T00:00:00Z');
-  const makePath = (id: string, x: number): LabelElement => ({ id, name: id, type: 'path', transform: { x, y: 1, width: 2, height: 2, rotation: 0 }, zIndex: x, visible: true, locked: false, strokeWidth: 0.2, filled: false, commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [1, 1] }] });
+  const makePath = (id: string, x: number): LabelElement => ({
+    id,
+    name: id,
+    type: 'path',
+    transform: { x, y: 1, width: 2, height: 2, rotation: 0 },
+    zIndex: x,
+    visible: true,
+    locked: false,
+    strokeWidth: 0.2,
+    filled: false,
+    commands: [
+      { kind: 'M', values: [0, 0] },
+      { kind: 'L', values: [1, 1] },
+    ],
+  });
   document.elements = [makePath('a', 1), makePath('b', 5)];
   const joined = joinPathElements(['a', 'b']).apply(document);
   expect(joined.elements).toHaveLength(1);
   expect(joined.elements[0].type).toBe('path');
-  expect((joined.elements[0] as Extract<LabelElement, { type: 'path' }>).commands.filter((command) => command.kind === 'M')).toHaveLength(2);
+  expect(
+    (joined.elements[0] as Extract<LabelElement, { type: 'path' }>).commands.filter((command) => command.kind === 'M'),
+  ).toHaveLength(2);
 });
 describe('editor commands and history', () => {
   it('undoes and redoes immutable edits', () => {
@@ -139,15 +167,28 @@ describe('editor commands and history', () => {
     expect(doc.elements.some((item) => item.id === 'a')).toBe(false);
   });
   it('simplifies and offsets closed paths through undoable commands', () => {
-    let doc = defaultDocument();
-    doc.elements = [{
-      id: 'path', name: 'path', type: 'path', transform: { x: 5, y: 5, width: 10, height: 10, rotation: 0 },
-      zIndex: 0, visible: true, locked: false, filled: true, strokeWidth: 0.2,
-      commands: [
-        { kind: 'M', values: [0, 0] }, { kind: 'L', values: [0.5, 0] }, { kind: 'L', values: [1, 0] },
-        { kind: 'L', values: [1, 1] }, { kind: 'L', values: [0, 1] }, { kind: 'Z', values: [] },
-      ],
-    }];
+    const doc = defaultDocument();
+    doc.elements = [
+      {
+        id: 'path',
+        name: 'path',
+        type: 'path',
+        transform: { x: 5, y: 5, width: 10, height: 10, rotation: 0 },
+        zIndex: 0,
+        visible: true,
+        locked: false,
+        filled: true,
+        strokeWidth: 0.2,
+        commands: [
+          { kind: 'M', values: [0, 0] },
+          { kind: 'L', values: [0.5, 0] },
+          { kind: 'L', values: [1, 0] },
+          { kind: 'L', values: [1, 1] },
+          { kind: 'L', values: [0, 1] },
+          { kind: 'Z', values: [] },
+        ],
+      },
+    ];
     const simplified = pathOperation('path', { kind: 'simplify', toleranceMm: 0.1 }).apply(doc);
     expect(simplified.elements[0].type === 'path' && simplified.elements[0].commands).toHaveLength(5);
     const offset = pathOperation('path', { kind: 'offset', distanceMm: 1 }).apply(simplified);
@@ -157,14 +198,25 @@ describe('editor commands and history', () => {
   });
   it('reverses path direction without changing its bounds', () => {
     const document = defaultDocument();
-    document.elements = [{
-      id: 'path', name: 'path', type: 'path', transform: { x: 1, y: 2, width: 10, height: 8, rotation: 0 },
-      zIndex: 0, visible: true, locked: false, filled: true, strokeWidth: 0.2,
-      commands: [
-        { kind: 'M', values: [0, 0] }, { kind: 'L', values: [0.5, 0] },
-        { kind: 'C', values: [0.5, 1, 1, 1, 1, 0] }, { kind: 'Z', values: [] },
-      ],
-    }];
+    document.elements = [
+      {
+        id: 'path',
+        name: 'path',
+        type: 'path',
+        transform: { x: 1, y: 2, width: 10, height: 8, rotation: 0 },
+        zIndex: 0,
+        visible: true,
+        locked: false,
+        filled: true,
+        strokeWidth: 0.2,
+        commands: [
+          { kind: 'M', values: [0, 0] },
+          { kind: 'L', values: [0.5, 0] },
+          { kind: 'C', values: [0.5, 1, 1, 1, 1, 0] },
+          { kind: 'Z', values: [] },
+        ],
+      },
+    ];
     const result = pathOperation('path', { kind: 'reverse' }).apply(document);
     expect(result.elements[0]).toMatchObject({ transform: { x: 1, y: 2, width: 10, height: 8 } });
     expect(result.elements[0].type === 'path' && result.elements[0].commands).toEqual([
@@ -176,43 +228,94 @@ describe('editor commands and history', () => {
   });
   it('inserts and deletes editable line nodes without changing the path box', () => {
     const document = defaultDocument();
-    document.elements = [{
-      id: 'path', name: 'path', type: 'path', transform: { x: 1, y: 2, width: 10, height: 8, rotation: 0 },
-      zIndex: 0, visible: true, locked: false, filled: true, strokeWidth: 0.2,
-      commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [1, 0] }, { kind: 'L', values: [1, 1] }, { kind: 'Z', values: [] }],
-    }];
+    document.elements = [
+      {
+        id: 'path',
+        name: 'path',
+        type: 'path',
+        transform: { x: 1, y: 2, width: 10, height: 8, rotation: 0 },
+        zIndex: 0,
+        visible: true,
+        locked: false,
+        filled: true,
+        strokeWidth: 0.2,
+        commands: [
+          { kind: 'M', values: [0, 0] },
+          { kind: 'L', values: [1, 0] },
+          { kind: 'L', values: [1, 1] },
+          { kind: 'Z', values: [] },
+        ],
+      },
+    ];
     const inserted = insertPathNode('path', 0, { x: 0.5, y: 0 }).apply(document);
     expect(inserted.elements[0].type === 'path' && inserted.elements[0].commands).toHaveLength(5);
-    expect(inserted.elements[0].type === 'path' && inserted.elements[0].commands[1]).toEqual({ kind: 'L', values: [0.5, 0] });
+    expect(inserted.elements[0].type === 'path' && inserted.elements[0].commands[1]).toEqual({
+      kind: 'L',
+      values: [0.5, 0],
+    });
     const deleted = deletePathNode('path', 1).apply(inserted);
     expect(deleted.elements[0].type === 'path' && deleted.elements[0].commands).toHaveLength(4);
   });
   it('joins subpaths and breaks them at editable anchors', () => {
     const document = defaultDocument();
-    document.elements = [{
-      id: 'path', name: 'path', type: 'path', transform: { x: 1, y: 2, width: 10, height: 8, rotation: 0 },
-      zIndex: 0, visible: true, locked: false, filled: true, strokeWidth: 0.2,
-      commands: [
-        { kind: 'M', values: [0, 0] }, { kind: 'L', values: [0.5, 0] }, { kind: 'Z', values: [] },
-        { kind: 'M', values: [0.5, 1] }, { kind: 'L', values: [1, 1] }, { kind: 'Z', values: [] },
-      ],
-    }];
+    document.elements = [
+      {
+        id: 'path',
+        name: 'path',
+        type: 'path',
+        transform: { x: 1, y: 2, width: 10, height: 8, rotation: 0 },
+        zIndex: 0,
+        visible: true,
+        locked: false,
+        filled: true,
+        strokeWidth: 0.2,
+        commands: [
+          { kind: 'M', values: [0, 0] },
+          { kind: 'L', values: [0.5, 0] },
+          { kind: 'Z', values: [] },
+          { kind: 'M', values: [0.5, 1] },
+          { kind: 'L', values: [1, 1] },
+          { kind: 'Z', values: [] },
+        ],
+      },
+    ];
     const joined = pathOperation('path', { kind: 'join' }).apply(document);
-    expect(joined.elements[0].type === 'path' && joined.elements[0].commands.filter((item) => item.kind === 'M')).toHaveLength(1);
+    expect(
+      joined.elements[0].type === 'path' && joined.elements[0].commands.filter((item) => item.kind === 'M'),
+    ).toHaveLength(1);
     const broken = pathOperation('path', { kind: 'break', commandIndex: 1 }).apply(joined);
-    expect(broken.elements[0].type === 'path' && broken.elements[0].commands.filter((item) => item.kind === 'M')).toHaveLength(2);
+    expect(
+      broken.elements[0].type === 'path' && broken.elements[0].commands.filter((item) => item.kind === 'M'),
+    ).toHaveLength(2);
   });
   it('converts line nodes to smooth curves and back to corners', () => {
     const document = defaultDocument();
-    document.elements = [{
-      id: 'path', name: 'path', type: 'path', transform: { x: 1, y: 2, width: 10, height: 8, rotation: 0 },
-      zIndex: 0, visible: true, locked: false, filled: true, strokeWidth: 0.2,
-      commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [0.5, 0.5] }, { kind: 'L', values: [1, 0] }, { kind: 'Z', values: [] }],
-    }];
+    document.elements = [
+      {
+        id: 'path',
+        name: 'path',
+        type: 'path',
+        transform: { x: 1, y: 2, width: 10, height: 8, rotation: 0 },
+        zIndex: 0,
+        visible: true,
+        locked: false,
+        filled: true,
+        strokeWidth: 0.2,
+        commands: [
+          { kind: 'M', values: [0, 0] },
+          { kind: 'L', values: [0.5, 0.5] },
+          { kind: 'L', values: [1, 0] },
+          { kind: 'Z', values: [] },
+        ],
+      },
+    ];
     const smooth = pathOperation('path', { kind: 'smooth', commandIndex: 1 }).apply(document);
     expect(smooth.elements[0].type === 'path' && smooth.elements[0].commands[1].kind).toBe('C');
     const corner = pathOperation('path', { kind: 'corner', commandIndex: 1 }).apply(smooth);
-    expect(corner.elements[0].type === 'path' && corner.elements[0].commands[1]).toEqual({ kind: 'L', values: [0.5, 0.5] });
+    expect(corner.elements[0].type === 'path' && corner.elements[0].commands[1]).toEqual({
+      kind: 'L',
+      values: [0.5, 0.5],
+    });
   });
   it('allocates a stable group identity before applying the command', () => {
     const original = defaultDocument();

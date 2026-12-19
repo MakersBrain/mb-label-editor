@@ -116,7 +116,10 @@
     status = 'Editing a temporary copy. Your original label is still open.';
   }
   function endData() {
-    if (!confirm('Close this working copy and return to the original label? Unsaved edits and records will be discarded.')) return;
+    if (
+      !confirm('Close this working copy and return to the original label? Unsaved edits and records will be discarded.')
+    )
+      return;
     temporary = undefined;
     dataStarted = false;
     status = 'Returned to the original label.';
@@ -127,7 +130,7 @@
     if (!field || !template?.records[row]) return;
     const records = template.records.slice();
     records[row] = { ...records[row], [field]: value };
-    editor.execute(updateDocument({template: {...template, records}}, `cell:${row}:${field}`));
+    editor.execute(updateDocument({ template: { ...template, records } }, `cell:${row}:${field}`));
   }
   async function saveCopy(withRecords: boolean) {
     const copy = withRecords ? { ...editor.document, id: uuid() } : emptyLayout(editor.document);
@@ -154,10 +157,19 @@
   let newLabelMarks = $state(false);
   const newFileFormats = {
     print: [
-      ['A4 Portrait', 210, 297], ['A4 Landscape', 297, 210], ['US Letter', 215.9, 279.4], ['A3', 297, 420], ['A5', 148, 210], ['Business Card', 89, 51],
+      ['A4 Portrait', 210, 297],
+      ['A4 Landscape', 297, 210],
+      ['US Letter', 215.9, 279.4],
+      ['A3', 297, 420],
+      ['A5', 148, 210],
+      ['Business Card', 89, 51],
     ],
     label: [
-      ['Small Label', 50, 30], ['Square Label', 60, 60], ['Round Label', 60, 60], ['Shipping Label', 100, 150], ['Continuous Label', 100, 100],
+      ['Small Label', 50, 30],
+      ['Square Label', 60, 60],
+      ['Round Label', 60, 60],
+      ['Shipping Label', 100, 150],
+      ['Continuous Label', 100, 100],
     ],
   } as const;
   let sdk = $state.raw<Awaited<ReturnType<typeof loadPrinterSdk>> | undefined>();
@@ -294,7 +306,9 @@
   function persistPreferences() {
     void preferencePersistence.save();
   }
-  const saveState = $derived(drive?.saveState || (drive?.connected ? 'Local · ' + session.saveState : session.saveState));
+  const saveState = $derived(
+    drive?.saveState || (drive?.connected ? 'Local · ' + session.saveState : session.saveState),
+  );
   async function start() {
     await preferencePersistence.restore();
     await session.start();
@@ -637,193 +651,234 @@
 <div class="app">
   {#if dataStarted}
     <div hidden={!browsing} class="browse">
-      <DataView current={editor.document} accept={dataFileAccept} openFile={openDataFile}
-        openDrive={drive?.openData} pickTemplate={drive?.pickTemplate}
-        openTemplate={async file => (await persistence.files.open(file)).document}
-        onCancel={() => (browsing = false)} onApply={useData} />
+      <DataView
+        current={editor.document}
+        accept={dataFileAccept}
+        openFile={openDataFile}
+        openDrive={drive?.openData}
+        pickTemplate={drive?.pickTemplate}
+        openTemplate={async (file) => (await persistence.files.open(file)).document}
+        onCancel={() => (browsing = false)}
+        onApply={useData}
+      />
     </div>
   {/if}
   {#if !browsing}
-  <div class="design" class:working={!!temporary}>
-  {#if temporary}
-    <nav class="batch-nav mb-label-editor" aria-label="Label workflow">
-      <button onclick={chooseData}>Data</button>
-      <strong aria-current="page">Design</strong>
-      <button class="primary" onclick={() => (dialog = 'batch')}>Review {reviewCount} {reviewCount === 1 ? 'label' : 'labels'}</button>
-      <span>Session only · Autosave off</span>
-      <button onclick={endData}>Return to original</button>
-    </nav>
-  {/if}
-  {#key editor}
-  <LabelEditor
-    {editor}
-    {sdk}
-    materializer={sdk}
-    {resourceProvider}
-    personalAssets={drive?.library && !temporary ? {
-      label: libraryText('My Drive', 'Mon Drive'),
-      saveLabel: libraryText('Save to My Drive', 'Enregistrer dans Mon Drive'),
-    } : undefined}
-    {printers}
-    {printerId}
-    onPrinter={selectPrinter}
-    saveState={temporary ? 'Working copy' : saveState}
-    persistData={!temporary}
-    initialTab={temporary ? 'data' : undefined}
-    onChooseData={chooseData}
-  >
-    {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
-    {#snippet personalPanel(context: PersonalAssetContext)}
-      {#if drive?.library}
-        <DriveAssets {drive} library={drive.library} {editor} {context} />
-      {/if}
-    {/snippet}
-    {#snippet menuStart()}<Menu label="File">
-        {#if temporary}
-          <button onclick={() => saveCopy(false)}>Save template</button>
-          <button onclick={() => saveCopy(true)}>Save with records</button>
-          <button onclick={exportJson} disabled={!!outputSettingsError}>Export JSON with records</button>
+    <div class="design" class:working={!!temporary}>
+      {#if temporary}
+        <nav class="batch-nav mb-label-editor" aria-label="Label workflow">
+          <button onclick={chooseData}>Data</button>
+          <strong aria-current="page">Design</strong>
+          <button class="primary" onclick={() => (dialog = 'batch')}
+            >Review {reviewCount} {reviewCount === 1 ? 'label' : 'labels'}</button
+          >
+          <span>Session only · Autosave off</span>
           <button onclick={endData}>Return to original</button>
-        {:else}
-        <button onclick={newDocument} title="Create a new blank label">New</button>
-        <hr />
-        <button onclick={() => open()}>Open picker</button>
-        <label class="file">Upload<input type="file" accept=".mb-label.json,application/json" onchange={open} /></label>
-        <button onclick={save} disabled={!!outputSettingsError} title={outputSettingsError || undefined}>Save</button>
-        <button onclick={exportJson} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
-          >Export JSON</button
-        >
-        {#if drive}
-          <hr />
-          {#if drive.connected}
-            <button disabled={drive.busy} onclick={() => drive.open()}>Ouvrir depuis Drive</button>
-            <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('save')}>Enregistrer dans Drive</button>
-            <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('copy')}>Enregistrer une copie Drive</button>
-            <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('template')}>Créer un modèle Drive sans données</button>
-            {#if drive.library?.current}
-              {#if !drive.linked}
-                <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('save', true)}
-                  >{libraryText('Save label in another folder', 'Enregistrer l’étiquette dans un autre dossier')}</button>
-              {/if}
-              <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('copy', true)}
-                >{libraryText('Save a copy in another folder', 'Enregistrer une copie dans un autre dossier')}</button>
-              <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('template', true)}
-                >{libraryText('Save template in another folder', 'Enregistrer un modèle dans un autre dossier')}</button>
-            {/if}
-            <button disabled={drive.busy} onclick={drive.logo}>Importer un logo Drive</button>
-          {:else if !drive.busy}
-            <button disabled={!session.ready} onclick={() => drive.connect()}>Connecter Google Drive</button>
-          {/if}
-          {#if drive.connected || drive.busy}
-            <button onclick={() => { drive.disconnect(); status = 'Drive déconnecté.'; }}>Déconnecter Drive</button>
-          {/if}
-          {#if settingsService}
-            <button disabled={drive.busy || !session.ready} onclick={() => dialog = 'drive-settings'}
-              >{libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}</button>
-          {/if}
-        {/if}
-        {/if}
-        <hr />
-        <button onclick={preview} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
-          >Thermal preview</button
-        >
-        <button
-          onclick={() => exportFile('png')}
-          disabled={!!outputSettingsError}
-          title={outputSettingsError || undefined}>Export PNG</button
-        >
-        <button
-          onclick={() => exportFile('pdf')}
-          disabled={!!outputSettingsError}
-          title={outputSettingsError || undefined}>Export PDF</button
-        >
-        <button onclick={exportSvgFile}>Export SVG</button>
-        <hr />
-        <label
-          >Theme<select
-            bind:value={theme}
-            onchange={() => {
-              applyTheme();
-              persistPreferences();
-            }}><option>system</option><option>light</option><option>dark</option></select
-          ></label
-        >
-        <label
-          >Local API token<input
-            class="token"
-            type="password"
-            bind:value={apiToken}
-            onchange={storeToken}
-            placeholder="Token"
-            aria-label="Local service token"
-          /></label
-        >
-        <hr />
-        <button onclick={() => (dialog = 'external-resources')}>External resources…</button>
-        {#if updateAvailable}<button onclick={() => location.reload()}>Update application</button>{/if}
-      </Menu>
-      {#if !temporary}<button class="open-data" disabled={!session.ready} onclick={chooseData}>Data</button>{/if}
-    {/snippet}
-    {#snippet menuEnd()}<Menu label="Print">
-        <button
-          onclick={print}
-          disabled={printing || !printAvailable || !!outputSettingsError}
-          title={outputSettingsError || undefined}>{primaryPrintLabel} current label via {selectedRoute.label}</button
-        >
-        <button onclick={() => (dialog = 'batch')}>Batch printing…</button>
-        <button onclick={() => (dialog = 'sheet')}>Label sheet…</button>
-        <button onclick={() => (dialog = 'laposte')}>La Poste sheets…</button>
-        <hr />
-        <button onclick={() => (dialog = 'service')}>Local service…</button>
-        <button onclick={() => (dialog = cloudRoute ? 'cloud' : 'cloud-connect')}>Cloud printers…</button>
-        {#if cloudRoute}<button onclick={endCloudSession}>End cloud session</button>{/if}
-        <button onclick={() => (dialog = 'jobs')}>Recover print jobs…</button>
-      </Menu>{/snippet}
-    {#snippet actions()}
-      <select
-        value={selectedRoute.id}
-        onchange={(event) => chooseRoute(event.currentTarget.value)}
-        aria-label="Print route"
-        ><option value="local-api">Local service</option>{#if directRoute}<option value={directRoute.id}
-            >Direct browser</option
-          >{/if}{#if cloudRoute}<option value="cloud-api">Cloud</option>{/if}</select
-      >
-      <select
-        value={printerId}
-        onchange={(event) => selectPrinter(event.currentTarget.value)}
-        onfocus={() => void ensureSdk()}
-        aria-label="Printer model"
-        ><option value="">Printer model</option>{#each printers as printer}<option value={printer.id}
-            >{printer.displayName}</option
-          >{/each}</select
-      >
-      <button
-        class="primary"
-        onclick={print}
-        disabled={printing || !printAvailable || !!outputSettingsError}
-        title={outputSettingsError || undefined}>{primaryPrintLabel}</button
-      >
-    {/snippet}
-    {#snippet sidebar()}{#if sdk}<DirectPrintPanel
-          document={editor.document}
+        </nav>
+      {/if}
+      {#key editor}
+        <LabelEditor
+          {editor}
           {sdk}
           materializer={sdk}
-          printer={printers.find((item) => item.id === printerId)}
-          {database}
-          {localRoute}
-          {localConnection}
-          initialContinuous={continuousPrint}
-          onContinuous={acceptContinuousPrint}
-          onLocalConnection={acceptConnection}
-          onConfigureLocal={() => (dialog = 'service')}
-          onSelectLocal={() => chooseRoute('local-api')}
-          onRoute={acceptRoute}
-          onPrintError={(error) => (printFailure = error)}
-          onMedia={applyPrinterMedia}
-        />{:else}<p class="pending">Loading printer support…</p>{/if}{/snippet}
-  </LabelEditor>
-  {/key}
-  </div>
+          {resourceProvider}
+          personalAssets={drive?.library && !temporary
+            ? {
+                label: libraryText('My Drive', 'Mon Drive'),
+                saveLabel: libraryText('Save to My Drive', 'Enregistrer dans Mon Drive'),
+              }
+            : undefined}
+          {printers}
+          {printerId}
+          onPrinter={selectPrinter}
+          saveState={temporary ? 'Working copy' : saveState}
+          persistData={!temporary}
+          initialTab={temporary ? 'data' : undefined}
+          onChooseData={chooseData}
+        >
+          {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
+          {#snippet personalPanel(context: PersonalAssetContext)}
+            {#if drive?.library}
+              <DriveAssets {drive} library={drive.library} {editor} {context} />
+            {/if}
+          {/snippet}
+          {#snippet menuStart()}<Menu label="File">
+              {#if temporary}
+                <button onclick={() => saveCopy(false)}>Save template</button>
+                <button onclick={() => saveCopy(true)}>Save with records</button>
+                <button onclick={exportJson} disabled={!!outputSettingsError}>Export JSON with records</button>
+                <button onclick={endData}>Return to original</button>
+              {:else}
+                <button onclick={newDocument} title="Create a new blank label">New</button>
+                <hr />
+                <button onclick={() => open()}>Open picker</button>
+                <label class="file"
+                  >Upload<input type="file" accept=".mb-label.json,application/json" onchange={open} /></label
+                >
+                <button onclick={save} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
+                  >Save</button
+                >
+                <button onclick={exportJson} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
+                  >Export JSON</button
+                >
+                {#if drive}
+                  <hr />
+                  {#if drive.connected}
+                    <button disabled={drive.busy} onclick={() => drive.open()}>Ouvrir depuis Drive</button>
+                    <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('save')}
+                      >Enregistrer dans Drive</button
+                    >
+                    <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('copy')}
+                      >Enregistrer une copie Drive</button
+                    >
+                    <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('template')}
+                      >Créer un modèle Drive sans données</button
+                    >
+                    {#if drive.library?.current}
+                      {#if !drive.linked}
+                        <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('save', true)}
+                          >{libraryText(
+                            'Save label in another folder',
+                            'Enregistrer l’étiquette dans un autre dossier',
+                          )}</button
+                        >
+                      {/if}
+                      <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('copy', true)}
+                        >{libraryText(
+                          'Save a copy in another folder',
+                          'Enregistrer une copie dans un autre dossier',
+                        )}</button
+                      >
+                      <button
+                        disabled={drive.busy || !!outputSettingsError}
+                        onclick={() => drive.save('template', true)}
+                        >{libraryText(
+                          'Save template in another folder',
+                          'Enregistrer un modèle dans un autre dossier',
+                        )}</button
+                      >
+                    {/if}
+                    <button disabled={drive.busy} onclick={drive.logo}>Importer un logo Drive</button>
+                  {:else if !drive.busy}
+                    <button disabled={!session.ready} onclick={() => drive.connect()}>Connecter Google Drive</button>
+                  {/if}
+                  {#if drive.connected || drive.busy}
+                    <button
+                      onclick={() => {
+                        drive.disconnect();
+                        status = 'Drive déconnecté.';
+                      }}>Déconnecter Drive</button
+                    >
+                  {/if}
+                  {#if settingsService}
+                    <button disabled={drive.busy || !session.ready} onclick={() => (dialog = 'drive-settings')}
+                      >{libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}</button
+                    >
+                  {/if}
+                {/if}
+              {/if}
+              <hr />
+              <button onclick={preview} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
+                >Thermal preview</button
+              >
+              <button
+                onclick={() => exportFile('png')}
+                disabled={!!outputSettingsError}
+                title={outputSettingsError || undefined}>Export PNG</button
+              >
+              <button
+                onclick={() => exportFile('pdf')}
+                disabled={!!outputSettingsError}
+                title={outputSettingsError || undefined}>Export PDF</button
+              >
+              <button onclick={exportSvgFile}>Export SVG</button>
+              <hr />
+              <label
+                >Theme<select
+                  bind:value={theme}
+                  onchange={() => {
+                    applyTheme();
+                    persistPreferences();
+                  }}><option>system</option><option>light</option><option>dark</option></select
+                ></label
+              >
+              <label
+                >Local API token<input
+                  class="token"
+                  type="password"
+                  bind:value={apiToken}
+                  onchange={storeToken}
+                  placeholder="Token"
+                  aria-label="Local service token"
+                /></label
+              >
+              <hr />
+              <button onclick={() => (dialog = 'external-resources')}>External resources…</button>
+              {#if updateAvailable}<button onclick={() => location.reload()}>Update application</button>{/if}
+            </Menu>
+            {#if !temporary}<button class="open-data" disabled={!session.ready} onclick={chooseData}>Data</button>{/if}
+          {/snippet}
+          {#snippet menuEnd()}<Menu label="Print">
+              <button
+                onclick={print}
+                disabled={printing || !printAvailable || !!outputSettingsError}
+                title={outputSettingsError || undefined}
+                >{primaryPrintLabel} current label via {selectedRoute.label}</button
+              >
+              <button onclick={() => (dialog = 'batch')}>Batch printing…</button>
+              <button onclick={() => (dialog = 'sheet')}>Label sheet…</button>
+              <button onclick={() => (dialog = 'laposte')}>La Poste sheets…</button>
+              <hr />
+              <button onclick={() => (dialog = 'service')}>Local service…</button>
+              <button onclick={() => (dialog = cloudRoute ? 'cloud' : 'cloud-connect')}>Cloud printers…</button>
+              {#if cloudRoute}<button onclick={endCloudSession}>End cloud session</button>{/if}
+              <button onclick={() => (dialog = 'jobs')}>Recover print jobs…</button>
+            </Menu>{/snippet}
+          {#snippet actions()}
+            <select
+              value={selectedRoute.id}
+              onchange={(event) => chooseRoute(event.currentTarget.value)}
+              aria-label="Print route"
+              ><option value="local-api">Local service</option>{#if directRoute}<option value={directRoute.id}
+                  >Direct browser</option
+                >{/if}{#if cloudRoute}<option value="cloud-api">Cloud</option>{/if}</select
+            >
+            <select
+              value={printerId}
+              onchange={(event) => selectPrinter(event.currentTarget.value)}
+              onfocus={() => void ensureSdk()}
+              aria-label="Printer model"
+              ><option value="">Printer model</option>{#each printers as printer (printer.id)}<option value={printer.id}
+                  >{printer.displayName}</option
+                >{/each}</select
+            >
+            <button
+              class="primary"
+              onclick={print}
+              disabled={printing || !printAvailable || !!outputSettingsError}
+              title={outputSettingsError || undefined}>{primaryPrintLabel}</button
+            >
+          {/snippet}
+          {#snippet sidebar()}{#if sdk}<DirectPrintPanel
+                document={editor.document}
+                {sdk}
+                materializer={sdk}
+                printer={printers.find((item) => item.id === printerId)}
+                {database}
+                {localRoute}
+                {localConnection}
+                initialContinuous={continuousPrint}
+                onContinuous={acceptContinuousPrint}
+                onLocalConnection={acceptConnection}
+                onConfigureLocal={() => (dialog = 'service')}
+                onSelectLocal={() => chooseRoute('local-api')}
+                onRoute={acceptRoute}
+                onPrintError={(error) => (printFailure = error)}
+                onMedia={applyPrinterMedia}
+              />{:else}<p class="pending">Loading printer support…</p>{/if}{/snippet}
+        </LabelEditor>
+      {/key}
+    </div>
   {/if}
   <footer aria-live="polite">
     <span class:offline={!online}>{online ? 'Online' : 'Offline — local editing and export remain available'}</span> · {status}{#if progress}
@@ -840,7 +895,11 @@
   </Modal>
   {#if drive}
     {#if settingsService && dialog === 'drive-settings'}
-      <Modal open title={libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')} onClose={() => dialog = ''}>
+      <Modal
+        open
+        title={libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}
+        onClose={() => (dialog = '')}
+      >
         <DriveSettings {drive} service={settingsService} {preferences} apply={restorePortable} />
       </Modal>
     {/if}
@@ -848,21 +907,60 @@
       <section class="cloud-connect">
         <p>La version dans Drive a changé. Recharger remplacera vos modifications locales.</p>
         <button onclick={drive.reload}>Confirmer le rechargement</button>
-        <button onclick={() => { drive.dismiss(); return drive.save('copy'); }}>Enregistrer une copie Drive</button>
+        <button
+          onclick={() => {
+            drive.dismiss();
+            return drive.save('copy');
+          }}>Enregistrer une copie Drive</button
+        >
         <button onclick={drive.dismiss}>Garder les modifications locales</button>
       </section>
     </Modal>
   {/if}
   <Modal open={newFileOpen} title="Create a new document" size="lg" onClose={() => (newFileOpen = false)}
     ><div class="new-file-picker">
-      <nav class="new-file-tabs" aria-label="Document type"><button class:active={newFileTab === 'print'} onclick={() => (newFileTab = 'print')}>Print</button><button class:active={newFileTab === 'label'} onclick={() => (newFileTab = 'label')}>Label</button></nav>
-      {#if newFileTab === 'print'}<div class="new-file-grid">{#each newFileFormats.print as format}<button class="new-file-card" onclick={() => chooseNewFile(format[0], format[1], format[2])}><span class="format-icon"><span></span></span><strong>{format[0]}</strong><small>{format[1]} × {format[2]} mm</small></button>{/each}</div>
-      {:else}<form class="new-label-form" onsubmit={(event) => { event.preventDefault(); chooseNewFile('Label', newLabelWidth, newLabelHeight); }}>
-        <p class="form-help">Set the stock size and print behavior for the new label.</p>
-        <div class="new-label-fields"><label>Width (mm)<input type="number" min="1" step="0.1" bind:value={newLabelWidth} /></label><label>Height (mm)<input type="number" min="1" step="0.1" bind:value={newLabelHeight} /></label><label>DPI<input type="number" min="1" step="1" bind:value={newLabelDpi} /></label><label>Shape<select bind:value={newLabelShape}><option value="rectangle">Rectangle</option><option value="round">Round</option><option value="continuous">Continuous</option></select></label><label>Bleed (mm)<input type="number" min="0" step="0.1" bind:value={newLabelBleed} /></label><label>Safe inset (mm)<input type="number" min="0" step="0.1" bind:value={newLabelSafe} /></label></div>
-        <label class="new-label-check"><input type="checkbox" bind:checked={newLabelCut} /> Show cut line</label><label class="new-label-check"><input type="checkbox" bind:checked={newLabelMarks} /> Registration marks</label>
-        <button class="new-label-create" type="submit">Create label</button>
-      </form>{/if}
+      <nav class="new-file-tabs" aria-label="Document type">
+        <button class:active={newFileTab === 'print'} onclick={() => (newFileTab = 'print')}>Print</button><button
+          class:active={newFileTab === 'label'}
+          onclick={() => (newFileTab = 'label')}>Label</button
+        >
+      </nav>
+      {#if newFileTab === 'print'}<div class="new-file-grid">
+          {#each newFileFormats.print as format (format[0])}<button
+              class="new-file-card"
+              onclick={() => chooseNewFile(format[0], format[1], format[2])}
+              ><span class="format-icon"><span></span></span><strong>{format[0]}</strong><small
+                >{format[1]} × {format[2]} mm</small
+              ></button
+            >{/each}
+        </div>
+      {:else}<form
+          class="new-label-form"
+          onsubmit={(event) => {
+            event.preventDefault();
+            chooseNewFile('Label', newLabelWidth, newLabelHeight);
+          }}
+        >
+          <p class="form-help">Set the stock size and print behavior for the new label.</p>
+          <div class="new-label-fields">
+            <label>Width (mm)<input type="number" min="1" step="0.1" bind:value={newLabelWidth} /></label><label
+              >Height (mm)<input type="number" min="1" step="0.1" bind:value={newLabelHeight} /></label
+            ><label>DPI<input type="number" min="1" step="1" bind:value={newLabelDpi} /></label><label
+              >Shape<select bind:value={newLabelShape}
+                ><option value="rectangle">Rectangle</option><option value="round">Round</option><option
+                  value="continuous">Continuous</option
+                ></select
+              ></label
+            ><label>Bleed (mm)<input type="number" min="0" step="0.1" bind:value={newLabelBleed} /></label><label
+              >Safe inset (mm)<input type="number" min="0" step="0.1" bind:value={newLabelSafe} /></label
+            >
+          </div>
+          <label class="new-label-check"><input type="checkbox" bind:checked={newLabelCut} /> Show cut line</label
+          ><label class="new-label-check"
+            ><input type="checkbox" bind:checked={newLabelMarks} /> Registration marks</label
+          >
+          <button class="new-label-create" type="submit">Create label</button>
+        </form>{/if}
     </div></Modal
   >
   <Modal open={dialog === 'service'} title="Local service" onClose={() => (dialog = '')}
@@ -910,7 +1008,9 @@
     ><JobRecoveryPanel title="" {database} onRetry={retryRecovered} /></Modal
   >
   <Modal open={dialog === 'batch'} title="Batch printing" size="lg" onClose={() => (dialog = '')}
-    >{#if temporary}<p class="pending">Review the batch before printing. Printer recovery may retain submitted labels.</p>{/if}
+    >{#if temporary}<p class="pending">
+        Review the batch before printing. Printer recovery may retain submitted labels.
+      </p>{/if}
     {#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
         Cloud batch printing requires the selected printer to be online. Queue only one current label while it is
         offline.
@@ -953,7 +1053,8 @@
 </div>
 
 <style>
-  .design, .browse {
+  .design,
+  .browse {
     min-width: 0;
     min-height: 0;
   }
@@ -976,22 +1077,98 @@
   .open-data {
     color: var(--mb-text-muted);
   }
-  .new-file-picker { padding: 0.9rem; }
-  .new-file-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--mb-border); margin-bottom: 1rem; }
-  .new-file-tabs button { padding: 0.55rem 1rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mb-text-muted); }
-  .new-file-tabs button.active { border-bottom-color: var(--mb-accent); color: var(--mb-text); }
-  .new-file-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.8rem; }
-  .new-file-card { display: grid; justify-items: center; gap: 0.3rem; padding: 0.8rem 0.5rem; border: 1px solid var(--mb-border); background: var(--mb-surface); color: var(--mb-text); }
-  .new-file-card:hover, .new-file-card:focus-visible { border-color: var(--mb-accent); background: var(--mb-surface-sunken); }
-  .new-file-card small { color: var(--mb-text-muted); }
-  .format-icon { width: 4rem; height: 5rem; display: block; border: 2px solid var(--mb-border-strong); background: linear-gradient(var(--mb-border) 0 18%, transparent 18% 24%, var(--mb-border-strong) 24% 28%, transparent 28% 34%, var(--mb-border-strong) 34% 38%, transparent 38% 44%, var(--mb-border-strong) 44% 48%, transparent 48%); box-shadow: 0.25rem 0.25rem 0 color-mix(in srgb, var(--mb-border) 60%, transparent); }
-  .new-label-form { display: grid; gap: 0.8rem; }
-  .form-help { margin: 0; color: var(--mb-text-muted); }
-  .new-label-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
-  .new-label-fields label { display: grid; gap: 0.25rem; color: var(--mb-text-muted); font-size: 0.8rem; }
-  .new-label-fields input, .new-label-fields select { width: 100%; box-sizing: border-box; }
-  .new-label-check { display: inline-flex; gap: 0.4rem; align-items: center; color: var(--mb-text-muted); }
-  .new-label-create { justify-self: end; }
+  .new-file-picker {
+    padding: 0.9rem;
+  }
+  .new-file-tabs {
+    display: flex;
+    gap: 0.25rem;
+    border-bottom: 1px solid var(--mb-border);
+    margin-bottom: 1rem;
+  }
+  .new-file-tabs button {
+    padding: 0.55rem 1rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--mb-text-muted);
+  }
+  .new-file-tabs button.active {
+    border-bottom-color: var(--mb-accent);
+    color: var(--mb-text);
+  }
+  .new-file-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 0.8rem;
+  }
+  .new-file-card {
+    display: grid;
+    justify-items: center;
+    gap: 0.3rem;
+    padding: 0.8rem 0.5rem;
+    border: 1px solid var(--mb-border);
+    background: var(--mb-surface);
+    color: var(--mb-text);
+  }
+  .new-file-card:hover,
+  .new-file-card:focus-visible {
+    border-color: var(--mb-accent);
+    background: var(--mb-surface-sunken);
+  }
+  .new-file-card small {
+    color: var(--mb-text-muted);
+  }
+  .format-icon {
+    width: 4rem;
+    height: 5rem;
+    display: block;
+    border: 2px solid var(--mb-border-strong);
+    background: linear-gradient(
+      var(--mb-border) 0 18%,
+      transparent 18% 24%,
+      var(--mb-border-strong) 24% 28%,
+      transparent 28% 34%,
+      var(--mb-border-strong) 34% 38%,
+      transparent 38% 44%,
+      var(--mb-border-strong) 44% 48%,
+      transparent 48%
+    );
+    box-shadow: 0.25rem 0.25rem 0 color-mix(in srgb, var(--mb-border) 60%, transparent);
+  }
+  .new-label-form {
+    display: grid;
+    gap: 0.8rem;
+  }
+  .form-help {
+    margin: 0;
+    color: var(--mb-text-muted);
+  }
+  .new-label-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+  .new-label-fields label {
+    display: grid;
+    gap: 0.25rem;
+    color: var(--mb-text-muted);
+    font-size: 0.8rem;
+  }
+  .new-label-fields input,
+  .new-label-fields select {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .new-label-check {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    color: var(--mb-text-muted);
+  }
+  .new-label-create {
+    justify-self: end;
+  }
   .app {
     height: 100dvh;
     min-width: 0;

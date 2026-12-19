@@ -1,3 +1,4 @@
+/* exported importControls, setupImports */
 // The page stores metadata and a bitmap locally. Never persist font binaries.
 const byDigest = new Map(data.fonts.map((row) => [row.sha256, row]));
 const reviews = new Set(byDigest.keys());

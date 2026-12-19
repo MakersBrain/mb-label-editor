@@ -258,28 +258,47 @@
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return;
     const modifier = event.ctrlKey || event.metaKey;
     if (editor.tool === 'nodes') {
-      const path = editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined;
+      const path =
+        editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path'
+          ? editor.selectedElements[0]
+          : undefined;
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (editor.nodeSelection.keys.size) editor.clearNodeSelection(); else editor.setTool(undefined);
+        if (editor.nodeSelection.keys.size) editor.clearNodeSelection();
+        else editor.setTool(undefined);
         return;
       }
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
         if (path && editor.nodeSelection.pathId === path.id && editor.nodeSelection.keys.size) {
-          const indices = [...editor.nodeSelection.keys].map((key) => Number(key.split(':', 1)[0])).filter(Number.isInteger).sort((a, b) => b - a);
+          const indices = [...editor.nodeSelection.keys]
+            .map((key) => Number(key.split(':', 1)[0]))
+            .filter(Number.isInteger)
+            .sort((a, b) => b - a);
           for (const index of [...new Set(indices)]) editor.execute(deletePathNode(path.id, index));
           editor.clearNodeSelection();
         }
         return;
       }
-      if (editor.nodeSelection.pathId && editor.nodeSelection.keys.size && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+      if (
+        editor.nodeSelection.pathId &&
+        editor.nodeSelection.keys.size &&
+        ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
+      ) {
         event.preventDefault();
         const selectedPath = editor.document.elements.find((item) => item.id === editor.nodeSelection.pathId);
         if (selectedPath?.type === 'path') {
-          const nodes = [...editor.nodeSelection.keys].map((key) => { const [commandIndex, valueOffset] = key.split(':').map(Number); return { commandIndex, valueOffset }; });
+          const nodes = [...editor.nodeSelection.keys].map((key) => {
+            const [commandIndex, valueOffset] = key.split(':').map(Number);
+            return { commandIndex, valueOffset };
+          });
           const step = event.shiftKey ? 1 : 0.1;
-          editor.execute(movePathNodes(selectedPath.id, nodes, { x: event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0, y: event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0 }));
+          editor.execute(
+            movePathNodes(selectedPath.id, nodes, {
+              x: event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0,
+              y: event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0,
+            }),
+          );
         }
         return;
       }
@@ -337,26 +356,47 @@
       dialog = dialog === 'shortcuts' ? '' : 'shortcuts';
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
-      const path = editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' ? editor.selectedElements[0] : undefined;
+      const path =
+        editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path'
+          ? editor.selectedElements[0]
+          : undefined;
       const nodePath = path && editor.nodeSelection.pathId === path.id ? path : undefined;
       if (nodePath && editor.nodeSelection.keys.size) {
-        const indices = [...editor.nodeSelection.keys].map((key) => Number(key.split(':', 1)[0])).filter(Number.isInteger).sort((a, b) => b - a);
+        const indices = [...editor.nodeSelection.keys]
+          .map((key) => Number(key.split(':', 1)[0]))
+          .filter(Number.isInteger)
+          .sort((a, b) => b - a);
         for (const index of [...new Set(indices)]) editor.execute(deletePathNode(nodePath.id, index));
         editor.clearNodeSelection();
       } else if (path) {
-        const index = [...path.commands].map((command, index) => ({ command, index })).reverse().find(({ command }) => command.kind !== 'M' && command.kind !== 'Z')?.index;
+        const index = [...path.commands]
+          .map((command, index) => ({ command, index }))
+          .reverse()
+          .find(({ command }) => command.kind !== 'M' && command.kind !== 'Z')?.index;
         if (index !== undefined) editor.execute(deletePathNode(path.id, index));
       } else {
         editor.execute(removeElements(editor.selection));
         editor.clearSelection();
       }
-    } else if (editor.nodeSelection.pathId && editor.nodeSelection.keys.size && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+    } else if (
+      editor.nodeSelection.pathId &&
+      editor.nodeSelection.keys.size &&
+      ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
+    ) {
       event.preventDefault();
       const path = editor.document.elements.find((item) => item.id === editor.nodeSelection.pathId);
       if (path?.type === 'path') {
-        const nodes = [...editor.nodeSelection.keys].map((key) => { const [commandIndex, valueOffset] = key.split(':').map(Number); return { commandIndex, valueOffset }; });
+        const nodes = [...editor.nodeSelection.keys].map((key) => {
+          const [commandIndex, valueOffset] = key.split(':').map(Number);
+          return { commandIndex, valueOffset };
+        });
         const step = event.shiftKey ? 1 : 0.1;
-        editor.execute(movePathNodes(path.id, nodes, { x: event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0, y: event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0 }));
+        editor.execute(
+          movePathNodes(path.id, nodes, {
+            x: event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0,
+            y: event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0,
+          }),
+        );
       }
     } else if (editor.selection.size && (event.key === '[' || event.key === ']')) {
       event.preventDefault();
@@ -429,7 +469,9 @@
     {/if}
     <div class="appbar-actions">
       <div class="preview-mode" role="group" aria-label="Rendering mode">
-        <button type="button" class:active={previewMode === 'svg'} onclick={() => (previewMode = 'svg')}>SVG editor</button>
+        <button type="button" class:active={previewMode === 'svg'} onclick={() => (previewMode = 'svg')}
+          >SVG editor</button
+        >
         <button
           type="button"
           class:active={previewMode === 'thermal'}
@@ -546,8 +588,14 @@
         aria-labelledby="sidebar-tab-assets"
         hidden={activeTab !== 'assets'}
       >
-        <AssetPanel {editor} {sdk} {personalAssets} {personalPanel}
-          resourceProvider={activeResourceProvider} active={activeTab === 'assets'} />
+        <AssetPanel
+          {editor}
+          {sdk}
+          {personalAssets}
+          {personalPanel}
+          resourceProvider={activeResourceProvider}
+          active={activeTab === 'assets'}
+        />
       </div>
       <div id="sidebar-panel-data" role="tabpanel" aria-labelledby="sidebar-tab-data" hidden={activeTab !== 'data'}>
         <DataPanel

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { drawShape } from './draw-shape.js';
 import { expect, test } from '@playwright/test';
 
 test('group properties move and resize its children', async ({ page }) => {
   await page.goto('/');
-  const tools = page.getByRole('navigation', { name: 'Drawing tools' });
-  await tools.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await drawShape(page, 'Rectangle');
   await page.getByLabel('X (mm)').fill('1');
   await page.getByLabel('X (mm)').press('Tab');
-  await tools.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await drawShape(page, 'Rectangle');
   await page.getByLabel('X (mm)').fill('20');
   await page.getByLabel('X (mm)').press('Tab');
   await page

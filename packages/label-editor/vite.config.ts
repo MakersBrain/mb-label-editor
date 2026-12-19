@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 
@@ -10,5 +11,13 @@ export default defineConfig({
   },
   // Unit tests exercise runes modules: transform them for the browser (not SSR, where runes are inert) and resolve Svelte's client runtime.
   resolve: { conditions: process.env.VITEST ? ['browser'] : [] },
-  test: { environment: 'node', include: ['tests/**/*.test.ts'], testTransformMode: { web: ['**/*'] } },
+  test: {
+    // PWA helpers imported by unit tests must resolve the workspace before dist exists.
+    alias: [
+      { find: /^@makersbrain\/label-editor$/, replacement: fileURLToPath(new URL('./src/index.ts', import.meta.url)) },
+    ],
+    environment: 'node',
+    include: ['tests/**/*.test.ts'],
+    testTransformMode: { web: ['**/*'] },
+  },
 });

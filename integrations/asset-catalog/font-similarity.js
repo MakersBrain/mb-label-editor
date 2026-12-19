@@ -1,3 +1,4 @@
+/* exported fontSimilarity */
 // Shared by the offline catalog builder and the import dialog.
 const fontSimilarity = (() => {
   const glyphs = 'AHQagimR23';

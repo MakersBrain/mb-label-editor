@@ -145,7 +145,14 @@
   }
   function setSafeInset(value: number) {
     const inset = Math.max(0, Math.min(value, Math.min(editor.document.media.width, editor.document.media.height) / 2));
-    media({ safeArea: { x: inset, y: inset, width: editor.document.media.width - inset * 2, height: editor.document.media.height - inset * 2 } });
+    media({
+      safeArea: {
+        x: inset,
+        y: inset,
+        width: editor.document.media.width - inset * 2,
+        height: editor.document.media.height - inset * 2,
+      },
+    });
   }
   function preset(index: string) {
     const value = presets[+index];
@@ -220,7 +227,7 @@
 {#if printers.length}<section class="capabilities">
     <label
       >Printer<select value={printerId} onchange={(event) => onPrinter(event.currentTarget.value)}
-        ><option value="">Choose printer</option>{#each printers as printer}<option value={printer.id}
+        ><option value="">Choose printer</option>{#each printers as printer (printer.id)}<option value={printer.id}
             >{printer.displayName} · {printer.dpi} dpi</option
           >{/each}</select
       ></label
@@ -229,7 +236,7 @@
         >Media for this printer<select
           value={selectedStock}
           onchange={(event) => stockPreset(event.currentTarget.value)}
-          ><option value="">Custom size</option>{#each stock as item}<option value={item.id}
+          ><option value="">Custom size</option>{#each stock as item (item.id)}<option value={item.id}
               >{item.name} · {item.widthMm} × {item.heightMm || 'continuous'} mm</option
             >{/each}</select
         ></label
@@ -239,7 +246,7 @@
 <Panel {title}>
   <label
     >Generic preset<select onchange={(event) => preset(event.currentTarget.value)}
-      ><option value="">Custom</option>{#each presets as item, index}<option value={index}>{item[0]}</option
+      ><option value="">Custom</option>{#each presets as item, index (item[0])}<option value={index}>{item[0]}</option
         >{/each}</select
     ></label
   >
@@ -307,7 +314,10 @@
       /> Registration marks</label
     >
   </div>
-  <p class="hint">Bleed extends artwork past the trim edge; the dashed tinted boundary appears on the canvas when the value is above 0.</p>
+  <p class="hint">
+    Bleed extends artwork past the trim edge; the dashed tinted boundary appears on the canvas when the value is above
+    0.
+  </p>
   {#if editor.document.media.shape === 'continuous'}
     <fieldset class="continuous">
       <legend>Continuous roll</legend>
@@ -401,7 +411,7 @@
   <button onclick={() => addZone()}>Add independent zone</button><button
     onclick={() => addZone(true)}
     disabled={!editor.document.media.zones?.length}>Add cloned zone</button
-  >{#each editor.document.media.zones ?? [] as zone}<fieldset>
+  >{#each editor.document.media.zones ?? [] as zone (zone.id)}<fieldset>
       <legend>{zone.name}</legend>
       <div class="grid">
         <label
@@ -409,7 +419,7 @@
             value={zone.name}
             onchange={(event) => edit(zone.id, { name: event.currentTarget.value })}
           /></label
-        >{#each ['x', 'y', 'width', 'height'] as key}<label
+        >{#each ['x', 'y', 'width', 'height'] as key (key)}<label
             >{key}<input
               type="number"
               step=".1"
@@ -421,7 +431,7 @@
             value={zone.cloneOf ?? ''}
             onchange={(event) => edit(zone.id, { cloneOf: event.currentTarget.value || undefined })}
             ><option value="">Independent</option
-            >{#each (editor.document.media.zones ?? []).filter((item) => item.id !== zone.id) as source}<option
+            >{#each (editor.document.media.zones ?? []).filter((item) => item.id !== zone.id) as source (source.id)}<option
                 value={source.id}>Clone {source.name}</option
               >{/each}</select
           ></label

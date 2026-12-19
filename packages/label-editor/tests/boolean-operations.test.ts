@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { booleanElements } from '../src/lib/boolean-operations.js';
 import { defaultDocument, type LabelElement, type ShapeElement } from '../src/lib/model.js';
 
-const rectangle = (id: string, x: number, y: number, width: number, height: number): ShapeElement & { type: 'rectangle' } => ({
+const rectangle = (
+  id: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): ShapeElement & { type: 'rectangle' } => ({
   id,
   name: id,
   type: 'rectangle',
@@ -44,11 +50,25 @@ describe('boolean shape operations', () => {
 
   it('flattens curved paths into editable boolean contours', () => {
     const document = defaultDocument();
-    document.elements = [rectangle('a', 1, 1, 10, 10), {
-      id: 'b', name: 'b', type: 'path', transform: { x: 2, y: 2, width: 3, height: 3, rotation: 0 }, zIndex: 1,
-      visible: true, locked: false, commands: [{ kind: 'M', values: [0, 0] }, { kind: 'C', values: [0, 0, 1, 1, 1, 1] }, { kind: 'Z', values: [] }],
-      strokeWidth: 0.3, filled: true,
-    }];
+    document.elements = [
+      rectangle('a', 1, 1, 10, 10),
+      {
+        id: 'b',
+        name: 'b',
+        type: 'path',
+        transform: { x: 2, y: 2, width: 3, height: 3, rotation: 0 },
+        zIndex: 1,
+        visible: true,
+        locked: false,
+        commands: [
+          { kind: 'M', values: [0, 0] },
+          { kind: 'C', values: [0, 0, 1, 1, 1, 1] },
+          { kind: 'Z', values: [] },
+        ],
+        strokeWidth: 0.3,
+        filled: true,
+      },
+    ];
     const result = booleanElements(['a', 'b'], 'union').apply(document);
     expect(result.elements[0]).toMatchObject({ type: 'path', fillRule: 'nonzero' });
     expect((result.elements[0] as Extract<LabelElement, { type: 'path' }>).commands.length).toBeGreaterThan(8);

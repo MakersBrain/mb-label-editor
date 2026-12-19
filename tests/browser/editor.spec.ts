@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFile } from 'node:fs/promises';
+import { drawShape } from './draw-shape.js';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
 import { labelFileTypes } from '../../packages/label-editor/src/lib/files.js';
@@ -233,7 +234,7 @@ test('continuous CSV records resolve to variable lengths and gate batch cutting'
 
 test('selected elements follow the pointer before their move is committed', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await drawShape(page, 'Rectangle');
   const element = page.locator('.element.selected');
   const before = await element.boundingBox();
   expect(before).not.toBeNull();
@@ -244,10 +245,9 @@ test('selected elements follow the pointer before their move is committed', asyn
   await page.mouse.move(center.x, center.y);
   await page.mouse.down();
   await page.mouse.move(center.x + 38, center.y + 19, { steps: 3 });
-  const during = await element.boundingBox();
-  expect(during).not.toBeNull();
-  expect(during!.x).toBeCloseTo(before!.x + 38, 0);
-  expect(during!.y).toBeCloseTo(before!.y + 19, 0);
+  // Drag previews are applied on the next animation frame.
+  await expect.poll(async () => (await element.boundingBox())!.x).toBeCloseTo(before!.x + 38, 0);
+  await expect.poll(async () => (await element.boundingBox())!.y).toBeCloseTo(before!.y + 19, 0);
   expect(Number(await page.getByLabel('X (mm)').inputValue())).toBe(initialX);
   expect(Number(await page.getByLabel('Y (mm)').inputValue())).toBe(initialY);
   await page.mouse.up();
@@ -258,7 +258,7 @@ test('selected elements follow the pointer before their move is committed', asyn
 
 test('resizing shows the new size live before the pointer is released', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await drawShape(page, 'Rectangle');
   const element = page.locator('.element.selected');
   const before = await element.boundingBox();
   expect(before).not.toBeNull();
@@ -271,9 +271,8 @@ test('resizing shows the new size live before the pointer is released', async ({
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 40, start.y + 24, { steps: 4 });
-  const during = await element.boundingBox();
-  expect(during!.width).toBeCloseTo(before!.width + 40, 0);
-  expect(during!.height).toBeCloseTo(before!.height + 24, 0);
+  await expect.poll(async () => (await element.boundingBox())!.width).toBeCloseTo(before!.width + 40, 0);
+  await expect.poll(async () => (await element.boundingBox())!.height).toBeCloseTo(before!.height + 24, 0);
   const box = await page.locator('.selection-box').boundingBox();
   expect(box!.width).toBeCloseTo(before!.width + 40, 0);
   expect(await page.getByLabel('Width').inputValue()).toBe(initialWidth);
@@ -286,7 +285,7 @@ test('resizing shows the new size live before the pointer is released', async ({
 
 test('undo and redo shortcuts work and the shortcut viewer lists them', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await drawShape(page, 'Rectangle');
   await expect(page.locator('.element.rectangle')).toHaveCount(1);
   await page.locator('.viewport').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Control+z');
@@ -315,8 +314,8 @@ test('undo and redo shortcuts work and the shortcut viewer lists them', async ({
 
 test('layers can hold an empty group, nest elements by drag and drop, and fold', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
-  await page.getByRole('button', { name: 'Ellipse', exact: true }).click();
+  await drawShape(page, 'Rectangle');
+  await drawShape(page, 'Ellipse');
   await page.getByRole('button', { name: '+ Group' }).click();
   const layers = page.locator('aside ol > li');
   await expect(layers).toHaveCount(3);
@@ -342,8 +341,8 @@ test('layers can hold an empty group, nest elements by drag and drop, and fold',
 
 test('a group can be dragged by its selection box and clicking a child selects the group', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
-  await page.getByRole('button', { name: 'Ellipse', exact: true }).click();
+  await drawShape(page, 'Rectangle');
+  await drawShape(page, 'Ellipse');
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+g');
   await expect(page.getByLabel('Name')).toHaveValue('Group');
@@ -353,9 +352,11 @@ test('a group can be dragged by its selection box and clicking a child selects t
   const panBefore = await pan.getAttribute('style');
   const rectBefore = await rectangle.boundingBox();
   const ellipseBefore = await ellipse.boundingBox();
-  const box = await page.locator('.selection-box').boundingBox();
+  const grip = page.locator('.selection-move');
+  await grip.hover();
+  const box = (await grip.boundingBox())!;
+  const grab = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   await page.keyboard.down('Alt');
-  const grab = { x: box!.x + box!.width / 2 + 6, y: box!.y + box!.height / 2 + 6 };
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
   await page.mouse.move(grab.x + 40, grab.y + 20, { steps: 4 });
@@ -370,15 +371,14 @@ test('a group can be dragged by its selection box and clicking a child selects t
   await page.locator('.viewport').click({ position: { x: 5, y: 5 } });
   await rectangle.click({ force: true });
   await expect(page.getByLabel('Name')).toHaveValue('Group');
-  // Both shapes were inserted at the same spot, so the topmost one under the pointer is the ellipse.
   await ellipse.dblclick({ force: true });
   await expect(page.getByLabel('Name')).toHaveValue('Ellipse');
 });
 
 test('hiding or locking a group applies to the elements inside it', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
-  await page.getByRole('button', { name: 'Ellipse', exact: true }).click();
+  await drawShape(page, 'Rectangle');
+  await drawShape(page, 'Ellipse');
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+g');
   const groupRow = page.locator('aside ol > li').filter({ hasText: 'Group' });
@@ -596,7 +596,7 @@ test('selecting a row previews that record on the canvas', async ({ page }) => {
 
 test('selection resize and label alignment controls are available on the canvas', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await drawShape(page, 'Rectangle');
   await expect(page.locator('.selection-box .resize')).toHaveCount(8);
   await page.getByLabel('Height').fill('6');
   await page.getByLabel('Height').press('Tab');
@@ -617,21 +617,21 @@ test('selection resize and label alignment controls are available on the canvas'
   await page.mouse.move(handle!.x + handle!.width / 2 + 19, handle!.y + handle!.height / 2);
   await page.mouse.up();
   expect(Number(await page.getByLabel('Height').inputValue())).toBeCloseTo(proportionalHeight, 4);
-  const anchoredRight =
-    Number(await page.getByLabel('X (mm)').inputValue()) + Number(await page.getByLabel('Width').inputValue());
-  const anchoredBottom =
-    Number(await page.getByLabel('Y (mm)').inputValue()) + Number(await page.getByLabel('Height').inputValue());
+  // Use the unscaled layout values. Inspector fields round each measurement to 0.01 mm.
+  const edges = () =>
+    page.locator('.selection-box').evaluate((box) => {
+      const { left, top, width, height } = (box as HTMLElement).style;
+      return { right: parseFloat(left) + parseFloat(width), bottom: parseFloat(top) + parseFloat(height) };
+    });
+  const anchored = await edges();
   handle = await page.locator('.selection-box .resize.nw').boundingBox();
   await page.mouse.move(handle!.x + handle!.width / 2, handle!.y + handle!.height / 2);
   await page.mouse.down();
   await page.mouse.move(handle!.x + handle!.width / 2 + 12, handle!.y + handle!.height / 2 + 8);
   await page.mouse.up();
-  expect(
-    Number(await page.getByLabel('X (mm)').inputValue()) + Number(await page.getByLabel('Width').inputValue()),
-  ).toBeCloseTo(anchoredRight, 4);
-  expect(
-    Number(await page.getByLabel('Y (mm)').inputValue()) + Number(await page.getByLabel('Height').inputValue()),
-  ).toBeCloseTo(anchoredBottom, 4);
+  const resized = await edges();
+  expect(resized.right).toBeCloseTo(anchored.right, 3);
+  expect(resized.bottom).toBeCloseTo(anchored.bottom, 3);
   await page.getByRole('button', { name: 'Align right', exact: true }).click();
   expect(Number(await page.getByLabel('X (mm)').inputValue())).toBeCloseTo(
     50 - Number(await page.getByLabel('Width').inputValue()),
@@ -641,9 +641,8 @@ test('selection resize and label alignment controls are available on the canvas'
 
 test('grouping selects the new group for immediate alignment', async ({ page }) => {
   await page.goto('/');
-  const tools = page.getByRole('navigation', { name: 'Drawing tools' });
-  await tools.getByRole('button', { name: 'Rectangle', exact: true }).click();
-  await tools.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await drawShape(page, 'Rectangle');
+  await drawShape(page, 'Rectangle');
   await page
     .locator('aside section')
     .first()
@@ -660,7 +659,7 @@ test('grouping selects the new group for immediate alignment', async ({ page }) 
 
 test('assigned elements align and snap in zone root coordinates', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await drawShape(page, 'Rectangle');
   await openDialog(page, 'Label', 'Media & zones…');
   const media = page.getByRole('dialog', { name: 'Media & zones' });
   await media.getByRole('button', { name: 'Add independent zone' }).click();
@@ -1180,7 +1179,7 @@ test('wheel navigation and selection keyboard nudging work on the canvas', async
   expect(horizontal).not.toBe(zoomed);
   await viewport.dispatchEvent('wheel', { deltaY: 40, ctrlKey: true });
   expect(await pan.getAttribute('style')).not.toBe(horizontal);
-  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await drawShape(page, 'Rectangle');
   const element = page.locator('.element.rectangle');
   await element.click();
   await expect(element).toHaveClass(/selected/);
@@ -1356,7 +1355,7 @@ test('canvas elements stay unfilled on hover and the grid survives the thermal p
   const element = page.locator('.element').first();
   await element.hover();
   expect(await element.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
-  await page.getByLabel('Printer model').focus();
+  await page.getByRole('button', { name: 'Thermal preview', exact: true }).click();
   const raster = page.locator('.media canvas');
   await expect(raster).toBeAttached({ timeout: 20000 });
   expect(await raster.evaluate((node) => getComputedStyle(node).mixBlendMode)).toBe('multiply');
@@ -1367,17 +1366,16 @@ test('canvas elements stay unfilled on hover and the grid survives the thermal p
 
 test('editable vector shapes render in the thermal preview', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Star', exact: true }).click();
-  await page.getByLabel('Printer model').focus();
+  await drawShape(page, 'Star');
+  await page.getByRole('button', { name: 'Thermal preview', exact: true }).click();
   await expect(page.locator('canvas[aria-label="Exact thermal SDK preview"]')).toBeAttached({ timeout: 20000 });
 });
 
 test('boolean toolbar unions two selected vector shapes', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/');
-  const rectangleTool = page.locator('button.tool[aria-label="Rectangle"]');
-  await rectangleTool.click();
-  await rectangleTool.click();
+  await drawShape(page, 'Rectangle');
+  await drawShape(page, 'Rectangle');
   await page.keyboard.press('Control+a');
   const union = page.getByRole('button', { name: 'Union', exact: true });
   await expect(union).toBeEnabled();
@@ -1672,7 +1670,9 @@ test('the safe area follows the label edges through new label creation and stock
   const label = page.locator('.media');
   const guide = page.getByLabel('Safe area', { exact: true });
   await expect(page.locator('.statusbar .label-info')).toContainText('40 × 30 mm');
-  await expect.poll(async () => (await label.boundingBox())!.width / (await label.boundingBox())!.height).toBeCloseTo(4 / 3);
+  await expect
+    .poll(async () => (await label.boundingBox())!.width / (await label.boundingBox())!.height)
+    .toBeCloseTo(4 / 3);
   expect(await guide.boundingBox()).toEqual(await label.boundingBox());
 
   await openDialog(page, 'Label', 'Media & zones…');
@@ -1768,7 +1768,9 @@ test('the print route follows the selected printer and stays where it is put', a
   await expect(route).toHaveValue('bluetooth');
 });
 
-test('the compiled SDK drops the pacing when the transport streams and compresses on request', async ({ page }) => {
+test('the compiled SDK drops the pacing when the transport streams and rejects unqualified LZO compression', async ({
+  page,
+}) => {
   await page.goto('/');
   const probe = await page.evaluate(async () => {
     const { loadPrinterSdk } = await import('/src/sdk.js');
@@ -1805,14 +1807,13 @@ test('the compiled SDK drops the pacing when the transport streams and compresse
     return {
       paced: await bytes({}),
       streamed: await bytes({ streaming: true }),
-      compressed: await bytes({ streaming: true, lzo: true }),
+      compression: await bytes({ streaming: true, lzo: true }).catch(String),
     };
   });
   expect(probe.paced.delay).toBe(20);
   expect(probe.streamed.delay).toBe(0);
   expect(probe.streamed.length).toBe(probe.paced.length);
-  // An empty label is almost entirely one repeated byte, so LZO shrinks it hard.
-  expect(probe.compressed.length).toBeLessThan(probe.streamed.length / 4);
+  expect(probe.compression).toContain('LZO compression is not qualified');
 });
 
 test('a dialog the app mounts outside the editor still carries its styling', async ({ page }) => {
@@ -1947,7 +1948,9 @@ test('the canvas honours each text overflow mode instead of always wrapping', as
 test('the editing canvas keeps imported font descenders below the line inside the text box', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('tab', { name: 'Assets' }).click();
-  const font = await readFile(new URL('../../packages/label-editor/assets/fonts/merriweather-400.ttf', import.meta.url));
+  const font = await readFile(
+    new URL('../../packages/label-editor/assets/fonts/merriweather-400.ttf', import.meta.url),
+  );
   await page.locator('input[type=file][accept*=".ttf"]').setInputFiles({
     name: 'Merriweather.ttf',
     mimeType: 'font/ttf',
@@ -1970,7 +1973,9 @@ test('the editing canvas keeps imported font descenders below the line inside th
   await expect(body).toHaveText('Jennifer');
   await expect
     .poll(() =>
-      page.evaluate(() => [...document.fonts].some((face) => face.family === 'Merriweather' && face.status === 'loaded')),
+      page.evaluate(() =>
+        [...document.fonts].some((face) => face.family === 'Merriweather' && face.status === 'loaded'),
+      ),
     )
     .toBe(true);
 
@@ -2079,14 +2084,14 @@ test('the label fits the window on open and stops fitting once the user zooms', 
 test('inserting the same kind twice cascades the second element by one grid step', async ({ page }) => {
   await page.goto('/');
   const tools = page.getByRole('navigation', { name: 'Drawing tools' });
-  await tools.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await tools.getByRole('button', { name: 'QR', exact: true }).click();
   const firstX = Number(await page.getByLabel('X (mm)').inputValue());
   const firstY = Number(await page.getByLabel('Y (mm)').inputValue());
-  await tools.getByRole('button', { name: 'Rectangle', exact: true }).click();
-  await expect(page.locator('.element.rectangle')).toHaveCount(2);
+  await tools.getByRole('button', { name: 'QR', exact: true }).click();
+  await expect(page.locator('.element.qr')).toHaveCount(2);
   expect(Number(await page.getByLabel('X (mm)').inputValue())).toBeCloseTo(firstX + 1, 6);
   expect(Number(await page.getByLabel('Y (mm)').inputValue())).toBeCloseTo(firstY + 1, 6);
-  await tools.getByRole('button', { name: 'Ellipse', exact: true }).click();
+  await tools.getByRole('button', { name: 'Barcode', exact: true }).click();
   expect(Number(await page.getByLabel('X (mm)').inputValue())).toBeCloseTo(firstX, 6);
   const media = (await page.locator('.media').boundingBox())!;
   for (const element of await page.locator('.element').all()) {
@@ -2098,9 +2103,8 @@ test('inserting the same kind twice cascades the second element by one grid step
 
 test('layers can be renamed inline, reordered from the keyboard and duplicated from their menu', async ({ page }) => {
   await page.goto('/');
-  const tools = page.getByRole('navigation', { name: 'Drawing tools' });
-  await tools.getByRole('button', { name: 'Rectangle', exact: true }).click();
-  await tools.getByRole('button', { name: 'Ellipse', exact: true }).click();
+  await drawShape(page, 'Rectangle');
+  await drawShape(page, 'Ellipse');
   const rows = page.locator('aside ol > li');
   await expect(rows).toHaveCount(2);
   await expect(page.locator('aside .layer-count')).toHaveText('2 layers');
@@ -2124,14 +2128,11 @@ test('layers can be renamed inline, reordered from the keyboard and duplicated f
   await expect(page.locator('aside .layer-count')).toHaveText('3 layers');
 });
 
-test('the selection bar follows the selection and collapses into a More menu when compact', async ({ page }) => {
+test('the selection bar stays above the canvas and collapses into a More menu when compact', async ({ page }) => {
   await page.goto('/');
   const bar = page.getByRole('toolbar', { name: 'Selection' });
   await expect(bar).toHaveCount(0);
-  await page
-    .getByRole('navigation', { name: 'Drawing tools' })
-    .getByRole('button', { name: 'Rectangle', exact: true })
-    .click();
+  await drawShape(page, 'Rectangle');
   await expect(bar).toBeVisible();
   const box = (await page.locator('.selection-box').boundingBox())!;
   const barBox = (await bar.boundingBox())!;
@@ -2153,10 +2154,7 @@ test('a wide screen pins layers and properties beside the tabbed panels', async 
   await expect(page.getByRole('tab', { name: 'Layers' })).toHaveCount(0);
   const pinned = page.locator('aside.pinned');
   await expect(pinned).toBeVisible();
-  await page
-    .getByRole('navigation', { name: 'Drawing tools' })
-    .getByRole('button', { name: 'Rectangle', exact: true })
-    .click();
+  await drawShape(page, 'Rectangle');
   await expect(pinned.getByLabel('X (mm)')).toBeVisible();
   await expect(pinned.locator('aside ol > li, ol > li').first()).toContainText('Rectangle');
   await page.getByRole('tab', { name: 'Data' }).click();
@@ -2207,10 +2205,7 @@ test('canvas chrome stays unscaled, the empty label shows a hint and text edits 
 
 test('keyboard resizes and rotates the selection', async ({ page }) => {
   await page.goto('/');
-  await page
-    .getByRole('navigation', { name: 'Drawing tools' })
-    .getByRole('button', { name: 'Rectangle', exact: true })
-    .click();
+  await drawShape(page, 'Rectangle');
   const element = page.locator('.element.rectangle');
   await element.click();
   const width = Number(await page.getByLabel('Width').inputValue());
@@ -2305,6 +2300,8 @@ test('a shape can be drawn by dragging with an armed tool', async ({ page }) => 
   expect(box.height).toBeGreaterThan(32);
   expect(box.height).toBeLessThan(44);
   await expect(page.locator('.selection-box')).toBeVisible();
+  await expect(rectangle).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
   await expect(rectangle).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('e');
   await expect(tools.getByRole('button', { name: 'Ellipse' })).toHaveAttribute('aria-pressed', 'true');
@@ -2314,10 +2311,9 @@ test('a shape can be drawn by dragging with an armed tool', async ({ page }) => 
 
 test('elements paint in dense rank order so no stored z-index can outrank the canvas chrome', async ({ page }) => {
   await page.goto('/');
-  const tools = page.getByRole('navigation', { name: 'Drawing tools' });
-  await tools.getByRole('button', { name: 'Rectangle' }).click();
-  await tools.getByRole('button', { name: 'Ellipse' }).click();
-  // Both shapes share the visible centre, so pick the rectangle from the layer list.
+  await drawShape(page, 'Rectangle');
+  await drawShape(page, 'Ellipse');
+  // The shapes overlap, so pick the rectangle from the layer list.
   await page.locator('aside ol > li').last().getByRole('button', { name: 'Rectangle', exact: true }).click();
   await expect(page.locator('.element.rectangle.selected')).toHaveCount(1);
   const bar = page.getByRole('toolbar', { name: 'Selection' });
@@ -2359,7 +2355,7 @@ test('the status bar shows the label media, the pointer position and the selecti
   const px = 3.7795275591;
   await page.mouse.move(media.x + 10 * px, media.y + 5 * px);
   await expect(bar.locator('.pointer')).toHaveText('X 10.0 mm · Y 5.0 mm');
-  await page.getByRole('navigation', { name: 'Drawing tools' }).getByRole('button', { name: 'Rectangle' }).click();
+  await drawShape(page, 'Rectangle');
   await expect(bar.locator('.selection')).toContainText('Selection 12 × 12 mm at');
   await page.mouse.move(media.x - 60, media.y - 60);
   await page.mouse.move(0, 0);

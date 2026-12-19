@@ -13,8 +13,10 @@ export function machineReadableWarnings(element: MachineReadableElement): string
     } catch (error) {
       warnings.push(error instanceof Error ? error.message : String(error));
     }
-    if (element.transform.height < 8) warnings.push('Barcode height is under 8 mm; verify scan reliability on the target printer.');
-    if (element.transform.width < 20) warnings.push('Barcode width is under 20 mm; verify bar-width and quiet-zone readability.');
+    if (element.transform.height < 8)
+      warnings.push('Barcode height is under 8 mm; verify scan reliability on the target printer.');
+    if (element.transform.width < 20)
+      warnings.push('Barcode width is under 20 mm; verify bar-width and quiet-zone readability.');
   } else {
     try {
       encodeQr(element.value, element.errorCorrection);

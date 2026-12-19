@@ -14,10 +14,12 @@ import type { PrinterDefinition } from '../../packages/label-editor/src/lib/prin
 
 const origin = 'http://127.0.0.1:4173';
 const cliRoot =
+  process.env.MB_PRINTER_CLI_ROOT ??
   [
     resolve(import.meta.dirname, '../../../mb-printer-cli'),
     resolve(import.meta.dirname, '../../../../../mb-printer-cli'),
-  ].find((path) => existsSync(join(path, 'Cargo.toml'))) ?? resolve(import.meta.dirname, '../../../mb-printer-cli');
+  ].find((path) => existsSync(join(path, 'Cargo.toml'))) ??
+  resolve(import.meta.dirname, '../../../mb-printer-cli');
 const binary = join(cliRoot, 'target/debug/mb-printer');
 
 async function unusedPort() {

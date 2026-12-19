@@ -168,8 +168,27 @@ export interface PathElement extends ElementBase {
   fillPattern?: FillPattern;
   generator?:
     | { kind: 'spiral'; turns: number; divergence: number; innerRadius: number; reverse: boolean }
-    | { kind: 'box3d'; perspective: 'one-point' | 'two-point'; vanishingX: number; vanishingY: number; depth: number; secondVanishingX: number; secondVanishingY: number; faceFills?: string[] }
-    | { kind: 'dipPen'; widthMm: number; thinning: number; angle: number; mass: number; fixation: number; pressureSensitive?: boolean; minWidth?: number; maxWidth?: number };
+    | {
+        kind: 'box3d';
+        perspective: 'one-point' | 'two-point';
+        vanishingX: number;
+        vanishingY: number;
+        depth: number;
+        secondVanishingX: number;
+        secondVanishingY: number;
+        faceFills?: string[];
+      }
+    | {
+        kind: 'dipPen';
+        widthMm: number;
+        thinning: number;
+        angle: number;
+        mass: number;
+        fixation: number;
+        pressureSensitive?: boolean;
+        minWidth?: number;
+        maxWidth?: number;
+      };
 }
 export interface BarcodeElement extends ElementBase {
   type: 'barcode';

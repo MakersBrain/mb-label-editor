@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { groupElements, moveElements, resizeElements, rotateElements, rotateSelection, ungroup, type Command } from './commands.js';
+import {
+  groupElements,
+  moveElements,
+  resizeElements,
+  rotateElements,
+  rotateSelection,
+  ungroup,
+  type Command,
+} from './commands.js';
 import { booleanElements } from './boolean-operations.js';
 import type { Bounds, Point } from './model.js';
 import type { EditorStore } from './store.svelte.js';
@@ -22,7 +30,9 @@ export function selectionTransformCommand(request: SelectionTransformRequest): C
     case 'resize':
       return resizeElements(request.ids, request.bounds);
     case 'rotate':
-      return request.center ? rotateSelection(request.ids, request.center, request.degrees) : rotateElements(request.ids, request.degrees);
+      return request.center
+        ? rotateSelection(request.ids, request.center, request.degrees)
+        : rotateElements(request.ids, request.degrees);
   }
 }
 

@@ -107,8 +107,7 @@
       selectRow(row + 1);
       await tick();
     }
-    const next = table
-      ?.querySelector<HTMLInputElement>(`input[data-row="${row + 1}"][data-column="${column}"]`);
+    const next = table?.querySelector<HTMLInputElement>(`input[data-row="${row + 1}"][data-column="${column}"]`);
     next?.focus();
   }
   const quote = (value: string) => (/[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
@@ -133,7 +132,8 @@
       <thead
         ><tr
           ><th class="num" scope="col">#</th>{#each template.fields as field (field)}<th scope="col"
-              ><span class="field">{field}</span>{#if template.fields.length > 1 && field !== template.quantityField}<button
+              ><span class="field">{field}</span
+              >{#if template.fields.length > 1 && field !== template.quantityField}<button
                   type="button"
                   class="remove"
                   aria-label={`Remove column ${field}`}
@@ -208,7 +208,9 @@
     <div class="sheet-tools">
       <button onclick={() => selectRow(start - pageSize)} disabled={!start}>Previous rows</button>
       <span>{start + 1}–{Math.min(start + pageSize, template.records.length)} / {template.records.length}</span>
-      <button onclick={() => selectRow(start + pageSize)} disabled={start + pageSize >= template.records.length}>Next rows</button>
+      <button onclick={() => selectRow(start + pageSize)} disabled={start + pageSize >= template.records.length}
+        >Next rows</button
+      >
     </div>
   {/if}
   <div class="sheet-tools">

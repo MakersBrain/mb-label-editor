@@ -57,10 +57,16 @@ export function createAssetPlacement(options: {
           : editableElement?.type === 'qr'
             ? { ...base, ...editableElement }
             : editableElement?.type === 'barcode'
-              ? { ...base, type: 'barcode', value: editableElement.value, symbology: editableElement.symbology, showText: editableElement.showText }
+              ? {
+                  ...base,
+                  type: 'barcode',
+                  value: editableElement.value,
+                  symbology: editableElement.symbology,
+                  showText: editableElement.showText,
+                }
               : resource.mimeType === 'image/svg+xml'
-            ? { ...base, type: 'svg' }
-            : { ...base, type: 'image', fit: 'contain', dither },
+                ? { ...base, type: 'svg' }
+                : { ...base, type: 'image', fit: 'contain', dither },
       ),
     );
   }

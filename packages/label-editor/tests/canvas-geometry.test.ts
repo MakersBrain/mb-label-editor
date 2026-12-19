@@ -70,10 +70,26 @@ it('draws lines from endpoints and ellipses from their centre', () => {
 });
 
 it('hit-tests strokes instead of the rectangular bounds, including rotation', () => {
-  const line = { ...base, type: 'line' as const, transform: { x: 10, y: 10, width: 10, height: 0.5, rotation: 45 }, strokeWidth: 0.3, filled: false };
+  const line = {
+    ...base,
+    type: 'line' as const,
+    transform: { x: 10, y: 10, width: 10, height: 0.5, rotation: 45 },
+    strokeWidth: 0.3,
+    filled: false,
+  };
   expect(hitTestElement(line, { x: 15, y: 10.25 }, 0.4)).toBe(true);
   expect(hitTestElement(line, { x: 15, y: 8 }, 0.4)).toBe(false);
-  const path = { ...base, type: 'path' as const, transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 }, strokeWidth: 0.2, filled: false, commands: [{ kind: 'M' as const, values: [0, 0] as [number, number] }, { kind: 'C' as const, values: [0.25, 0, 0.75, 1, 1, 1] as [number, number, number, number, number, number] }] };
+  const path = {
+    ...base,
+    type: 'path' as const,
+    transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 },
+    strokeWidth: 0.2,
+    filled: false,
+    commands: [
+      { kind: 'M' as const, values: [0, 0] as [number, number] },
+      { kind: 'C' as const, values: [0.25, 0, 0.75, 1, 1, 1] as [number, number, number, number, number, number] },
+    ],
+  };
   expect(hitTestElement(path, { x: 5, y: 5 }, 0.5)).toBe(true);
   expect(hitTestElement(path, { x: 5, y: 0 }, 0.2)).toBe(false);
 });
@@ -85,10 +101,11 @@ it('generates bounded spiral commands with stable parameter effects', () => {
   expect(defaultSpiral.length).toBeGreaterThan(100);
   expect(tighter.length).toBeGreaterThan(defaultSpiral.length);
   expect(tighter.at(-1)?.kind).toBe('L');
-  for (const command of tighter) for (const value of command.values) {
-    expect(value).toBeGreaterThanOrEqual(0);
-    expect(value).toBeLessThanOrEqual(1);
-  }
+  for (const command of tighter)
+    for (const value of command.values) {
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThanOrEqual(1);
+    }
 });
 
 it('keeps randomized and rounded polygon vertices deterministic', () => {
@@ -108,7 +125,10 @@ it('generates a connected one-point box with shared perspective vertices', () =>
   const commands = box3dPathCommands();
   expect(commands.filter((command) => command.kind === 'M')).toHaveLength(3);
   expect(commands.filter((command) => command.kind === 'Z')).toHaveLength(1);
-  const shared = commands.filter((command) => command.kind !== 'Z' && Math.abs(command.values[0] - 0.5) < 1e-9 && Math.abs(command.values[1] - 0.05) < 1e-9);
+  const shared = commands.filter(
+    (command) =>
+      command.kind !== 'Z' && Math.abs(command.values[0] - 0.5) < 1e-9 && Math.abs(command.values[1] - 0.05) < 1e-9,
+  );
   expect(shared.length).toBeGreaterThan(1);
 });
 
@@ -136,7 +156,17 @@ it('applies dip-pen angle, mass, and fixation to the outline', () => {
 });
 
 it('produces finite pressure outlines with a constant mouse fallback', () => {
-  const outline = pressureOutlineCommands([{ x: 0, y: 0, pressure: 0 }, { x: 10, y: 0, pressure: 1 }, { x: 20, y: 0 }], 20, 20, 0.5, 2);
+  const outline = pressureOutlineCommands(
+    [
+      { x: 0, y: 0, pressure: 0 },
+      { x: 10, y: 0, pressure: 1 },
+      { x: 20, y: 0 },
+    ],
+    20,
+    20,
+    0.5,
+    2,
+  );
   expect(outline.at(-1)?.kind).toBe('Z');
   for (const command of outline) for (const value of command.values) expect(Number.isFinite(value)).toBe(true);
 });

@@ -1,3 +1,4 @@
+/* exported fontSearch */
 // Shared by the specimen gallery and both Single Inspector pickers.
 const fontSearch = (() => {
   const clean = (value) =>

@@ -9,8 +9,7 @@
   function activate(event: MouseEvent, type: InsertType) {
     if (drawOnlyTypes.includes(type)) {
       editor.setTool(editor.tool === type ? undefined : type);
-    }
-    else insertElement(editor, type);
+    } else insertElement(editor, type);
   }
   const hint = (type: InsertType) =>
     drawOnlyTypes.includes(type)
@@ -20,15 +19,16 @@
 </script>
 
 <nav class="rail" class:horizontal={orientation === 'horizontal'} aria-label="Drawing tools">
-    <button
-      type="button"
-      class="tool"
-      class:armed={!editor.tool}
-      aria-label="Select"
-      aria-pressed={!editor.tool}
-      title="Select (S)"
-      onclick={() => editor.setTool(undefined)}><span class="select-glyph" aria-hidden="true">↖</span></button>
-    {#each railTypes as type (type)}
+  <button
+    type="button"
+    class="tool"
+    class:armed={!editor.tool}
+    aria-label="Select"
+    aria-pressed={!editor.tool}
+    title="Select (S)"
+    onclick={() => editor.setTool(undefined)}><span class="select-glyph" aria-hidden="true">↖</span></button
+  >
+  {#each railTypes as type (type)}
     <button
       type="button"
       class="tool"
@@ -76,7 +76,7 @@
     height: 18px;
   }
   .select-glyph {
-    font-size: 1.35rem;
+    font-size: var(--mble-text-tool-glyph);
     line-height: 1;
   }
   @media (pointer: coarse) {

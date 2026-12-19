@@ -12,17 +12,41 @@ export interface PathGeometry {
 }
 
 /** Rebases normalized path coordinates after an edit extends beyond the old local bounds. */
-export function rebasePathCommands(commands: PathCommand[], transform: Transform): { commands: PathCommand[]; transform: Transform } {
-  const values = commands.flatMap((command) => command.kind === 'M' || command.kind === 'L' ? command.values : command.kind === 'C' ? command.values : command.kind === 'Q' ? command.values : []);
+export function rebasePathCommands(
+  commands: PathCommand[],
+  transform: Transform,
+): { commands: PathCommand[]; transform: Transform } {
+  const values = commands.flatMap((command) =>
+    command.kind === 'M' || command.kind === 'L'
+      ? command.values
+      : command.kind === 'C'
+        ? command.values
+        : command.kind === 'Q'
+          ? command.values
+          : [],
+  );
   if (!values.length) return { commands: structuredClone(commands), transform: structuredClone(transform) };
-  const xs = values.filter((_, index) => index % 2 === 0), ys = values.filter((_, index) => index % 2 === 1);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  if (minX >= 0 && maxX <= 1 && minY >= 0 && maxY <= 1) return { commands: structuredClone(commands), transform: structuredClone(transform) };
-  const rangeX = Math.max(0.000001, maxX - minX), rangeY = Math.max(0.000001, maxY - minY);
-  const width = Math.max(0.1, transform.width * rangeX), height = Math.max(0.1, transform.height * rangeY);
-  const localShift = { x: transform.width * (minX + rangeX / 2 - 0.5), y: transform.height * (minY + rangeY / 2 - 0.5) };
+  const xs = values.filter((_, index) => index % 2 === 0),
+    ys = values.filter((_, index) => index % 2 === 1);
+  const minX = Math.min(...xs),
+    maxX = Math.max(...xs),
+    minY = Math.min(...ys),
+    maxY = Math.max(...ys);
+  if (minX >= 0 && maxX <= 1 && minY >= 0 && maxY <= 1)
+    return { commands: structuredClone(commands), transform: structuredClone(transform) };
+  const rangeX = Math.max(0.000001, maxX - minX),
+    rangeY = Math.max(0.000001, maxY - minY);
+  const width = Math.max(0.1, transform.width * rangeX),
+    height = Math.max(0.1, transform.height * rangeY);
+  const localShift = {
+    x: transform.width * (minX + rangeX / 2 - 0.5),
+    y: transform.height * (minY + rangeY / 2 - 0.5),
+  };
   const radians = (transform.rotation * Math.PI) / 180;
-  const center = { x: transform.x + transform.width / 2 + Math.cos(radians) * localShift.x - Math.sin(radians) * localShift.y, y: transform.y + transform.height / 2 + Math.sin(radians) * localShift.x + Math.cos(radians) * localShift.y };
+  const center = {
+    x: transform.x + transform.width / 2 + Math.cos(radians) * localShift.x - Math.sin(radians) * localShift.y,
+    y: transform.y + transform.height / 2 + Math.sin(radians) * localShift.x + Math.cos(radians) * localShift.y,
+  };
   const nextTransform = { ...transform, x: center.x - width / 2, y: center.y - height / 2, width, height };
   const next = structuredClone(commands);
   for (const command of next) {
@@ -58,8 +82,12 @@ export function reversePath(commands: PathCommand[]): PathCommand[] {
       const current = endpoint(points[index - 1] ?? start);
       if (command.kind === 'L') result.push({ kind: 'L', values: current });
       else if (command.kind === 'C')
-        result.push({ kind: 'C', values: [command.values[2], command.values[3], command.values[0], command.values[1], current[0], current[1]] });
-      else if (command.kind === 'Q') result.push({ kind: 'Q', values: [command.values[0], command.values[1], current[0], current[1]] });
+        result.push({
+          kind: 'C',
+          values: [command.values[2], command.values[3], command.values[0], command.values[1], current[0], current[1]],
+        });
+      else if (command.kind === 'Q')
+        result.push({ kind: 'Q', values: [command.values[0], command.values[1], current[0], current[1]] });
     }
     if (subpath.some((command) => command.kind === 'Z')) result.push({ kind: 'Z', values: [] });
     subpath = [];
@@ -106,12 +134,14 @@ export function openPathSubpaths(commands: PathCommand[]): PathCommand[] {
 export function breakPathAt(commands: PathCommand[], commandIndex: number): PathCommand[] {
   const index = Math.round(commandIndex);
   const command = commands[index];
-  if (!command || command.kind === 'M' || command.kind === 'Z') throw new Error('Break requires an anchor node, not a subpath start.');
-  const endpoint = command.kind === 'L'
-    ? [command.values[0], command.values[1]]
-    : command.kind === 'C'
-      ? [command.values[4], command.values[5]]
-      : [command.values[2], command.values[3]];
+  if (!command || command.kind === 'M' || command.kind === 'Z')
+    throw new Error('Break requires an anchor node, not a subpath start.');
+  const endpoint =
+    command.kind === 'L'
+      ? [command.values[0], command.values[1]]
+      : command.kind === 'C'
+        ? [command.values[4], command.values[5]]
+        : [command.values[2], command.values[3]];
   const result = structuredClone(commands);
   const closing = result.findIndex((item, itemIndex) => itemIndex > index && item.kind === 'Z');
   if (closing >= 0) result.splice(closing, 1);
@@ -119,11 +149,21 @@ export function breakPathAt(commands: PathCommand[], commandIndex: number): Path
   return result;
 }
 
-export function setPathNodeKind(commands: PathCommand[], commandIndex: number, kind: 'corner' | 'smooth' | 'symmetric'): PathCommand[] {
+export function setPathNodeKind(
+  commands: PathCommand[],
+  commandIndex: number,
+  kind: 'corner' | 'smooth' | 'symmetric',
+): PathCommand[] {
   const index = Math.round(commandIndex);
   const command = commands[index];
-  if (!command || command.kind === 'M' || command.kind === 'Z') throw new Error('Node conversion requires an anchor node.');
-  const endpoint: [number, number] = command.kind === 'L' ? [command.values[0]!, command.values[1]!] : command.kind === 'C' ? [command.values[4]!, command.values[5]!] : [command.values[2]!, command.values[3]!];
+  if (!command || command.kind === 'M' || command.kind === 'Z')
+    throw new Error('Node conversion requires an anchor node.');
+  const endpoint: [number, number] =
+    command.kind === 'L'
+      ? [command.values[0]!, command.values[1]!]
+      : command.kind === 'C'
+        ? [command.values[4]!, command.values[5]!]
+        : [command.values[2]!, command.values[3]!];
   const previous = previousAnchor(commands, index);
   const next = nextAnchor(commands, index);
   const result = structuredClone(commands);
@@ -140,16 +180,32 @@ export function setPathNodeKind(commands: PathCommand[], commandIndex: number, k
     }
     return result;
   }
-  const incoming = command.kind === 'C'
-    ? command.values
-    : command.kind === 'Q'
-      ? [previous[0] + (command.values[0] - previous[0]) * 2 / 3, previous[1] + (command.values[1] - previous[1]) * 2 / 3, endpoint[0] + (command.values[0] - endpoint[0]) * 2 / 3, endpoint[1] + (command.values[1] - endpoint[1]) * 2 / 3, endpoint[0], endpoint[1]]
-      : [previous[0] + (endpoint[0] - previous[0]) / 3, previous[1] + (endpoint[1] - previous[1]) / 3, endpoint[0] - (next[0] - endpoint[0]) / 3, endpoint[1] - (next[1] - endpoint[1]) / 3, endpoint[0], endpoint[1]];
+  const incoming =
+    command.kind === 'C'
+      ? command.values
+      : command.kind === 'Q'
+        ? [
+            previous[0] + ((command.values[0] - previous[0]) * 2) / 3,
+            previous[1] + ((command.values[1] - previous[1]) * 2) / 3,
+            endpoint[0] + ((command.values[0] - endpoint[0]) * 2) / 3,
+            endpoint[1] + ((command.values[1] - endpoint[1]) * 2) / 3,
+            endpoint[0],
+            endpoint[1],
+          ]
+        : [
+            previous[0] + (endpoint[0] - previous[0]) / 3,
+            previous[1] + (endpoint[1] - previous[1]) / 3,
+            endpoint[0] - (next[0] - endpoint[0]) / 3,
+            endpoint[1] - (next[1] - endpoint[1]) / 3,
+            endpoint[0],
+            endpoint[1],
+          ];
   result[index] = { kind: 'C', values: incoming as [number, number, number, number, number, number] };
   const outgoing = result[index + 1];
   if (outgoing && outgoing.kind === 'C') {
     if (kind === 'symmetric') {
-      const vx = endpoint[0] - incoming[0], vy = endpoint[1] - incoming[1];
+      const vx = endpoint[0] - incoming[0],
+        vy = endpoint[1] - incoming[1];
       outgoing.values[0] = endpoint[0] - vx;
       outgoing.values[1] = endpoint[1] - vy;
     } else {
@@ -164,24 +220,38 @@ export function setPathNodeKind(commands: PathCommand[], commandIndex: number, k
 }
 
 /** Converts one segment while preserving its endpoints and, for curves, its shape as far as the target kind permits. */
-export function setPathSegmentKind(commands: PathCommand[], commandIndex: number, kind: 'line' | 'curve'): PathCommand[] {
+export function setPathSegmentKind(
+  commands: PathCommand[],
+  commandIndex: number,
+  kind: 'line' | 'curve',
+): PathCommand[] {
   const index = Math.round(commandIndex);
   const command = commands[index];
   if (!command || (command.kind !== 'L' && command.kind !== 'C' && command.kind !== 'Q'))
     throw new Error('Segment conversion requires a line or curve segment.');
   const result = structuredClone(commands);
   if (kind === 'line') {
-    const endpoint: [number, number] = command.kind === 'L' ? [command.values[0]!, command.values[1]!] : command.kind === 'C' ? [command.values[4]!, command.values[5]!] : [command.values[2]!, command.values[3]!];
+    const endpoint: [number, number] =
+      command.kind === 'L'
+        ? [command.values[0]!, command.values[1]!]
+        : command.kind === 'C'
+          ? [command.values[4]!, command.values[5]!]
+          : [command.values[2]!, command.values[3]!];
     result[index] = { kind: 'L', values: endpoint };
     return result;
   }
   if (command.kind === 'C') return result;
   const previous = previousAnchor(commands, index);
-  const endpoint: [number, number] = command.kind === 'L' ? [command.values[0]!, command.values[1]!] : [command.values[2]!, command.values[3]!];
-  const control: [number, number] = command.kind === 'Q' ? [command.values[0]!, command.values[1]!] : [previous[0] + (endpoint[0] - previous[0]) / 3, previous[1] + (endpoint[1] - previous[1]) / 3];
-  const second: [number, number] = command.kind === 'Q'
-    ? [endpoint[0] + (control[0] - endpoint[0]) * 2 / 3, endpoint[1] + (control[1] - endpoint[1]) * 2 / 3]
-    : [previous[0] + (endpoint[0] - previous[0]) * 2 / 3, previous[1] + (endpoint[1] - previous[1]) * 2 / 3];
+  const endpoint: [number, number] =
+    command.kind === 'L' ? [command.values[0]!, command.values[1]!] : [command.values[2]!, command.values[3]!];
+  const control: [number, number] =
+    command.kind === 'Q'
+      ? [command.values[0]!, command.values[1]!]
+      : [previous[0] + (endpoint[0] - previous[0]) / 3, previous[1] + (endpoint[1] - previous[1]) / 3];
+  const second: [number, number] =
+    command.kind === 'Q'
+      ? [endpoint[0] + ((control[0] - endpoint[0]) * 2) / 3, endpoint[1] + ((control[1] - endpoint[1]) * 2) / 3]
+      : [previous[0] + ((endpoint[0] - previous[0]) * 2) / 3, previous[1] + ((endpoint[1] - previous[1]) * 2) / 3];
   result[index] = { kind: 'C', values: [control[0], control[1], second[0], second[1], endpoint[0], endpoint[1]] };
   return result;
 }
@@ -206,26 +276,29 @@ function nextAnchor(commands: PathCommand[], index: number): [number, number] {
 }
 
 /** Reduces a path to line segments while retaining its subpaths and closure. */
-export function simplifyPath(commands: PathCommand[], width: number, height: number, toleranceMm: number): PathGeometry {
+export function simplifyPath(
+  commands: PathCommand[],
+  width: number,
+  height: number,
+  toleranceMm: number,
+): PathGeometry {
   const contours = flattenContours(commands, width, height);
   const tolerance = Math.max(0.001, toleranceMm);
   return {
-    commands: contoursToCommands(contours.map((contour) => ({
-      ...contour,
-      points: simplifyPoints(contour.points, tolerance).map((point) => ({
-        x: point.x / Math.max(0.001, width),
-        y: point.y / Math.max(0.001, height),
+    commands: contoursToCommands(
+      contours.map((contour) => ({
+        ...contour,
+        points: simplifyPoints(contour.points, tolerance).map((point) => ({
+          x: point.x / Math.max(0.001, width),
+          y: point.y / Math.max(0.001, height),
+        })),
       })),
-    }))),
+    ),
   };
 }
 
 /** Offsets closed contours in physical millimetres and returns their new local bounds. */
-export function offsetPath(
-  commands: PathCommand[],
-  transform: Bounds,
-  distanceMm: number,
-): PathGeometry {
+export function offsetPath(commands: PathCommand[], transform: Bounds, distanceMm: number): PathGeometry {
   const contours = flattenContours(commands, transform.width, transform.height);
   if (!contours.length || contours.some((contour) => !contour.closed || contour.points.length < 3))
     throw new Error('Offset and inset require closed paths.');
@@ -242,13 +315,15 @@ export function offsetPath(
     height: local.height,
   };
   return {
-    commands: contoursToCommands(offsetContours.map((contour) => ({
-      ...contour,
-      points: contour.points.map((point) => ({
-        x: (point.x - local.x) / Math.max(0.001, local.width),
-        y: (point.y - local.y) / Math.max(0.001, local.height),
+    commands: contoursToCommands(
+      offsetContours.map((contour) => ({
+        ...contour,
+        points: contour.points.map((point) => ({
+          x: (point.x - local.x) / Math.max(0.001, local.width),
+          y: (point.y - local.y) / Math.max(0.001, local.height),
+        })),
       })),
-    }))),
+    ),
     bounds: nextBounds,
   };
 }
@@ -280,8 +355,16 @@ function flattenContours(commands: PathCommand[], width: number, height: number)
         const t = step / 12;
         const inverse = 1 - t;
         current.push({
-          x: inverse ** 3 * cursor.x + 3 * inverse ** 2 * t * x1 * width + 3 * inverse * t ** 2 * x2 * width + t ** 3 * end.x,
-          y: inverse ** 3 * cursor.y + 3 * inverse ** 2 * t * y1 * height + 3 * inverse * t ** 2 * y2 * height + t ** 3 * end.y,
+          x:
+            inverse ** 3 * cursor.x +
+            3 * inverse ** 2 * t * x1 * width +
+            3 * inverse * t ** 2 * x2 * width +
+            t ** 3 * end.x,
+          y:
+            inverse ** 3 * cursor.y +
+            3 * inverse ** 2 * t * y1 * height +
+            3 * inverse * t ** 2 * y2 * height +
+            t ** 3 * end.y,
         });
       }
       cursor = end;
@@ -310,7 +393,9 @@ function contoursToCommands(contours: Contour[]): PathCommand[] {
   return contours.flatMap((contour) => {
     if (!contour.points.length) return [];
     const commands: PathCommand[] = [{ kind: 'M', values: [contour.points[0].x, contour.points[0].y] }];
-    commands.push(...contour.points.slice(1).map((point) => ({ kind: 'L', values: [point.x, point.y] }) as PathCommand));
+    commands.push(
+      ...contour.points.slice(1).map((point) => ({ kind: 'L', values: [point.x, point.y] }) as PathCommand),
+    );
     if (contour.closed) commands.push({ kind: 'Z', values: [] });
     return commands;
   });
@@ -357,7 +442,10 @@ function offsetPolygon(points: Point[], distance: number): Point[] {
     return {
       start: { x: point.x + normal.x * distance, y: point.y + normal.y * distance },
       direction: { x: next.x - point.x, y: next.y - point.y },
-      previousStart: { x: previous.x + outwardNormal(previous, point, sign).x * distance, y: previous.y + outwardNormal(previous, point, sign).y * distance },
+      previousStart: {
+        x: previous.x + outwardNormal(previous, point, sign).x * distance,
+        y: previous.y + outwardNormal(previous, point, sign).y * distance,
+      },
       previousDirection: { x: point.x - previous.x, y: point.y - previous.y },
     };
   });
@@ -379,14 +467,21 @@ function intersectLines(a: Point, ad: Point, b: Point, bd: Point): Point {
 }
 
 function signedArea(points: Point[]): number {
-  return points.reduce((sum, point, index) => {
-    const next = points[(index + 1) % points.length];
-    return sum + point.x * next.y - next.x * point.y;
-  }, 0) / 2;
+  return (
+    points.reduce((sum, point, index) => {
+      const next = points[(index + 1) % points.length];
+      return sum + point.x * next.y - next.x * point.y;
+    }, 0) / 2
+  );
 }
 
 function boundsOf(points: Point[]): Bounds {
   const x = Math.min(...points.map((point) => point.x));
   const y = Math.min(...points.map((point) => point.y));
-  return { x, y, width: Math.max(...points.map((point) => point.x)) - x, height: Math.max(...points.map((point) => point.y)) - y };
+  return {
+    x,
+    y,
+    width: Math.max(...points.map((point) => point.x)) - x,
+    height: Math.max(...points.map((point) => point.y)) - y,
+  };
 }
