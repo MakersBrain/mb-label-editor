@@ -7,6 +7,8 @@ const SHELL = [ROOT.href, new URL('manifest.webmanifest', ROOT).href, new URL('i
 function applicationRequest(request) {
   if (request.method !== 'GET') return false;
   const url = new URL(request.url);
+  // Drive's one-time launch URL can contain a resource key and a Google user ID.
+  if (url.pathname.endsWith('/drive-open') || url.searchParams.has('state')) return false;
   return url.origin === self.location.origin
     && !url.pathname.startsWith(API_PATH)
     && !url.pathname.startsWith('/cdn-cgi/');

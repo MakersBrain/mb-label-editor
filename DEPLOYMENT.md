@@ -83,6 +83,39 @@ supply the catalog bearer token for the session. Use
 `https://assets.staging.makersbrain.net` for staging. The editor can run
 without either catalog.
 
+## Open with MakersBrain Studio in Drive
+
+1. Enable [Google Drive access](#optional-google-drive-access) for this editor build.
+   In the same Google Cloud project, configure the
+   [Drive UI integration](https://developers.google.com/workspace/drive/api/guides/enable-sdk).
+   Set the app name to **MakersBrain Studio** and use the deployed HTTPS origin
+   followed by `/drive-open` as the **Open URL**, for example
+   `https://labels.makersbrain.app/drive-open`. Keep the automatic consent,
+   Google Workspace import and file creation options off.
+2. Register `mbs.json` as the Studio file extension, without a leading dot.
+   Files contain ordinary `application/json`. Test with a real
+   `atelier-products.mbs.json` file. If Drive only matches the final
+   extension, register `json` as a secondary extension. This can offer
+   Studio for unrelated JSON files. The editor checks the full suffix and
+   validates the document before replacing the current draft.
+3. Configure the `https://www.googleapis.com/auth/drive.install` scope on
+   the consent screen. The **File → Add Studio to Google Drive** command
+   requests this grant separately and discards the token. Regular file
+   opens use `drive.file`. Settings backup uses its own grant.
+4. Serve the app shell at `/drive-open` with the original query intact.
+   Exclude the launch URL from caches, analytics and request logs at the
+   edge and any sign-in proxy. Both included nginx configurations skip
+   access logging and send `Cache-Control: no-store` on this route.
+   The app removes the query from browser history and keeps any
+   [resource key](https://developers.google.com/workspace/drive/api/guides/resource-keys)
+   in memory for requests to that file.
+5. Test installation with an authorized account. Refresh Drive, right-click
+   a disposable Studio file and select **Open with → MakersBrain Studio**.
+   Confirm the account and file. Check that the editor opens without Picker.
+   Save explicitly, reopen, then repeat with read-only access. Verify that
+   cancellation leaves the local draft intact. Test each deployed origin
+   with its own configured Drive app.
+
 ## Optional Google Drive access
 
 Leave all three browser values empty to disable Drive. To enable it, supply

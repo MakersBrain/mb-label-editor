@@ -112,7 +112,7 @@ test('add-on sidebar maps four unique headers without interpreting sheet text as
 test('Atelier Products maps bilingual headings without confusing the price and its date', async ({ page }) => {
   const folder = resolve(import.meta.dirname, '../../integrations/google-sheets');
   const sidebar = readFileSync(resolve(folder, 'addon/Columns.html'), 'utf8');
-  const product = JSON.parse(readFileSync(resolve(folder, 'atelier-products.json'), 'utf8'));
+  const product = JSON.parse(readFileSync(resolve(folder, 'atelier-products.mbs.json'), 'utf8'));
   const fields = product.fields.map((field: { key: string }) => field.key);
   const template = { source: 'library', id: 'products', title: product.name, fields };
   const headers = [
@@ -1188,9 +1188,7 @@ test('a Drive layout populates only the isolated review and the library keeps no
   const mock = await mockDrive(context);
   const review = await preview(page, baseURL!);
   expect(mock.scripts).toBe(0);
-  const v4 = JSON.parse(
-    readFileSync(resolve(import.meta.dirname, '../fixtures/product-label-v4.mb-label.json'), 'utf8'),
-  );
+  const v4 = JSON.parse(readFileSync(resolve(import.meta.dirname, '../fixtures/product-label-v4.mbs.json'), 'utf8'));
   v4.extensions['makersbrain.editor:state'] = {
     id: 'remote-template-id',
     template: { fields: ['name'], records: [{ name: 'Private row' }, { name: 'Second row' }], currentRecord: 1 },

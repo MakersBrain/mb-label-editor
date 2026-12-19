@@ -125,7 +125,7 @@ Existing inventory mappings continue to work.
 ### Use the Atelier Products template
 
 On the **Products** tab choose **Configure columns → Choose template**.
-Open [atelier-products.json](../atelier-products.json), select **Use this
+Open [atelier-products.mbs.json](../atelier-products.mbs.json), select **Use this
 template**, then check the three columns below. The sidebar recognizes
 translations on separate lines in one header. It leaves ambiguous matches
 blank so you can select the right column.

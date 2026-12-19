@@ -5,6 +5,9 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 ## Unreleased
 
+- New Studio documents and templates use `.mbs.json` for local exports and Drive.
+- Added optional Google Drive **Open with** support for a single Studio document.
+
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.
 - Added the optional MB UI/Shadcn semantic adapter and applied it, including the

@@ -41,6 +41,9 @@ Operational documentation is in [docs/user-guide.md](docs/user-guide.md),
 [docs/device-guide.md](docs/device-guide.md), and
 [docs/deployment-guide.md](docs/deployment-guide.md).
 
+The [MakersBrain Studio roadmap](docs/mb-studio-plan.md) covers the planned
+rename to `mb-studio` and how to reuse Drive and the existing asset catalog.
+
 The [MakersBrain Labels Sheets add-on](integrations/google-sheets/addon/README.md)
 maps template fields to spreadsheet columns, suggests matching headers and
 remembers each mapping per user, tab and template.

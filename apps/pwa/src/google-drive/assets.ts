@@ -8,6 +8,7 @@ import {
   importAsset,
   importFont,
   insertPlacement,
+  isStudioFileName,
   sha256,
   toSdkDocument,
   uuid,
@@ -50,7 +51,7 @@ export function kindOf(file: Pick<StorageFile, 'name' | 'mimeType' | 'appPropert
         : 'logos';
   if (file.mimeType.startsWith('font/') || /\.(ttf|otf|woff2?|ttc)$/i.test(file.name)) return 'fonts';
   if (/\.mb-link\.json$/i.test(file.name)) return 'links';
-  if (/\.mb-label\.json$/i.test(file.name)) return hint === 'templates' ? 'templates' : 'labels';
+  if (isStudioFileName(file.name)) return hint === 'templates' ? 'templates' : 'labels';
 }
 export function byteLimit(file: StorageFile) {
   const kind = kindOf(file);

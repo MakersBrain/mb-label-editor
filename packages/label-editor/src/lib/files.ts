@@ -81,8 +81,22 @@ function restoreV3Styles(document: LabelDocument, source: unknown) {
   }
   visit((source as { elements?: unknown }).elements, 'legacy-');
 }
-/** The File System Access API rejects an extension containing anything but letters, digits, `+` and `.`, so the picker filters on `.json` even though labels are saved as `.mb-label.json`. */
-export const labelFileTypes = [{ description: 'MakersBrain label', accept: { 'application/json': ['.json'] } }];
+// Only suggest a new name on export or creation. Existing file handles and Drive IDs stay linked.
+export function studioFileName(title: string, suffix = '') {
+  const stem = title
+    .trim()
+    .replace(/\.(?:mbs\.)?json$/i, '')
+    .trimEnd();
+  return (stem || 'Untitled') + suffix + '.mbs.json';
+}
+
+/** Drive library discovery should not treat unrelated JSON documents as Studio files. */
+export function isStudioFileName(name: string) {
+  return /\.mbs\.json$/i.test(name);
+}
+
+// Keep the picker broad enough to import plain JSON through the same validator.
+export const labelFileTypes = [{ description: 'MakersBrain Studio', accept: { 'application/json': ['.json'] } }];
 export async function openDocument(
   file: File | undefined,
   validator: CanonicalDocumentValidator,
@@ -96,7 +110,7 @@ export async function openDocument(
 }
 export async function saveDocument(
   document: LabelDocument,
-  suggestedName = `${document.title}.mb-label.json`,
+  suggestedName = studioFileName(document.title),
   existing?: FileSystemFileHandle,
 ) {
   const contents = serializeDocument(document);

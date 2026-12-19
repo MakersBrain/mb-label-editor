@@ -125,7 +125,7 @@ describe('editor commands and history', () => {
   it('returns the same document for no-op commands and shares resources across undo entries', async () => {
     const raw = JSON.parse(
       await readFile(
-        resolve(dirname(fileURLToPath(import.meta.url)), '../../../tests/fixtures/product-label-v4.mb-label.json'),
+        resolve(dirname(fileURLToPath(import.meta.url)), '../../../tests/fixtures/product-label-v4.mbs.json'),
         'utf8',
       ),
     ) as LabelDocument;

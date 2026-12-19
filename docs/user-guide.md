@@ -17,7 +17,7 @@ the physical dimensions of its label.
 
 By default, the browser stores documents, autosaves, preferences, templates,
 recents, favorites and private assets locally. Saving to Drive and backing
-up settings each require an explicit action. `.mb-label.json` files are
+up settings each require an explicit action. `.mbs.json` files are
 portable v4 documents. `.mb-assets` collections are private imports excluded from
 public build output. Ambiguous interrupted print jobs require an explicit retry
 after inspecting the physical printer.
@@ -34,6 +34,21 @@ deletion, and private asset collections can be exported back to `.mb-assets`.
 
 The app works offline after its first successful load. Device permission and
 local-service pairing cannot be completed offline.
+
+## Open a Studio document from Google Drive
+
+On an [enabled deployment](../DEPLOYMENT.md#open-with-makersbrain-studio-in-drive),
+choose **File → Add Studio to Google Drive** and approve the installation.
+Refresh Drive, right-click a single `.mbs.json` file and choose **Open with →
+MakersBrain Studio**. Click **Open Studio file** to load it in this tab.
+Choose **File → Enregistrer dans Drive** to update the same file or
+**Enregistrer une copie Drive** to make a copy. Use a copy for a read-only
+document. Browser autosave stays local.
+
+Dans **File**, cliquez sur **Ajouter Studio à Google Drive**. Après autorisation,
+actualisez Drive. Faites un clic droit sur un fichier `.mbs.json`, puis choisissez
+**Ouvrir avec → MakersBrain Studio** et **Ouvrir le fichier Studio**.
+Pour conserver l’original, choisissez **Enregistrer une copie Drive**.
 
 ## Choosing a folder in My Drive
 

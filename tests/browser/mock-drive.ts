@@ -10,12 +10,14 @@ export const input = readFileSync(
 );
 const identity = `
 window.google = { accounts: { oauth2: { initTokenClient(options) {
+  const install = window.allowInstall && options.scope === 'https://www.googleapis.com/auth/drive.install';
   const settings = window.allowSettings && options.scope === 'https://www.googleapis.com/auth/drive.appdata';
-  if (options.include_granted_scopes !== false || (!settings && options.scope !== 'https://www.googleapis.com/auth/drive.file') ||
+  if (options.include_granted_scopes !== false || (!settings && !install && options.scope !== 'https://www.googleapis.com/auth/drive.file') ||
       options.client_id !== '123456789012-demo.apps.googleusercontent.com') throw Error('Unexpected OAuth request');
+  (window.driveGrants ??= []).push({scope: options.scope, hint: options.login_hint});
   return { requestAccessToken() {
     options.callback(window.denyDrive || (settings && window.denySettings) ? {error:'access_denied'} :
-      { access_token:settings ? 'fixture-appdata' : '${testToken}', expires_in:3600, scope: window.grantedScope ?? options.scope });
+      { access_token:install ? 'fixture-install' : settings ? 'fixture-appdata' : '${testToken}', expires_in:3600, scope: window.grantedScope ?? options.scope });
   } };
 } } } };
 `;
@@ -58,6 +60,7 @@ window.gapi = { load(name, {callback}) {
 export async function mockDrive(context: BrowserContext) {
   const mock = {
     version: 1,
+    fileName: 'label.mbs.json',
     data: input,
     source: { name: 'Stock.csv', mimeType: 'text/csv', content: 'SKU,Product\n0018,Mug\n0072,Plate' },
     canEdit: true,
@@ -134,7 +137,7 @@ export async function mockDrive(context: BrowserContext) {
       json: {
         id,
         mimeType,
-        name: id + (id === 'logo' ? (mock.png ? '.png' : '.svg') : '.json'),
+        name: id === 'logo' ? (mock.png ? 'logo.png' : 'logo.svg') : mock.fileName,
         version: String(mock.version),
         capabilities: { canEdit: mock.canEdit, canAddChildren: true },
       },

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, it } from 'vitest';
-import fixture from './fixtures/sdk-v4-text.mb-label.json';
+import fixture from './fixtures/sdk-v4-text.mbs.json';
 import {
   emptyLayout,
   fromSdkDocument,

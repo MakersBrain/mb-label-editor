@@ -3,6 +3,7 @@ import { language, tr } from '../locale.js';
 import type { DriveConfig } from './config.js';
 
 export const fileScope = 'https://www.googleapis.com/auth/drive.file';
+export const installScope = 'https://www.googleapis.com/auth/drive.install';
 export const settingsScope = 'https://www.googleapis.com/auth/drive.appdata';
 export const folderType = 'application/vnd.google-apps.folder';
 export const spreadsheetType = 'application/vnd.google-apps.spreadsheet';
@@ -19,6 +20,7 @@ interface Identity {
     client_id: string;
     scope: string;
     include_granted_scopes: false;
+    login_hint?: string;
     callback: (response: Grant) => void;
     error_callback: () => void;
   }): { requestAccessToken(): void };
@@ -80,7 +82,7 @@ function loadScript(src: string) {
   });
 }
 
-export async function authorize(config: DriveConfig, signal: AbortSignal, scope = fileScope) {
+export async function authorize(config: DriveConfig, signal: AbortSignal, scope = fileScope, loginHint?: string) {
   if (!browser.google?.accounts?.oauth2) await loadScript('https://accounts.google.com/gsi/client');
   signal.throwIfAborted();
   const identity = browser.google?.accounts?.oauth2;
@@ -92,6 +94,7 @@ export async function authorize(config: DriveConfig, signal: AbortSignal, scope 
         client_id: config.clientId,
         scope,
         include_granted_scopes: false,
+        ...(loginHint && { login_hint: loginHint }),
         callback(response) {
           const seconds = Number(response.expires_in);
           if (

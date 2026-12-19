@@ -182,6 +182,8 @@ test('creates Labels and Templates on first use under the selected root', async 
   ]);
   expect(store.files.get('item-2')?.appProperties?.mbRole).toBe('labels');
   expect(store.files.get('item-4')?.appProperties?.mbRole).toBe('templates');
+  expect(store.files.get('item-3')?.name).toMatch(/\.mbs\.json$/);
+  expect(store.files.get('item-5')?.name).toMatch(/ - modèle\.mbs\.json$/);
   expect(store.contents.get('item-5')).not.toEqual(store.contents.get('item-3'));
 });
 

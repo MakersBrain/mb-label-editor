@@ -41,11 +41,11 @@ test('a drag stays within the interaction budget', async ({ page }) => {
     }).observe({ type: 'longtask', buffered: true });
   });
 
-  const fixture = await readFile(new URL('../fixtures/product-label-v4.mb-label.json', import.meta.url));
+  const fixture = await readFile(new URL('../fixtures/product-label-v4.mbs.json', import.meta.url));
   await page.goto('/');
   await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
-  const input = page.locator('input[type=file][accept*="mb-label"]');
-  await input.setInputFiles({ name: 'fixture.mb-label.json', mimeType: 'application/json', buffer: fixture });
+  const input = page.locator('input[type=file][accept*=".mbs.json"]');
+  await input.setInputFiles({ name: 'fixture.mbs.json', mimeType: 'application/json', buffer: fixture });
   await expect(page.locator('footer')).toContainText('Opened');
 
   const insertText = page.getByRole('button', { name: 'Text', exact: true }).first();
