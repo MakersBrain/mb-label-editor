@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   defaultDocument,
+  continuousSettings,
+  resolveContinuousDocument,
   type ImageElement,
   type LabelDocument,
   type PrinterSdk,
@@ -8,7 +10,7 @@ import {
 } from '@makersbrain/label-editor';
 import { decodePng, imageDocument, pngResource } from '../sdk.js';
 
-type Renderer = Pick<PrinterSdk, 'exportPng'>;
+type Renderer = Pick<PrinterSdk, 'exportPng' | 'measure'>;
 
 /** Match the SDK's integer contain fit, so white space outside the image stays transparent to other layers. */
 function logoSize(image: ImageElement, resource: Resource, dpi: number) {
@@ -68,6 +70,10 @@ export function sheetRenderer(sdk: Renderer, rowCount: number) {
       const cached = await (logos ??= prepareLogos(sdk, doc));
       if (cached.size)
         doc = { ...doc, resources: doc.resources.map((resource) => cached.get(resource.id) ?? resource) };
+    }
+    if (doc.media.shape === 'continuous') {
+      const fit = continuousSettings(doc).lengthMode === 'fit-content';
+      doc = resolveContinuousDocument(doc, fit ? await sdk.measure?.(doc) : undefined).document;
     }
     const png = await sdk.exportPng(doc);
     // Plan from the very same monochrome pixels we display. The SDK still handles

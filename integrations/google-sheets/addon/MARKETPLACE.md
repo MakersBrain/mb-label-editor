@@ -41,8 +41,9 @@ Open a template from your device, your browser library or Google Drive
 if enabled. Review the labels and total quantity before connecting the
 printer and confirming the print job.
 
-Use desktop Google Sheets with a compatible Chromium browser, a Phomemo
-M110 or M110S and 30 × 20 mm labels at 203 dpi. Access to a MakersBrain
+Use desktop Google Sheets with a compatible Chromium browser. Export a PDF
+at the template's actual size or print directly with a Phomemo M110 or
+M110S on compatible labels at 203 dpi. Access to a MakersBrain
 editor is required. Each transfer supports up to 100 rows, 256 KiB and
 1,000 labels, with up to 100 copies per row.
 
@@ -85,8 +86,9 @@ bibliothèque. Si l’intégration Google Drive est activée, vous pouvez aussi
 sélectionner un modèle dans Drive. Contrôlez les aperçus et le nombre total
 avant de connecter l’imprimante et de confirmer l’impression.
 
-Utilisez Google Sheets sur ordinateur avec un navigateur Chromium compatible,
-une Phomemo M110 ou M110S et des étiquettes de 30 × 20 mm à 203 dpi.
+Utilisez Google Sheets sur ordinateur avec un navigateur Chromium compatible.
+Exportez un PDF au format du modèle ou imprimez directement sur une Phomemo
+M110 ou M110S avec des étiquettes compatibles à 203 dpi.
 L’accès à une instance de MakersBrain est nécessaire. Chaque envoi est limité
 à 100 lignes, 256 Kio et 1 000 étiquettes, avec 100 exemplaires au maximum
 par ligne.

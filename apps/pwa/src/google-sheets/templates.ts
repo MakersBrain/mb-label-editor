@@ -3,7 +3,7 @@ import { documentInputs, emptyLayout, openDocument, type LabelDocument } from '@
 import { tr } from '../locale.js';
 import { loadPrinterSdk } from '../sdk.js';
 import { validTemplate, type TemplateRef } from './handoff.js';
-import { maxTemplateBytes, stockMatches } from './preview.js';
+import { invalidMediaMessage, maxTemplateBytes, validMedia } from './preview.js';
 
 export async function readLayout(file: File) {
   if (file.size > maxTemplateBytes)
@@ -16,13 +16,7 @@ export async function readLayout(file: File) {
 }
 
 export function describeLayout(layout: LabelDocument, driveId?: string): TemplateRef {
-  if (!stockMatches(layout))
-    throw new Error(
-      tr(
-        'Choose a rectangular 30 × 20 mm label at 203 dpi.',
-        'Choisissez une étiquette rectangulaire de 30 × 20 mm à 203 dpi.',
-      ),
-    );
+  if (!validMedia(layout)) throw new Error(invalidMediaMessage());
   const template = {
     source: driveId ? 'drive' : 'library',
     id: driveId ?? layout.id,
