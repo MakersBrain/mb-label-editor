@@ -177,6 +177,8 @@
       .filter((item) => !isEffectivelyLocked(editor.document, item))
       .map((item) => item.id);
     if (!ids.length) return;
+    // Native dragging of a browser selection cancels our captured pointer.
+    event.preventDefault();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     interactions.beginMove(event, ids);
     event.stopPropagation();

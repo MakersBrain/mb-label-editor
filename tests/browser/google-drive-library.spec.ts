@@ -64,8 +64,12 @@ test('creates only under the selected parent and rediscovers renamed artwork on 
     await device.reload();
     await expect(device.locator('.element.svg')).toHaveCount(1);
     await other.setOffline(true);
-    await device.reload();
     await expect(device.locator('footer')).toContainText('Offline');
+    // Chromium can reset navigator.onLine on reload despite offline emulation.
+    // Check both the service worker response and an uncached network request.
+    const reloaded = await device.reload();
+    expect(reloaded?.fromServiceWorker()).toBe(true);
+    await expect(device.evaluate(() => fetch('/v1/network-probe'))).rejects.toThrow('Failed to fetch');
     await expect(device.locator('.element.svg')).toHaveCount(1);
     expect(store.writes).toHaveLength(3);
   } finally {

@@ -45,7 +45,13 @@ const CONTRAST_WALK = `
   };
   const parse = (color) => {
     const match = color.match(/rgba?\\(([^)]+)\\)/);
-    if (!match) return undefined;
+    // Chromium serializes translucent color-mix backgrounds as color(srgb ... / alpha).
+    if (!match) {
+      const srgb = color.match(/^color\\(srgb ([^)]+)\\)$/);
+      if (!srgb) return undefined;
+      const [r, g, b, a = 1] = srgb[1].split(/[\\s\\/]+/).map(Number);
+      return { r: r * 255, g: g * 255, b: b * 255, a };
+    }
     const parts = match[1].split(/[\\s,\\/]+/).map(Number);
     return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
   };

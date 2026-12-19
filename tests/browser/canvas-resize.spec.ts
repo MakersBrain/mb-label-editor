@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { drawShape } from './draw-shape.js';
 import { expect, test } from '@playwright/test';
 
 for (const [handle, x, y, width, height] of [
@@ -13,7 +14,7 @@ for (const [handle, x, y, width, height] of [
 ] as const) {
   test(`the ${handle} resize handle previews and commits its opposite edge anchor`, async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+    await drawShape(page, 'Rectangle');
     for (const [label, value] of [
       ['X (mm)', '10'],
       ['Y (mm)', '10'],
