@@ -61,7 +61,17 @@ ARG VITE_GOOGLE_CLOUD_PROJECT_NUMBER=
 ARG MB_BUILD_TAG=
 ENV MB_BUILD_TAG=$MB_BUILD_TAG
 RUN npm run build --workspace @makersbrain/label-editor \
-    && npm run build --workspace @makersbrain/label-editor-pwa
+    && npm run build --workspace @makersbrain/label-editor-pwa \
+    && chmod -R a+rX apps/pwa/dist
+
+# Public editor with no catalogue, proxy credentials or private network dependency.
+# Keep the authenticated Compose deployment as the default final target.
+FROM nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS public-editor
+COPY mb-label-editor/deploy/public-editor.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /workspace/mb-label-editor/apps/pwa/dist /srv/editor
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD wget -q -O /dev/null http://127.0.0.1:8080/index.html || exit 1
 
 FROM nginx:1.27-alpine AS runtime
 # The site config is a template so the entrypoint can inject the catalogue key
