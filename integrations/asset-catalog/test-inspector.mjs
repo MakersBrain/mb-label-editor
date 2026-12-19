@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { inflateSync } from 'node:zlib';
 import jsQR from 'jsqr';
 import { PDFDocument } from 'pdf-lib';
 import { PNG } from 'pngjs';
@@ -187,9 +188,156 @@ try {
   await click('edit');
   await click('preview');
   assert.equal(await canvas.evaluate((c) => c.width), 384);
+
+  await page.goto(file.href + '#calibration');
+  await page.reload();
+  await click('artproof');
+  await page.evaluate(() => document.fonts.ready);
+  const unshifted = await image();
+  await click('offset-right');
+  await click('offset-up');
+  const shifted = await image();
+  assert.ok(shifted !== unshifted);
+  await click('applycal');
+  assert.ok((await image()) === shifted);
+  await click('export');
+  assert.ok((await image()) === unshifted);
+  await click('back');
+  await click('printers');
+  await click('model-2');
+  await click('calibrate');
+  const horizontal = page.locator('.cal-axis output').first();
+  assert.equal(await horizontal.innerText(), '0 mm');
+  await click('back');
+  await click('printers');
+  await click('model-0');
+  await page.reload();
+  assert.equal(await horizontal.innerText(), '+0.13 mm');
+  await click('zero');
+  await click('applycal');
+
+  await page.goto(file.href + '#templates');
+  await click('favorite-base0');
+  await click('galleryscope-Starred');
+  assert.equal(await page.locator('.design-card').count(), 1);
+  await click('galleryscope-All');
+  await choose('categoryfilter', 'Inventory');
+  await page.locator('[data-find-design]').fill('Fasteners');
+  assert.equal(await page.locator('.design-card').count(), 1);
+  await click('newpattern');
+  await field('designname').fill('Bolt bins');
+  await field('foldername').fill('Workshop');
+  await click('savepattern');
+  await page.reload();
+  await click('galleryscope-Mine');
+  assert.match(await page.locator('.design-info').innerText(), /Workshop/);
+  await page.locator('.design-open').click();
+  await click('data');
+  await page.locator('#mb-csv').setInputFiles({
+    name: 'parts.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('headline,code\nPrivate inventory,AB1'),
+  });
+  await page.getByText('parts.csv', { exact: true }).waitFor();
+  assert.equal(await button('pick-7').textContent(), 'Private inventory');
+  await click('file');
+  await click('recovery');
+  assert.match(await page.locator('.draft-choice').first().innerText(), /Session/);
+  assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage).includes('Private inventory'))));
+
+  await page.goto(file.href + '#text');
+  await field('content').fill('New blend');
+  await click('file');
+  await field('name').fill('Draft roast');
+  // Reload immediately, before the idle autosave timer fires.
+  await page.reload();
+  await page.goto(file.href + '#recovery');
+  await page.getByText('Draft roast', { exact: true }).first().waitFor();
+  await click('restoredraft');
+  await click('file');
+  assert.equal(await field('name').inputValue(), 'Draft roast copy');
+  await click('recovery');
+  await page.locator('[data-change=autosave]').uncheck();
+  await click('askdraft');
+  await click('discarddraft');
+  await page.reload();
+  assert.ok(!(await page.locator('[data-change=autosave]').isChecked()));
+  assert.equal(await page.getByText('Draft roast', { exact: true }).count(), 0);
+
+  await page.goto(file.href + '#sheets');
+  const impose = (name) => page.locator('[data-impose="' + name + '"]');
+  const sheetRows = () =>
+    page.locator('[data-sheet-row]').evaluateAll((cells) => cells.map((cell) => Number(cell.dataset.sheetRow)));
+  await impose('copies').fill('1');
+  assert.deepEqual(await sheetRows(), [0, 1, 2, 3, 4, 5]);
+  await click('slot-2');
+  assert.deepEqual(await sheetRows(), [0, 1, 2, 3]);
+  await click('turnsheet-next');
+  assert.deepEqual(await sheetRows(), [4, 5]);
+  await page.locator('[data-change=cutlines]').check();
+  const [sheetFile] = await Promise.all([page.waitForEvent('download'), click('sheetpdf')]);
+  const sheets = await PDFDocument.load(await readFile(await sheetFile.path()));
+  assert.equal(sheets.getPageCount(), 2);
+  const firstSheet = sheets.getPage(0);
+  const mm = (points) => Math.round((points * 25.4) / 72);
+  assert.deepEqual([mm(firstSheet.getWidth()), mm(firstSheet.getHeight())], [148, 105]);
+  const pageCommands = (sheet) => {
+    const streams = sheet.node.Contents();
+    return Array.from({ length: streams.size() }, (_, i) => inflateSync(streams.lookup(i).contents).toString()).join(
+      '',
+    );
+  };
+  const firstPage = pageCommands(firstSheet);
+  assert.equal(firstPage.match(/ Do/g)?.length, 4);
+  assert.equal(pageCommands(sheets.getPage(1)).match(/ Do/g)?.length, 2);
+  // The third slot starts 99 mm from the left and 54 mm above the bottom.
+  const position = firstPage.match(/1 0 0 1 ([\d.]+) ([\d.]+) cm/);
+  assert.deepEqual(position.slice(1).map(mm), [99, 54]);
+  await impose('margin').fill('60');
+  assert.ok(await button('sheetpdf').isDisabled());
+  await impose('margin').fill('5');
+  await click('output-printer');
+  await click('batch');
+  while (await button('minus').isEnabled()) await click('minus');
+  await click('plus');
+  await page.locator('[data-batch="1"]').uncheck();
+  await click('output-sheets');
+  assert.deepEqual(await sheetRows(), [0, 0, 2, 2, 3, 3]);
+  await click('output-printer');
+  await click('connect');
+  await choose('fault', 'Out of labels');
+  await click('back');
+  assert.equal(await button('simulate').count(), 0);
+  await click('connect');
+  await click('retry');
+  await page.getByText('Ready to simulate', { exact: true }).waitFor();
+  await click('back');
+  assert.equal(await button('simulate').textContent(), 'Simulate 10 labels');
+  await click('simulate');
+  await click('output-jobs');
+  const originalJob = () => page.locator('.job-stage canvas').evaluate((c) => c.toDataURL());
+  const firstRow = await originalJob();
+  await click('jobrow-next');
+  const thirdRow = await originalJob();
+  assert.ok(firstRow !== thirdRow);
+  await choose('repeatscope', 'This row');
+  await click('jobplus');
+  await click('reprint');
+  assert.ok((await originalJob()) === thirdRow);
+  assert.equal(await button('reprint').textContent(), 'Simulate 3 labels');
+  await click('edit');
+  await page.locator('[data-layer="6"]').click();
+  await field('content').fill('Edited after printing');
+  await click('print');
+  await click('output-jobs');
+  await click('job-1');
+  assert.ok((await originalJob()) === firstRow);
+  await click('clearjobs');
+  await click('dropjobs');
+  assert.equal(await page.locator('.job-link').count(), 0);
   assert.deepEqual(errors, []);
   console.log(
-    'Verified layers, shortcuts, CSV batches, local saves, simulated imports, text layout, paths, snapping, image adjustments, codes and exports.',
+    'Verified editor tools, CSV batches, saves, exports, calibration, templates, recovery, sheet PDFs, connection failures and reprints.',
   );
 } finally {
   await browser.close();

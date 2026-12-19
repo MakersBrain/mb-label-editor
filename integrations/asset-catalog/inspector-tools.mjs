@@ -2,6 +2,35 @@
 export { encodeBarcode, encodeQr } from '../../packages/label-editor/src/lib/encoders.ts';
 export { pineRidge, cropGeometry, toneImage };
 
+// Keep sheet coordinates in millimetres, relative to the upper left corner.
+// The first sheet may already have some stock peeled off.
+export function sheetPlan({ w, h }, { paper, landscape, margin, gap, start, copies, lines }, rows) {
+  const [short, long] = { A6: [105, 148], A5: [148, 210], A4: [210, 297], Letter: [215.9, 279.4] }[paper];
+  const width = landscape ? long : short,
+    height = landscape ? short : long;
+  const fit = (space, size) => Math.max(0, Math.floor((space - 2 * margin + gap + 1e-8) / (size + gap)));
+  const cols = fit(width, w),
+    down = fit(height, h),
+    capacity = cols * down;
+  const skip = Math.max(0, Math.min(capacity - 1, start - 1));
+  const count = rows.length * copies;
+  const pages = capacity && count ? Math.ceil((skip + count) / capacity) : 0;
+  const left = (width - cols * w - (cols - 1) * gap) / 2,
+    top = (height - down * h - (down - 1) * gap) / 2;
+  function cells(index) {
+    return Array.from({ length: capacity }, (_, position) => {
+      const n = index * capacity + position - skip;
+      return {
+        x: left + (position % cols) * (w + gap),
+        y: top + Math.floor(position / cols) * (h + gap),
+        used: n < 0,
+        row: n < 0 || n >= count ? null : rows[Math.floor(n / copies)],
+      };
+    });
+  }
+  return { w, h, width, height, cols, down, capacity, skip, count, pages, cells, lines };
+}
+
 // An original grayscale specimen for testing thermal image adjustments.
 function pineRidge() {
   const canvas = document.createElement('canvas');

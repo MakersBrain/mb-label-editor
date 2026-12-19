@@ -4126,6 +4126,875 @@
           gap: 9px;
         }
       }
+      .mbx .cal-panel .section {
+        gap: 8px;
+      }
+      .mbx .cal-panel .cal-model {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .mbx .cal-model > svg {
+        width: 54px;
+        height: 53px;
+      }
+      .mbx .cal-model small {
+        display: block;
+        color: var(--mb-soft);
+        margin-top: 4px;
+        font-size: 12px;
+      }
+      .mbx .cal-axis output {
+        flex: 2;
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .cal-axis .icon {
+        background: var(--mb-bg);
+        border: 1px solid var(--mb-line);
+      }
+      .mbx .cal-link {
+        justify-content: start;
+        padding: 0 10px;
+        gap: 9px;
+        background: var(--mb-fill);
+        width: 100%;
+        min-height: 38px;
+      }
+      .mbx .cal-link small {
+        font-size: 12px;
+        color: var(--mb-soft);
+      }
+      .mbx .cross-guide:before,
+      .mbx .cross-guide:after {
+        content: '';
+        position: absolute;
+        pointer-events: none;
+      }
+      .mbx .cross-guide:before {
+        left: 50%;
+        top: -7px;
+        bottom: -7px;
+        border-left: 1.5px dashed var(--mb-selection);
+      }
+      .mbx .cross-guide:after {
+        top: 50%;
+        left: -7px;
+        right: -7px;
+        border-top: 1.5px dashed var(--mb-selection);
+      }
+      .mbx .preview:has(.cal-link),
+      .mbx .job-panel:has(.cal-link) {
+        gap: 10px;
+        padding-block: 13px;
+      }
+      @container mb (min-width:701px) {
+        .mbx .panel:has(.cal-link, .cal-panel) {
+          overflow-y: auto;
+        }
+        .mbx .panel-inner:has(.cal-link),
+        .mbx .cal-panel {
+          min-height: min-content;
+        }
+      }
+      .mbx .workspace.collection-home {
+        height: auto;
+        min-height: 640px;
+      }
+      .mbx .collection {
+        width: min(100%, 1180px);
+        padding: clamp(22px, 3cqi, 40px) clamp(24px, 4cqi, 64px) 18px;
+        margin-inline: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 21px;
+      }
+      .mbx :is(.collection, .recovery-list) h2 {
+        margin: 0;
+        font:
+          600 clamp(24px, 2.7cqi, 30px)/1.2 Inter,
+          Arial,
+          sans-serif;
+        letter-spacing: -0.043em;
+      }
+      .mbx .starter-title button {
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: normal;
+      }
+      .mbx .collection-filters {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .mbx .collection-filters .align {
+        flex: 0 1 232px;
+      }
+      .mbx .collection-filters .align button {
+        padding: 0 10px;
+      }
+      .mbx .design-find,
+      .mbx .collection-filters select {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: max(36px, var(--mb-target));
+        border: 1px solid var(--mb-input);
+        border-radius: var(--mb-radius);
+        padding: 0 10px;
+      }
+      .mbx .collection-filters select {
+        appearance: auto;
+        max-width: 164px;
+      }
+      .mbx .design-find {
+        width: clamp(160px, 24cqi, 298px);
+        color: var(--mb-soft);
+        min-width: 0;
+      }
+      .mbx .design-find input {
+        width: 100%;
+        height: 100%;
+        color: var(--mb-ink);
+      }
+      .mbx .design-find:focus-within {
+        border-color: var(--mb-accent);
+      }
+      .mbx .design-cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 22px clamp(15px, 2cqi, 24px);
+      }
+      .mbx .design-matches > .spread {
+        margin-top: 17px;
+      }
+      .mbx .design-card {
+        min-width: 0;
+        position: relative;
+        --stock: light-dark(#e8e5e0, #373431);
+      }
+      .mbx .tone-0 {
+        --stock: light-dark(#dce5dc, #303b35);
+      }
+      .mbx .tone-1 {
+        --stock: light-dark(#e2e7ec, #30373f);
+      }
+      .mbx .tone-2 {
+        --stock: light-dark(#f2e3d6, #43372f);
+      }
+      .mbx .tone-4 {
+        --stock: light-dark(#e9e3ea, #393340);
+      }
+      .mbx .tone-5 {
+        --stock: light-dark(#eee7d6, #413c30);
+      }
+      .mbx .design-card .design-open {
+        display: block;
+        width: 100%;
+        padding: 0;
+        text-align: left;
+        background: none;
+      }
+      .mbx .design-print {
+        position: relative;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        height: clamp(142px, 16cqi, 203px);
+        background: var(--stock, var(--mb-desk));
+        border-radius: 10px;
+        container: stamp / size;
+      }
+      .mbx .design-print canvas {
+        background: white;
+        width: min(65cqw, calc(74cqh * var(--ratio)));
+        height: auto;
+        max-height: 76cqh;
+        aspect-ratio: var(--ratio);
+        box-shadow:
+          0 1px 2px #2419091a,
+          0 6px 12px #291b111f;
+        border-radius: 4px;
+      }
+      .mbx .design-open:hover .design-print {
+        box-shadow: inset 0 0 0 1.5px var(--mb-accent);
+      }
+      .mbx .design-info {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding: 11px 1px 0;
+      }
+      .mbx .design-info strong {
+        font-size: 14px;
+        letter-spacing: -0.02em;
+      }
+      .mbx .design-info :is(strong, small) {
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      .mbx .design-info small {
+        color: var(--mb-soft);
+        font-size: 12px;
+        font-weight: 400;
+      }
+      .mbx .design-card > .icon {
+        position: absolute;
+        right: 1px;
+        top: 2px;
+      }
+      .mbx .design-card > .icon[aria-pressed='true'] .glyph {
+        fill: currentColor;
+      }
+      .mbx .design-card .icon:last-child:not([aria-pressed]) {
+        top: auto;
+        bottom: 0;
+        right: 0;
+        color: var(--mb-soft);
+      }
+      .mbx .design-card:has([data-do^='managepattern']) .design-info {
+        padding-right: var(--mb-target);
+      }
+      .mbx .gallery-empty {
+        display: grid;
+        gap: 15px;
+        grid-column: 1/-1;
+        min-height: 220px;
+        place-items: center;
+        align-content: center;
+        text-align: center;
+      }
+      .mbx .form-collection {
+        max-width: 875px;
+        margin: auto;
+      }
+      .mbx .form-collection .design-print {
+        height: 100%;
+        border-radius: 0;
+      }
+      .mbx .form-collection .design-print canvas {
+        max-height: 220px;
+        max-width: 280px;
+      }
+      @container mb (max-width:700px) {
+        .mbx .collection {
+          padding: 18px 14px;
+          gap: 16px;
+        }
+        .mbx .collection-home .bar .brand span,
+        .mbx .gallery-shelf svg {
+          display: none;
+        }
+        .mbx .collection-home .bar button {
+          padding-inline: 6px;
+        }
+        .mbx .starter-title {
+          font-size: 17px;
+        }
+        .mbx .design-cards {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 16px 12px;
+        }
+        .mbx .collection-filters {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+        }
+        .mbx .collection-filters .align {
+          grid-column: 1/-1;
+        }
+        .mbx .collection-filters .flex {
+          display: none;
+        }
+        .mbx .design-find,
+        .mbx .collection-filters select {
+          width: 100%;
+          max-width: none;
+          padding-inline: 6px;
+        }
+        .mbx .form-collection .design-print {
+          height: 185px;
+        }
+        .mbx .design-info {
+          gap: 2px;
+          padding-top: 7px;
+        }
+        .mbx .design-print {
+          height: 122px;
+        }
+        .mbx .design-print canvas {
+          width: min(65cqw, calc(62cqh * var(--ratio)));
+        }
+        .mbx .design-card > .icon {
+          top: 0;
+          right: 0;
+        }
+      }
+      @container mb (max-width:470px) {
+        .mbx .design-cards {
+          grid-template-columns: 1fr;
+          gap: 10px;
+        }
+        .mbx .design-card .design-open {
+          display: grid;
+          grid-template-columns: 32% minmax(0, 1fr);
+          gap: 10px;
+        }
+        .mbx .design-print {
+          height: 83px;
+        }
+        .mbx .design-info {
+          padding: 0 var(--mb-target) 0 0;
+        }
+        .mbx .design-info small {
+          white-space: normal;
+        }
+        .mbx .design-card > .icon {
+          top: 50%;
+          transform: translateY(-50%);
+        }
+        .mbx .design-card:has([data-do^='managepattern']) > .icon {
+          transform: none;
+          top: 0;
+        }
+        .mbx .design-card:has([data-do^='managepattern']) .design-print {
+          height: 90px;
+        }
+        .mbx .design-print canvas {
+          width: min(84cqw, calc(76cqh * var(--ratio)));
+        }
+        .mbx .collection-home .bar button {
+          font-size: 12px;
+          padding-inline: 4px;
+          gap: 4px;
+        }
+        .mbx .collection > .spread .primary {
+          padding-inline: 9px;
+        }
+      }
+      .mbx .bar .auto-link,
+      .mbx .doc-menu [data-auto-state] {
+        color: var(--mb-soft);
+        font-size: 12px;
+        font-weight: 400;
+      }
+      .mbx .auto-link .glyph {
+        width: 15px;
+        height: 15px;
+      }
+      .mbx .recovery-stage {
+        flex: 1;
+        min-width: 0;
+        background: var(--mb-desk);
+        padding: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .mbx .draft-paper {
+        width: 100%;
+        height: 72%;
+        display: grid;
+        place-items: center;
+        container: proof / size;
+      }
+      .mbx .draft-paper canvas {
+        width: min(82cqw, calc(85cqh * var(--ratio)));
+        max-height: 88cqh;
+        aspect-ratio: var(--ratio);
+        height: auto;
+        box-shadow:
+          0 2px 6px #2419091a,
+          0 12px 30px #24190917;
+        border-radius: 10px;
+      }
+      .mbx .draft-title {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        justify-content: center;
+        flex-wrap: wrap;
+        font-size: 14px;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+      }
+      .mbx .draft-title span {
+        font-size: 12px;
+        color: var(--mb-soft);
+      }
+      .mbx .recovery-list {
+        width: clamp(314px, 34cqi, 386px);
+        border-left: 1px solid var(--mb-line);
+        padding: 22px;
+        display: flex;
+        gap: 13px;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .mbx .recovery-list .check {
+        font-size: 13px;
+      }
+      .mbx .draft-choices {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .mbx .draft-choice {
+        display: grid;
+        grid-template-columns: 52px minmax(0, 1fr) 18px;
+        text-align: left;
+        gap: 12px;
+        padding: 8px 11px;
+        min-height: 62px;
+        border: 1px solid var(--mb-line);
+      }
+      .mbx .draft-choice[aria-pressed='true'] {
+        border-color: var(--mb-accent);
+        background: var(--mb-highlight);
+      }
+      .mbx .draft-choice .glyph {
+        color: var(--mb-accent);
+      }
+      .mbx .draft-choice canvas {
+        max-width: 52px;
+        max-height: 42px;
+        border-radius: 3px;
+        box-shadow: 0 1px 5px #261d1626;
+        margin: auto;
+      }
+      .mbx .draft-choice strong,
+      .mbx .draft-choice small {
+        display: block;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      .mbx .draft-choice small {
+        font-size: 12px;
+        color: var(--mb-soft);
+        margin-top: 4px;
+        font-weight: 400;
+      }
+      .mbx .draft-footer {
+        margin-top: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .mbx .draft-footer .primary {
+        flex: 1;
+      }
+      .mbx .draft-empty {
+        background: var(--mb-faint);
+        border-radius: 8px;
+        text-align: center;
+        padding: 30px 12px;
+        display: grid;
+        gap: 10px;
+        justify-items: center;
+      }
+      .mbx .draft-empty .glyph {
+        width: 24px;
+        height: 24px;
+      }
+      @container mb (min-width:701px) {
+        .mbx .drafts-home {
+          height: auto;
+          min-height: 640px;
+        }
+        .mbx .drafts-home .body {
+          flex: auto;
+        }
+        .mbx .drafts-home .draft-paper {
+          height: clamp(290px, 35cqi, 520px);
+        }
+        .mbx .doc-menu.panel-inner {
+          gap: 9px;
+          padding-block: 12px;
+        }
+        .mbx .doc-menu .list {
+          gap: 0;
+        }
+      }
+      @container mb (max-width:1020px) {
+        .mbx .bar .auto-link {
+          display: none;
+        }
+      }
+      @container mb (max-width:700px) {
+        .mbx .drafts-home .brand span,
+        .mbx .new-bar .return-drafts .glyph {
+          display: none;
+        }
+        .mbx .drafts-home .bar {
+          padding-inline: 13px;
+        }
+        .mbx .recovery-stage {
+          flex: 0 0 auto;
+          padding: 18px 14px;
+          gap: 12px;
+        }
+        .mbx .draft-paper {
+          height: clamp(180px, 54cqi, 310px);
+        }
+        .mbx .recovery-list {
+          width: 100%;
+          border: 0;
+          border-top: 1px solid var(--mb-line);
+          padding: 15px;
+          flex: auto;
+        }
+        .mbx .draft-empty {
+          padding: 20px 10px;
+        }
+        .mbx .new-bar .return-drafts {
+          padding: 0 4px;
+          min-width: 0;
+        }
+      }
+      .mbx .output-bar .align {
+        gap: 3px;
+      }
+      .mbx .output-bar .align button {
+        padding: 0 15px;
+        flex: auto;
+        min-height: max(33px, var(--mb-target));
+      }
+      .mbx .sheet-desk {
+        min-width: 0;
+        background: var(--mb-desk);
+        padding: 19px clamp(20px, 3cqi, 50px);
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        align-items: center;
+        gap: 7px;
+      }
+      .mbx .sheet-top {
+        width: 100%;
+        font-size: 13px;
+        gap: 10px;
+      }
+      .mbx .sheet-top strong {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mbx .sheet-top span {
+        color: var(--mb-soft);
+        font-size: 12px;
+        flex-shrink: 0;
+      }
+      .mbx .sheet-space {
+        container: stock / size;
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        place-items: center;
+        width: 100%;
+      }
+      .mbx .paper-stock {
+        position: relative;
+        width: min(94cqw, calc(92cqh * var(--ratio)));
+        aspect-ratio: var(--ratio);
+        background: white;
+        box-shadow:
+          0 2px 6px #2419091a,
+          0 13px 28px #291b111a;
+      }
+      .mbx .sheet-cell {
+        position: absolute;
+        display: block;
+        padding: 0;
+        min-height: 0;
+        min-width: 0;
+        border-radius: 0;
+        box-shadow: 0 0 0 1px #e6e3df;
+        background: white;
+      }
+      .mbx .sheet-cell.spent {
+        background: repeating-linear-gradient(135deg, #f7f6f5 0 4px, #ebe8e3 4px 5px);
+      }
+      .mbx .sheet-cell.lined {
+        box-shadow: 0 0 0 1px #aaa;
+      }
+      .mbx .sheet-cell canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .mbx .sheet-cell:enabled:hover,
+      .mbx .sheet-cell:focus-visible {
+        z-index: 1;
+        outline: 2px solid var(--mb-selection);
+      }
+      .mbx .sheet-cell:disabled {
+        opacity: 1;
+      }
+      .mbx .show-print .sheet-cell {
+        pointer-events: none;
+      }
+      .mbx .show-print .sheet-cell:not(.lined) {
+        box-shadow: none;
+        background: white;
+      }
+      .mbx .sheet-desk .sheet-pages {
+        justify-content: center;
+        gap: 12px;
+        color: var(--mb-ink);
+      }
+      .mbx .sheet-controls .paper-types {
+        grid-template-columns: minmax(58px, 1fr) minmax(150px, 2fr);
+        gap: 7px;
+      }
+      .mbx .sheet-controls .paper-types .align {
+        color: var(--mb-ink);
+      }
+      .mbx .sheet-controls .paper-types button {
+        font-size: 12px;
+      }
+      .mbx .sheet-controls .paper-types select {
+        padding-inline: 3px;
+      }
+      .mbx .sheet-result {
+        padding: 12px;
+        border-radius: var(--mb-radius);
+        background: var(--mb-fill);
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .sheet-controls.panel-inner {
+        gap: 12px;
+      }
+      .mbx .sheet-result {
+        display: grid;
+        gap: 3px;
+      }
+      .mbx .sheet-result strong {
+        color: var(--mb-ink);
+      }
+      @media (pointer: coarse) {
+        .mbx .sheet-controls.panel-inner {
+          gap: 9px;
+          padding-block: 12px;
+        }
+      }
+      @container mb (min-width:701px) {
+        .mbx .sheet-work .panel {
+          overflow-y: auto;
+        }
+        .mbx .sheet-controls.panel-inner {
+          min-height: min-content;
+        }
+      }
+      @container mb (max-width:820px) {
+        .mbx .output-bar .brand span,
+        .mbx .output-bar > .divider {
+          display: none;
+        }
+        .mbx .output-bar .align button {
+          padding-inline: 10px;
+        }
+      }
+      @container mb (max-width:700px) {
+        .mbx .sheet-desk {
+          flex: auto;
+          padding: 15px 12px;
+          gap: 5px;
+        }
+        .mbx .sheet-space {
+          flex: auto;
+          height: clamp(225px, 68cqi, 345px);
+        }
+        .mbx .sheet-controls.panel-inner {
+          gap: 10px;
+        }
+        .mbx .sheet-controls .paper-types {
+          grid-template-columns: 1fr 2fr;
+        }
+        .mbx .sheet-controls .paper-types button {
+          font-size: 13px;
+        }
+        .mbx .sheet-top strong {
+          font-size: 12px;
+        }
+        .mbx .output-bar .align button {
+          padding-inline: 8px;
+        }
+        .mbx .output-bar .align svg {
+          display: none;
+        }
+      }
+      @container mb (max-width:500px) {
+        .mbx .bar.output-bar {
+          padding-inline: 6px;
+          gap: 2px;
+          min-height: 55px;
+        }
+        .mbx .output-bar .brand,
+        .mbx .output-bar > .view-btn svg {
+          display: none;
+        }
+        .mbx .bar.output-bar .view-btn,
+        .mbx .bar.output-bar .align button {
+          padding-inline: 6px;
+          font-size: 12px;
+        }
+        .mbx .sheet-desk .hint {
+          font-size: 12px;
+        }
+      }
+      .mbx .connection-link {
+        display: flex;
+        align-items: center;
+        text-align: left;
+        width: 100%;
+        min-height: 53px;
+        gap: 12px;
+        padding: 8px 11px;
+        border: 1px solid var(--mb-input);
+      }
+      .mbx .connection-link span {
+        flex: 1;
+      }
+      .mbx .connection-link small {
+        display: block;
+        font-weight: 400;
+        font-size: 12px;
+        margin-top: 3px;
+        color: var(--mb-soft);
+      }
+      .mbx .connection-link.trouble small,
+      .mbx .connection-link.trouble .glyph:first-child {
+        color: var(--mb-warn);
+      }
+      .mbx .fault-state {
+        background: var(--mb-fill);
+        border-radius: 8px;
+        padding: 15px;
+        display: grid;
+        gap: 8px;
+        font-size: 13px;
+        line-height: 1.55;
+      }
+      .mbx .fault-state strong {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        color: var(--mb-good);
+      }
+      .mbx .fault-state.trouble {
+        background: color-mix(in srgb, var(--mb-warn) 9%, var(--mb-bg));
+      }
+      .mbx .fault-state.trouble strong {
+        color: var(--mb-warn);
+      }
+      .mbx .job-stage .draft-paper {
+        height: min(63%, 510px);
+      }
+      .mbx .job-stage {
+        gap: 18px;
+      }
+      .mbx .job-info {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex-direction: column;
+        max-width: 100%;
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
+      .mbx .job-info strong {
+        font-size: clamp(17px, 2cqi, 23px);
+        font-weight: 600;
+        letter-spacing: -0.03em;
+      }
+      .mbx .job-info span {
+        color: var(--mb-soft);
+        font-size: 13px;
+      }
+      .mbx .journal-panel.panel-inner {
+        gap: 8px;
+        padding-block: 11px;
+      }
+      @container mb (min-width:701px) {
+        .mbx .journal:has([data-do='laterjobs']) {
+          min-height: 702px;
+        }
+      }
+      .mbx .job-list {
+        display: grid;
+        gap: 6px;
+      }
+      .mbx .job-link {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) max-content;
+        gap: 7px;
+        min-height: 56px;
+        padding: 9px 10px;
+        border: 1px solid var(--mb-line);
+        text-align: left;
+      }
+      .mbx .job-link[aria-pressed='true'] {
+        border-color: var(--mb-accent);
+        background: var(--mb-highlight);
+      }
+      .mbx .job-link small,
+      .mbx .job-link time {
+        font-size: 11px;
+        color: var(--mb-soft);
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .job-link strong,
+      .mbx .job-link small {
+        display: block;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      .mbx .job-link small {
+        margin-top: 3px;
+      }
+      .mbx .repeat-settings .counter {
+        font-variant-numeric: tabular-nums;
+        gap: 10px;
+      }
+      .mbx .repeat-settings .counter button {
+        border: 1px solid var(--mb-input);
+      }
+      .mbx .journal-panel > .cut {
+        padding-top: 12px;
+        gap: 10px;
+      }
+      .mbx .journal-panel .foot-action {
+        gap: 7px;
+      }
+      @container mb (min-width:701px) {
+        .mbx .journal .panel {
+          overflow-y: auto;
+        }
+        .mbx .journal-panel,
+        .mbx .connection-panel {
+          min-height: min-content;
+        }
+      }
+      @container mb (max-width:700px) {
+        .mbx .job-stage .draft-paper {
+          height: clamp(168px, 51cqi, 285px);
+        }
+        .mbx .job-stage {
+          gap: 7px;
+          padding-block: 13px;
+        }
+        .mbx .connection-panel.panel-inner {
+          gap: 13px;
+        }
+        .mbx .journal-panel .job-link {
+          min-height: 53px;
+        }
+      }
     </style>
     <template id="mb-ref-bolt">
       <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -4196,6 +5065,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 */
+        'use strict';
         'use strict'; /* OUTPUT_MODULE */
         const host = document.getElementById('mb-inspector');
         const mark = document.getElementById('mb-ref-mark').innerHTML;
@@ -4367,6 +5237,8 @@ THE SOFTWARE.
           trash: 'M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7',
           paper: 'M3 5h18v14H3ZM7 9h3m-3 3h7',
           swap: 'M4 8h15l-4-4M20 16H5l4 4',
+          target: 'M12 2v5m0 10v5M2 12h5m10 0h5M4 12a8 8 0 1 1 16 0 8 8 0 1 1-16 0M12 11v2',
+          left: 'M15 6l-6 6 6 6',
           up: 'M6 15l6-6 6 6',
           alert: 'M12 3 2 21h20ZM12 10v4m0 3v.2',
           hidden: 'M3 3l18 18M3 9l-1 3q5 8 13 6M8 6q8-3 14 6l-2 3',
@@ -4444,9 +5316,24 @@ THE SOFTWARE.
         const current = () => doc.items.find((o) => o.id === selected);
         const printer = () => printers[model];
         const output = () =>
-          ['export', 'preview', 'print', 'simulated', 'printers', 'batch', 'batchdone'].includes(page);
+          [
+            'connection',
+            'sheets',
+            'jobs',
+            'calibration',
+            'export',
+            'preview',
+            'print',
+            'simulated',
+            'printers',
+            'batch',
+            'batchdone',
+          ].includes(page);
         const editing = () =>
-          !output() && !['media', 'new', 'library', 'import', 'table', 'documents', 'shortcuts'].includes(page);
+          !output() &&
+          !['media', 'new', 'library', 'import', 'table', 'documents', 'shortcuts', 'gallery', 'recovery'].includes(
+            page,
+          );
         const media = () => draft || doc;
         const dpi = () => printer().dpi;
         const dots = (v) => Math.round((v * (page === 'export' ? fileDpi : dpi())) / 25.4);
@@ -4607,6 +5494,43 @@ THE SOFTWARE.
           turnright: 'M16 3 21 8l-5 5M21 8H11a7 7 0 1 0 6 10',
           flipart: 'M12 3v3m0 4v4m0 4v3M3 19 8 5v14zM21 19 16 5v14z',
         });
+        const herbs = {
+          name: 'Kitchen garden',
+          sample: 'herbs',
+          w: 44,
+          h: 40,
+          bleed: 1,
+          row: 0,
+          records: ['Basil', 'Rosemary', 'Mint', 'Thyme', 'Sage', 'Dill'].map((herb, i) => ({
+            herb,
+            lot: 'SEED LOT   /   026' + (i + 1),
+          })),
+          items: [
+            {
+              id: 1,
+              type: 'rect',
+              name: 'Keyline',
+              stroke: 0.28,
+              radius: 2.6,
+              x: 1.35,
+              y: 1.35,
+              w: 41.3,
+              h: 37.3,
+              locked: true,
+            },
+            { ...literal(2, 'KITCHEN GARDEN', 5, 3.8, 34, 4, 7, true, 'Inter', 'center'), space: 0.21 },
+            { id: 3, type: 'image', art: 'sprig', x: 14, y: 7.8, w: 16, h: 15.6 },
+            ...[7.4, 29.4].map((x, i) => ({ id: 4 + i, type: 'line', x, y: 16.5, w: 7.2, h: 0.24 })),
+            textBox(6, 'herb', 3.8, 23.2, 36.4, 8.2, 19, true, 'Fraunces', 'center'),
+            { ...textBox(7, 'lot', 6, 32.6, 32, 3.5, 6.6, true, 'IBM Plex Mono', 'center'), space: 0.08 },
+          ],
+        };
+        Object.assign(paths, {
+          sheets: 'M3 3h18v18H3zM9 3v18M15 3v18M3 12h18',
+          unplug: 'M3 3l18 18M14 4l-3 3m9 3-3 3m-9-3-3 3a4.25 4.25 0 0 0 6 6l3-3m-9 3-3 3M11 7l6 6',
+          again: 'M4 10a8 8 0 1 1 1 7M4 4v6h6',
+          wifi: 'M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0m-11 4a6 6 0 0 1 8 0m-4 4h.01',
+        });
         const starters = [
           { name: 'Blank label', w: 40, h: 30, items: [] },
           { ...template, bleed: 2 },
@@ -4745,9 +5669,9 @@ THE SOFTWARE.
             .join('');
           const sizes = stocks.map(([a, b], i) => `<option value="${i}">${a} × ${b} mm</option>`).join('');
           return `<div class="workspace">
-      <div class="bar new-bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>New label</strong>${spacer}${action('documents', 'files', 'My labels')}${btn('cancelnew', fromData ? 'Back to data' : homePage === 'documents' ? 'Back to labels' : 'Back to editor', 'view-btn', 'back')}</div>
+      <div class="bar new-bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>New label</strong>${spacer}${drafts.length ? btn('recovery', 'Drafts', 'return-drafts', 'clock') : ''}${action('documents', 'files', 'My labels')}${btn('cancelnew', fromData ? 'Back to data' : homePage === 'documents' ? 'Back to labels' : 'Back to editor', 'view-btn', 'back')}</div>
       <div class="body">
-        <section class="starter"><div class="starter-title">Choose a starting point</div><div class="templates" role="group" aria-label="Label templates">${choices}</div></section>
+        <section class="starter"><div class="starter-title spread">Choose a starting point${fromData ? '' : btn('gallery', 'Templates', 'outlined', 'files')}</div><div class="templates" role="group" aria-label="Label templates">${choices}</div></section>
         <aside class="panel" aria-label="Label setup">${content(
           `<div class="heading">Label setup</div>
           ${field('Label name', 'newname', start.name, 'maxlength="32"')}
@@ -4792,7 +5716,9 @@ THE SOFTWARE.
           if (act === 'cancelnew') page = fromData ? 'data' : homePage;
           if (act === 'create') {
             if ($('.new-form .wide').disabled) return;
-            checkpoint();
+            flushAuto();
+            checkpoint(false);
+            freshDraft();
             const source = starters[start.index];
             const items = scaled(source.items, source, start);
             const sourceData = carryData
@@ -4819,6 +5745,7 @@ THE SOFTWARE.
             rowPage = zoom = 0;
             lens = { x: doc.w * 0.2, y: doc.h * 0.2 };
             page = carryData ? 'data' : 'edit';
+            queueDraft();
           }
           render();
           if (page !== 'new') persist();
@@ -4837,16 +5764,20 @@ THE SOFTWARE.
           edgeBottom: 'M3 21h18M5 4h5v13H5zm9 5h5v8h-5z',
           edgeMiddle: 'M3 12h2m5 0h4m5 0h2M5 4h5v16H5zm9 3h5v10h-5z',
         });
-        function checkpoint() {
-          undo.push({ doc: structuredClone(doc), selected, otherIds: [...otherIds] });
+        function checkpoint(edited = true) {
+          if (edited) queueDraft();
+          undo.push({ doc: structuredClone(doc), selected, otherIds: [...otherIds], activeDraft });
           if (undo.length > 48) undo.shift();
           redo.length = 0;
         }
         function travel(from, to) {
           if (!from.length) return;
-          to.push({ doc: structuredClone(doc), selected, otherIds: [...otherIds] });
+          flushAuto();
+          to.push({ doc: structuredClone(doc), selected, otherIds: [...otherIds], activeDraft });
           const old = from.pop();
           doc = old.doc;
+          activeDraft = old.activeDraft;
+          queueDraft();
           selected = old.selected;
           otherIds = old.otherIds;
           multi = false;
@@ -4888,6 +5819,18 @@ THE SOFTWARE.
             return { error: true, message: 'A graphic is unavailable. Replace it to continue.' };
           if (items.some((o) => o.x < 0 || o.y < 0 || o.x + o.w > m.w + 0.01 || o.y + o.h > m.h + 0.01))
             return { error: true, message: 'Artwork extends past the label. Fit the design or choose a larger size.' };
+          const [ox, oy] = printOffset();
+          if (
+            (ox || oy) &&
+            items.some(
+              (o) =>
+                o.x + (ox * 25.4) / p.dpi < m.w - p.head - 0.01 ||
+                o.y + (oy * 25.4) / p.dpi < -0.01 ||
+                o.x + o.w + (ox * 25.4) / p.dpi > m.w + 0.01 ||
+                o.y + o.h + (oy * 25.4) / p.dpi > m.h + 0.01,
+            )
+          )
+            return { error: true, message: 'Offsets clip the label. Adjust calibration or move the artwork.' };
           if (items.some((o) => o.x < m.w - p.head - 0.01))
             return {
               error: true,
@@ -5276,6 +6219,16 @@ THE SOFTWARE.
         );
         const artList = [
           ...illustrationList,
+          [
+            'sprig',
+            'Herb sprig',
+            drawing(
+              'M48 110Q45 73 70 29M56 61 39 36M52 87 27 66M57 74 87 61M64 49 90 32',
+              '+M65 39Q49 15 83 5Q89 29 65 39ZM48 48Q21 49 21 15Q52 17 48 48ZM70 44Q75 20 110 26Q103 51 70 44ZM42 80Q13 82 7 53Q38 53 42 80ZM63 71Q76 46 109 58Q96 84 63 71ZM54 91Q78 69 98 93Q73 112 54 91ZM37 98Q17 104 13 87Q31 82 37 98Z',
+              '!M42 40 31 27M30 71 18 61M77 67 96 61M70 92 86 92M70 27 76 16M83 38 98 32',
+            ),
+            'garden basil plant leaf seeds',
+          ],
           ['bolt', 'Socket screw', bolt],
           ['nut', 'Hex nut', nut],
           [
@@ -7171,8 +8124,28 @@ THE SOFTWARE.
           else stackFocus();
         }
         function paint() {
+          if (page === 'sheets') {
+            paintSheet();
+            return;
+          }
+          if (page === 'jobs') {
+            paintJobs();
+            return;
+          }
+          if (page === 'connection') {
+            paintPending();
+            return;
+          }
           if (batching()) {
             paintProofs();
+            return;
+          }
+          if (page === 'recovery') {
+            paintRecovery();
+            return;
+          }
+          if (page === 'gallery') {
+            paintGallery();
             return;
           }
           if (page === 'documents') {
@@ -7192,16 +8165,18 @@ THE SOFTWARE.
           showGuides();
           codeFeedback();
         }
-        function paintLabel(canvas, items, thumbnail, m = media(), sample = null) {
-          const raster = (thumbnail && !sample) || output();
-          canvas.width =
-            sample && !batching()
+        function paintLabel(canvas, items, thumbnail, m = media(), sample = null, proof = null) {
+          const raster = !!proof || (thumbnail && !sample) || output();
+          canvas.width = proof
+            ? Math.round((m.w * proof.dpi) / 25.4)
+            : sample && !batching()
               ? Math.round(m.w * 14)
               : raster
                 ? dots(m.w)
                 : Math.max(1, Math.round(canvas.clientWidth * 2));
-          canvas.height =
-            sample && !batching()
+          canvas.height = proof
+            ? Math.round((m.h * proof.dpi) / 25.4)
+            : sample && !batching()
               ? Math.round(m.h * 14)
               : raster
                 ? dots(m.h)
@@ -7210,6 +8185,11 @@ THE SOFTWARE.
           const ctx = canvas.getContext('2d', { willReadFrequently: true });
           ctx.fillStyle = '#fff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
+          if (proof || output()) ctx.translate(...(proof?.offset || printOffset()));
+          if (!proof && page === 'calibration' && testPattern) {
+            drawTarget(ctx, canvas.width, canvas.height);
+            items = [];
+          }
           for (const o of items) {
             if (o.hidden) continue;
             const x = Math.round(o.x * scale),
@@ -7364,6 +8344,507 @@ THE SOFTWARE.
             paintLabel(canvas, doc.items, true, doc, doc.records[row]);
           }
         }
+        const outputModes = [
+          ['printer', 'Print', 'print'],
+          ['sheets', 'Sheets', 'sheets'],
+          ['jobs', 'History', 'clock'],
+        ];
+        function outputHeader() {
+          const tabs = outputModes
+            .map(([id, label, symbol]) => {
+              const active = page === id || (id === 'printer' && !['sheets', 'jobs'].includes(page));
+              return btn('output-' + id, label, active ? 'current' : '', symbol, `aria-pressed="${active}"`);
+            })
+            .join('');
+          return `<div class="bar output-bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<div class="align" role="group" aria-label="Output">${tabs}</div>${spacer}${batching() ? btn('data', 'Data', 'view-btn', 'data') : page === 'print' ? btn('preview', 'Preview', 'view-btn', 'eye') : ''}${btn('edit', 'Edit', 'view-btn', 'back')}</div>`;
+        }
+        let printBack = 'print',
+          sheetDesign = null;
+        function switchOutput(mode) {
+          if (mode === page) return;
+          if (['batch', 'batchdone'].includes(page)) printBack = 'batch';
+          if (['print', 'simulated'].includes(page)) printBack = 'print';
+          if (mode === 'printer') {
+            if (printBack === 'batch' && doc.records.length) startBatch();
+            else page = 'print';
+          } else if (mode === 'jobs') openJobs();
+          else if (page === 'jobs' && sheetDesign === doc) page = 'sheets';
+          else openSheets();
+        }
+        const sheet = {
+          paper: 'A6',
+          landscape: true,
+          margin: 5,
+          gap: 3,
+          start: 1,
+          copies: 1,
+          lines: false,
+          index: 0,
+          source: 'All records',
+        };
+        const selectedBatch = () => batch?.source === doc.records && batch.checked.size > 0;
+        function openSheets() {
+          sheetDesign = doc;
+          sheet.index = 0;
+          sheet.start = 1;
+          sheet.source =
+            printBack === 'batch' && selectedBatch()
+              ? 'Batch selection'
+              : doc.records.length
+                ? 'All records'
+                : 'Current label';
+          sheet.copies = copies;
+          page = 'sheets';
+        }
+        function sheetRecords() {
+          if (sheet.source === 'Batch selection' && selectedBatch()) return [...batch.checked].sort((a, b) => a - b);
+          if (sheet.source === 'All records' && doc.records.length) return Array.from(doc.records.keys());
+          return [doc.row];
+        }
+        function sheetPanel() {
+          const choices = [
+            'Current label',
+            ...(doc.records.length ? ['All records'] : []),
+            ...(selectedBatch() ? ['Batch selection'] : []),
+          ];
+          const input = (key, title, min, max, step = 1) =>
+            `<label class="field">${title}<input type="number" inputmode="${step === 1 ? 'numeric' : 'decimal'}" min="${min}" max="${max}" step="${step}" value="${sheet[key]}" required data-impose="${key}"></label>`;
+          const orientation =
+            btn(
+              'orient-portrait',
+              'Portrait',
+              sheet.landscape ? '' : 'current',
+              '',
+              `aria-pressed="${!sheet.landscape}"`,
+            ) +
+            btn(
+              'orient-landscape',
+              'Landscape',
+              sheet.landscape ? 'current' : '',
+              '',
+              `aria-pressed="${sheet.landscape}"`,
+            );
+          return content(
+            heading('Sheet layout', null) +
+              `
+      <div class="field">Paper<div class="duo paper-types"><select aria-label="Paper size" data-change="sheetpaper">${options(['A6', 'A5', 'A4', 'Letter'], sheet.paper)}</select><div class="align">${orientation}</div></div></div>
+      <div class="duo">${input('margin', 'Min. margin (mm)', 0, 75, 0.1)}${input('gap', 'Gap (mm)', 0, 50, 0.1)}</div>
+      ${choices.length > 1 ? pick('Content', 'sheetsource', choices, sheet.source) : ''}
+      <div class="duo">${input('copies', sheet.source === 'Current label' ? 'Copies' : 'Copies per row', 1, 99)}${input('start', 'Start at slot', 1, 999)}</div>
+      ${check('cutlines', 'Print cut lines', sheet.lines)}
+      <div class="hint sheet-result" role="status" data-sheet-result></div>
+      <div class="section foot-action">
+      ${localApp ? btn('sheetpdf', 'Download PDF', 'primary wide', 'download') : btn('sheetcheck', 'Preview PDF', 'primary wide', 'eye')}
+      <div class="hint center">${localApp ? 'Print at 100% scale.' : 'Download in the local prototype.'}</div></div>`,
+            'sheet-controls',
+          );
+        }
+        function sheetView() {
+          return `<div class="workspace sheet-work">${outputHeader()}<div class="body">
+      <section class="sheet-desk"><div class="spread sheet-top"><strong>${escape(doc.name || 'Label')}</strong><span data-paper-size></span></div>
+        <div class="sheet-space"><div class="paper-stock"></div></div>
+        <div class="sheet-pages row">${action('turnsheet-prev', 'back', 'Previous page')}<span role="status" data-sheet-number></span>${action('turnsheet-next', 'right', 'Next page')}</div>
+        <div class="hint center" data-sheet-tip></div>
+      </section>
+      <aside class="panel" aria-label="Inspector">${sheetPanel()}</aside>
+      </div></div>`;
+        }
+        function sheetState() {
+          const rows = sheetRecords(),
+            plan = MBOutput.sheetPlan(doc, sheet, rows);
+          if (!plan.capacity)
+            return { plan, problem: 'No labels fit. Reduce the margin, rotate the sheet or choose larger paper.' };
+          const slot = $('[data-impose=start]');
+          slot.max = plan.capacity;
+          const invalid = $('.sheet-controls input:invalid');
+          if (invalid)
+            return {
+              plan,
+              problem:
+                invalid === slot
+                  ? `Start at a slot between 1 and ${plan.capacity}.`
+                  : 'Enter a value in the allowed range.',
+            };
+          for (const i of rows) {
+            const issue = checkWidth({ head: doc.w, width: doc.w, dpi: 300 }, doc.records[i]);
+            if (issue.error) return { plan, problem: (doc.records.length ? `Row ${i + 1}. ` : '') + issue.message };
+          }
+          return { plan, problem: '' };
+        }
+        function sheetCell(design, row) {
+          const c = document.createElement('canvas');
+          paintLabel(c, design.items, true, design, design.records[row] || {}, { dpi: 300, offset: [0, 0] });
+          return c;
+        }
+        function paintSheet() {
+          const { plan: p, problem } = sheetState(),
+            stock = $('.paper-stock');
+          sheet.index = clamp(sheet.index, 0, Math.max(0, p.pages - 1));
+          stock.style.setProperty('--ratio', p.width / p.height);
+          $('[data-paper-size]').textContent = `${sheet.paper} · ${p.width} × ${p.height} mm`;
+          const result = $('[data-sheet-result]');
+          result.classList.toggle('warn', !!problem);
+          if (problem) result.textContent = problem;
+          else
+            result.innerHTML = `<strong>${p.cols} × ${p.down} per page · ${p.count} ${p.count === 1 ? 'label' : 'labels'}</strong><span>${size()} · 300 dpi</span>`;
+          $('[data-sheet-number]').textContent = p.pages ? `Page ${sheet.index + 1} of ${p.pages}` : 'No pages';
+          $('[data-do=turnsheet-prev]').disabled = sheet.index === 0;
+          $('[data-do=turnsheet-next]').disabled = sheet.index + 1 >= p.pages;
+          const clean = !!$('.show-print');
+          $('[data-sheet-tip]').textContent = clean
+            ? 'Only the occupied slots will print.'
+            : sheet.index
+              ? 'Only the first page skips used labels.'
+              : 'Select the first available slot on the sheet.';
+          const submit = $('[data-do=sheetpdf],[data-do=sheetcheck]');
+          submit.disabled = !!problem || submit.dataset.busy === 'yes';
+          const cells = p.cells(sheet.index);
+          stock.innerHTML = cells
+            .map(({ x, y, row, used }, i) => {
+              const rect = `left:${(100 * x) / p.width}%;top:${(100 * y) / p.height}%;width:${(100 * p.w) / p.width}%;height:${(100 * p.h) / p.height}%`;
+              const classes = `sheet-cell ${used ? 'spent' : row === null ? 'empty' : sheet.lines ? 'lined' : 'filled'}`;
+              const label = `Slot ${i + 1}${used ? ', skipped' : row === null ? ', empty' : doc.records.length ? ', row ' + (row + 1) : ''}`;
+              return btn(
+                'slot-' + i,
+                row === null ? '' : `<canvas data-sheet-row="${row}"></canvas>`,
+                classes,
+                '',
+                `aria-label="${label}" style="${rect}" ${clean || sheet.index ? 'disabled' : `aria-pressed="${i === p.skip}"`}`,
+              );
+            })
+            .join('');
+          const cache = new Map();
+          for (const c of stock.querySelectorAll('canvas')) {
+            const row = +c.dataset.sheetRow;
+            if (!cache.has(row)) cache.set(row, sheetCell(doc, row));
+            const source = cache.get(row);
+            // Downsample at the display size. The PDF still uses the full print raster.
+            const factor = Math.min(
+              1,
+              (((stock.clientWidth * p.w) / p.width) * Math.max(1.75, window.devicePixelRatio || 1)) / source.width,
+            );
+            c.width = Math.max(1, Math.round(source.width * factor));
+            c.height = Math.max(1, Math.round(source.height * factor));
+            const ctx = c.getContext('2d');
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(source, 0, 0, c.width, c.height);
+          }
+        }
+        function changeSheet(act, v) {
+          if (act === 'slot') {
+            if (sheet.index) return;
+            sheet.start = Number(v) + 1;
+            $('[data-impose=start]').value = sheet.start;
+          }
+          if (act === 'orient') {
+            sheet.landscape = v === 'landscape';
+            sheet.start = 1;
+            sheet.index = 0;
+            render();
+            return;
+          }
+          if (act === 'turnsheet') sheet.index += v === 'next' ? 1 : -1;
+          paintSheet();
+          if (act === 'slot') $('[data-do="slot-' + v + '"]')?.focus({ preventScroll: true });
+        }
+        async function saveSheet() {
+          const { plan, problem } = sheetState(),
+            b = $('[data-do="sheetpdf"]');
+          if (problem || !b || b.disabled) return;
+          const design = structuredClone(doc),
+            label = b.innerHTML;
+          b.dataset.busy = 'yes';
+          b.disabled = true;
+          b.textContent = 'Preparing PDF…';
+          try {
+            await document.fonts.ready;
+            if (!b.isConnected) return;
+            const blob = await MBOutput.sheetPdf(plan, (row) => sheetCell(design, row));
+            if (!b.isConnected) return;
+            const link = document.createElement('a');
+            link.download = (design.name || 'Label').replace(/[\\/:*?"<>|]/g, '-') + ' sheets.pdf';
+            link.href = URL.createObjectURL(blob);
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+          } catch {
+            if (b.isConnected) $('[data-sheet-result]').textContent = 'The PDF could not be created. Try fewer rows.';
+          } finally {
+            delete b.dataset.busy;
+            b.disabled = !!(b.isConnected && sheetState().problem);
+            b.innerHTML = label;
+          }
+        }
+        const connectionIssues = {
+          'Printer offline': ['unplug', 'Check the power and reconnect the printer to this device.'],
+          'Out of labels': ['paper', 'Load the label roll, align the guides and close the cover.'],
+          'Service unavailable': ['server', 'Start the local print service on this computer.'],
+          'Permission required': ['lock', "Allow printer access in the browser's device picker."],
+          'Sign-in expired': ['cloud', 'Sign in to the cloud print service again.'],
+        };
+        const faults = new Map();
+        let connectionBack = 'print',
+          retryTimer = 0;
+        const endpoint = (index = model, via = route) => index + '-' + via;
+        const faultFor = (index, via) => faults.get(endpoint(index, via));
+        function openConnection(example = false) {
+          connectionBack = example ? 'print' : page;
+          if (connectionBack !== 'jobs') printBack = connectionBack;
+          if (example) faults.set(endpoint(), 'Printer offline');
+          page = 'connection';
+        }
+        function connectionTarget() {
+          return connectionBack === 'jobs' ? activeJob() : { model, route };
+        }
+        function connectionLink() {
+          const problem = faultFor();
+          return btn(
+            'connect',
+            icon(problem ? 'alert' : 'wifi') +
+              `<span>${route}<small>${problem || 'Ready to simulate'}</small></span>${icon('right', 'tiny')}`,
+            'connection-link' + (problem ? ' trouble' : ''),
+          );
+        }
+        function connectionPanel() {
+          const target = connectionTarget(),
+            p = printers[target.model],
+            issue = faultFor(target.model, target.route);
+          const extra = {
+            'Local service': 'Service unavailable',
+            'Direct browser': 'Permission required',
+            Cloud: 'Sign-in expired',
+          };
+          const controls =
+            connectionBack === 'jobs'
+              ? `<div class="details">${pair('Printer', p.name)}${pair('Connection', target.route)}</div>`
+              : device(model, false) + pick('Connection', 'route', Object.keys(extra), route);
+          const [symbol, tip] = issue
+            ? connectionIssues[issue]
+            : ['saved', 'Return to setup to continue. No labels have been sent.'];
+          const state = retryTimer ? 'Checking connection…' : issue || 'Ready to simulate';
+          return content(
+            heading('Printer connection', 'back') +
+              controls +
+              `<div class="fault-state ${issue ? 'trouble' : ''}" role="status"><strong>${icon(retryTimer ? 'again' : symbol)}${state}</strong><span>${retryTimer ? 'Testing the selected connection.' : tip}</span></div>
+      ${pick('Simulate a printer state', 'fault', ['Ready', 'Printer offline', 'Out of labels', extra[target.route]], issue || 'Ready')}
+      <div class="section foot-action">
+        ${issue ? btn('retry', 'Retry connection', 'primary wide', 'again', retryTimer ? 'disabled' : '') : btn('back', connectionBack === 'jobs' ? 'Return to history' : 'Return to print setup', 'primary wide', 'tick')}
+        <div class="hint center">Simulation only. No device is contacted.</div>
+      </div>`,
+            'connection-panel',
+          );
+        }
+        function pendingJob() {
+          if (connectionBack === 'jobs') return activeJob();
+          const many = connectionBack === 'batch';
+          const row = many ? ([...batch.checked].sort((a, b) => a - b)[0] ?? doc.row) : doc.row;
+          return { ...doc, row, count: many ? batch.checked.size : 1 };
+        }
+        function connectionView() {
+          const job = pendingJob(),
+            fromJobs = connectionBack === 'jobs';
+          const n = fromJobs ? (jobScope === 'All rows' ? job.records.length : 1) * jobCopies : job.count * copies;
+          const target = connectionTarget(),
+            blocked = faultFor(target.model, target.route);
+          return `<div class="workspace journal">${outputHeader()}<div class="body">
+      <section class="recovery-stage job-stage">
+        <div class="job-info"><strong>${escape(job.name || 'Label')}</strong><span>${size(job)} · ${n} ${n === 1 ? 'label' : 'labels'}</span></div>
+        <div class="draft-paper" style="--ratio:${job.w / job.h}"><canvas aria-label="Pending label"></canvas></div>
+        <div class="subtle">${icon(blocked ? 'clock' : 'saved')}${blocked ? 'Setup preserved' : 'Ready for review'} · Nothing sent</div>
+      </section>
+      <aside class="panel">${connectionPanel()}</aside>
+    </div></div>`;
+        }
+        function paintPending() {
+          const job = pendingJob(),
+            fromJobs = connectionBack === 'jobs';
+          paintLabel(
+            $('.job-stage canvas'),
+            job.items,
+            true,
+            job,
+            job.records[fromJobs ? jobRow : job.row] || {},
+            fromJobs ? job : { dpi: dpi(), offset: adjustments[model] },
+          );
+        }
+        function retryConnection() {
+          const target = connectionTarget(),
+            key = endpoint(target.model, target.route);
+          clearTimeout(retryTimer);
+          retryTimer = setTimeout(() => {
+            retryTimer = 0;
+            if (page !== 'connection') return;
+            faults.delete(key);
+            render();
+          }, 550);
+          render();
+        }
+        function cancelRetry() {
+          clearTimeout(retryTimer);
+          retryTimer = 0;
+        }
+        function chooseFault(value) {
+          const t = connectionTarget(),
+            key = endpoint(t.model, t.route);
+          cancelRetry();
+          if (value === 'Ready') faults.delete(key);
+          else faults.set(key, value);
+          render();
+        }
+
+        // Session snapshots store only the selected records and original output settings.
+        const jobs = [];
+        let jobIndex = 0,
+          jobRow = 0,
+          jobCopies = 1,
+          jobScope = 'All rows',
+          purge = false,
+          receipt = '';
+        function snapshot(design, indices, n) {
+          const { w, h, name, items, records } = design;
+          return {
+            name,
+            w,
+            h,
+            items: structuredClone(items),
+            records: indices.map((i) => structuredClone(records[i] || {})),
+            indices,
+            copies: n,
+            route,
+            model,
+            dpi: dpi(),
+            offset: [...adjustments[model]],
+            time: Date.now(),
+          };
+        }
+        const activeJob = () => jobs[jobIndex] || exampleJob;
+        function selectJob(i) {
+          jobIndex = i;
+          jobCopies = activeJob().copies;
+          jobRow = 0;
+          jobScope = 'All rows';
+          purge = false;
+          receipt = '';
+        }
+        function openJobs() {
+          selectJob(0);
+          page = 'jobs';
+        }
+        function recordJob(job) {
+          jobs.unshift(job);
+          jobs.length = Math.min(10, jobs.length);
+          selectJob(0);
+        }
+        function simulateJob() {
+          if (faultFor()) {
+            openConnection();
+            return;
+          }
+          if (page === 'batch') {
+            if (batchIssue()) return;
+            const ids = [...batch.checked].sort((a, b) => a - b);
+            recordJob(snapshot(doc, ids, copies));
+            page = 'batchdone';
+            batch.row = ids[0];
+          } else if (page === 'print' && !checkWidth().error) {
+            recordJob(snapshot(doc, [doc.row], copies));
+            page = 'simulated';
+          }
+        }
+        function simulateAgain() {
+          const original = activeJob();
+          if (faultFor(original.model, original.route)) {
+            openConnection();
+            return;
+          }
+          const currentOnly = jobScope === 'This row';
+          const records = currentOnly ? [original.records[jobRow]] : original.records;
+          const indices = currentOnly ? [original.indices[jobRow]] : original.indices;
+          const n = records.length * jobCopies;
+          recordJob({
+            ...original,
+            records,
+            indices,
+            copies: jobCopies,
+            example: false,
+            repeat: true,
+            time: Date.now(),
+          });
+          receipt = `Reprint simulated for ${n} ${n === 1 ? 'label' : 'labels'}.`;
+        }
+        function jobHistory() {
+          const job = activeJob(),
+            count = job.records.length,
+            multi = count > 1;
+          const problem = faultFor(job.model, job.route),
+            first = Math.floor(jobIndex / 3) * 3;
+          const items = jobs
+            .slice(first, first + 3)
+            .map((j, i) => {
+              const index = first + i,
+                number = j.copies * j.records.length;
+              const when = new Date(j.time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+              return btn(
+                'job-' + index,
+                `<span><strong>${escape(j.name || 'Label')}</strong><small>${j.repeat ? 'Reprint · ' : ''}${printers[j.model].name} · ${number} ${number === 1 ? 'label' : 'labels'}</small></span><time>${escape(when)}</time>`,
+                'job-link',
+                '',
+                `aria-pressed="${index === jobIndex}"`,
+              );
+            })
+            .join('');
+          const controls =
+            jobs.length > 3
+              ? `<div class="spread">${action('earlierjobs', 'back', 'Newer jobs', false, first === 0)}<span class="hint">${first + 1}–${Math.min(first + 3, jobs.length)} of ${jobs.length}</span>${action('laterjobs', 'right', 'Older jobs', false, first + 3 >= jobs.length)}</div>`
+              : '';
+          const repeatCount = jobCopies * (jobScope === 'All rows' ? count : 1);
+          const repeat = problem
+            ? btn('connect', 'Resolve connection', 'primary wide', 'alert')
+            : btn(
+                'reprint',
+                `Simulate ${repeatCount} ${repeatCount === 1 ? 'label' : 'labels'}`,
+                'primary wide',
+                'again',
+              );
+          return `<div class="workspace journal">${outputHeader()}<div class="body">
+      <section class="recovery-stage job-stage">
+        <div class="job-info"><strong>${escape(job.name || 'Label')}</strong><span>${job.example ? 'Example job' : job.repeat ? 'Simulated reprint' : 'Simulated print'} · ${size(job)}</span></div>
+        <div class="draft-paper" style="--ratio:${job.w / job.h}"><canvas aria-label="Original print job"></canvas></div>
+        ${multi ? `<div class="row">${action('jobrow-prev', 'back', 'Previous record', false, !jobRow)}<span>${job.indices.every((n, i) => n === i) ? 'Record ' : 'Row ' + (job.indices[jobRow] + 1) + ' · '}${jobRow + 1} of ${count}</span>${action('jobrow-next', 'right', 'Next record', false, jobRow + 1 === count)}</div>` : ''}
+        <span class="hint center">${printers[job.model].name} · ${job.dpi} dpi · ${job.route} · ${job.copies} ${job.copies === 1 ? 'copy' : 'copies'}${multi ? ' per row' : ''}</span>
+      </section>
+      <aside class="panel">${content(
+        heading('Print history', null) +
+          (purge
+            ? `<div class="section"><span>Clear the simulated jobs from this tab?</span><div class="duo">${btn('keepjobs', 'Cancel', 'outlined')}${btn('dropjobs', 'Clear', 'primary')}</div></div>`
+            : `<div class="spread"><span class="hint">This tab · ${jobs.length} of 10 jobs</span>${jobs.length ? btn('clearjobs', 'Clear', 'quiet') : ''}</div><div class="job-list">${items || '<span class="hint">No jobs yet. Try a reprint using the example.</span>'}</div>${controls}`) +
+          `<div class="section cut repeat-settings"><strong>Reprint</strong>
+        ${multi ? pick('Records', 'repeatscope', ['All rows', 'This row'], jobScope) : ''}
+        <div class="spread"><span>${multi && jobScope === 'All rows' ? 'Copies per row' : 'Copies'}</span><div class="row counter">${action('jobminus', 'minus', 'Fewer reprint copies', false, jobCopies === 1)}<span>${jobCopies}</span>${action('jobplus', 'plus', 'More reprint copies', false, jobCopies === 99)}</div></div>
+        </div>
+        <div class="section foot-action"><span role="status" class="hint ${problem ? 'warn' : 'good'}">${problem || receipt}</span>${repeat}<span class="hint center">Uses the original printer settings.</span></div>`,
+        'journal-panel',
+      )}</aside>
+    </div></div>`;
+        }
+        function paintJobs() {
+          const job = activeJob();
+          paintLabel($('.job-stage canvas'), job.items, true, job, job.records[jobRow], job);
+        }
+        function historyAction(act, v) {
+          receipt = '';
+          if (act === 'job') selectJob(+v);
+          if (act === 'earlierjobs' || act === 'laterjobs')
+            selectJob(Math.floor(jobIndex / 3) * 3 + (act === 'laterjobs' ? 3 : -3));
+          if (act === 'jobrow') jobRow = clamp(jobRow + (v === 'next' ? 1 : -1), 0, activeJob().records.length - 1);
+          if (act === 'jobplus' || act === 'jobminus')
+            jobCopies = clamp(jobCopies + (act === 'jobplus' ? 1 : -1), 1, 99);
+          if (act === 'reprint') simulateAgain();
+          if (act === 'clearjobs' || act === 'keepjobs') purge = act === 'clearjobs';
+          if (act === 'dropjobs' && purge) {
+            jobs.length = 0;
+            selectJob(0);
+          }
+        }
         function printPanel() {
           const many = page === 'batch',
             count = many ? batch.checked.size : 1,
@@ -7376,19 +8857,22 @@ THE SOFTWARE.
           const mode = doc.records.length
             ? `<div class="align print-switch">${btn('print', 'Single', many ? '' : 'current', 'paper', `aria-pressed="${!many}"`)}${btn('batch', 'Batch', many ? 'current' : '', 'batch', `aria-pressed="${many}"`)}</div>`
             : '';
-          const job = btn(
-            'simulate',
-            `Simulate ${n} ${n === 1 ? 'label' : 'labels'}`,
-            'primary wide',
-            'print',
-            problem ? 'disabled' : '',
-          );
+          const job = faultFor()
+            ? btn('connect', 'Resolve connection', 'primary wide', 'alert')
+            : btn(
+                'simulate',
+                `Simulate ${n} ${n === 1 ? 'label' : 'labels'}`,
+                'primary wide',
+                'print',
+                problem ? 'disabled' : '',
+              );
           return content(
             heading('Print setup') +
               mode +
               device(model, false) +
+              (many ? '' : calButton()) +
               `<div class="spread details-line"><span class="subtle">Media</span>${btn('media', size() + icon('right', 'tiny'), 'media-action', '', "aria-label='Edit media size'")}</div>` +
-              pick('Connection', 'route', ['Local service', 'Direct browser', 'Cloud'], route) +
+              connectionLink() +
               `<div class="spread"><span>${many ? 'Copies per record' : 'Copies'}</span><div class="row counter">${action('minus', 'minus', 'Fewer copies', false, copies === 1)}<span aria-live="polite">${copies}</span>${action('plus', 'plus', 'More copies', false, copies === 99)}</div></div>
       ${many ? `<div class="spread run-total" role="status"><span>${count} selected × ${copies}</span><strong>${n} ${n === 1 ? 'label' : 'labels'}</strong></div>` : ''}
       ${reason || `<div class="note good">${icon('saved')}<span>${many ? (count === 1 ? 'Selected record fits.' : 'All selected records fit.') : issue.message}</span></div>`}
@@ -7405,6 +8889,99 @@ THE SOFTWARE.
           fileDpi = 0,
           fileName = '',
           fileBack = 'edit';
+        const adjustments = printers.map(() => [0, 0]);
+        const exampleJob = { ...snapshot(herbs, [0, 1, 2], 1), example: true };
+        let tuning = [0, 0],
+          testPattern = true,
+          calBack = 'preview';
+        const signed = (n) => (n > 0 ? '+' + n : String(n));
+        function calibrate() {
+          tuning = [...adjustments[model]];
+          testPattern = true;
+          calBack = ['print', 'printers'].includes(page) ? page : 'preview';
+          page = 'calibration';
+        }
+        function calButton() {
+          const pair = adjustments[model];
+          return btn(
+            'calibrate',
+            `Calibration${spacer}${pair.some(Boolean) ? `<small>${pair.map(signed).join(', ')} dots</small>` : ''}${icon('right', 'tiny')}`,
+            'cal-link',
+            'target',
+          );
+        }
+        function alignmentPanel() {
+          const axes = ['Horizontal', 'Vertical']
+            .map((axis, i) => {
+              const [less, more] = i ? ['up', 'down'] : ['left', 'right'];
+              const limit = Math.round((3 * dpi()) / 25.4);
+              const n = tuning[i];
+              return `<div class="section cal-axis">
+       <div class="spread"><strong>${axis}</strong><span class="subtle">${signed(n)} ${Math.abs(n) === 1 ? 'dot' : 'dots'}</span></div>
+       <div class="align">${action('offset-' + less, less, 'Shift ' + less + ' one dot', false, n <= -limit)}<output aria-live="polite">${signed(round((n * 25.4) / dpi()))} mm</output>${action('offset-' + more, more, 'Shift ' + more + ' one dot', false, n >= limit)}</div>
+       </div>`;
+            })
+            .join('');
+          const check = checkWidth();
+          return content(
+            heading('Printer calibration', 'back') +
+              `
+      <div class="cal-model">${printerArt(model)}<span><strong>${printer().name}</strong><small>${dpi()} dpi · ${size()}</small></span></div>
+      <div class="align">${btn('pattern', 'Test pattern', testPattern ? 'current' : '', '', `aria-pressed="${testPattern}"`)}${btn('artproof', 'My label', testPattern ? '' : 'current', '', `aria-pressed="${!testPattern}"`)}</div>
+      ${axes}
+      <div class="spread">${check.error ? `<span class="hint warn" role="status">${escape(check.message)}</span>` : `<span class="hint">Only affects ${printer().name} output.</span>`}${btn('zero', 'Reset', 'quiet')}</div>
+      <div class="section foot-action">${btn('applycal', 'Apply offsets', 'primary', 'tick')}<span class="hint center">Preview only. No test label is sent.</span></div>`,
+            'cal-panel',
+          );
+        }
+        function printOffset() {
+          if (page === 'calibration') return tuning;
+          return output() && !['export', 'sheets', 'jobs'].includes(page) ? adjustments[model] : [0, 0];
+        }
+        function drawTarget(ctx, w, h) {
+          const u = Math.min(w, h),
+            cx = Math.floor(w / 2),
+            cy = Math.floor(h / 2);
+          const s = Math.max(1, Math.round(u * 0.007)),
+            inset = Math.round(u * 0.075),
+            arm = Math.round(u * 0.09);
+          ctx.fillStyle = ctx.strokeStyle = '#000';
+          for (const i of [1, -1])
+            for (const j of [1, -1]) {
+              const x = i === 1 ? inset : w - inset,
+                y = j === 1 ? inset : h - inset;
+              ctx.fillRect(x, y, i * arm, j * s);
+              ctx.fillRect(x, y, i * s, j * arm);
+            }
+          ctx.lineWidth = s;
+          for (const r of [0.09, 0.2]) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * u, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillRect(cx - u * 0.034, cy - u * 0.034, u * 0.068, u * 0.068);
+          const grid = (center, length) => {
+            for (let t = -25; t <= 25; t++) {
+              const d = Math.round((t * dpi()) / 25.4);
+              if (Math.abs(d) < u * 0.235 || Math.abs(d) > length / 2 - inset) continue;
+              const len = t % 5 ? u * 0.018 : u * 0.04;
+              ctx.fillRect(center + d, cy - len, Math.max(1, s - 1), len * 2);
+            }
+          };
+          grid(cx, w);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(Math.PI / 2);
+          ctx.translate(-cy, -cy);
+          grid(cy, h);
+          ctx.restore();
+          ctx.fillRect(cx - u * 0.235, cy - s / 2, u * 0.47, s);
+          ctx.fillRect(cx - s / 2, cy - u * 0.235, s, u * 0.47);
+          ctx.font = font({ font: 'IBM Plex Mono', bold: true }, u * 0.044);
+          ctx.fillText(printer().name, inset, Math.round(h * 0.78), u * 0.23);
+          ctx.textAlign = 'right';
+          ctx.fillText(dpi() + ' DPI', w - inset, Math.round(h * 0.78), u * 0.23);
+        }
         function startExport() {
           fileBack = page === 'preview' ? 'preview' : 'edit';
           fileName = (doc.name || 'Label') + (doc.records.length ? '-' + (doc.row + 1) : '');
@@ -7472,18 +9049,19 @@ THE SOFTWARE.
             'paper',
             'aria-label="Edit media size"',
           );
+          if (page === 'calibration') return alignmentPanel();
           if (page === 'export') return exportPanel();
           if (page === 'printers') {
             return content(
               heading('Choose printer', 'back') +
-                `<div class="subtle">${icon('paper')} ${size()}</div><div class="list devices">${printers.map((p, i) => device(i, true) + (doc.w > p.width ? `<span class="hint warn">Maximum media width is ${p.width} mm.</span>` : '')).join('')}</div><div class="hint cut">Resolution follows the printer. Switching models keeps your label dimensions and artwork in millimetres.</div>`,
+                `<div class="subtle">${icon('paper')} ${size()}</div><div class="list devices">${printers.map((p, i) => device(i, true) + (doc.w > p.width ? `<span class="hint warn">Maximum media width is ${p.width} mm.</span>` : '')).join('')}</div><div class="hint cut">Resolution follows the printer. Switching models keeps your label dimensions and artwork in millimetres.</div>${calButton()}`,
             );
           }
           if (page === 'preview') {
             return content(
               heading('Thermal preview') +
                 printerField() +
-                `<div class="details">${pair('Media', btn('media', size() + icon('right', 'tiny'), 'media-action'))}${pair('Print area', p.head + ' mm wide')}</div>${status()}
+                `<div class="details">${pair('Media', btn('media', size() + icon('right', 'tiny'), 'media-action'))}${pair('Print area', p.head + ' mm wide')}</div>${calButton()}${status()}
         <div class="inspection"><div class="subhead"><span class="tag">${icon('inspect', 'tiny')} Print detail</span><span class="short">${dpi()} dpi</span></div>
         <canvas aria-label="Magnified printer dots" class="detail"></canvas><div class="hint">Tap or drag across the label to inspect the dots.</div></div>
         ${btn('export', 'Export label', 'outlined wide foot-action', 'download')}`,
@@ -7530,6 +9108,7 @@ THE SOFTWARE.
         }
         function overlays() {
           if (page === 'path' || page === 'plot') return nodeOverlay();
+          if (page === 'calibration' && testPattern) return '<div class="cross-guide"></div>';
           if (!editing()) return page === 'preview' ? '<span class="locator"></span>' : '';
           return (
             doc.items
@@ -7561,7 +9140,8 @@ THE SOFTWARE.
         }
         function stage() {
           const m = media();
-          const ruler = page === 'media' || page === 'preview' || page === 'print' || page === 'export';
+          const ruler =
+            page === 'calibration' || page === 'media' || page === 'preview' || page === 'print' || page === 'export';
           const meta = output()
             ? `<span class="tag">${icon('grid', 'tiny')}${resolution()}</span>`
             : page === 'media'
@@ -7823,6 +9403,10 @@ THE SOFTWARE.
           checkpoint();
           let removed = 0;
           for (const o of targets()) {
+            if (!o.field && o.columnHint && data.columns.includes(o.columnHint)) {
+              o.field = o.columnHint;
+              delete o.columnHint;
+            }
             if (o.field && !data.columns.includes(o.field)) {
               o.value = value(o);
               o.field = '';
@@ -7854,6 +9438,7 @@ THE SOFTWARE.
           checkpoint();
           o.value = value(o);
           o.field = key;
+          delete o.columnHint;
           single(o.id);
           dataNote = '';
           render();
@@ -8003,7 +9588,11 @@ THE SOFTWARE.
           if (!snap.key || copy || (snap.tabOnly && shelf.some((d) => d.key === snap.key && !d.tabOnly)))
             snap.key = crypto.getRandomValues(new Uint32Array(2)).join('');
           if (!storeShelf([snap, ...shelf.filter((d) => d.key !== snap.key)])) return;
-          if (copy) checkpoint();
+          if (copy) checkpoint(false);
+          clearTimeout(waiting);
+          waiting = 0;
+          if (drafts.some((r) => r.id === activeDraft)) writeDraft(activeDraft);
+          freshDraft();
           Object.assign(doc, { key: snap.key, name: snap.name });
           notice = snap.tabOnly ? 'Saved for this session.' : 'Saved in this browser.';
           removing = -1;
@@ -8018,13 +9607,15 @@ THE SOFTWARE.
             heading('Document') +
               field('Label name', 'name', doc.name, 'maxlength="32"') +
               `<div class="row">${btn('documents', 'My labels', 'outlined', 'files')}${btn('new', 'New', 'outlined', 'plus')}</div>
-      <div class="list">${btn('media', 'Media size', 'item', 'paper')}${btn('printers', 'Printer', 'item', 'print')}${btn('data', 'Data & templates', 'item', 'data')}${btn('layers', 'Layers', 'item', 'layers')}${btn('export', 'Export label', 'item', 'download')}${btn('shortcuts', 'Keyboard shortcuts', 'item', 'keyboard')}</div>` +
+      <div class="list">${btn('media', 'Media size', 'item', 'paper')}${btn('printers', 'Printer', 'item', 'print')}${btn('data', 'Data & templates', 'item', 'data')}${btn('layers', 'Layers', 'item', 'layers')}${btn('gallery', 'Templates', 'item', 'files')}${btn('recovery', 'Drafts' + spacer + `<small data-auto-state>${autoText()}</small>`, 'item', 'clock')}${btn('export', 'Export label', 'item', 'download')}${btn('shortcuts', 'Keyboard shortcuts', 'item', 'keyboard')}</div>` +
               pick('Appearance', 'theme', ['System', 'Light', 'Dark'], design.appearance),
             'doc-menu',
           );
         }
         function openDocument(d, recordHistory = true) {
-          if (recordHistory) checkpoint();
+          flushAuto();
+          if (recordHistory) checkpoint(false);
+          freshDraft();
           doc = structuredClone(d);
           doc.records ??= [];
           doc.row ??= 0;
@@ -8036,6 +9627,377 @@ THE SOFTWARE.
           page = 'edit';
           lens = { x: doc.w * 0.2, y: doc.h * 0.2 };
         }
+        const galleryKey = 'mb.single-inspector.templates.v1';
+        const parcel = {
+          name: 'Parcel care',
+          w: 48,
+          h: 23,
+          items: [
+            { id: 1, type: 'rect', x: 1.4, y: 1.4, w: 45.2, h: 20.2, stroke: 0.4, radius: 1 },
+            { id: 2, type: 'image', art: 'fragile', x: 2.4, y: 4.2, w: 14, h: 14 },
+            literal(3, 'FRAGILE', 17, 4.2, 27.2, 8.5, 23, true, 'Oswald', 'left'),
+            { id: 4, type: 'line', x: 17, y: 14.1, w: 27.2, h: 0.36 },
+            { ...literal(5, 'HANDLE WITH CARE', 17, 15.2, 27.2, 3.8, 6, true, 'Inter', 'left'), space: 0.03 },
+          ],
+        };
+        const baseDesigns = [pine, starters[2], summit, starters[1], starters[3], parcel, herbs].map((d, i) => ({
+          id: 'base' + i,
+          category: ['Product', 'Inventory', 'Product', 'Inventory', 'Product', 'Shipping', 'Garden'][i],
+          design: d,
+        }));
+        function readList(key) {
+          if (durable)
+            try {
+              const data = JSON.parse(localStorage.getItem(key) || '[]');
+              if (Array.isArray(data)) return data;
+            } catch {}
+          return [];
+        }
+        const cleanDesign = (d) =>
+          d && typeof d.name === 'string' && Array.isArray(d.items) && Number.isFinite(d.w) && Number.isFinite(d.h);
+        let custom = readList(galleryKey).filter(
+          (t) => t?.id && typeof t.category === 'string' && cleanDesign(t.design),
+        );
+        const favorites = new Set(readList(galleryKey + '.stars'));
+        const catalog = () => [...custom, ...baseDesigns];
+        const uniqueKey = () => crypto.getRandomValues(new Uint32Array(2)).join('');
+        const gallery = {
+          from: 'edit',
+          scope: 'All',
+          filter: '',
+          query: '',
+          page: 0,
+          status: '',
+          form: null,
+          confirm: false,
+        };
+        function showGallery() {
+          Object.assign(gallery, {
+            from: page === 'new' ? 'new' : page === 'documents' ? 'documents' : 'edit',
+            scope: 'All',
+            filter: '',
+            query: '',
+            page: 0,
+            status: '',
+            form: null,
+          });
+          page = 'gallery';
+        }
+        function galleryRows() {
+          const q = gallery.query.trim().toLowerCase();
+          return catalog().filter(
+            ({ id, category, design: d }) =>
+              (gallery.scope === 'All' || (gallery.scope === 'Starred' ? favorites.has(id) : !id.startsWith('base'))) &&
+              (!gallery.filter || category === gallery.filter) &&
+              (!q || [d.name, category, size(d)].join(' ').toLowerCase().includes(q)),
+          );
+        }
+        function listDesigns() {
+          const rows = galleryRows(),
+            count = rows.length,
+            pages = Math.ceil(count / 6);
+          gallery.page = clamp(gallery.page, 0, Math.max(0, pages - 1));
+          const cards = rows
+            .slice(gallery.page * 6, gallery.page * 6 + 6)
+            .map((t) => {
+              const { id, category, design: d } = t,
+                star = favorites.has(id),
+                mine = !id.startsWith('base');
+              const info = escape(category) + ' · ' + size(d) + (t.tabOnly ? ' · Session' : '');
+              const shade = mine ? 6 : parseInt(id.slice(4), 10);
+              return `<article class="design-card tone-${shade}">
+       ${btn('usepattern-' + id, `<span class="design-print"><canvas aria-hidden="true" data-design="${id}" style="--ratio:${d.w / d.h}"></canvas></span><span class="design-info"><strong data-tooltip="${escape(d.name)}">${escape(d.name)}</strong><small>${info}</small></span>`, 'design-open', '', 'aria-label="Use ' + escape(d.name) + '"')}
+       ${tool('favorite-' + id, star ? 'Unstar template' : 'Star template', 'star', star, `aria-pressed="${star}"`)}
+       ${mine ? action('managepattern-' + id, 'pen', 'Edit template details') : ''}
+      </article>`;
+            })
+            .join('');
+          const empty =
+            gallery.scope === 'Starred' && !gallery.filter && !gallery.query
+              ? 'Star a template to keep it here.'
+              : gallery.scope === 'Mine' && !gallery.filter && !gallery.query
+                ? 'Save the current label as your first template.'
+                : 'No matching templates.';
+          const paging =
+            pages > 1
+              ? `<span class="row">${action('galleryprev', 'back', 'Previous templates', false, !gallery.page)}${gallery.page + 1} / ${pages}${action('gallerynext', 'right', 'Next templates', false, gallery.page + 1 >= pages)}</span>`
+              : '';
+          return `<div class="design-cards">${cards || `<div class="gallery-empty hint">${icon('files')}${empty}</div>`}</div><div class="spread hint" role="status"><span>${escape(gallery.status) || count + (count === 1 ? ' template' : ' templates')}</span>${paging}</div>`;
+        }
+        function galleryPage() {
+          const back = gallery.from;
+          const nav = `<div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}${btn('documents', 'My labels', 'gallery-shelf', 'files')}${btn('recovery', 'Drafts', 'gallery-shelf', 'clock')}${spacer}${btn('exitgallery', back === 'new' ? 'New label' : back === 'documents' ? 'Back' : 'Back to editor', 'view-btn', 'back')}</div>`;
+          if (gallery.form) return `<div class="workspace collection-home">${nav}${templateForm()}</div>`;
+          const categories = [...new Set(catalog().map((t) => t.category))].sort();
+          const tabs = ['All', 'Starred', 'Mine']
+            .map((t) =>
+              btn(
+                'galleryscope-' + t,
+                t,
+                t === gallery.scope ? 'current' : '',
+                '',
+                `aria-pressed="${t === gallery.scope}"`,
+              ),
+            )
+            .join('');
+          return `<div class="workspace collection-home">${nav}<section class="collection">
+      <div class="spread"><h2>Templates</h2>${btn('newpattern', 'Save as template', 'primary', 'plus')}</div>
+      <div class="collection-filters"><div class="align">${tabs}</div>${spacer}
+        <label class="design-find">${icon('search')}<input type="search" value="${escape(gallery.query)}" aria-label="Search templates" placeholder="Search" data-find-design></label>
+        <select data-change="categoryfilter" aria-label="Collection"><option value="">All collections</option>${options(categories, gallery.filter)}</select></div>
+      <div class="design-matches">${listDesigns()}</div>
+    </section></div>`;
+        }
+        function templateForm() {
+          const { id, design, category } = gallery.form;
+          const categories = [...new Set(catalog().map((t) => t.category))];
+          return `<div class="collection form-collection"><h2>${id ? 'Edit template' : 'Save as template'}</h2>
+      <div class="current-doc"><div class="design-print"><canvas data-design="form" style="--ratio:${design.w / design.h}" aria-label="Template preview"></canvas></div>
+      <div class="doc-form">${field('Template name', 'designname', design.name, 'maxlength="32"')}
+        ${field('Collection', 'foldername', category, 'list="design-folders" maxlength="24" placeholder="Choose or create"')}<datalist id="design-folders">${options(categories, '')}</datalist>
+        <div class="hint" role="status">${gallery.confirm ? 'Remove this template? Labels created from it will stay saved.' : id ? 'Changes apply to this template only.' : doc.records.length ? 'Matching columns reconnect on import. The template keeps field names and omits CSV rows.' : 'Opening the template creates a new label.'}</div>
+        <div class="row">${btn('cancelpattern', 'Cancel', 'outlined')}${gallery.confirm ? btn('droppattern', 'Delete', 'primary', 'trash') : btn('savepattern', 'Save template', 'primary', 'save')}${id && !gallery.confirm ? action('askpattern', 'trash', 'Delete template') : ''}</div></div></div></div>`;
+        }
+        function paintGallery() {
+          for (const c of host.querySelectorAll('[data-design]')) {
+            const d = (c.dataset.design === 'form' ? gallery.form : catalog().find((t) => t.id === c.dataset.design))
+              .design;
+            paintLabel(c, d.items, true, d, d.records?.[d.row] || {});
+          }
+        }
+        function toPattern() {
+          const design = { name: doc.name, w: doc.w, h: doc.h, bleed: doc.bleed, items: structuredClone(doc.items) };
+          for (const o of design.items)
+            if (o.field) {
+              o.value =
+                o.type === 'barcode'
+                  ? barType(o) === 'EAN-13'
+                    ? '400638133393'
+                    : barType(o) === 'UPC-A'
+                      ? '03600029145'
+                      : 'ABC-123'
+                  : o.type === 'qr'
+                    ? 'EXAMPLE'
+                    : o.field;
+              o.columnHint = o.field;
+              delete o.field;
+            }
+          return { design, category: 'Personal' };
+        }
+        function manageGallery(act, id) {
+          const t = catalog().find((t) => t.id === id);
+          gallery.status = '';
+          if (act === 'exitgallery' || act === 'close') {
+            page = gallery.from;
+            return;
+          }
+          if (act === 'galleryscope') {
+            gallery.scope = id;
+            gallery.page = 0;
+          }
+          if (act === 'galleryprev' || act === 'gallerynext') gallery.page += act === 'galleryprev' ? -1 : 1;
+          if (act === 'usepattern' && t) {
+            openDocument(t.design);
+            return;
+          }
+          if (act === 'favorite') {
+            if (favorites.has(id)) favorites.delete(id);
+            else favorites.add(id);
+            if (durable)
+              try {
+                localStorage.setItem(galleryKey + '.stars', JSON.stringify([...favorites]));
+              } catch {
+                gallery.status = 'Star changes only last in this tab.';
+              }
+          }
+          if (act === 'newpattern' || act === 'managepattern') {
+            gallery.confirm = false;
+            gallery.form = t ? structuredClone(t) : toPattern();
+          }
+          if (act === 'askpattern') gallery.confirm = true;
+          if (act === 'cancelpattern') {
+            if (gallery.confirm) gallery.confirm = false;
+            else gallery.form = null;
+          }
+          if (act === 'savepattern' || act === 'droppattern') {
+            const row = gallery.form,
+              remove = act === 'droppattern';
+            if (!remove) {
+              row.design.name = $('[data-field="designname"]').value.trim();
+              row.category = $('[data-field="foldername"]').value.trim() || 'Personal';
+              if (!row.design.name) {
+                $('[data-field="designname"]').focus();
+                return false;
+              }
+              row.id ||= uniqueKey();
+              row.tabOnly = !durable || ephemeral(row.design);
+            }
+            const source = durable
+              ? [
+                  ...custom.filter((t) => t.tabOnly),
+                  ...readList(galleryKey).filter((t) => t?.id && cleanDesign(t.design)),
+                ]
+              : custom;
+            const others = source.filter((t) => t.id !== row.id);
+            const next = remove ? others : [row, ...others];
+            if (durable)
+              try {
+                localStorage.setItem(galleryKey, JSON.stringify(next.filter((t) => !t.tabOnly)));
+              } catch {
+                $('.doc-form [role=status]').textContent = 'Browser storage unavailable. Free space and try again.';
+                return false;
+              }
+            custom = next;
+            gallery.status = remove ? 'Template removed.' : row.tabOnly ? 'Saved for this session.' : 'Template saved.';
+            Object.assign(gallery, { scope: 'Mine', page: 0, form: null, filter: '', query: '', confirm: false });
+          }
+        }
+        const recoveryKey = 'mb.single-inspector.drafts.v1';
+        const validRecovery = (r) =>
+          r?.id && Number.isFinite(r.time) && cleanDesign(r.design) && Array.isArray(r.design.records);
+        const localDrafts = () => readList(recoveryKey).filter(validRecovery);
+        let drafts = localDrafts(),
+          activeDraft = uniqueKey(),
+          lastWrite = '',
+          waiting = 0;
+        let autosave = true,
+          recoveryIndex = 0,
+          discarding = false,
+          recoveryBack = 'edit',
+          draftNote = '';
+        if (durable)
+          try {
+            autosave = localStorage.getItem(recoveryKey + '.enabled') !== 'false';
+          } catch {}
+        const tabDraft = (d) => !durable || ephemeral(d) || d.sourceName != null;
+        function autoText() {
+          if (!autosave) return 'Autosave off';
+          if (waiting) return 'Saving…';
+          if (lastWrite) return lastWrite;
+          return tabDraft(doc) ? 'Session only' : 'Autosave on';
+        }
+        function updateBadge() {
+          for (const node of host.querySelectorAll('[data-auto-state]')) node.textContent = autoText();
+        }
+        function queueDraft() {
+          if (!autosave) return;
+          clearTimeout(waiting);
+          waiting = setTimeout(flushAuto, 650);
+          updateBadge();
+        }
+        function writeDraft(id, entry = null) {
+          // Re-read on each write so that another tab's drafts survive.
+          const all = [...drafts.filter((r) => r.tabOnly), ...localDrafts()].filter((r) => r.id !== id);
+          if (entry) all.push(entry);
+          all.sort((a, b) => b.time - a.time);
+          const keep = all.filter((r) => !r.tabOnly).slice(0, 5);
+          try {
+            if (durable) localStorage.setItem(recoveryKey, JSON.stringify(keep));
+          } catch {
+            if (!entry) return false;
+            entry.tabOnly = true;
+          }
+          drafts = all.filter((r) => r.tabOnly || keep.includes(r)).slice(0, 5);
+          return true;
+        }
+        function flushAuto() {
+          if (!waiting) return;
+          clearTimeout(waiting);
+          waiting = 0;
+          const design = structuredClone(doc);
+          delete design.key;
+          const entry = { id: activeDraft, time: Date.now(), design, tabOnly: tabDraft(design) };
+          writeDraft(activeDraft, entry);
+          lastWrite = entry.tabOnly ? 'Session only' : 'Draft saved';
+          updateBadge();
+        }
+        function freshDraft() {
+          activeDraft = uniqueKey();
+          lastWrite = '';
+        }
+        function startRecovery() {
+          flushAuto();
+          recoveryIndex = 0;
+          discarding = false;
+          draftNote = '';
+          recoveryBack = ['new', 'gallery', 'documents'].includes(page) ? page : 'edit';
+          page = 'recovery';
+        }
+        function recoveryPage() {
+          const example = !drafts.length;
+          const selected = drafts[recoveryIndex],
+            d = selected?.design || summit;
+          const label = escape(d.name || 'Untitled label');
+          const timestamp = (ms) =>
+            new Date(ms).toLocaleString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            });
+          const choices = drafts
+            .map((r, i) => {
+              const name = escape(r.design.name || 'Untitled label');
+              return btn(
+                'draftpick-' + i,
+                `<canvas aria-hidden="true" data-draft="${i}"></canvas><span><strong>${name}</strong><small>${escape(timestamp(r.time))}${r.tabOnly ? ' · Session' : ''}</small></span>${i === recoveryIndex ? icon('tick') : ''}`,
+                'draft-choice',
+                '',
+                `aria-pressed="${i === recoveryIndex}"`,
+              );
+            })
+            .join('');
+          const back = { new: 'New label', gallery: 'Templates', documents: 'My labels', edit: 'Back to editor' }[
+            recoveryBack
+          ];
+          return `<div class="workspace drafts-home">
+      <div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>Draft recovery</strong>${spacer}${btn('exitdrafts', back, 'view-btn', 'back')}</div>
+      <div class="body">
+        <section class="recovery-stage"><div class="draft-paper" style="--ratio:${d.w / d.h}"><canvas aria-label="Draft preview"></canvas></div>
+        <div class="draft-title"><strong>${label}</strong><span>${size(d)}${example ? ' · Example' : ''}</span></div></section>
+        <aside class="recovery-list">
+        <div class="spread"><h2>Drafts</h2>${check('autosave', 'Autosave', autosave)}</div>
+        <div class="hint">${!autosave ? 'Autosave is paused. Existing drafts stay available.' : durable ? 'The five most recent designs stay in this browser. Imported data and temporary files stay in this tab.' : 'Drafts last for this session.'}</div>
+        <div class="draft-choices">${choices || `<div class="draft-empty">${icon('clock')}<strong>No drafts yet</strong><span class="hint">Try recovery with the sample label.</span></div>`}</div>
+        <div class="draft-footer">
+        <span class="hint" role="status">${escape(draftNote) || (discarding ? 'Discard this draft? This cannot be undone.' : 'A copy opens in the editor. Your saved labels stay unchanged.')}</span>
+        ${discarding ? `<div class="duo">${btn('keepdraft', 'Keep', 'outlined')}${btn('discarddraft', 'Discard', 'primary', 'trash')}</div>` : `<div class="row">${btn('restoredraft', example ? 'Open sample' : 'Restore a copy', 'primary', 'clock')}${example ? '' : action('askdraft', 'trash', 'Discard draft')}</div>`}</div>
+        </aside></div></div>`;
+        }
+        function paintRecovery() {
+          const draw = (canvas, d) => paintLabel(canvas, d.items, true, d, d.records?.[d.row] || {});
+          draw($('.draft-paper canvas'), drafts[recoveryIndex]?.design || summit);
+          for (const c of host.querySelectorAll('[data-draft]')) draw(c, drafts[+c.dataset.draft].design);
+        }
+        function draftAction(act, v) {
+          draftNote = '';
+          const r = drafts[recoveryIndex];
+          if (act === 'draftpick') {
+            recoveryIndex = +v;
+            discarding = false;
+          }
+          if (act === 'askdraft' || act === 'keepdraft') discarding = act === 'askdraft';
+          if (act === 'discarddraft' && discarding && r) {
+            if (!writeDraft(r.id)) draftNote = 'Could not discard this draft.';
+            else if (activeDraft === r.id) freshDraft();
+            discarding = false;
+            recoveryIndex = 0;
+          }
+          if (act === 'restoredraft') {
+            const d = structuredClone(r?.design || summit);
+            delete d.key;
+            if (r) d.name = (d.name.trim() || 'Untitled label').slice(0, 27) + ' copy';
+            openDocument(d);
+          }
+          if (act === 'exitdrafts' || act === 'close') page = recoveryBack;
+          render();
+        }
+        if (localApp) {
+          window.addEventListener('pagehide', flushAuto);
+          document.addEventListener('visibilitychange', () => {
+            if (document.hidden) flushAuto();
+          });
+        }
         function goDocuments() {
           shelfPage = 0;
           removing = -1;
@@ -8044,7 +10006,7 @@ THE SOFTWARE.
           shelfTab = shelf.length ? 'saved' : 'samples';
         }
         const deskBar = (name, tools, back = 'edit') =>
-          `<div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>${name}</strong>${spacer}${tools}${btn(back, back === 'keyback' ? 'Done' : 'Back to editor', 'view-btn', 'back')}</div>`;
+          `<div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>${name}</strong>${spacer}${tools}${btn(back, back === 'keyback' ? 'Done' : back === 'back' ? 'Cancel' : 'Back to editor', 'view-btn', 'back')}</div>`;
         const shelfRows = () => (shelfTab === 'saved' ? shelf : [...starters.slice(1), summit, pine]);
         function documents() {
           const saved = shelfTab === 'saved',
@@ -8073,7 +10035,7 @@ THE SOFTWARE.
             (doc.records.length
               ? ` with ${doc.records.length === 1 ? 'one record' : 'all ' + doc.records.length + ' records'}.`
               : '.');
-          return `<div class="workspace doc-home">${deskBar('Documents', action('shortcuts', 'keyboard', 'Keyboard shortcuts'))}
+          return `<div class="workspace doc-home">${deskBar('Documents', action('recovery', 'clock', 'Draft recovery') + action('shortcuts', 'keyboard', 'Keyboard shortcuts'))}
       <section class="documents">
       <div class="spread"><h2>My labels</h2>${btn('new', 'New label', 'primary', 'plus')}</div>
       <section class="current-doc">
@@ -8082,7 +10044,7 @@ THE SOFTWARE.
         <input aria-label="Label name" data-field="name" value="${escape(doc.name)}" maxlength="32" placeholder="Untitled label">
         <div class="hint" role="status">${notice ? escape(notice) : hint}</div>
         <div class="row">${btn('savedoc', 'Save', 'primary', 'save')}${btn('copydoc', 'Save a copy', 'outlined', 'copy')}</div></div></section>
-      <div class="spread"><div class="tabs">${btn('shelfsaved', 'Saved (' + shelf.length + ')', saved ? 'active' : '')}${btn('shelfsamples', 'Templates', saved ? '' : 'active')}</div>${controls}</div>
+      <div class="spread"><div class="tabs">${btn('shelfsaved', 'Saved (' + shelf.length + ')', saved ? 'active' : '')}${btn('shelfsamples', 'All templates' + icon('right', 'tiny'), '')}</div>${controls}</div>
       <div class="doc-tiles">${cards || '<span class="hint">Save your current label to keep it here.</span>'}</div>
       </section></div>`;
         }
@@ -8249,6 +10211,8 @@ THE SOFTWARE.
           return `<div class="rail" role="group" aria-label="Editor tools">${action('select', 'select', 'Select', page === 'edit' && !multi)}${tool('multi', 'Select multiple', 'multi', multi, 'aria-pressed="' + multi + '"')}${sep}${action('add-text', 'type', 'Add text')}${action('shapes', 'shapes', 'Shapes and drawing', page === 'shapes' || pen)}${action('codes', 'barcode', 'Barcode or QR code', page === 'codes')}${action('assets', 'image', 'Assets and fonts', ['assets', 'replace', 'fonts'].includes(page))}${sep}${action('data', 'data', 'Data', page === 'data')}${spacer}${action('guides', 'magnet', 'Guides and snapping', page === 'guides')}${action('grid', 'grid', 'Toggle 1 mm grid', grid)}</div>`;
         }
         function header() {
+          if (['print', 'simulated', 'connection'].includes(page)) return outputHeader();
+          if (page === 'calibration') return deskBar('Calibration', '', 'back');
           const history = editing()
             ? `<div class="row history">${action('undo', 'undo', 'Undo', false, !undo.length)}${action('redo', 'redo', 'Redo', false, !redo.length)}</div>`
             : '';
@@ -8271,18 +10235,43 @@ THE SOFTWARE.
             page === 'print' || page === 'simulated'
               ? btn('preview', 'Preview', 'outlined', 'eye')
               : btn('print', 'Print', 'primary', 'print');
-          return `<div class="bar"><div class="brand">${btn('file', mark, 'icon', '', "aria-label='Document menu'")}<span>${brandName}</span></div>${sep}${file}${spacer}${history}${context}${edit}${print}</div>`;
+          return `<div class="bar"><div class="brand">${btn('file', mark, 'icon', '', "aria-label='Document menu'")}<span>${brandName}</span></div>${sep}${file}${editing() ? btn('recovery', `<span data-auto-state>${autoText()}</span>`, 'auto-link', 'clock') : ''}${spacer}${history}${context}${edit}${print}</div>`;
         }
         function render() {
           editId = 0;
           pen = page === 'draw';
+          if (page === 'sheets') {
+            host.innerHTML = sheetView();
+            paintSheet();
+            return;
+          }
+          if (page === 'jobs') {
+            host.innerHTML = jobHistory();
+            paintJobs();
+            return;
+          }
+          if (page === 'connection') {
+            host.innerHTML = connectionView();
+            paintPending();
+            return;
+          }
           if (batching()) {
-            host.innerHTML = `<div class="workspace proof-work">${deskBar('Batch print', btn('data', 'Data', 'view-btn', 'data'))}<div class="body">${proofStage()}<aside class="panel" aria-label="Inspector">${outputPanel()}</aside></div></div>`;
+            host.innerHTML = `<div class="workspace proof-work">${outputHeader()}<div class="body">${proofStage()}<aside class="panel" aria-label="Inspector">${outputPanel()}</aside></div></div>`;
             paintProofs();
             return;
           }
           if (page === 'shortcuts') {
             host.innerHTML = keyScreen();
+            return;
+          }
+          if (page === 'recovery') {
+            host.innerHTML = recoveryPage();
+            paintRecovery();
+            return;
+          }
+          if (page === 'gallery') {
+            host.innerHTML = galleryPage();
+            paintGallery();
             return;
           }
           if (page === 'documents') {
@@ -8323,6 +10312,7 @@ THE SOFTWARE.
         const cleanNumber = (el, n) => clamp(round(n), Number(el.min), el.max ? Number(el.max) : Infinity);
         function changeContent(v) {
           const o = current();
+          delete o.columnHint;
           if (o.field) doc.records[doc.row][o.field] = v;
           else o.value = v;
           for (const input of host.querySelectorAll('[data-field="content"]')) if (input.value !== v) input.value = v;
@@ -8461,14 +10451,23 @@ THE SOFTWARE.
         function transition(id) {
           const [act, v] = id.split('-'),
             o = current();
+          if (page === 'connection' && act !== 'retry') cancelRetry();
           renaming = 0;
           if (batching() && ['data', 'print'].includes(act)) doc.row = batch.row;
           if (page === 'import') {
             importCommand(act, v);
             return;
           }
-          if (page === 'new' && act !== 'documents') {
+          if (page === 'new' && !['documents', 'gallery', 'recovery'].includes(act)) {
             setupCommand(act, v);
+            return;
+          }
+          if (page === 'recovery') {
+            draftAction(act, v);
+            return;
+          }
+          if (page === 'gallery' && !['documents', 'recovery'].includes(act)) {
+            if (manageGallery(act, v) !== false) render();
             return;
           }
           if (act === 'new' || act === 'templates') {
@@ -8524,6 +10523,12 @@ THE SOFTWARE.
               if (page !== 'layers') page = 'edit';
               break;
             }
+            case 'recovery':
+              startRecovery();
+              break;
+            case 'gallery':
+              showGallery();
+              break;
             case 'documents':
               goDocuments();
               break;
@@ -8531,9 +10536,11 @@ THE SOFTWARE.
             case 'copydoc':
               saveDoc(act === 'copydoc');
               break;
-            case 'shelfsaved':
             case 'shelfsamples':
-              shelfTab = act === 'shelfsaved' ? 'saved' : 'samples';
+              showGallery();
+              break;
+            case 'shelfsaved':
+              shelfTab = 'saved';
               shelfPage = 0;
               removing = -1;
               break;
@@ -8577,6 +10584,60 @@ THE SOFTWARE.
             case 'draw':
               page = act;
               break;
+            case 'output':
+              switchOutput(v);
+              break;
+            case 'connect':
+              openConnection();
+              break;
+            case 'retry':
+              retryConnection();
+              return;
+            case 'job':
+            case 'jobrow':
+            case 'jobplus':
+            case 'jobminus':
+            case 'earlierjobs':
+            case 'laterjobs':
+            case 'reprint':
+            case 'clearjobs':
+            case 'keepjobs':
+            case 'dropjobs':
+              historyAction(act, v);
+              break;
+            case 'slot':
+            case 'turnsheet':
+            case 'orient':
+              changeSheet(act, v);
+              return;
+            case 'sheetpdf':
+              void saveSheet();
+              return;
+            case 'sheetcheck': {
+              const clean = $('.sheet-work').classList.toggle('show-print');
+              $('[data-do=sheetcheck]').textContent = clean ? 'Back to layout' : 'Preview PDF';
+              paintSheet();
+              return;
+            }
+            case 'calibrate':
+              calibrate();
+              break;
+            case 'offset': {
+              const axis = Number(v === 'up' || v === 'down');
+              tuning[axis] += v === 'up' || v === 'left' ? -1 : 1;
+              break;
+            }
+            case 'zero':
+              tuning = [0, 0];
+              break;
+            case 'pattern':
+            case 'artproof':
+              testPattern = act === 'pattern';
+              break;
+            case 'applycal':
+              adjustments[model] = [...tuning];
+              page = calBack;
+              break;
             case 'export':
               startExport();
               break;
@@ -8590,7 +10651,16 @@ THE SOFTWARE.
               startMedia();
               break;
             case 'printers':
-              origin = batching() ? 'batch' : page === 'print' ? 'print' : page === 'preview' ? 'preview' : 'edit';
+              origin =
+                page === 'connection'
+                  ? 'connection'
+                  : batching()
+                    ? 'batch'
+                    : page === 'print'
+                      ? 'print'
+                      : page === 'preview'
+                        ? 'preview'
+                        : 'edit';
               page = 'printers';
               break;
             case 'model':
@@ -8600,7 +10670,17 @@ THE SOFTWARE.
             case 'back':
             case 'close':
               page =
-                page === 'export' ? fileBack : page === 'printers' ? origin : page === 'print' ? 'preview' : 'edit';
+                page === 'connection'
+                  ? connectionBack
+                  : page === 'calibration'
+                    ? calBack
+                    : page === 'export'
+                      ? fileBack
+                      : page === 'printers'
+                        ? origin
+                        : page === 'print'
+                          ? 'preview'
+                          : 'edit';
               break;
             case 'plus':
               copies = clamp(copies + 1, 1, 99);
@@ -8625,12 +10705,7 @@ THE SOFTWARE.
               page = 'data';
               break;
             case 'simulate':
-              if (page === 'batch') {
-                if (!batchIssue()) {
-                  page = 'batchdone';
-                  batch.row = proofRows()[0];
-                }
-              } else if (!checkWidth().error) page = 'simulated';
+              simulateJob();
               break;
             case 'csv':
               $('#mb-csv').click();
@@ -8832,6 +10907,7 @@ THE SOFTWARE.
           if (['undo', 'redo', 'edit', 'close'].includes(act)) dataNote = '';
           render();
           persist();
+          if (act === 'offset') $('[data-do="' + id + '"]')?.focus({ preventScroll: true });
           if (act === 'add' && v === 'text') inlineEdit();
           if (act === 'add' && ['qr', 'barcode'].includes(v)) $('[data-field="content"]')?.select();
         }
@@ -8865,6 +10941,26 @@ THE SOFTWARE.
         host.addEventListener('input', (e) => {
           const el = e.target,
             k = el.dataset.field;
+          if (el.dataset.impose && page === 'sheets') {
+            const key = el.dataset.impose;
+            if (el.validity.valid) sheet[key] = el.valueAsNumber;
+            sheet.index = 0;
+            paintSheet();
+            return;
+          }
+          if (el.hasAttribute('data-find-design')) {
+            gallery.query = el.value;
+            gallery.page = 0;
+            gallery.status = '';
+            $('.design-matches').innerHTML = listDesigns();
+            paintGallery();
+            return;
+          }
+          if (page === 'gallery') {
+            if (gallery.form && k === 'designname') gallery.form.design.name = el.value;
+            if (gallery.form && k === 'foldername') gallery.form.category = el.value;
+            return;
+          }
           if (!k) return;
           if (page === 'import') {
             intake[k === 'assetname' ? 'name' : 'tags'] = el.value;
@@ -8897,7 +10993,7 @@ THE SOFTWARE.
           if (!el.dataset.edited) {
             checkpoint();
             el.dataset.edited = 'yes';
-          }
+          } else queueDraft();
           if (k === 'nodex' || k === 'nodey') {
             if (Number.isFinite(n)) {
               const o = current(),
@@ -9000,6 +11096,48 @@ THE SOFTWARE.
             if (!draft) persist();
             return;
           }
+          if (k === 'autosave') {
+            autosave = el.checked;
+            if (durable)
+              try {
+                localStorage.setItem(recoveryKey + '.enabled', String(autosave));
+              } catch {
+                draftNote = 'Setting applies to this session.';
+              }
+            render();
+            return;
+          }
+          if (k === 'categoryfilter') {
+            gallery.filter = el.value;
+            gallery.page = 0;
+            gallery.status = '';
+            render();
+            return;
+          }
+          if (k === 'fault') {
+            chooseFault(el.value);
+            return;
+          }
+          if (k === 'repeatscope') {
+            jobScope = el.value;
+            receipt = '';
+            render();
+            return;
+          }
+          if (k === 'sheetpaper' || k === 'sheetsource') {
+            if (k === 'sheetpaper') {
+              sheet.paper = el.value;
+              sheet.start = 1;
+            } else sheet.source = el.value;
+            sheet.index = 0;
+            render();
+            return;
+          }
+          if (k === 'cutlines') {
+            sheet.lines = el.checked;
+            paintSheet();
+            return;
+          }
           if (k === 'filedpi') {
             fileDpi = parseInt(el.value, 10);
             render();
@@ -9088,8 +11226,10 @@ THE SOFTWARE.
             [draft.w, draft.h] = stock;
           } else if (k === 'fit') draft.fit = el.checked;
           else if (k === 'grid') grid = el.checked;
-          else if (k === 'route') route = el.value;
-          else if (k === 'theme') {
+          else if (k === 'route') {
+            cancelRetry();
+            route = el.value;
+          } else if (k === 'theme') {
             design.appearance = el.value;
             setAppearance();
           } else if (k === 'style') {
@@ -9294,6 +11434,7 @@ THE SOFTWARE.
         });
         host.addEventListener('pointerup', (e) => {
           if (nodeDrag) {
+            if (nodeDrag.moved) queueDraft();
             nodeDrag = null;
             render();
             return;
@@ -9305,6 +11446,7 @@ THE SOFTWARE.
           if (!drag) return;
           const { obj, moved, extend, group } = drag;
           drag = null;
+          if (moved) queueDraft();
           const keepPanel = ['layers', 'data', 'guides'].includes(page);
           renaming = 0;
           if (page === 'crop') {
@@ -9409,6 +11551,10 @@ THE SOFTWARE.
             return;
           }
           if (input) return;
+          if (page === 'gallery') {
+            if (e.key === 'Escape') transition(gallery.form ? 'cancelpattern' : 'exitgallery');
+            return;
+          }
           if (page === 'documents') {
             if (e.key === 'Escape') transition(removing >= 0 ? 'keepdoc' : 'edit');
             return;
@@ -9489,14 +11635,23 @@ THE SOFTWARE.
                 localKey,
                 JSON.stringify({
                   library: librarySnapshot(),
-                  inspector: { model, grid, zoom, route, copies, showBleed, snaps },
+                  inspector: { model, grid, zoom, route, copies, showBleed, snaps, adjustments },
                 }),
               );
             } catch {}
             return;
           }
           if (!window.openai?.setWidgetState) return;
-          const state = { model, grid, zoom, route, copies, showBleed, snaps: { ...snaps } };
+          const state = {
+            model,
+            grid,
+            zoom,
+            route,
+            copies,
+            showBleed,
+            snaps: { ...snaps },
+            adjustments: structuredClone(adjustments),
+          };
           window.openai
             .setWidgetState({ modelContent: null, privateContent: { inspector: state, library: librarySnapshot() } })
             .catch(() => {});
@@ -9514,9 +11669,24 @@ THE SOFTWARE.
             typeof s.grid !== 'boolean'
           )
             return;
+          let shifted = false;
+          for (const [i, p] of printers.entries()) {
+            const pair = s.adjustments?.[i];
+            if (
+              Array.isArray(pair) &&
+              pair.length === 2 &&
+              pair.every((n) => Number.isInteger(n) && Math.abs(n) <= Math.round((3 * p.dpi) / 25.4)) &&
+              pair.some((n, k) => n !== adjustments[i][k])
+            ) {
+              adjustments[i] = [...pair];
+              shifted = true;
+            }
+          }
+          if (page === 'calibration' && (shifted || s.model !== model)) tuning = [...adjustments[s.model]];
           const visible = typeof s.showBleed === 'boolean' ? s.showBleed : showBleed;
           for (const k of Object.keys(snaps)) if (typeof s.snaps?.[k] === 'boolean') snaps[k] = s.snaps[k];
           if (
+            !shifted &&
             page !== 'guides' &&
             !updated &&
             s.model === model &&
@@ -9536,9 +11706,15 @@ THE SOFTWARE.
           render();
         }
         function openView(initial = false) {
-          const hash = localApp ? location.hash : '#image';
+          const hash = localApp ? location.hash : '#sheets';
           if (
             ![
+              '#sheets',
+              '#connection',
+              '#history',
+              '#templates',
+              '#recovery',
+              '#calibration',
               '#image',
               '#barcode',
               '#qr',
@@ -9595,6 +11771,23 @@ THE SOFTWARE.
             if (view === 'export') startExport();
             if (view === 'path') nodeIndex = Math.min(3, current().points.length - 1);
           }
+          cancelRetry();
+          if (hash === '#history') openJobs();
+          if (hash === '#connection' && !initial) openConnection(true);
+          if (hash === '#sheets') {
+            if (doc.sample !== 'herbs') openDocument(herbs, !initial);
+            printBack = 'print';
+            openSheets();
+          }
+          if (hash === '#templates') {
+            showGallery();
+            gallery.from = 'edit';
+          }
+          if (hash === '#recovery') {
+            startRecovery();
+            recoveryBack = 'edit';
+          }
+          if (hash === '#calibration') calibrate();
           if (hash === '#shortcuts') {
             beforeKeys = 'edit';
             page = 'shortcuts';
@@ -9630,6 +11823,10 @@ THE SOFTWARE.
             restore({ privateContent: JSON.parse(localStorage.getItem(localKey)) });
           } catch {}
         }
+        if (localApp && location.hash === '#connection') {
+          openConnection(true);
+          render();
+        }
         void loadBrowserFiles();
         if (localApp || location.protocol === 'file:') {
           const catalogScript = document.createElement('script');
@@ -9660,7 +11857,8 @@ THE SOFTWARE.
           const count = catalogCount();
           if (count !== priorCount && page === 'library') refreshLibrary();
           priorCount = count;
-          fit();
+          if (page === 'sheets') paintSheet();
+          else fit();
         }).observe(host);
         if (globalThis.Tweak) {
           const tweak = new Tweak({

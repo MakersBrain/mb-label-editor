@@ -1,6 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, grayscale } from 'pdf-lib';
 export * from './inspector-tools.mjs';
+
+// Embed each record once, even when it fills many cells or pages.
+export async function sheetPdf(plan, renderRow) {
+  const pdf = await PDFDocument.create();
+  const pt = 72 / 25.4,
+    width = plan.w * pt,
+    height = plan.h * pt;
+  const images = new Map();
+  for (let i = 0; i < plan.pages; i++) {
+    const page = pdf.addPage([plan.width * pt, plan.height * pt]);
+    for (const cell of plan.cells(i)) {
+      if (cell.row === null) continue;
+      if (!images.has(cell.row)) {
+        const canvas = renderRow(cell.row);
+        const png = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (!png) throw Error('Could not render a sheet label.');
+        images.set(cell.row, await pdf.embedPng(await png.arrayBuffer()));
+      }
+      const box = { x: cell.x * pt, y: (plan.height - cell.y - plan.h) * pt, width, height };
+      page.drawImage(images.get(cell.row), box);
+      if (plan.lines) page.drawRectangle({ ...box, borderWidth: 0.3, borderColor: grayscale(0.65) });
+    }
+  }
+  return new Blob([await pdf.save()], { type: 'application/pdf' });
+}
 
 // The PNG encoder in the browser may omit pHYs or set it to the screen DPI.
 // Put one physical resolution chunk after IHDR and retain the encoded pixels.

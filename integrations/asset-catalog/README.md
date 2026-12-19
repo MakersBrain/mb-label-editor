@@ -37,10 +37,52 @@ The Pine Ridge sample has four more entry points.
   pixel density, PDF has one label-sized page, and SVG traces the thermal
   dots as paths. All three are flattened black and white copies.
 
+## Printer settings and reusable designs
+
+- `#calibration` opens **Printer calibration**. Select **Test pattern** or
+  **My label**, then move the output one printer dot at a time. **Apply
+  offsets** stores the adjustment for the selected printer model. It
+  affects thermal preview and simulated print jobs, including batches.
+  The design and exported files keep their original coordinates.
+- `#templates` opens **Templates**. Search by name, collection or size,
+  star a design, or save the current label in a named collection. Choose
+  **Mine** to edit a template's name or collection. Templates open as
+  independent copies. Linked fields keep the column names and use
+  placeholders until a matching file is imported.
+- `#recovery` opens **Draft recovery**. Autosave keeps up to five recent
+  designs in this browser. Changes are saved after a short pause and when
+  the page is hidden. Drafts with imported data or temporary assets last
+  only in the current tab. **Restore a copy** leaves the saved label intact.
+  Turning off autosave preserves existing drafts. When there are no drafts,
+  the screen offers an example label.
+
 **My labels** saves a copy of the design and its records in browser storage
 for this origin. Labels that use session-only imports stay in the tab.
 Batch printing checks the selected rows and simulates the output locally.
 The shared upload preview never sends a file to the catalog.
+
+## Print, sheets and history
+
+Open **Print** to switch between the three output views.
+
+- `#connection` demonstrates an offline printer. Select another connection
+  or use **Simulate a printer state** to try an empty roll, unavailable
+  service, missing browser permission or expired cloud session. Retrying
+  simulates a successful connection and keeps the selected records and
+  copy count. Nothing goes to a device.
+- `#sheets` opens a six-record Kitchen garden example. Choose A6, A5, A4
+  or Letter and set the orientation, minimum margin and gap. The grid
+  centers the labels without resizing them. Select the first unused slot
+  on page one to skip peeled labels. The standalone prototype downloads
+  a multipage PDF at 300 dpi. Print at 100% scale. Printer offsets only
+  apply to thermal jobs.
+- `#history` lists the last ten simulated thermal jobs in the current tab.
+  Reprint all selected rows or just the displayed row with a new copy
+  count. Each job keeps a snapshot of its artwork, records, printer,
+  connection and calibration. Clearing history or reloading removes the
+  snapshots. Sheet downloads stay separate from the printer history.
+
+## Local asset catalog
 
 To browse a running asset catalog on `127.0.0.1:8766`, run
 `node integrations/asset-catalog/serve-inspector.mjs` from the repository
