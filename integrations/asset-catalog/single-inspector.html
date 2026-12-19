@@ -6036,6 +6036,31 @@
         color: var(--mb-soft);
         font-weight: 400;
       }
+      .mbx .chooser .lib-top .tabs {
+        margin-left: 18px;
+      }
+      .mbx .asset-choose.fonts .asset-art {
+        background: var(--mb-bg);
+      }
+      .mbx .font-aa {
+        font-size: 44px;
+        line-height: 1;
+        color: var(--mb-ink);
+      }
+      .mbx .asset-choose.templates .asset-art {
+        background: var(--mb-desk);
+      }
+      .mbx .asset-choose.templates .asset-art {
+        container-type: size;
+      }
+      .mbx .asset-art canvas {
+        display: block;
+        max-width: 100cqw;
+        max-height: 100cqh;
+        aspect-ratio: var(--ratio);
+        border-radius: 4px;
+        box-shadow: 0 1px 4px #24190921;
+      }
       .mbx .asset-choose > .glyph {
         margin-right: 10px;
         color: var(--mb-good);
@@ -7994,6 +8019,7 @@ THE SOFTWARE.
           const result = entries.filter(
             (a) =>
               a.kind === lib.kind &&
+              a.source !== 'studio' &&
               ((source === 'all' && (a.source !== 'mbs' || keep(a.id))) ||
                 source === a.source ||
                 (source === 'local' && a.source !== 'system' && keep(a.id)) ||
@@ -8108,7 +8134,7 @@ THE SOFTWARE.
             heading(t) +
               libSearch() +
               `<div class="quick-filter">${quickFilter()}</div><div class="lib-list">${compactItems()}</div>
-      <div class="lib-foot">${btn('libmbs', 'mbs-assets' + modeChip() + icon('right', 'tiny'), 'server-shortcut', 'server', 'aria-label="Browse mbs-assets"')}<div class="quick-commands">${lib.kind === 'graphics' ? btn('chooser', 'All sources', 'outlined wide', 'expand') : btn('libopen', 'Browse library', 'outlined wide', 'expand')}${action('libimport', 'upload', 'Import file')}${action('libsettings', 'controls', 'Storage and sync')}</div></div>`,
+      <div class="lib-foot">${btn('libmbs', 'mbs-assets' + modeChip() + icon('right', 'tiny'), 'server-shortcut', 'server', 'aria-label="Browse mbs-assets"')}<div class="quick-commands">${btn('chooser', 'All sources', 'outlined wide', 'expand')}${lib.kind === 'fonts' ? action('libopen', 'type', 'Full font catalog') : ''}${action('libimport', 'upload', 'Import file')}${action('libsettings', 'controls', 'Storage and sync')}</div></div>`,
             'quick',
           );
         }
@@ -12397,6 +12423,11 @@ THE SOFTWARE.
           }
           if (page === 'chooser') {
             host.innerHTML = chooserPage();
+            const items = studioItems();
+            for (const c of host.querySelectorAll('[data-tpl]')) {
+              const d = items[+c.dataset.tpl]?.entry.design;
+              if (d) paintLabel(c, d.items, true, d, d.records?.[d.row] || {});
+            }
             return;
           }
           if (page === 'rows') {
@@ -13983,6 +14014,7 @@ THE SOFTWARE.
         const studio = {
           from: 'home',
           back: null,
+          kind: 'graphics',
           source: 'all',
           query: '',
           chosen: '',
@@ -14077,6 +14109,22 @@ THE SOFTWARE.
           shapes['ext' + id] = shapes[id];
           entries.push({ ...base, id: 'ext' + id, source: 'studio' });
         }
+        // Synthetic fonts and templates for the other kinds. They stay out of the older Library lists.
+        faces['Fern & Kiln Display'] = faces.Fraunces;
+        const kindNames = { graphics: 'Graphics', fonts: 'Fonts', templates: 'Templates' };
+        const driveTemplate = {
+          name: 'Fern & Kiln price tag',
+          w: 50,
+          h: 30,
+          bleed: 0,
+          items: [
+            { id: 1, type: 'image', art: 'studiologodrive', x: 2.5, y: 4, w: 19, h: 19 },
+            literal(2, 'Stoneware mug', 23.5, 5, 24, 6, 10, true, 'Fraunces'),
+            literal(3, 'Glaze: ash white', 23.5, 12.5, 24, 4, 6.5, false, 'Inter'),
+            literal(4, '24.00', 23.5, 18.5, 24, 7, 14, true, 'Inter'),
+          ],
+        };
+        const teamTemplate = { ...structuredClone(starters[2]), name: 'Workshop asset tag' };
         const studioSources = () => [
           ['browser', 'This browser', 'laptop'],
           ['drive', 'My Drive', 'cloud'],
@@ -14093,6 +14141,70 @@ THE SOFTWARE.
             if (!studio.removed.has(key))
               items.push({ key, source, account, itemId, entry, actions: ['insert'], ...extra });
           };
+          if (studio.kind === 'fonts') {
+            for (const a of entries.filter((a) => a.kind === 'fonts' && ['import', 'system'].includes(a.source)))
+              put('browser', 'device', a, {
+                detail: a.source === 'system' ? 'Installed on this device' : 'Imported font',
+                actions: a.source === 'import' ? ['insert', 'remove'] : ['insert'],
+              });
+            if (studio.drive)
+              put(
+                'drive',
+                'sample',
+                { id: 'display', name: 'Fern & Kiln Display', style: 'Serif' },
+                {
+                  rev: 2,
+                  detail: 'Studio assets folder · OTF',
+                  actions: ['insert', 'keep'],
+                },
+              );
+            for (const a of entries.filter((a) => a.kind === 'fonts' && a.source === 'google'))
+              put('makers', 'bundled', a, { detail: 'Bundled · ' + a.style, bundled: true });
+            return items;
+          }
+          if (studio.kind === 'templates') {
+            for (const t of custom)
+              put(
+                'browser',
+                'device',
+                { ...t.design, id: t.id, design: t.design, aliases: t.category },
+                {
+                  detail: 'Saved template · ' + t.category,
+                },
+              );
+            if (studio.drive)
+              put(
+                'drive',
+                'sample',
+                { id: 'price-tag', name: driveTemplate.name, design: driveTemplate },
+                {
+                  rev: 4,
+                  detail: 'Studio assets folder',
+                  actions: ['insert', 'keep'],
+                },
+              );
+            for (const t of baseDesigns)
+              put(
+                'makers',
+                'samples',
+                { id: t.id, name: t.design.name, design: t.design, aliases: t.category },
+                {
+                  detail: 'Sample · ' + t.category,
+                  bundled: true,
+                },
+              );
+            if (studio.team)
+              put(
+                'team',
+                'workshop',
+                { id: 'asset-tag', name: teamTemplate.name, design: teamTemplate },
+                {
+                  rev: 2,
+                  detail: 'Workshop team · Read only · No rows',
+                },
+              );
+            return items;
+          }
           put('browser', 'device', lookup('studiologolocal'), {
             itemId: 'logo',
             rev: 2,
@@ -14154,7 +14266,10 @@ THE SOFTWARE.
               reachable(it) &&
               (!words.length ||
                 words.every((w) =>
-                  [it.entry.name, it.entry.aliases, it.itemId, it.detail].join(' ').toLowerCase().includes(w),
+                  [it.entry.name, it.entry.aliases, it.entry.style, it.itemId, it.detail]
+                    .join(' ')
+                    .toLowerCase()
+                    .includes(w),
                 )),
           );
         }
@@ -14169,9 +14284,10 @@ THE SOFTWARE.
           otherIds = [...b.otherIds];
           return b.focus;
         }
-        function openChooser(from) {
+        function openChooser(from, kind = 'graphics') {
           if (from === 'design') rememberDesign();
           studio.from = from;
+          studio.kind = kind;
           studio.notice = '';
           studio.query = '';
           studio.source = 'all';
@@ -14180,20 +14296,67 @@ THE SOFTWARE.
         }
         function chooserCard(it, i) {
           const active = it.key === studio.chosen;
-          const preview = it.entry.url ? `<img src="${it.entry.url}" alt="">` : it.entry.svg;
+          const preview =
+            studio.kind === 'fonts'
+              ? `<span class="font-aa" style="font-family:${faces[keyOf(it.entry)]}">Aa</span>`
+              : studio.kind === 'templates'
+                ? `<canvas aria-hidden="true" data-tpl="${i}" style="--ratio:${it.entry.design.w / it.entry.design.h}"></canvas>`
+                : it.entry.url
+                  ? `<img src="${it.entry.url}" alt="">`
+                  : it.entry.svg;
           const offline = it.source === 'browser' || it.bundled || studio.saved.has(it.key);
           return `<div class="asset-card${active ? ' picked' : ''}">${btn(
             'apick-' + i,
             `<span class="asset-art">${preview}</span><span class="asset-name"><strong>${escape(it.entry.name)}</strong><small>${escape(sourceName(it.source))}${it.rev ? ' · Rev ' + it.rev : ''}</small></span>${offline ? icon('saved', 'tiny') : ''}`,
-            'asset-choose',
+            'asset-choose ' + studio.kind,
             '',
             `aria-pressed="${active}" aria-label="${escape(it.entry.name)}, ${escape(sourceName(it.source))}${offline ? ', available offline' : ''}"`,
           )}</div>`;
         }
         function sourceIntro() {
-          const s = studio.source;
+          const s = studio.source,
+            k = studio.kind;
+          const intro = (sym, title, text, extra = '') =>
+            `<div class="source-intro">${icon(sym)}<div><strong>${title}</strong><span>${text}</span></div>${extra}</div>`;
+          if (k === 'fonts' && s === 'browser')
+            return intro(
+              'laptop',
+              'Fonts on this device',
+              'Installed and imported fonts work offline.',
+              btn('libimport', 'Import font', 'outlined', 'upload'),
+            );
+          if (k === 'fonts' && s === 'makers')
+            return intro('type', 'Bundled fonts', 'These families ship with Studio and work offline.');
+          if (k === 'fonts' && s === 'external')
+            return intro(
+              'globe',
+              'Font catalogs',
+              'Google Fonts and the other catalogs open in the full font list. It loads previews online.',
+              btn('libopen', 'Open font catalog', 'outlined', 'expand'),
+            );
+          if (k === 'templates' && s === 'browser')
+            return intro(
+              'laptop',
+              'Templates saved in this browser',
+              'Save a design as a template from the template manager.',
+              btn('gallery', 'Manage templates', 'outlined', 'files'),
+            );
+          if (k === 'templates' && s === 'makers')
+            return intro(
+              'files',
+              'Sample templates',
+              'Examples that ship with Studio. Using one opens an independent copy.',
+            );
+          if (k === 'templates' && s === 'external')
+            return intro(
+              'globe',
+              'No external template sources',
+              'Template sources from other services are not set up.',
+            );
+          if (k === 'templates' && s === 'team')
+            return intro('users', 'Workshop team', 'Team templates contain no spreadsheet rows or account details.');
           if (s === 'drive' && !studio.drive)
-            return `<div class="source-intro">${icon('cloud')}<div><strong>Connect My Drive</strong><span>Browse logos and artwork in the folders you choose. MakersBrain asks Google only when you press Connect.</span></div>${btn('drive-on', 'Connect My Drive', 'primary', 'cloud')}</div>`;
+            return `<div class="source-intro">${icon('cloud')}<div><strong>Connect My Drive</strong><span>Browse logos, fonts and templates in the folders you choose. MakersBrain asks Google only when you press Connect.</span></div>${btn('drive-on', 'Connect My Drive', 'primary', 'cloud')}</div>`;
           if (s === 'drive')
             return `<div class="source-intro">${icon('cloud')}<div><strong>Sample account · Studio assets</strong><span>Read from the folder you chose. Disconnecting keeps designs and offline copies.</span></div>${btn('drive-off', 'Disconnect', 'outlined', 'unplug')}</div>`;
           if (s === 'browser')
@@ -14224,7 +14387,16 @@ THE SOFTWARE.
           if (!it) return '';
           const has = (a) => it.actions.includes(a);
           const kept = studio.saved.has(it.key);
-          const label = studio.from === 'home' ? 'Start a design' : 'Insert';
+          const label =
+            studio.kind === 'templates'
+              ? 'Use template'
+              : studio.from === 'home'
+                ? 'Start a design'
+                : studio.kind === 'fonts'
+                  ? current()?.type === 'text' && studio.back?.page !== 'assets'
+                    ? 'Apply font'
+                    : 'Add text'
+                  : 'Insert';
           const extra = [
             has('keep')
               ? btn(
@@ -14237,7 +14409,7 @@ THE SOFTWARE.
               : '',
             has('remove') ? btn('aremove', 'Remove', 'outlined', 'trash') : '',
           ].join('');
-          return `<div class="lib-bottom-bar chooser-bar"><span class="picked-details">${escape(it.entry.name)}<small>${escape(sourceName(it.source))} · ${escape(it.detail)}${it.rev ? ' · Revision ' + it.rev : ''}</small><small class="asset-key" data-tooltip="Source, account and item ID">${escape(it.key)}</small></span>${spacer}${extra}${btn('ainsert', label, 'primary', studio.from === 'home' ? 'plus' : 'tick')}</div>`;
+          return `<div class="lib-bottom-bar chooser-bar"><span class="picked-details">${escape(it.entry.name)}<small>${escape(sourceName(it.source))} · ${escape(it.detail)}${it.rev ? ' · Revision ' + it.rev : ''}</small><small class="asset-key" data-tooltip="Source, account and item ID">${escape(it.key)}</small></span>${spacer}${extra}${btn('ainsert', label, 'primary', studio.from === 'home' || studio.kind === 'templates' ? 'plus' : 'tick')}</div>`;
         }
         function chooserPage() {
           const list = visibleAssets();
@@ -14284,10 +14456,24 @@ THE SOFTWARE.
             studio.source === 'drive' && !studio.drive
               ? ''
               : `<div class="lib-nothing"><strong>${studio.query ? 'No matches' : 'Nothing here yet'}</strong><span>${studio.offline ? 'Only items saved in this browser are available offline.' : studio.query ? 'Try another name or source.' : 'Import a file or browse another source.'}</span></div>`;
-          return `<div class="workspace library chooser"><div class="lib-top">${mark}<strong>Assets</strong><span class="chooser-for">for ${escape(back)}</span>${spacer}${btn('libimport', '<span>Import file</span>', 'outlined lib-import', 'upload', 'aria-label="Import file"')}${action('aclose', 'close', studio.from === 'home' ? 'Back to Home' : 'Back to design')}</div>
+          return `<div class="workspace library chooser"><div class="lib-top">${mark}<strong>Assets</strong><div class="tabs" role="group" aria-label="Asset kind">${Object.entries(
+            kindNames,
+          )
+            .map(([id, name]) =>
+              btn(
+                'akind-' + id,
+                name,
+                studio.kind === id ? 'active' : '',
+                { graphics: 'image', fonts: 'type', templates: 'files' }[id],
+                `aria-pressed="${studio.kind === id}"`,
+              ),
+            )
+            .join(
+              '',
+            )}</div><span class="chooser-for">for ${escape(back)}</span>${spacer}${btn('libimport', '<span>Import file</span>', 'outlined lib-import', 'upload', 'aria-label="Import file"')}${action('aclose', 'close', studio.from === 'home' ? 'Back to Home' : 'Back to design')}</div>
       <div class="lib-body"><nav class="lib-nav" aria-label="Asset sources"><span class="lib-label">Browse</span>${nav}
       <div class="lib-bottom prototype-switches"><span class="lib-label">Prototype</span>${check('studio-offline', 'Work offline', studio.offline)}${check('studio-team', 'Team configured', studio.team)}</div></nav>
-      <div class="lib-view chooser-view"><div class="lib-bar"><label class="lib-search">${icon('search')}<input type="search" data-studio="search" aria-label="Search assets" placeholder="Search logos, icons and artwork" maxlength="64" autocomplete="off" value="${escape(studio.query)}"></label></div>${select}
+      <div class="lib-view chooser-view"><div class="lib-bar"><label class="lib-search">${icon('search')}<input type="search" data-studio="search" aria-label="Search ${kindNames[studio.kind].toLowerCase()}" placeholder="${{ graphics: 'Search logos, icons and artwork', fonts: 'Search fonts by name or style', templates: 'Search templates' }[studio.kind]}" maxlength="64" autocomplete="off" value="${escape(studio.query)}"></label></div>${select}
       ${sourceIntro()}
       <div class="chooser-results">${chooserStatus(list.length)}${studio.notice ? `<div role="status" class="lib-notice">${escape(studio.notice)}</div>` : ''}<div class="asset-grid">${cards || empty}</div></div>
       ${chooserDetails(picked)}</div></div></div>`;
@@ -14295,6 +14481,25 @@ THE SOFTWARE.
         function insertAsset(it) {
           if (!it) return;
           let focus = 'select';
+          if (studio.kind === 'templates') {
+            openDocument(it.entry.design);
+            doc.origin = it.key;
+            queueDraft();
+            return focus;
+          }
+          if (studio.kind === 'fonts') {
+            if (studio.from === 'home') {
+              openDocument(blankDesign(148, 105));
+              add('text');
+              current().value = it.entry.name;
+            } else {
+              focus = returnToDesign();
+              if (studio.back.page === 'assets') single(0);
+            }
+            applyEntry({ ...it.entry, kind: 'fonts' });
+            queueDraft();
+            return focus;
+          }
           if (studio.from === 'home') {
             openDocument(blankDesign(148, 105));
             add('image', it.entry.id);
@@ -14319,16 +14524,37 @@ THE SOFTWARE.
           const items = studioItems(),
             it = items.find((x) => x.key === studio.chosen);
           studio.notice = '';
-          if (act === 'asrc') {
+          if (act === 'akind') {
+            studio.kind = v;
+            studio.chosen = '';
+            if (v === 'templates' && studio.source === 'external') studio.source = 'all';
+          } else if (act === 'asrc') {
             studio.source = v;
             studio.chosen = '';
+          } else if (act === 'gallery') {
+            if (studio.from === 'design') returnToDesign();
+            showGallery();
+            gallery.from = studio.from === 'home' ? 'home' : 'edit';
+          } else if (act === 'libopen') {
+            let back = 'home';
+            if (studio.from === 'design') {
+              returnToDesign();
+              back = page === 'fonts' ? 'fonts' : 'edit';
+            }
+            browse('fonts');
+            lib.returnTo = back;
+            page = 'library';
           } else if (act === 'apick') {
             studio.chosen = items[+v]?.key || '';
           } else if (act === 'drive') {
             studio.drive = v === 'on';
             if (studio.drive) {
               studio.source = 'drive';
-              studio.chosen = 'drive:sample:logo';
+              studio.chosen = {
+                graphics: 'drive:sample:logo',
+                fonts: 'drive:sample:display',
+                templates: 'drive:sample:price-tag',
+              }[studio.kind];
               studio.notice = 'Connected to a sample account. No request left this page.';
             } else {
               studio.notice = 'My Drive disconnected. Local assets and offline copies still work.';
@@ -14461,7 +14687,7 @@ THE SOFTWARE.
       <div class="start-grid">
         ${card('homeblank-postcard', 'blank', 'Blank design', 'An empty page in millimetres. Choose output when you review.', `<div class="size-chips" role="group" aria-label="Blank design size">${presets}</div>`)}
         ${card('homelabel', 'paper', 'Label', 'Pick label stock and size. Printers come later in Review.')}
-        ${card('hometemplate', 'files', 'Template', 'Start from a sample or one of your saved templates.')}
+        ${card('hometemplate', 'files', 'Template', 'Start from a sample, your saved templates, My Drive or your team.')}
         ${card('homedata', 'data', 'Start with data', 'Choose rows from a spreadsheet, then pick a design.')}
       </div>
       <div class="spread"><h3>Recent</h3>${shelf.length ? btn('documents', 'All saved designs' + icon('right', 'tiny'), 'quiet') : ''}</div>
@@ -14491,8 +14717,7 @@ THE SOFTWARE.
             start = draftFor(0);
             page = 'new';
           } else if (act === 'hometemplate') {
-            showGallery();
-            gallery.from = 'home';
+            openChooser('home', 'templates');
           } else if (act === 'homedata') {
             openDocument({
               name: 'Untitled design',
@@ -14529,7 +14754,7 @@ THE SOFTWARE.
             return true;
           }
           if (act === 'chooser') {
-            openChooser(page === 'home' ? 'home' : 'design');
+            openChooser(page === 'home' ? 'home' : 'design', v || (page === 'fonts' ? 'fonts' : 'graphics'));
             render();
             $('[data-studio=search]')?.focus({ preventScroll: true });
             return true;
@@ -14778,6 +15003,8 @@ THE SOFTWARE.
               '#blank',
               '#assets',
               '#drive',
+              '#asset-fonts',
+              '#asset-templates',
               '#rows',
               '#review',
               '#datafirst',
@@ -14937,11 +15164,11 @@ THE SOFTWARE.
             page = 'edit';
             transition(hash === '#rows' ? 'rows' : 'review');
           }
-          if (['#assets', '#drive'].includes(hash)) {
+          if (['#assets', '#drive', '#asset-fonts', '#asset-templates'].includes(hash)) {
             if (doc.kind) openDocument(template, !initial);
             page = 'edit';
             single(2);
-            openChooser('design');
+            openChooser('design', hash.startsWith('#asset-') ? hash.slice(7) : 'graphics');
             if (hash === '#drive') {
               chooserCommand('drive', 'on');
               studio.source = 'all';

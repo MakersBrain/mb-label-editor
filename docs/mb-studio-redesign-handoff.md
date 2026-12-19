@@ -30,7 +30,7 @@ describes the controls and sample data.
 
 | Area | Open these views | What works in the prototype |
 | --- | --- | --- |
-| Studio proposal | `#home`, `#blank`, `#rows`, `#review`, `#datafirst`, `#assets`, `#drive` | Home, neutral blank designs, Design/Data/Review switching, data-first start and one Assets chooser across sources. |
+| Studio proposal | `#home`, `#blank`, `#rows`, `#review`, `#datafirst`, `#assets`, `#asset-fonts`, `#asset-templates`, `#drive` | Home, neutral blank designs, Design/Data/Review switching, data-first start and one Assets chooser for graphics, fonts and templates. |
 | Starting and saving | `#new`, `#templates`, `#documents`, `#recovery` | Nine examples, independent template copies, local saves and draft recovery. |
 | Editing | `#edit`, `#layers`, `#text`, `#image`, `#path` | Contextual properties, groups and locks, curved text, image adjustment and path nodes. |
 | Assets | `#import`, `#mbs-assets` | Local import, font picker, searchable library, sample catalog and optional read-only server. |
@@ -161,17 +161,25 @@ Built on 19 December 2026 and awaiting the user's review.
   and a configured team. Keys are `source:account:itemId`, and inserted
   graphics record their key and show their source.
 
-Questions for the review:
+Decided on 19 December 2026:
 
-1. Should Home replace New label as the landing page in production too?
-2. Should Review for a design without data open Export directly, or a
+- Home replaces New label as the landing page in production too.
+- The Assets chooser covers **Graphics**, **Fonts** and **Templates** with
+  the same sources. This is now in the prototype. The Home **Template**
+  card opens the Templates tab. The template manager stays available for
+  saving, starring and folders. External fonts open the full font catalog.
+- The Drive and `.mbs.json` work is being deployed to Google Cloud
+  separately. Roadmap step 1 in the production editor is assigned to
+  another contributor. Leave both alone here.
+
+Still open:
+
+1. Should Review for a design without data open Export directly, or a
    general preview first? Export still produces the thermal PNG, SVG and PDF.
-3. Should **Save offline** copy a Drive item into This browser as a new
+2. Should **Save offline** copy a Drive item into This browser as a new
    item, or stay a cached copy of the Drive item as it is now?
-4. Fonts still use the existing font picker. Should the chooser include
-   fonts and templates as further kinds?
-5. The chooser keeps the older full Library for fonts and `#mbs-assets`.
-   Retire it once fonts move?
+3. Retire the older full Library once the chooser can search the whole
+   font catalog? It still serves `#mbs-assets` and the full font list.
 
 ## Reproduce and verify
 

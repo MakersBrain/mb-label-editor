@@ -21,7 +21,7 @@ Append a fragment to the URL to open an individual view.
 | --- | --- |
 | `#home`, `#blank` | Start from Home, or open an empty 148 × 105 mm design without label settings. |
 | `#rows`, `#review`, `#datafirst` | Choose rows in **Data**, preview them in **Review**, or start with rows and pick a template afterwards. |
-| `#assets`, `#drive` | Open the Assets chooser from Design. `#drive` connects the sample Drive account and searches for “logo”. |
+| `#assets`, `#asset-fonts`, `#asset-templates`, `#drive` | Open the Assets chooser from Design on Graphics, Fonts or Templates. `#drive` connects the sample Drive account and searches for “logo”. |
 | `#new`, `#templates`, `#documents` | Start a label, browse examples, or open a saved design. |
 | `#edit`, `#layers` | Select an object to edit it. Use Layers to rename, reorder, lock, or group objects. |
 | `#media` | Choose stock or enter dimensions and bleed per edge. Toggle **Bleed** in the editor to hide the guide without changing the saved setting. |
@@ -47,8 +47,12 @@ the page. No account, Drive or catalog request is made.
 - **Start with data** opens a 12-row inventory with no design yet. Check
   rows, then choose a template. Matching column names map automatically
   and the checked rows carry into Review.
-- Open **Assets** from Home, from **All sources** in the graphics panel or
-  from **Add a logo** on an empty design. Sources are **This browser**,
+- Open **Assets** from Home, from **All sources** in the graphics or font
+  panel, or from **Add a logo** on an empty design. The **Template** card
+  on Home opens it on Templates. Tabs switch between **Graphics**,
+  **Fonts** and **Templates**. Fonts apply to the selected text or add a
+  text box. A template opens as an independent copy. External fonts open
+  the full font catalog. Sources are **This browser**,
   **My Drive**, **MakersBrain library** (built-in artwork and the sample
   `mbs-assets` catalog) and **External sources**. **Team assets** appears
   only after **Team configured** is checked.

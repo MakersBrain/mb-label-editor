@@ -15,6 +15,9 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/^https?:/, (route) => {
+    // The existing font panel refreshes the Google Fonts list once a day. Answer it with an empty list.
+    if (route.request().url() === 'https://api.fontsource.org/v1/fonts?type=google')
+      return route.fulfill({ contentType: 'application/json', body: '[]' });
     errors.push('Unexpected request to ' + new URL(route.request().url()).origin);
     return route.abort();
   });
@@ -107,6 +110,46 @@ try {
   assert.equal(await page.locator('.asset-key').textContent(), 'team:workshop:logo');
   assert.equal(await page.locator('[data-do=akeep]:visible, [data-do=aremove]:visible').count(), 0);
 
+  // Templates and fonts use the same chooser and sources.
+  await page.goto(file.href + '#home');
+  await page.reload();
+  await click('hometemplate');
+  assert.equal(await page.locator('[data-do=akind-templates]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('.asset-card').count(), 9);
+  await page.locator('[data-studio=search]').fill('garden');
+  assert.ok((await cards()).includes('Kitchen garden'));
+  await page.locator('[data-studio=search]').fill('');
+  await click('asrc-drive');
+  await click('drive-on');
+  assert.equal(await page.locator('.asset-key').textContent(), 'drive:sample:price-tag');
+  assert.equal(await page.locator('[data-do=ainsert]').textContent(), 'Use template');
+  await click('ainsert');
+  assert.match(await page.locator('.bar .doc').textContent(), /Fern & Kiln price tag/);
+  await page.locator('[data-layer], .paper').first().waitFor();
+  await page.goto(file.href + '#edit');
+  await page.reload();
+  await click('fonts');
+  await click('chooser');
+  assert.equal(await page.locator('[data-do=akind-fonts]').getAttribute('aria-pressed'), 'true');
+  await page.locator('[data-studio=search]').fill('lora');
+  await pick('Lora', 'MakersBrain library');
+  assert.equal(await page.locator('[data-do=ainsert]').textContent(), 'Apply font');
+  await click('ainsert');
+  assert.equal(await page.locator('[data-do=fonts]').first().innerText(), 'Lora');
+  await click('fonts');
+  await click('chooser');
+  await click('asrc-drive');
+  await click('drive-on');
+  await click('ainsert');
+  assert.equal(await page.locator('[data-do=fonts]').first().innerText(), 'Fern & Kiln Display');
+  await click('fonts');
+  await click('chooser');
+  await click('asrc-external');
+  await click('libopen');
+  await page.locator('.library [data-library-search]').waitFor();
+  await page.goto(file.href + '#rows');
+  await page.reload();
+
   // Data chooses rows, Review shows them and Design keeps the document and selection.
   await page.goto(file.href + '#rows');
   assert.equal(await page.locator('[data-do=review].primary').textContent(), 'Review 2 labels');
@@ -142,7 +185,7 @@ try {
   await click('review');
   assert.match(await button('simulate').textContent(), /3 labels/);
   assert.deepEqual(errors, []);
-  console.log('Verified Studio Home, blank designs, the Assets chooser across sources, and Data to Review.');
+  console.log('Verified Studio Home, blank designs, graphics, fonts and templates across sources, and Data to Review.');
 } finally {
   await browser.close();
 }
