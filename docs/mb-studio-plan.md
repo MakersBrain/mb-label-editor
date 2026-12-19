@@ -4,8 +4,8 @@
 
 **One developer builds, deploys and supports Studio.** The first release
 needs no new backend or infrastructure. Keep the existing PWA, asset catalog,
-GitHub Actions and deployment process. Work in `mb-label-editor` until the
-UI redesign is ready.
+GitHub Actions and deployment process. Rename to Studio first, as in
+step 3, then port the reviewed UI redesign in `mb-studio`.
 
 **Next task** — In the existing Assets panel, insert a local logo and a
 Drive logo through the same controls. Use the [library code][library],
@@ -51,21 +51,33 @@ use a managed S3-compatible bucket for curated shared assets.
 Defer a separate service, database, upload dashboard, sync workers and
 custom team accounts until a specific workflow needs them.
 
-## 3. Rename after the UI redesign
+## 3. Rename to Studio before the UI port
+
+Nobody uses the `labels` hosts yet. Skip data migration, redirects and
+compatibility with older files. Do this before the UI port, so every
+service is registered once, under the Studio name.
 
 - [ ] Rename the product to **MakersBrain Studio** and the repository to
-      `mb-studio`. Keep the npm package and Sheets add-on identifiers stable.
-      Check repository references in builds, image signing and deployment.
-- [ ] Rehearse on `studio.staging.makersbrain.net` before switching to
-      `studio.makersbrain.app`. Update allowed origins for Google, the
-      catalog and printers. Test [Drive launch][launch] and Sheets mappings.
-- [ ] Keep the old `labels` hosts accessible. Browser drafts stay on the
-      original origin. Test exporting and importing documents, templates
-      and private collections before redirecting users.
-- [ ] Test the old and new Pages paths, installed PWA updates, offline
-      reload, PDF size and printing. Use the existing [release process][deploy]
-      and required GitHub `verify` check. Roll back by restoring the previous
-      release and routing.
+      `mb-studio`. Update references in CI, image signing, the Pages base
+      path, the web app manifest, documentation and tests. Keep the npm
+      package and Sheets add-on identifiers unless they are renamed on purpose.
+- [ ] In `../mb-infra`, rename the `labels` service to `studio`: the
+      Cloudflare edge and Toxora tunnels, DNS records, guest VMs, Ansible
+      service names and the public container. Serve
+      `studio.staging.makersbrain.net` and `studio.makersbrain.app`.
+      Remove the `labels` hosts instead of redirecting them.
+- [ ] Register the Studio origins with Google sign-in, the Drive
+      [Open with][launch] URL, the Sheets add-on, the asset catalog and
+      printer access. Remove the `labels` origins.
+- [ ] Convert the one existing Studio file to the current format. Remove
+      the import paths for older formats and their fixtures.
+- [ ] Deploy to staging, then production, with the existing [release
+      process][deploy] and the required GitHub `verify` check. Test Drive
+      launch, Sheets review, the Pages path, offline reload, PDF size and
+      printing.
+
+Then port the reviewed redesign: the editor layout with Design, Data and
+Review, Home and blank designs, then the Assets chooser with step 1.
 
 ## 4. Open and edit PDF and Illustrator files
 
@@ -119,6 +131,8 @@ what passed and the next task. Keep credentials and user files out of it.
 - 2026-12-19 — Added step 4 for PDF, Illustrator and Inkscape editing,
   multipage documents, forms and visible signatures. EPS and certificate
   signatures are excluded. Evaluate PdfCraft and VectorCraft first.
+- 2026-12-19 — Rewrote step 3: rename to Studio before the UI port, with
+  no data migration. The Studio prototype is on branch `studio-prototype`.
 
 [library]: ../packages/label-editor/src/lib/asset-library.svelte.ts
 [drive]: ../apps/pwa/src/google-drive/
