@@ -34,13 +34,33 @@ it('lowers editable star shapes to hashed SVG resources and restores them', () =
 
 it('keeps editable gradients in thermal SVG fallbacks', () => {
   const document = defaultDocument();
-  document.elements = [{
-    id: 'path', name: 'Gradient path', type: 'path',
-    transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 }, zIndex: 0, visible: true, locked: false,
-    strokeWidth: 0.2, filled: true,
-    fillGradient: { type: 'linear', angle: 90, stops: [{ offset: 0, color: '#111111' }, { offset: 1, color: '#eeeeee' }] },
-    commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [1, 0] }, { kind: 'L', values: [1, 1] }, { kind: 'Z', values: [] }],
-  }];
+  document.elements = [
+    {
+      id: 'path',
+      name: 'Gradient path',
+      type: 'path',
+      transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 },
+      zIndex: 0,
+      visible: true,
+      locked: false,
+      strokeWidth: 0.2,
+      filled: true,
+      fillGradient: {
+        type: 'linear',
+        angle: 90,
+        stops: [
+          { offset: 0, color: '#111111' },
+          { offset: 1, color: '#eeeeee' },
+        ],
+      },
+      commands: [
+        { kind: 'M', values: [0, 0] },
+        { kind: 'L', values: [1, 0] },
+        { kind: 'L', values: [1, 1] },
+        { kind: 'Z', values: [] },
+      ],
+    },
+  ];
   const sdk = toSdkDocument(document);
   const resource = sdk.resources.find((item) => item.id === 'thermal-svg-path');
   expect(resource).toBeDefined();
@@ -50,7 +70,36 @@ it('keeps editable gradients in thermal SVG fallbacks', () => {
 
 it('renders generated box faces with separate fills in thermal SVG', () => {
   const document = defaultDocument();
-  document.elements = [{ id: 'box', name: 'Box', type: 'path', transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 }, zIndex: 0, visible: true, locked: false, strokeWidth: 0.2, filled: true, commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [1, 0] }, { kind: 'Z', values: [] }, { kind: 'M', values: [0, 0] }, { kind: 'L', values: [0.5, 0.5] }], generator: { kind: 'box3d', perspective: 'one-point', vanishingX: 0.5, vanishingY: 0.05, depth: 1, secondVanishingX: 1.5, secondVanishingY: 0.5, faceFills: ['#111111', '#222222'] } }];
+  document.elements = [
+    {
+      id: 'box',
+      name: 'Box',
+      type: 'path',
+      transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 },
+      zIndex: 0,
+      visible: true,
+      locked: false,
+      strokeWidth: 0.2,
+      filled: true,
+      commands: [
+        { kind: 'M', values: [0, 0] },
+        { kind: 'L', values: [1, 0] },
+        { kind: 'Z', values: [] },
+        { kind: 'M', values: [0, 0] },
+        { kind: 'L', values: [0.5, 0.5] },
+      ],
+      generator: {
+        kind: 'box3d',
+        perspective: 'one-point',
+        vanishingX: 0.5,
+        vanishingY: 0.05,
+        depth: 1,
+        secondVanishingX: 1.5,
+        secondVanishingY: 0.5,
+        faceFills: ['#111111', '#222222'],
+      },
+    },
+  ];
   const sdk = toSdkDocument(document);
   const resource = sdk.resources.find((item) => item.id === 'thermal-svg-box');
   expect(resource).toBeDefined();
@@ -61,15 +110,36 @@ it('renders generated box faces with separate fills in thermal SVG', () => {
 
 it('restores gradients on native shape elements through SDK metadata', () => {
   const document = defaultDocument();
-  document.elements = [{
-    id: 'rectangle', name: 'Gradient rectangle', type: 'rectangle',
-    transform: { x: 1, y: 2, width: 12, height: 6, rotation: 0 }, zIndex: 0, visible: true, locked: false,
-    strokeWidth: 0.2, filled: true,
-    fillGradient: { type: 'radial', angle: 0, stops: [{ offset: 0, color: 'black' }, { offset: 1, color: 'white' }] },
-  }];
+  document.elements = [
+    {
+      id: 'rectangle',
+      name: 'Gradient rectangle',
+      type: 'rectangle',
+      transform: { x: 1, y: 2, width: 12, height: 6, rotation: 0 },
+      zIndex: 0,
+      visible: true,
+      locked: false,
+      strokeWidth: 0.2,
+      filled: true,
+      fillGradient: {
+        type: 'radial',
+        angle: 0,
+        stops: [
+          { offset: 0, color: 'black' },
+          { offset: 1, color: 'white' },
+        ],
+      },
+    },
+  ];
   const restored = fromSdkDocument(toSdkDocument(document));
   expect(restored.elements[0]).toMatchObject({
-    fillGradient: { type: 'radial', stops: [{ offset: 0, color: 'black' }, { offset: 1, color: 'white' }] },
+    fillGradient: {
+      type: 'radial',
+      stops: [
+        { offset: 0, color: 'black' },
+        { offset: 1, color: 'white' },
+      ],
+    },
   });
 });
 
@@ -88,13 +158,26 @@ it('round-trips bleed, safe area, and trim-line preferences through SDK metadata
 
 it('keeps built-in patterns in thermal SVG fallbacks', () => {
   const document = defaultDocument();
-  document.elements = [{
-    id: 'path-pattern', name: 'Pattern path', type: 'path',
-    transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 }, zIndex: 0, visible: true, locked: false,
-    strokeWidth: 0.2, filled: true,
-    fillPattern: { type: 'dots', foreground: 'black', background: 'white', scale: 2 },
-    commands: [{ kind: 'M', values: [0, 0] }, { kind: 'L', values: [1, 0] }, { kind: 'L', values: [1, 1] }, { kind: 'Z', values: [] }],
-  }];
+  document.elements = [
+    {
+      id: 'path-pattern',
+      name: 'Pattern path',
+      type: 'path',
+      transform: { x: 0, y: 0, width: 10, height: 10, rotation: 0 },
+      zIndex: 0,
+      visible: true,
+      locked: false,
+      strokeWidth: 0.2,
+      filled: true,
+      fillPattern: { type: 'dots', foreground: 'black', background: 'white', scale: 2 },
+      commands: [
+        { kind: 'M', values: [0, 0] },
+        { kind: 'L', values: [1, 0] },
+        { kind: 'L', values: [1, 1] },
+        { kind: 'Z', values: [] },
+      ],
+    },
+  ];
   const sdk = toSdkDocument(document);
   const resource = sdk.resources.find((item) => item.id === 'thermal-svg-path-pattern');
   expect(resource).toBeDefined();

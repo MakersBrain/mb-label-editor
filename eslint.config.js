@@ -42,6 +42,12 @@ export default ts.config(
       'svelte/infinite-reactive-loop': 'warn',
     },
   },
+  // The catalog builders concatenate these files into classic browser scripts.
+  {
+    files: ['integrations/asset-catalog/*.js'],
+    languageOptions: { sourceType: 'script' },
+    rules: { 'svelte/no-inner-declarations': 'off', 'no-inner-declarations': 'error' },
+  },
   { files: ['**/*.cjs'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
   {
     files: ['**/*.svelte', '**/*.svelte.ts'],

@@ -23,7 +23,14 @@
     /** Below about 64rem the alignment and ordering controls fold into a More menu. */
     compact?: boolean;
   }
-  let { editor, above = { x: 0, y: 0 }, below = { x: 0, y: 0 }, viewport = { width: 0, height: 0 }, floating = true, compact = false }: Props = $props();
+  let {
+    editor,
+    above = { x: 0, y: 0 },
+    below = { x: 0, y: 0 },
+    viewport = { width: 0, height: 0 },
+    floating = true,
+    compact = false,
+  }: Props = $props();
   let alignmentTarget = $state('root');
   let width = $state(0);
   let height = $state(0);
@@ -31,7 +38,9 @@
   const hasGroup = $derived(editor.selectedElements.some((item) => item.type === 'group'));
   const canBoolean = $derived(
     editor.selectedElements.length === 2 &&
-      editor.selectedElements.every((item) => ['rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'path'].includes(item.type)),
+      editor.selectedElements.every((item) =>
+        ['rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'path'].includes(item.type),
+      ),
   );
   const flipped = $derived(above.y - height - 4 < 0);
   const left = $derived(
@@ -94,17 +103,43 @@
   bind:clientWidth={width}
   bind:clientHeight={height}
 >
-  <button type="button" onclick={group} disabled={editor.selection.size < 2} title="Group the selection (Ctrl+G)" aria-label="Group"
-    ><Icon name="group" /></button
+  <button
+    type="button"
+    onclick={group}
+    disabled={editor.selection.size < 2}
+    title="Group the selection (Ctrl+G)"
+    aria-label="Group"><Icon name="group" /></button
   >
   {#if hasGroup}<button type="button" onclick={ungroupSelected} title="Ungroup (Ctrl+Shift+G)"
       ><Icon name="ungroup" /></button
     >{/if}
-  <button type="button" onclick={() => booleanOperation('union')} disabled={!canBoolean} title="Union two supported shapes" aria-label="Union">∪</button>
-  <button type="button" onclick={() => booleanOperation('subtract')} disabled={!canBoolean} title="Subtract the second shape from the first" aria-label="Subtract">−</button>
-  <button type="button" onclick={() => booleanOperation('intersect')} disabled={!canBoolean} title="Intersect two supported shapes" aria-label="Intersect">∩</button>
-  <button type="button" onclick={duplicate} title="Duplicate the selection" aria-label="Duplicate"><Icon name="duplicate" /></button>
-  <button type="button" onclick={remove} title="Delete the selection (Delete)" aria-label="Delete"><Icon name="delete" /></button>
+  <button
+    type="button"
+    onclick={() => booleanOperation('union')}
+    disabled={!canBoolean}
+    title="Union two supported shapes"
+    aria-label="Union">∪</button
+  >
+  <button
+    type="button"
+    onclick={() => booleanOperation('subtract')}
+    disabled={!canBoolean}
+    title="Subtract the second shape from the first"
+    aria-label="Subtract">−</button
+  >
+  <button
+    type="button"
+    onclick={() => booleanOperation('intersect')}
+    disabled={!canBoolean}
+    title="Intersect two supported shapes"
+    aria-label="Intersect">∩</button
+  >
+  <button type="button" onclick={duplicate} title="Duplicate the selection" aria-label="Duplicate"
+    ><Icon name="duplicate" /></button
+  >
+  <button type="button" onclick={remove} title="Delete the selection (Delete)" aria-label="Delete"
+    ><Icon name="delete" /></button
+  >
   {#snippet alignAndOrder()}
     <div class="group align-tools" aria-label="Align selection inside">
       <label
@@ -120,7 +155,17 @@
           title={`Align ${item[1].toLowerCase()} inside ${alignmentTarget === 'root' ? 'label' : 'zone'}`}
           aria-label={`Align ${item[1].toLowerCase()}`}
           onclick={() => align(item[0])}
-          >{item[1] === 'Horizontal center' ? '↔' : item[1] === 'Vertical center' ? '↕' : item[0] === 'left' ? '⇤' : item[0] === 'right' ? '⇥' : item[0] === 'top' ? '⇡' : '⇣'}</button
+          >{item[1] === 'Horizontal center'
+            ? '↔'
+            : item[1] === 'Vertical center'
+              ? '↕'
+              : item[0] === 'left'
+                ? '⇤'
+                : item[0] === 'right'
+                  ? '⇥'
+                  : item[0] === 'top'
+                    ? '⇡'
+                    : '⇣'}</button
         >{/each}
     </div>
     <div class="group">
@@ -155,7 +200,6 @@
 <style>
   .selection-bar {
     position: absolute;
-    z-index: calc(var(--mble-z-canvas-chrome) + 2);
     transform: translateX(-50%);
     display: flex;
     align-items: center;
@@ -168,9 +212,11 @@
     font-size: var(--mble-text-small);
     white-space: nowrap;
   }
+  .selection-bar:not(.static) {
+    z-index: calc(var(--mble-z-canvas-chrome) + 2);
+  }
   .selection-bar.static {
     position: relative;
-    z-index: auto;
     transform: none;
     width: 100%;
     overflow-x: auto;

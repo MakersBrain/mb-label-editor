@@ -2,7 +2,14 @@
 import { SaxesParser } from 'saxes';
 import { encodeBarcode } from './encoders.js';
 import { sha256 } from './files.js';
-import { uuid, type BarcodeElement, type FontResource, type PathCommand, type QrElement, type Resource } from './model.js';
+import {
+  uuid,
+  type BarcodeElement,
+  type FontResource,
+  type PathCommand,
+  type QrElement,
+  type Resource,
+} from './model.js';
 import type { PrinterSdk } from './print/types.js';
 const base64 = (bytes: Uint8Array) => {
   let binary = '';
@@ -178,10 +185,16 @@ export function parseSvgPathData(source: string): PathCommand[] {
   if (!commands.length || coordinates.length < 2) throw new Error('SVG path contains no drawable commands.');
   const xs = coordinates.filter((_, offset) => offset % 2 === 0);
   const ys = coordinates.filter((_, offset) => offset % 2 === 1);
-  const minX = Math.min(...xs), minY = Math.min(...ys), width = Math.max(1e-9, Math.max(...xs) - minX), height = Math.max(1e-9, Math.max(...ys) - minY);
+  const minX = Math.min(...xs),
+    minY = Math.min(...ys),
+    width = Math.max(1e-9, Math.max(...xs) - minX),
+    height = Math.max(1e-9, Math.max(...ys) - minY);
   return commands.map((item) => ({
     kind: item.kind,
-    values: item.values.map((value, offset) => Math.round(((offset % 2 ? value - minY : value - minX) / (offset % 2 ? height : width)) * 100000) / 100000) as never,
+    values: item.values.map(
+      (value, offset) =>
+        Math.round(((offset % 2 ? value - minY : value - minX) / (offset % 2 ? height : width)) * 100000) / 100000,
+    ) as never,
   })) as PathCommand[];
 }
 

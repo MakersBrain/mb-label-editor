@@ -81,7 +81,9 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
       ...(Number.isFinite(document.media.bleedMm) ? { bleedMm: Math.max(0, document.media.bleedMm!) } : {}),
       ...(document.media.safeArea ? { safeArea: structuredClone(document.media.safeArea) } : {}),
       ...(document.media.showCutLine !== undefined ? { showCutLine: document.media.showCutLine } : {}),
-      ...(document.media.registrationMarks !== undefined ? { registrationMarks: document.media.registrationMarks } : {}),
+      ...(document.media.registrationMarks !== undefined
+        ? { registrationMarks: document.media.registrationMarks }
+        : {}),
     },
     fonts: document.fonts,
     resourceNames: Object.fromEntries(allResources.map((resource) => [resource.id, resource.name])),
@@ -92,12 +94,27 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
           name: element.name,
           visible: element.visible,
           locked: element.locked,
-          ...(element.type === 'text' ? { fontFamily: element.fontFamily, fontWeight: element.fontWeight, letterSpacing: element.letterSpacing, lineHeight: element.lineHeight, textPathId: element.textPathId, textPathOffset: element.textPathOffset } : {}),
+          ...(element.type === 'text'
+            ? {
+                fontFamily: element.fontFamily,
+                fontWeight: element.fontWeight,
+                letterSpacing: element.letterSpacing,
+                lineHeight: element.lineHeight,
+                textPathId: element.textPathId,
+                textPathOffset: element.textPathOffset,
+              }
+            : {}),
           ...(element.type === 'image' ? { fit: element.fit, dither: element.dither, invert: element.invert } : {}),
           ...(element.type === 'qr' && element.fitToBox ? { fitToBox: true } : {}),
-          ...('fillGradient' in element && element.fillGradient ? { fillGradient: structuredClone(element.fillGradient) } : {}),
-          ...('fillPattern' in element && element.fillPattern ? { fillPattern: structuredClone(element.fillPattern) } : {}),
-          ...(['polygon', 'star', 'path'].includes(element.type) ? { fallback: structuredClone(element) as unknown as EditableFallback } : {}),
+          ...('fillGradient' in element && element.fillGradient
+            ? { fillGradient: structuredClone(element.fillGradient) }
+            : {}),
+          ...('fillPattern' in element && element.fillPattern
+            ? { fillPattern: structuredClone(element.fillPattern) }
+            : {}),
+          ...(['polygon', 'star', 'path'].includes(element.type)
+            ? { fallback: structuredClone(element) as unknown as EditableFallback }
+            : {}),
           constraints: element.constraints,
         },
       ]),
@@ -155,8 +172,10 @@ export function restoreElementMetadata(
 
 /** Use the same implicit font match for template pruning and SDK output. */
 export function textFontId(document: LabelDocument, element: TextElement) {
-  return element.fontResourceId ??
-    document.fonts.find((font) => font.family === element.fontFamily && font.weight === element.fontWeight)?.id;
+  return (
+    element.fontResourceId ??
+    document.fonts.find((font) => font.family === element.fontFamily && font.weight === element.fontWeight)?.id
+  );
 }
 
 export function ditherSetting(value: unknown): DitherSettings | undefined {
@@ -194,10 +213,20 @@ function mediaLayoutSettings(value: unknown): EditorMetadata['mediaLayout'] | un
   if (!isRecord(value)) return undefined;
   const raw = value as { bleedMm?: unknown; safeArea?: unknown; showCutLine?: unknown; registrationMarks?: unknown };
   const safeArea = raw.safeArea;
-  const validSafeArea = isRecord(safeArea) && ['x', 'y', 'width', 'height'].every((key) => Number.isFinite(safeArea[key])) && Number(safeArea.width) > 0 && Number(safeArea.height) > 0
-    ? { x: Number(safeArea.x), y: Number(safeArea.y), width: Number(safeArea.width), height: Number(safeArea.height) }
-    : undefined;
-  if (!Number.isFinite(raw.bleedMm) && !validSafeArea && typeof raw.showCutLine !== 'boolean' && typeof raw.registrationMarks !== 'boolean') return undefined;
+  const validSafeArea =
+    isRecord(safeArea) &&
+    ['x', 'y', 'width', 'height'].every((key) => Number.isFinite(safeArea[key])) &&
+    Number(safeArea.width) > 0 &&
+    Number(safeArea.height) > 0
+      ? { x: Number(safeArea.x), y: Number(safeArea.y), width: Number(safeArea.width), height: Number(safeArea.height) }
+      : undefined;
+  if (
+    !Number.isFinite(raw.bleedMm) &&
+    !validSafeArea &&
+    typeof raw.showCutLine !== 'boolean' &&
+    typeof raw.registrationMarks !== 'boolean'
+  )
+    return undefined;
   return {
     ...(Number.isFinite(raw.bleedMm) ? { bleedMm: Math.max(0, Number(raw.bleedMm)) } : {}),
     ...(validSafeArea ? { safeArea: validSafeArea } : {}),
@@ -301,9 +330,13 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
       ...(typeof item.fontFamily === 'string' ? { fontFamily: item.fontFamily } : {}),
       ...(Number.isFinite(item.fontWeight) ? { fontWeight: Number(item.fontWeight) } : {}),
       ...(Number.isFinite(item.letterSpacing) ? { letterSpacing: Number(item.letterSpacing) } : {}),
-      ...(Number.isFinite(item.lineHeight) && Number(item.lineHeight) > 0 ? { lineHeight: Number(item.lineHeight) } : {}),
+      ...(Number.isFinite(item.lineHeight) && Number(item.lineHeight) > 0
+        ? { lineHeight: Number(item.lineHeight) }
+        : {}),
       ...(typeof item.textPathId === 'string' ? { textPathId: item.textPathId } : {}),
-      ...(Number.isFinite(item.textPathOffset) ? { textPathOffset: Math.max(0, Math.min(100, Number(item.textPathOffset))) } : {}),
+      ...(Number.isFinite(item.textPathOffset)
+        ? { textPathOffset: Math.max(0, Math.min(100, Number(item.textPathOffset))) }
+        : {}),
       ...(['contain', 'cover', 'stretch'].includes(String(item.fit)) ? { fit: String(item.fit) } : {}),
       ...(item.fitToBox === true ? { fitToBox: true } : {}),
       ...(dither ? { dither } : {}),
@@ -317,21 +350,31 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
   return result;
 }
 export function gradientSetting(value: unknown): FillGradient | undefined {
-  if (!isRecord(value) || !['linear', 'radial'].includes(String(value.type)) || !Array.isArray(value.stops)) return undefined;
+  if (!isRecord(value) || !['linear', 'radial'].includes(String(value.type)) || !Array.isArray(value.stops))
+    return undefined;
   const stops = value.stops.flatMap((stop) => {
     if (!isRecord(stop) || !Number.isFinite(stop.offset) || typeof stop.color !== 'string') return [];
-    return [{
-      offset: Math.max(0, Math.min(1, Number(stop.offset))),
-      color: stop.color,
-      ...(Number.isFinite(stop.opacity) ? { opacity: Math.max(0, Math.min(1, Number(stop.opacity))) } : {}),
-    }];
+    return [
+      {
+        offset: Math.max(0, Math.min(1, Number(stop.offset))),
+        color: stop.color,
+        ...(Number.isFinite(stop.opacity) ? { opacity: Math.max(0, Math.min(1, Number(stop.opacity))) } : {}),
+      },
+    ];
   });
   return stops.length >= 2
     ? { type: value.type as FillGradient['type'], angle: Number.isFinite(value.angle) ? Number(value.angle) : 0, stops }
     : undefined;
 }
 export function patternSetting(value: unknown): FillPattern | undefined {
-  if (!isRecord(value) || !['dots', 'diagonal', 'grid'].includes(String(value.type)) || typeof value.foreground !== 'string' || typeof value.background !== 'string' || !Number.isFinite(value.scale)) return undefined;
+  if (
+    !isRecord(value) ||
+    !['dots', 'diagonal', 'grid'].includes(String(value.type)) ||
+    typeof value.foreground !== 'string' ||
+    typeof value.background !== 'string' ||
+    !Number.isFinite(value.scale)
+  )
+    return undefined;
   return {
     type: value.type as FillPattern['type'],
     foreground: value.foreground,

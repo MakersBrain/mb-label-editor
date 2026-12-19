@@ -23,7 +23,7 @@
   } from '../fonts.js';
   import { bundledFace, embedBundledFont } from '../bundled-fonts.js';
   import { outlineTextElement } from '../text-outline.js';
-import { parseSvgPathData } from '../imports.js';
+  import { parseSvgPathData } from '../imports.js';
   import { machineReadableWarnings } from '../machine-readable.js';
   /** `title` is the panel heading; pass undefined when the host already names the panel. */
   let {
@@ -34,17 +34,26 @@ import { parseSvgPathData } from '../imports.js';
   const number = (value: string) => (Number.isFinite(Number(value)) ? Number(value) : 0);
   const millimetres = (value: number) => Math.round(value * 100) / 100;
   const patch = (id: string, value: Record<string, unknown>) => editor.execute(patchElement(id, value));
-  function updateGradientStop(element: Extract<LabelElement, { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }>, index: number, color: string) {
+  function updateGradientStop(
+    element: Extract<
+      LabelElement,
+      { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }
+    >,
+    index: number,
+    color: string,
+  ) {
     if (!element.fillGradient) return;
     patch(element.id, {
       fillGradient: {
         ...element.fillGradient,
-        stops: element.fillGradient.stops.map((stop, stopIndex) => stopIndex === index ? { ...stop, color } : stop),
+        stops: element.fillGradient.stops.map((stop, stopIndex) => (stopIndex === index ? { ...stop, color } : stop)),
       },
     });
   }
   async function convertToOutline(element: TextElement) {
-    const font = element.fontResourceId ? editor.document.fonts.find((item) => item.id === element.fontResourceId) : undefined;
+    const font = element.fontResourceId
+      ? editor.document.fonts.find((item) => item.id === element.fontResourceId)
+      : undefined;
     if (!font) {
       fontStatus = 'Embed a font in this label before converting text to outlines.';
       fontWarning = true;
@@ -336,7 +345,10 @@ import { parseSvgPathData } from '../imports.js';
             >Text on path<select
               value={element.textPathId ?? ''}
               onchange={(e) => patch(element.id, { textPathId: e.currentTarget.value || undefined })}
-              ><option value="">None</option>{#each editor.document.elements.filter((item) => item.type === 'path' && item.id !== element.id) as path}<option value={path.id}>{path.name}</option>{/each}</select
+              ><option value="">None</option
+              >{#each editor.document.elements.filter((item) => item.type === 'path' && item.id !== element.id) as path (path.id)}<option
+                  value={path.id}>{path.name}</option
+                >{/each}</select
             ></label
           >{#if element.textPathId}<label
               >Path offset (%)<input
@@ -345,7 +357,8 @@ import { parseSvgPathData } from '../imports.js';
                 max="100"
                 step="1"
                 value={element.textPathOffset ?? 0}
-                onchange={(e) => patch(element.id, { textPathOffset: Math.max(0, Math.min(100, number(e.currentTarget.value))) })}
+                onchange={(e) =>
+                  patch(element.id, { textPathOffset: Math.max(0, Math.min(100, number(e.currentTarget.value))) })}
               /></label
             >{/if}
           >
@@ -355,8 +368,7 @@ import { parseSvgPathData } from '../imports.js';
             type="button"
             onclick={() => void convertToOutline(element)}
             disabled={!element.fontResourceId || fontBusy}
-            title="Convert this text using its embedded font to editable vector outlines"
-            >Convert to outlines</button
+            title="Convert this text using its embedded font to editable vector outlines">Convert to outlines</button
           >
           <button
             type="button"
@@ -412,7 +424,8 @@ import { parseSvgPathData } from '../imports.js';
           >Resource<select
             value={element.resourceId}
             onchange={(e) => patch(element.id, { resourceId: e.currentTarget.value })}
-            >{#each editor.document.resources as resource}<option value={resource.id}>{resource.name}</option
+            >{#each editor.document.resources as resource (resource.id)}<option value={resource.id}
+                >{resource.name}</option
               >{/each}</select
           ></label
         ><label
@@ -423,7 +436,7 @@ import { parseSvgPathData } from '../imports.js';
         <fieldset>
           <legend>Crop (source-relative)</legend>
           <div class="grid">
-            {#each ['x', 'y', 'width', 'height'] as key}<label
+            {#each ['x', 'y', 'width', 'height'] as key (key)}<label
                 >{key}<input
                   type="number"
                   step=".01"
@@ -481,7 +494,7 @@ import { parseSvgPathData } from '../imports.js';
           >SVG resource<select
             value={element.resourceId}
             onchange={(e) => patch(element.id, { resourceId: e.currentTarget.value })}
-            >{#each editor.document.resources.filter((r) => r.mimeType === 'image/svg+xml') as resource}<option
+            >{#each editor.document.resources.filter((r) => r.mimeType === 'image/svg+xml') as resource (resource.id)}<option
                 value={resource.id}>{resource.name}</option
               >{/each}</select
           ></label
@@ -539,16 +552,21 @@ import { parseSvgPathData } from '../imports.js';
             step="1"
             value={element.quietZone ?? DEFAULT_QR_QUIET_ZONE}
             title="Blank modules around the code. The standard asks for 4; below 2 many scanners fail."
-              oninput={(e) =>
-                patch(element.id, {
-                  quietZone: Math.max(0, Math.min(16, Math.round(number(e.currentTarget.value)))),
-                })}
+            oninput={(e) =>
+              patch(element.id, {
+                quietZone: Math.max(0, Math.min(16, Math.round(number(e.currentTarget.value)))),
+              })}
           /></label
         >
         {#if (element.quietZone ?? DEFAULT_QR_QUIET_ZONE) < 2}<p class="mb-notice warn">
             Leave clear space around the box and test a printed label. The standard quiet zone is 4 modules.
           </p>{/if}
-        {#each machineReadableWarnings(element).filter((warning) => !warning.includes('quiet zone')) as warning}<p class="mb-notice warn" role="status">{warning}</p>{/each}
+        {#each machineReadableWarnings(element).filter((warning) => !warning.includes('quiet zone')) as warning}<p
+            class="mb-notice warn"
+            role="status"
+          >
+            {warning}
+          </p>{/each}
       {:else if element.type === 'line' || element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'triangle' || element.type === 'polygon' || element.type === 'star' || element.type === 'path'}<div
           class="grid"
         >
@@ -581,19 +599,25 @@ import { parseSvgPathData } from '../imports.js';
             >Stroke style<select
               value={element.strokeDash ?? 'solid'}
               onchange={(e) => patch(element.id, { strokeDash: e.currentTarget.value })}
-              ><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option></select
+              ><option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted"
+                >Dotted</option
+              ></select
             ></label
           ><label
             >Line cap<select
               value={element.strokeCap ?? 'butt'}
               onchange={(e) => patch(element.id, { strokeCap: e.currentTarget.value })}
-              ><option value="butt">Butt</option><option value="round">Round</option><option value="square">Square</option></select
+              ><option value="butt">Butt</option><option value="round">Round</option><option value="square"
+                >Square</option
+              ></select
             ></label
           ><label
             >Line join<select
               value={element.strokeJoin ?? 'miter'}
               onchange={(e) => patch(element.id, { strokeJoin: e.currentTarget.value })}
-              ><option value="miter">Miter</option><option value="round">Round</option><option value="bevel">Bevel</option></select
+              ><option value="miter">Miter</option><option value="round">Round</option><option value="bevel"
+                >Bevel</option
+              ></select
             ></label
           >{#if element.type !== 'line'}{#if element.type === 'polygon' || element.type === 'star'}<label
                 >Sides<input
@@ -602,7 +626,8 @@ import { parseSvgPathData } from '../imports.js';
                   max="24"
                   step="1"
                   value={element.sides ?? (element.type === 'star' ? 5 : 6)}
-                  onchange={(e) => patch(element.id, { sides: Math.max(3, Math.min(24, Math.round(number(e.currentTarget.value)))) })}
+                  onchange={(e) =>
+                    patch(element.id, { sides: Math.max(3, Math.min(24, Math.round(number(e.currentTarget.value)))) })}
                 /></label
               >{/if}{#if element.type === 'star'}<label
                 >Inner radius<input
@@ -611,7 +636,8 @@ import { parseSvgPathData } from '../imports.js';
                   max="0.9"
                   step=".05"
                   value={element.innerRadius ?? 0.45}
-                  onchange={(e) => patch(element.id, { innerRadius: Math.max(0.1, Math.min(0.9, number(e.currentTarget.value))) })}
+                  onchange={(e) =>
+                    patch(element.id, { innerRadius: Math.max(0.1, Math.min(0.9, number(e.currentTarget.value))) })}
                 /></label
               >{/if}<label
               >Fill color<input
@@ -629,12 +655,26 @@ import { parseSvgPathData } from '../imports.js';
               ><input
                 type="checkbox"
                 checked={!!element.fillGradient}
-                onchange={(e) => patch(element.id, { fillGradient: e.currentTarget.checked ? { type: 'linear', angle: 0, stops: [{ offset: 0, color: element.fillColor ?? 'black' }, { offset: 1, color: 'white' }] } : undefined, fillPattern: undefined })}
+                onchange={(e) =>
+                  patch(element.id, {
+                    fillGradient: e.currentTarget.checked
+                      ? {
+                          type: 'linear',
+                          angle: 0,
+                          stops: [
+                            { offset: 0, color: element.fillColor ?? 'black' },
+                            { offset: 1, color: 'white' },
+                          ],
+                        }
+                      : undefined,
+                    fillPattern: undefined,
+                  })}
               /> Gradient</label
             >{#if element.fillGradient}<label
                 >Gradient type<select
                   value={element.fillGradient.type}
-                  onchange={(e) => patch(element.id, { fillGradient: { ...element.fillGradient, type: e.currentTarget.value } })}
+                  onchange={(e) =>
+                    patch(element.id, { fillGradient: { ...element.fillGradient, type: e.currentTarget.value } })}
                   ><option value="linear">Linear</option><option value="radial">Radial</option></select
                 ></label
               ><label
@@ -642,26 +682,40 @@ import { parseSvgPathData } from '../imports.js';
                   type="number"
                   step="1"
                   value={element.fillGradient.angle}
-                  onchange={(e) => patch(element.id, { fillGradient: { ...element.fillGradient, angle: number(e.currentTarget.value) } })}
+                  onchange={(e) =>
+                    patch(element.id, {
+                      fillGradient: { ...element.fillGradient, angle: number(e.currentTarget.value) },
+                    })}
                 /></label
-              ><div class="gradient-stops">{#each element.fillGradient.stops as stop, index}<label
+              >
+              <div class="gradient-stops">
+                {#each element.fillGradient.stops as stop, index}<label
                     >Stop {index + 1}<input
                       type="color"
                       value={stop.color}
                       onchange={(e) => updateGradientStop(element, index, e.currentTarget.value)}
                     /></label
-                  >{/each}</div
-              >{/if}<label class="check"
+                  >{/each}
+              </div>{/if}<label class="check"
               ><input
                 type="checkbox"
                 checked={!!element.fillPattern}
-                onchange={(e) => patch(element.id, { fillPattern: e.currentTarget.checked ? { type: 'dots', foreground: element.fillColor ?? 'black', background: 'white', scale: 2 } : undefined, fillGradient: undefined })}
+                onchange={(e) =>
+                  patch(element.id, {
+                    fillPattern: e.currentTarget.checked
+                      ? { type: 'dots', foreground: element.fillColor ?? 'black', background: 'white', scale: 2 }
+                      : undefined,
+                    fillGradient: undefined,
+                  })}
               /> Pattern</label
             >{#if element.fillPattern}<label
                 >Pattern type<select
                   value={element.fillPattern.type}
-                  onchange={(e) => patch(element.id, { fillPattern: { ...element.fillPattern!, type: e.currentTarget.value } })}
-                  ><option value="dots">Dots</option><option value="diagonal">Diagonal</option><option value="grid">Grid</option></select
+                  onchange={(e) =>
+                    patch(element.id, { fillPattern: { ...element.fillPattern!, type: e.currentTarget.value } })}
+                  ><option value="dots">Dots</option><option value="diagonal">Diagonal</option><option value="grid"
+                    >Grid</option
+                  ></select
                 ></label
               ><label
                 >Pattern scale (mm)<input
@@ -670,22 +724,36 @@ import { parseSvgPathData } from '../imports.js';
                   max="20"
                   step=".5"
                   value={element.fillPattern.scale}
-                  onchange={(e) => patch(element.id, { fillPattern: { ...element.fillPattern!, scale: Math.max(.5, Math.min(20, number(e.currentTarget.value))) } })}
+                  onchange={(e) =>
+                    patch(element.id, {
+                      fillPattern: {
+                        ...element.fillPattern!,
+                        scale: Math.max(0.5, Math.min(20, number(e.currentTarget.value))),
+                      },
+                    })}
                 /></label
-              ><div class="gradient-stops"><label
-                    >Pattern foreground<input
-                      type="color"
-                      value={element.fillPattern.foreground}
-                      onchange={(e) => patch(element.id, { fillPattern: { ...element.fillPattern!, foreground: e.currentTarget.value } })}
-                    /></label
-                  ><label
-                    >Pattern background<input
-                      type="color"
-                      value={element.fillPattern.background}
-                      onchange={(e) => patch(element.id, { fillPattern: { ...element.fillPattern!, background: e.currentTarget.value } })}
-                    /></label
-                  ></div
-              >{/if}
+              >
+              <div class="gradient-stops">
+                <label
+                  >Pattern foreground<input
+                    type="color"
+                    value={element.fillPattern.foreground}
+                    onchange={(e) =>
+                      patch(element.id, {
+                        fillPattern: { ...element.fillPattern!, foreground: e.currentTarget.value },
+                      })}
+                  /></label
+                ><label
+                  >Pattern background<input
+                    type="color"
+                    value={element.fillPattern.background}
+                    onchange={(e) =>
+                      patch(element.id, {
+                        fillPattern: { ...element.fillPattern!, background: e.currentTarget.value },
+                      })}
+                  /></label
+                >
+              </div>{/if}
             >{#if element.type === 'rectangle'}<label
                 >Corner radius (mm)<input
                   type="number"
@@ -695,12 +763,14 @@ import { parseSvgPathData } from '../imports.js';
                   onchange={(e) => patch(element.id, { cornerRadius: Math.max(0, number(e.currentTarget.value)) })}
                 /></label
               >{/if}{#if element.type === 'path'}<label
-                  >Path data<textarea
-                    aria-label="Path data"
-                    value={pathData(element)}
-                    onchange={(e) => editPath(element, e.currentTarget.value)}
-                  ></textarea></label
-                ><p class="mb-notice" aria-live="polite">Normalized SVG commands; coordinates stay inside the path bounds. {pathStatus}</p>{/if}{/if}
+                >Path data<textarea
+                  aria-label="Path data"
+                  value={pathData(element)}
+                  onchange={(e) => editPath(element, e.currentTarget.value)}></textarea></label
+              >
+              <p class="mb-notice" aria-live="polite">
+                Normalized SVG commands; coordinates stay inside the path bounds. {pathStatus}
+              </p>{/if}{/if}
         </div>
       {:else if element.type === 'group'}<p>{element.childIds.length} child elements</p>{/if}
       <label

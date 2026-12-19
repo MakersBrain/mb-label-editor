@@ -1,7 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { createCanvasInteractions } from '../canvas-interaction.svelte.js';
-import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoothFreehandPoints, spiralPathCommands, type ResizeHandle } from '../canvas-geometry.js';
+  import {
+    CANVAS_PX_PER_MM,
+    box3dPathCommands,
+    hitTestElement,
+    pathSubpaths,
+    smoothFreehandPoints,
+    spiralPathCommands,
+    type ResizeHandle,
+  } from '../canvas-geometry.js';
   import { assetDrag } from '../asset-drag.svelte.js';
   import { evaluateTemplate } from '../template/evaluate.js';
   import { elementRootBounds, elementRootOffset, selectionBounds as rootSelectionBounds } from '../zones.js';
@@ -63,7 +71,15 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   $effect(() => {
     const tool = editor.tool;
     if (tool !== previousTool && (draw || pen || pencil)) {
-      interactions.cancel({ pointerId: -1, clientX: 0, clientY: 0, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false });
+      interactions.cancel({
+        pointerId: -1,
+        clientX: 0,
+        clientY: 0,
+        shiftKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+      });
     }
     previousTool = tool;
   });
@@ -89,7 +105,8 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
       if (!event.altKey && !hitTestElement(element, point, tolerance)) {
         const underlying = document
           .elementsFromPoint(event.clientX, event.clientY)
-          .find((node) => node.classList.contains('element') && node !== event.currentTarget) as HTMLElement | undefined;
+          .find((node) => node.classList.contains('element') && node !== event.currentTarget) as
+          HTMLElement | undefined;
         const id = underlying?.dataset.id;
         if (!element.groupId && id && id !== element.id) {
           editor.select([id], event.shiftKey);
@@ -97,9 +114,10 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
         }
       }
     }
-    const target = !event.ctrlKey && !event.metaKey && element.groupId
-      ? editor.document.elements.find((item) => item.id === element.groupId) ?? element
-      : dragTargetFor(element, event.ctrlKey || event.metaKey);
+    const target =
+      !event.ctrlKey && !event.metaKey && element.groupId
+        ? (editor.document.elements.find((item) => item.id === element.groupId) ?? element)
+        : dragTargetFor(element, event.ctrlKey || event.metaKey);
     if (isEffectivelyLocked(editor.document, target)) return;
     const handle = event.currentTarget as HTMLElement;
     handle.setPointerCapture(event.pointerId);
@@ -116,27 +134,32 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   }
   function clickElement(event: MouseEvent, element: LabelElement) {
     if (event.detail > 1) return;
-    let target = !event.ctrlKey && !event.metaKey && element.groupId
-      ? editor.document.elements.find((item) => item.id === element.groupId) ?? element
-      : dragTargetFor(element, event.ctrlKey || event.metaKey);
+    let target =
+      !event.ctrlKey && !event.metaKey && element.groupId
+        ? (editor.document.elements.find((item) => item.id === element.groupId) ?? element)
+        : dragTargetFor(element, event.ctrlKey || event.metaKey);
     if (event.altKey && viewportElement) {
       const rect = viewportElement.getBoundingClientRect();
-      const point = screenToLabel(
-        { x: event.clientX - rect.left, y: event.clientY - rect.top },
-        editor.view,
-        { width: editor.document.media.width, height: displayHeight },
-      );
+      const point = screenToLabel({ x: event.clientX - rect.left, y: event.clientY - rect.top }, editor.view, {
+        width: editor.document.media.width,
+        height: displayHeight,
+      });
       const candidates = sortedElements
         .filter((item) => isEffectivelyVisible(displayDocument, item) && !isEffectivelyLocked(displayDocument, item))
         .filter((item) => hitTestElement(item, point, Math.max(1.5 / editor.view.zoom, 0.35)))
-        .map((item) => !event.ctrlKey && !event.metaKey && item.groupId
-          ? editor.document.elements.find((candidate) => candidate.id === item.groupId) ?? item
-          : item)
+        .map((item) =>
+          !event.ctrlKey && !event.metaKey && item.groupId
+            ? (editor.document.elements.find((candidate) => candidate.id === item.groupId) ?? item)
+            : item,
+        )
         .filter((item, index, items) => items.findIndex((candidate) => candidate.id === item.id) === index);
       const ids = candidates.map((item) => item.id);
       const samePoint = cycleState && Math.hypot(cycleState.x - point.x, cycleState.y - point.y) < 0.01;
-      const sameCandidates = samePoint && cycleState?.ids.length === ids.length && cycleState.ids.every((id, index) => id === ids[index]);
-      const index = sameCandidates ? (cycleState!.index + 1) % Math.max(ids.length, 1) : Math.max(0, ids.indexOf(target.id));
+      const sameCandidates =
+        samePoint && cycleState?.ids.length === ids.length && cycleState.ids.every((id, index) => id === ids[index]);
+      const index = sameCandidates
+        ? (cycleState!.index + 1) % Math.max(ids.length, 1)
+        : Math.max(0, ids.indexOf(target.id));
       if (ids.length) {
         cycleState = { x: point.x, y: point.y, ids, index };
         target = candidates[index];
@@ -187,7 +210,9 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   }
   function startRotate(event: PointerEvent) {
     if (!selectionBounds) return;
-    const elements = editor.selectedElements.filter((item) => item.type !== 'group' && !isEffectivelyLocked(editor.document, item));
+    const elements = editor.selectedElements.filter(
+      (item) => item.type !== 'group' && !isEffectivelyLocked(editor.document, item),
+    );
     if (!elements.length) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     interactions.beginRotate(
@@ -239,7 +264,8 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     if (editor.tool === 'pen' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
       event.preventDefault();
       event.stopPropagation();
-      if (event.shiftKey) interactions.redoDraft(); else interactions.undoDraft();
+      if (event.shiftKey) interactions.redoDraft();
+      else interactions.undoDraft();
       return;
     }
     if (editor.tool === 'pen' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
@@ -253,7 +279,15 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
       interactions.finishPen(event.shiftKey);
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      interactions.cancel({ pointerId: -1, clientX: 0, clientY: 0, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false });
+      interactions.cancel({
+        pointerId: -1,
+        clientX: 0,
+        clientY: 0,
+        shiftKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+      });
     } else if (event.key === 'Backspace') {
       event.preventDefault();
       interactions.removePenPoint();
@@ -320,18 +354,34 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   /** `rank` is the element's dense position in paint order, so a stored zIndex can never outrank the canvas chrome. */
   const styleFor = (element: LabelElement, offset: Point, preview: Point | undefined, rank: number) => {
     const delta = preview ?? { x: 0, y: 0 };
-    const shape = element.type === 'line' || element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'triangle' || element.type === 'polygon' || element.type === 'star' || element.type === 'path' ? element : undefined;
+    const shape =
+      element.type === 'line' ||
+      element.type === 'rectangle' ||
+      element.type === 'ellipse' ||
+      element.type === 'triangle' ||
+      element.type === 'polygon' ||
+      element.type === 'star' ||
+      element.type === 'path'
+        ? element
+        : undefined;
     const visual = shape
       ? `--mb-fill:${shape.filled ? fillPaint(shape) : 'transparent'};--mb-stroke:${shape.strokeColor ?? 'black'};--mb-stroke-width:${shape.strokeWidth}px;--mb-stroke-style:${shape.strokeDash === 'dashed' ? 'dashed' : shape.strokeDash === 'dotted' ? 'dotted' : 'solid'};--mb-stroke-cap:${shape.strokeCap ?? 'butt'};--mb-stroke-join:${shape.strokeJoin ?? 'miter'};--mb-radius:${Math.max(0, ('cornerRadius' in shape ? shape.cornerRadius : 0) ?? 0) * pxPerMm}px;--mb-polygon:${polygonClip(shape)};`
       : '';
     return `${visual}left:${(element.transform.x + offset.x + delta.x) * pxPerMm}px;top:${(element.transform.y + offset.y + delta.y) * pxPerMm}px;width:${element.transform.width * pxPerMm}px;height:${element.transform.height * pxPerMm}px;transform:rotate(${element.transform.rotation}deg);opacity:${element.opacity ?? 1};z-index:${rank}${element.type === 'line' ? ';height:1px;transform-origin:50% 50%' : ''}`;
   };
-  function fillPaint(element: Extract<LabelElement, { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }>): string {
+  function fillPaint(
+    element: Extract<
+      LabelElement,
+      { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }
+    >,
+  ): string {
     const pattern = element.fillPattern;
     if (pattern) {
       const scale = Math.max(0.5, Math.min(20, pattern.scale)) * pxPerMm;
-      if (pattern.type === 'dots') return `radial-gradient(circle,${pattern.foreground} 0 ${Math.max(1, scale * 0.12)}px,transparent ${Math.max(1, scale * 0.13)}px) 0 0 / ${scale}px ${scale}px,${pattern.background}`;
-      if (pattern.type === 'diagonal') return `repeating-linear-gradient(45deg,${pattern.background} 0 ${scale * 0.4}px,${pattern.foreground} ${scale * 0.4}px ${scale * 0.6}px)`;
+      if (pattern.type === 'dots')
+        return `radial-gradient(circle,${pattern.foreground} 0 ${Math.max(1, scale * 0.12)}px,transparent ${Math.max(1, scale * 0.13)}px) 0 0 / ${scale}px ${scale}px,${pattern.background}`;
+      if (pattern.type === 'diagonal')
+        return `repeating-linear-gradient(45deg,${pattern.background} 0 ${scale * 0.4}px,${pattern.foreground} ${scale * 0.4}px ${scale * 0.6}px)`;
       return `repeating-linear-gradient(0deg,transparent 0 ${scale * 0.9}px,${pattern.foreground} ${scale * 0.9}px ${scale}px),repeating-linear-gradient(90deg,${pattern.background} 0 ${scale * 0.9}px,${pattern.foreground} ${scale * 0.9}px ${scale}px)`;
     }
     const gradient = element.fillGradient;
@@ -339,9 +389,16 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     const stops = gradient.stops
       .map((stop) => `${stop.color} ${Math.max(0, Math.min(100, stop.offset * 100))}%`)
       .join(',');
-    return gradient.type === 'radial' ? `radial-gradient(circle,${stops})` : `linear-gradient(${gradient.angle}deg,${stops})`;
+    return gradient.type === 'radial'
+      ? `radial-gradient(circle,${stops})`
+      : `linear-gradient(${gradient.angle}deg,${stops})`;
   }
-  function polygonClip(element: Extract<LabelElement, { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }>): string {
+  function polygonClip(
+    element: Extract<
+      LabelElement,
+      { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }
+    >,
+  ): string {
     if (element.type !== 'polygon' && element.type !== 'star') return 'none';
     const points = shapeVertices(element).map(([x, y]) => `${(x * 100).toFixed(2)}% ${(y * 100).toFixed(2)}%`);
     return `polygon(${points.join(',')})`;
@@ -359,26 +416,80 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   }
   function rootPathD(element: Extract<LabelElement, { type: 'path' }>): string {
     const bounds = elementRootBounds(displayDocument, element);
-    return element.commands.map((command) => {
-      if (command.kind === 'Z') return 'Z';
-      const values = command.values.map((value, index) => String((index % 2 ? bounds.y : bounds.x) + value * (index % 2 ? bounds.height : bounds.width)));
-      return `${command.kind}${values.join(' ')}`;
-    }).join(' ');
+    return element.commands
+      .map((command) => {
+        if (command.kind === 'Z') return 'Z';
+        const values = command.values.map((value, index) =>
+          String((index % 2 ? bounds.y : bounds.x) + value * (index % 2 ? bounds.height : bounds.width)),
+        );
+        return `${command.kind}${values.join(' ')}`;
+      })
+      .join(' ');
   }
   type PathNode = { key: string; commandIndex: number; valueOffset: number; x: number; y: number; control: boolean };
-  type PathHandle = { key: string; commandIndex: number; valueOffset: number; x1: number; y1: number; x2: number; y2: number };
+  type PathHandle = {
+    key: string;
+    commandIndex: number;
+    valueOffset: number;
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  };
   function pathNodes(element: Extract<LabelElement, { type: 'path' }>): PathNode[] {
     const nodes: PathNode[] = [];
     element.commands.forEach((command, commandIndex) => {
       if (command.kind === 'M' || command.kind === 'L')
-        nodes.push({ key: `${commandIndex}:0`, commandIndex, valueOffset: 0, x: command.values[0], y: command.values[1], control: false });
+        nodes.push({
+          key: `${commandIndex}:0`,
+          commandIndex,
+          valueOffset: 0,
+          x: command.values[0],
+          y: command.values[1],
+          control: false,
+        });
       else if (command.kind === 'C') {
-        nodes.push({ key: `${commandIndex}:0`, commandIndex, valueOffset: 0, x: command.values[0], y: command.values[1], control: true });
-        nodes.push({ key: `${commandIndex}:2`, commandIndex, valueOffset: 2, x: command.values[2], y: command.values[3], control: true });
-        nodes.push({ key: `${commandIndex}:4`, commandIndex, valueOffset: 4, x: command.values[4], y: command.values[5], control: false });
+        nodes.push({
+          key: `${commandIndex}:0`,
+          commandIndex,
+          valueOffset: 0,
+          x: command.values[0],
+          y: command.values[1],
+          control: true,
+        });
+        nodes.push({
+          key: `${commandIndex}:2`,
+          commandIndex,
+          valueOffset: 2,
+          x: command.values[2],
+          y: command.values[3],
+          control: true,
+        });
+        nodes.push({
+          key: `${commandIndex}:4`,
+          commandIndex,
+          valueOffset: 4,
+          x: command.values[4],
+          y: command.values[5],
+          control: false,
+        });
       } else if (command.kind === 'Q') {
-        nodes.push({ key: `${commandIndex}:0`, commandIndex, valueOffset: 0, x: command.values[0], y: command.values[1], control: true });
-        nodes.push({ key: `${commandIndex}:2`, commandIndex, valueOffset: 2, x: command.values[2], y: command.values[3], control: false });
+        nodes.push({
+          key: `${commandIndex}:0`,
+          commandIndex,
+          valueOffset: 0,
+          x: command.values[0],
+          y: command.values[1],
+          control: true,
+        });
+        nodes.push({
+          key: `${commandIndex}:2`,
+          commandIndex,
+          valueOffset: 2,
+          x: command.values[2],
+          y: command.values[3],
+          control: false,
+        });
       }
     });
     return nodes;
@@ -390,19 +501,40 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
       if (command.kind === 'M' || command.kind === 'L') previous = { x: command.values[0], y: command.values[1] };
       else if (command.kind === 'C') {
         const [x1, y1, x2, y2, x, y] = command.values;
-        if (previous) handles.push({ key: `${commandIndex}:a`, commandIndex, valueOffset: 0, x1: previous.x, y1: previous.y, x2: x1, y2: y1 });
+        if (previous)
+          handles.push({
+            key: `${commandIndex}:a`,
+            commandIndex,
+            valueOffset: 0,
+            x1: previous.x,
+            y1: previous.y,
+            x2: x1,
+            y2: y1,
+          });
         handles.push({ key: `${commandIndex}:b`, commandIndex, valueOffset: 2, x1: x2, y1: y2, x2: x, y2: y });
         previous = { x, y };
       } else if (command.kind === 'Q') {
         const [cx, cy, x, y] = command.values;
-        if (previous) handles.push({ key: `${commandIndex}:q`, commandIndex, valueOffset: 0, x1: previous.x, y1: previous.y, x2: cx, y2: cy });
+        if (previous)
+          handles.push({
+            key: `${commandIndex}:q`,
+            commandIndex,
+            valueOffset: 0,
+            x1: previous.x,
+            y1: previous.y,
+            x2: cx,
+            y2: cy,
+          });
         previous = { x, y };
       }
     });
     return handles;
   }
   const activePath = $derived(
-    (editor.tool === 'nodes' || editor.tool === 'box3d') && editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path' && (editor.tool === 'nodes' || editor.selectedElements[0].generator?.kind === 'box3d')
+    (editor.tool === 'nodes' || editor.tool === 'box3d') &&
+      editor.selectedElements.length === 1 &&
+      editor.selectedElements[0].type === 'path' &&
+      (editor.tool === 'nodes' || editor.selectedElements[0].generator?.kind === 'box3d')
       ? editor.selectedElements[0]
       : undefined,
   );
@@ -422,11 +554,17 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   );
   const pathEditorStyle = (element: Extract<LabelElement, { type: 'path' }>) => {
     const bounds = elementRootBounds(editor.document, element);
-    const origin = labelToScreen({ x: bounds.x, y: bounds.y }, editor.view, { width: editor.document.media.width, height: displayHeight });
+    const origin = labelToScreen({ x: bounds.x, y: bounds.y }, editor.view, {
+      width: editor.document.media.width,
+      height: displayHeight,
+    });
     return `left:${origin.x}px;top:${origin.y}px;width:${element.transform.width * pxPerMm * editor.view.zoom}px;height:${element.transform.height * pxPerMm * editor.view.zoom}px;transform:rotate(${element.transform.rotation}deg)`;
   };
   const nodeRadius = (element: Extract<LabelElement, { type: 'path' }>, pixels: number) =>
-    Math.min(0.025, pixels / Math.max(1, Math.max(element.transform.width, element.transform.height) * pxPerMm * editor.view.zoom));
+    Math.min(
+      0.025,
+      pixels / Math.max(1, Math.max(element.transform.width, element.transform.height) * pxPerMm * editor.view.zoom),
+    );
   function pathPoint(event: PointerEvent, element: Extract<LabelElement, { type: 'path' }>): Point {
     const rect = mediaElement?.getBoundingClientRect();
     const scale = pxPerMm * editor.view.zoom;
@@ -439,12 +577,17 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     const dx = raw.x - element.transform.width / 2;
     const dy = raw.y - element.transform.height / 2;
     return {
-      x: (Math.cos(angle) * dx + Math.sin(angle) * dy + element.transform.width / 2) / Math.max(0.1, element.transform.width),
-      y: (-Math.sin(angle) * dx + Math.cos(angle) * dy + element.transform.height / 2) / Math.max(0.1, element.transform.height),
+      x:
+        (Math.cos(angle) * dx + Math.sin(angle) * dy + element.transform.width / 2) /
+        Math.max(0.1, element.transform.width),
+      y:
+        (-Math.sin(angle) * dx + Math.cos(angle) * dy + element.transform.height / 2) /
+        Math.max(0.1, element.transform.height),
     };
   }
   function pointLineDistance(point: Point, start: Point, end: Point): number {
-    const dx = end.x - start.x, dy = end.y - start.y;
+    const dx = end.x - start.x,
+      dy = end.y - start.y;
     if (!dx && !dy) return Math.hypot(point.x - start.x, point.y - start.y);
     const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / (dx * dx + dy * dy)));
     return Math.hypot(point.x - start.x - t * dx, point.y - start.y - t * dy);
@@ -475,10 +618,17 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
         const [x1, y1, x2, y2, x3, y3] = command.values;
         let cursor = previous;
         for (let step = 1; step <= 20; step += 1) {
-          const t = step / 20, inverse = 1 - t;
-          const next = { x: inverse ** 3 * previous.x + 3 * inverse ** 2 * t * x1 + 3 * inverse * t ** 2 * x2 + t ** 3 * x3, y: inverse ** 3 * previous.y + 3 * inverse ** 2 * t * y1 + 3 * inverse * t ** 2 * y2 + t ** 3 * y3 };
+          const t = step / 20,
+            inverse = 1 - t;
+          const next = {
+            x: inverse ** 3 * previous.x + 3 * inverse ** 2 * t * x1 + 3 * inverse * t ** 2 * x2 + t ** 3 * x3,
+            y: inverse ** 3 * previous.y + 3 * inverse ** 2 * t * y1 + 3 * inverse * t ** 2 * y2 + t ** 3 * y3,
+          };
           const distance = pointLineDistance(point, cursor, next);
-          if (distance < nearest) { nearest = distance; segment = index; }
+          if (distance < nearest) {
+            nearest = distance;
+            segment = index;
+          }
           cursor = next;
         }
         previous = { x: x3, y: y3 };
@@ -504,7 +654,15 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     const element = editor.document.elements.find((item) => item.id === boxHandleDrag!.elementId);
     if (!element || element.type !== 'path' || element.generator?.kind !== 'box3d') return;
     const point = pathPoint(event, element);
-    const generator = { ...element.generator, ...(boxHandleDrag.which === 'primary' ? { vanishingX: Math.max(-1, Math.min(2, point.x)), vanishingY: Math.max(-1, Math.min(2, point.y)) } : { secondVanishingX: Math.max(-1, Math.min(2, point.x)), secondVanishingY: Math.max(-1, Math.min(2, point.y)) }) };
+    const generator = {
+      ...element.generator,
+      ...(boxHandleDrag.which === 'primary'
+        ? { vanishingX: Math.max(-1, Math.min(2, point.x)), vanishingY: Math.max(-1, Math.min(2, point.y)) }
+        : {
+            secondVanishingX: Math.max(-1, Math.min(2, point.x)),
+            secondVanishingY: Math.max(-1, Math.min(2, point.y)),
+          }),
+    };
     editor.execute(updateGeneratedPath(element.id, generator));
   }
   function finishBoxHandle(event: PointerEvent) {
@@ -516,7 +674,8 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     event.stopPropagation();
     if (event.shiftKey) {
       const next = new Set(selectedNodeKeys);
-      if (next.has(node.key)) next.delete(node.key); else next.add(node.key);
+      if (next.has(node.key)) next.delete(node.key);
+      else next.add(node.key);
       selectedNodeKeys = next;
       editor.setNodeSelection(activePath.id, next);
       return;
@@ -528,7 +687,12 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
       return;
     }
     (event.currentTarget as Element).setPointerCapture(event.pointerId);
-    pathDrag = { elementId: activePath.id, commandIndex: node.commandIndex, valueOffset: node.valueOffset, pointerId: event.pointerId };
+    pathDrag = {
+      elementId: activePath.id,
+      commandIndex: node.commandIndex,
+      valueOffset: node.valueOffset,
+      pointerId: event.pointerId,
+    };
   }
   function movePathNode(event: PointerEvent) {
     if (!pathDrag || event.pointerId !== pathDrag.pointerId) return;
@@ -553,7 +717,12 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     event.preventDefault();
     event.stopPropagation();
     (event.currentTarget as Element).setPointerCapture(event.pointerId);
-    handleDrag = { elementId: activePath.id, commandIndex: handle.commandIndex, valueOffset: handle.valueOffset, pointerId: event.pointerId };
+    handleDrag = {
+      elementId: activePath.id,
+      commandIndex: handle.commandIndex,
+      valueOffset: handle.valueOffset,
+      pointerId: event.pointerId,
+    };
   }
   function movePathHandle(event: PointerEvent) {
     if (!handleDrag || handleDrag.pointerId !== event.pointerId) return;
@@ -573,11 +742,17 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     if (handleDrag?.pointerId === event.pointerId) handleDrag = undefined;
   }
   function beginNodeMarquee(event: PointerEvent) {
-    if (editor.tool !== 'nodes' || !activePath || event.button !== 0 || (event.target as Element).closest('circle')) return;
+    if (editor.tool !== 'nodes' || !activePath || event.button !== 0 || (event.target as Element).closest('circle'))
+      return;
     event.preventDefault();
     event.stopPropagation();
     (event.currentTarget as Element).setPointerCapture(event.pointerId);
-    nodeMarquee = { start: { x: event.clientX, y: event.clientY }, current: { x: event.clientX, y: event.clientY }, pointerId: event.pointerId, additive: event.shiftKey };
+    nodeMarquee = {
+      start: { x: event.clientX, y: event.clientY },
+      current: { x: event.clientX, y: event.clientY },
+      pointerId: event.pointerId,
+      additive: event.shiftKey,
+    };
   }
   function moveNodeMarquee(event: PointerEvent) {
     if (!nodeMarquee || event.pointerId !== nodeMarquee.pointerId) return;
@@ -586,12 +761,17 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   function finishNodeMarquee(event: PointerEvent) {
     if (!nodeMarquee || event.pointerId !== nodeMarquee.pointerId || !activePath) return;
     const rect = (event.currentTarget as Element).getBoundingClientRect();
-    const left = Math.min(nodeMarquee.start.x, nodeMarquee.current.x), right = Math.max(nodeMarquee.start.x, nodeMarquee.current.x);
-    const top = Math.min(nodeMarquee.start.y, nodeMarquee.current.y), bottom = Math.max(nodeMarquee.start.y, nodeMarquee.current.y);
-    const keys = pathNodes(activePath).filter((node) => {
-      const x = rect.left + node.x * rect.width, y = rect.top + node.y * rect.height;
-      return x >= left && x <= right && y >= top && y <= bottom;
-    }).map((node) => node.key);
+    const left = Math.min(nodeMarquee.start.x, nodeMarquee.current.x),
+      right = Math.max(nodeMarquee.start.x, nodeMarquee.current.x);
+    const top = Math.min(nodeMarquee.start.y, nodeMarquee.current.y),
+      bottom = Math.max(nodeMarquee.start.y, nodeMarquee.current.y);
+    const keys = pathNodes(activePath)
+      .filter((node) => {
+        const x = rect.left + node.x * rect.width,
+          y = rect.top + node.y * rect.height;
+        return x >= left && x <= right && y >= top && y <= bottom;
+      })
+      .map((node) => node.key);
     const next = nodeMarquee.additive ? new Set([...selectedNodeKeys, ...keys]) : new Set(keys);
     selectedNodeKeys = next;
     editor.setNodeSelection(activePath.id, next);
@@ -614,7 +794,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
       return `left:${band.at.x - radius}px;top:${band.at.y - radius}px;width:${radius * 2}px;height:${radius * 2}px`;
     }
     if (tool === 'line')
-      return `left:${band.at.x}px;top:${band.at.y}px;width:${Math.max(1, Math.hypot(dx, dy))}px;height:2px;transform:rotate(${(Math.atan2(dy, dx) * 180) / Math.PI}deg);transform-origin:0 50%`;
+      return `left:${band.at.x}px;top:${band.at.y}px;width:${Math.max(1, Math.hypot(dx, dy))}px;transform:rotate(${(Math.atan2(dy, dx) * 180) / Math.PI}deg);transform-origin:0 50%`;
     return `left:${Math.min(band.at.x, band.current.x)}px;top:${Math.min(band.at.y, band.current.y)}px;width:${Math.max(1, Math.abs(dx))}px;height:${Math.max(1, Math.abs(dy))}px`;
   }
   function drawPreviewPath(band: { at: Point; current: Point }): string {
@@ -632,17 +812,50 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     return `M ${start.x} ${start.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${end.x} ${end.y}`;
   }
   function drawSpiralPreviewPath(): string {
-    return spiralPathCommands(editor.toolDefaults.turns, editor.toolDefaults.divergence, editor.toolDefaults.spiralInnerRadius, editor.toolDefaults.spiralReverse).map((command) => { const [x, y] = command.values as [number, number]; return `${command.kind === 'M' ? 'M' : 'L'} ${x * 100} ${y * 100}`; }).join(' ');
+    return spiralPathCommands(
+      editor.toolDefaults.turns,
+      editor.toolDefaults.divergence,
+      editor.toolDefaults.spiralInnerRadius,
+      editor.toolDefaults.spiralReverse,
+    )
+      .map((command) => {
+        const [x, y] = command.values as [number, number];
+        return `${command.kind === 'M' ? 'M' : 'L'} ${x * 100} ${y * 100}`;
+      })
+      .join(' ');
   }
   function drawBox3dPreviewPath(): string {
-    return box3dPathCommands(editor.toolDefaults.boxVanishingX, editor.toolDefaults.boxVanishingY, editor.toolDefaults.boxDepth, editor.toolDefaults.boxPerspective, editor.toolDefaults.boxSecondVanishingX, editor.toolDefaults.boxSecondVanishingY).map((command) => command.kind === 'Z' ? 'Z' : `${command.kind} ${(command.values as [number, number])[0] * 100} ${(command.values as [number, number])[1] * 100}`).join(' ');
+    return box3dPathCommands(
+      editor.toolDefaults.boxVanishingX,
+      editor.toolDefaults.boxVanishingY,
+      editor.toolDefaults.boxDepth,
+      editor.toolDefaults.boxPerspective,
+      editor.toolDefaults.boxSecondVanishingX,
+      editor.toolDefaults.boxSecondVanishingY,
+    )
+      .map((command) =>
+        command.kind === 'Z'
+          ? 'Z'
+          : `${command.kind} ${(command.values as [number, number])[0] * 100} ${(command.values as [number, number])[1] * 100}`,
+      )
+      .join(' ');
   }
   function drawShapePreviewPoints(tool: 'polygon' | 'star'): string {
-    return shapeVertices({ type: tool, sides: editor.toolDefaults.sides, innerRadius: editor.toolDefaults.innerRadius, rounded: editor.toolDefaults.rounded, randomAmount: editor.toolDefaults.randomAmount, randomSeed: editor.toolDefaults.randomSeed })
-      .map(([x, y]) => `${x * 100},${y * 100}`).join(' ');
+    return shapeVertices({
+      type: tool,
+      sides: editor.toolDefaults.sides,
+      innerRadius: editor.toolDefaults.innerRadius,
+      rounded: editor.toolDefaults.rounded,
+      randomAmount: editor.toolDefaults.randomAmount,
+      randomSeed: editor.toolDefaults.randomSeed,
+    })
+      .map(([x, y]) => `${x * 100},${y * 100}`)
+      .join(' ');
   }
   function pencilPreviewPoints(draft: { points: { x: number; y: number }[] }): string {
-    return smoothFreehandPoints(draft.points, editor.toolDefaults.pencilSmoothing).map((point) => `${point.x},${point.y}`).join(' ');
+    return smoothFreehandPoints(draft.points, editor.toolDefaults.pencilSmoothing)
+      .map((point) => `${point.x},${point.y}`)
+      .join(' ');
   }
   const displayDocument = $derived(dragPreview ?? editor.document);
   const resourcesById = $derived(new Map(editor.document.resources.map((item) => [item.id, item])));
@@ -985,8 +1198,14 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
         ></div>
         <div class="safe-margin trailing" style={`height:${rollSettings.trailingMarginMm * pxPerMm}px`}></div>
         <div class="cut-line"><span class="visually-hidden">Cut at {displayHeight.toFixed(2)} mm</span></div>{/if}
-      {#if previewMode === 'thermal' && sdk && previewDocument}<ThermalPreview {sdk} document={previewDocument} zoom={editor.view.zoom} />{/if}
-      {#if previewMode === 'thermal' && !sdk}<div class="thermal-empty">Select a printer to load its thermal preview.</div>{/if}
+      {#if previewMode === 'thermal' && sdk && previewDocument}<ThermalPreview
+          {sdk}
+          document={previewDocument}
+          zoom={editor.view.zoom}
+        />{/if}
+      {#if previewMode === 'thermal' && !sdk}<div class="thermal-empty">
+          Select a printer to load its thermal preview.
+        </div>{/if}
       <div class="elements">
         {#each sortedElements as element, rank (element.id)}
           {#if element.type !== 'group' && isEffectivelyVisible(displayDocument, element)}
@@ -1020,9 +1239,57 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
               {:else if element.type === 'rectangle'}<span class="shape-preview rectangle-preview"></span>
               {:else if element.type === 'ellipse'}<span class="shape-preview ellipse-preview"></span>
               {:else if element.type === 'triangle' || element.type === 'polygon' || element.type === 'star'}
-                <span class="shape-preview {element.type}-preview"></span><svg class="shape-outline" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><path d={shapePathData(element)} fill={element.filled ? element.fillColor ?? 'black' : 'none'} stroke={element.strokeColor ?? 'black'} stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)} stroke-linecap={element.strokeCap ?? 'butt'} stroke-linejoin={element.strokeJoin ?? 'miter'} /></svg>
+                <span class="shape-preview {element.type}-preview"></span><svg
+                  class="shape-outline"
+                  viewBox="0 0 1 1"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  ><path
+                    d={shapePathData(element)}
+                    fill={element.filled ? (element.fillColor ?? 'black') : 'none'}
+                    stroke={element.strokeColor ?? 'black'}
+                    stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)}
+                    stroke-linecap={element.strokeCap ?? 'butt'}
+                    stroke-linejoin={element.strokeJoin ?? 'miter'}
+                  /></svg
+                >
               {:else if element.type === 'line'}<span class="shape-preview line-preview"></span>
-              {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"><defs>{#if element.fillGradient}<linearGradient id={`gradient-${element.id}`} x1="0" y1="0" x2="1" y2="0" gradientTransform={`rotate(${element.fillGradient.angle} .5 .5)`}>{#each element.fillGradient.stops as stop}<stop offset={stop.offset} stop-color={stop.color} stop-opacity={stop.opacity ?? 1} />{/each}</linearGradient>{/if}</defs>{#if element.generator?.kind === 'box3d' && element.generator.faceFills?.length}{#each pathSubpaths(element.commands) as face, faceIndex}<path d={pathDCommands(face)} fill={element.generator.faceFills[faceIndex] ?? 'none'} stroke="none" />{/each}{/if}<path d={pathD(element)} fill={element.generator?.kind === 'box3d' && element.generator.faceFills?.length ? 'none' : element.filled ? element.fillGradient ? `url(#gradient-${element.id})` : element.fillColor ?? 'black' : 'none'} fill-rule={element.fillRule ?? 'nonzero'} stroke={element.strokeColor ?? 'black'} stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)} stroke-linecap={element.strokeCap ?? 'butt'} stroke-linejoin={element.strokeJoin ?? 'miter'} ondblclick={(event) => insertPathNodeAt(event, element)} /></svg>
+              {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"
+                  ><defs
+                    >{#if element.fillGradient}<linearGradient
+                        id={`gradient-${element.id}`}
+                        x1="0"
+                        y1="0"
+                        x2="1"
+                        y2="0"
+                        gradientTransform={`rotate(${element.fillGradient.angle} .5 .5)`}
+                        >{#each element.fillGradient.stops as stop}<stop
+                            offset={stop.offset}
+                            stop-color={stop.color}
+                            stop-opacity={stop.opacity ?? 1}
+                          />{/each}</linearGradient
+                      >{/if}</defs
+                  >{#if element.generator?.kind === 'box3d' && element.generator.faceFills?.length}{#each pathSubpaths(element.commands) as face, faceIndex}<path
+                        d={pathDCommands(face)}
+                        fill={element.generator.faceFills[faceIndex] ?? 'none'}
+                        stroke="none"
+                      />{/each}{/if}<path
+                    d={pathD(element)}
+                    fill={element.generator?.kind === 'box3d' && element.generator.faceFills?.length
+                      ? 'none'
+                      : element.filled
+                        ? element.fillGradient
+                          ? `url(#gradient-${element.id})`
+                          : (element.fillColor ?? 'black')
+                        : 'none'}
+                    fill-rule={element.fillRule ?? 'nonzero'}
+                    stroke={element.strokeColor ?? 'black'}
+                    stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)}
+                    stroke-linecap={element.strokeCap ?? 'butt'}
+                    stroke-linejoin={element.strokeJoin ?? 'miter'}
+                    ondblclick={(event) => insertPathNodeAt(event, element)}
+                  /></svg
+                >
               {:else if element.type === 'image' || element.type === 'svg'}
                 {@const resource = resourcesById.get(element.resourceId)}
                 {#if resource}<img
@@ -1037,14 +1304,34 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
         {/each}
       </div>
       <svg class="text-path-layer" viewBox={`0 0 ${editor.document.media.width} ${displayHeight}`} aria-hidden="true">
-        <defs>{#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text'}{@const path = textPathFor(pathOwner)}{#if path}<path id={`canvas-text-path-${path.id}`} d={rootPathD(path)} fill="none" transform={`rotate(${path.transform.rotation} ${elementRootBounds(displayDocument, path).x + elementRootBounds(displayDocument, path).width / 2} ${elementRootBounds(displayDocument, path).y + elementRootBounds(displayDocument, path).height / 2})`} />{/if}{/if}{/each}</defs>
-        {#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text' && isEffectivelyVisible(displayDocument, pathOwner)}{@const path = textPathFor(pathOwner)}{#if path}<text font-family={fontStack(pathOwner.fontFamily)} font-size={pathOwner.fontSize} font-weight={pathOwner.fontWeight} letter-spacing={pathOwner.letterSpacing ?? 0} fill="black" opacity={pathOwner.opacity ?? 1}><textPath href={`#canvas-text-path-${path.id}`} startOffset={`${pathOwner.textPathOffset ?? 0}%`}>{merged(pathOwner.text)}</textPath></text>{/if}{/if}{/each}
+        <defs
+          >{#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text'}{@const path =
+                textPathFor(pathOwner)}{#if path}<path
+                  id={`canvas-text-path-${path.id}`}
+                  d={rootPathD(path)}
+                  fill="none"
+                  transform={`rotate(${path.transform.rotation} ${elementRootBounds(displayDocument, path).x + elementRootBounds(displayDocument, path).width / 2} ${elementRootBounds(displayDocument, path).y + elementRootBounds(displayDocument, path).height / 2})`}
+                />{/if}{/if}{/each}</defs
+        >
+        {#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text' && isEffectivelyVisible(displayDocument, pathOwner)}{@const path =
+              textPathFor(pathOwner)}{#if path}<text
+                font-family={fontStack(pathOwner.fontFamily)}
+                font-size={pathOwner.fontSize}
+                font-weight={pathOwner.fontWeight}
+                letter-spacing={pathOwner.letterSpacing ?? 0}
+                fill="black"
+                opacity={pathOwner.opacity ?? 1}
+                ><textPath href={`#canvas-text-path-${path.id}`} startOffset={`${pathOwner.textPathOffset ?? 0}%`}
+                  >{merged(pathOwner.text)}</textPath
+                ></text
+              >{/if}{/if}{/each}
       </svg>
       {#if selectionBounds && editor.tool !== 'nodes'}<div
           class="selection-box"
           style={`${boundsStyle(selectionBounds, drag?.kind === 'move' ? dragPreviewDelta : undefined)};${activeLine ? `transform:rotate(${activeLine.transform.rotation}deg);transform-origin:center` : ''};--inverse-zoom:${1 / editor.view.zoom}`}
         >
-          {#if selectionHasEllipse}<span class="ellipse-center" aria-label="Ellipse center" title="Ellipse center"></span>{/if}
+          {#if selectionHasEllipse}<span class="ellipse-center" aria-label="Ellipse center" title="Ellipse center"
+            ></span>{/if}
           {#if selectionHasGroup}<div
               class="selection-move"
               role="presentation"
@@ -1065,13 +1352,13 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
               onpointerdown={(event) => startLineEndpoint(event, 'end')}
               onpointerup={finishDrag}
             ></i>{:else}{#each resizeHandles as handle}<i
-              class="handle resize {handle}"
-              role="presentation"
-              title={`Resize ${handle}; Shift toggles aspect ratio`}
-              onpointerdown={(event) => startResize(event, handle)}
-              onpointermove={moveDrag}
-              onpointerup={finishDrag}
-            ></i>{/each}{/if}{#if rotateSelection && !activeLine}<i
+                class="handle resize {handle}"
+                role="presentation"
+                title={`Resize ${handle}; Shift toggles aspect ratio`}
+                onpointerdown={(event) => startResize(event, handle)}
+                onpointermove={moveDrag}
+                onpointerup={finishDrag}
+              ></i>{/each}{/if}{#if rotateSelection && !activeLine}<i
               class="handle rotate"
               role="presentation"
               title="Rotate; hold Shift for 15° increments"
@@ -1086,36 +1373,116 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     </div>
   </div>
   <div class="chrome" aria-live="polite">
-    {#if activePath}<div bind:this={pathEditorElement} class="path-editor" class:node-active={editor.tool === 'nodes'} style={pathEditorStyle(activePath)} role="group" aria-label="Path nodes" onpointerdown={beginNodeMarquee} onpointermove={moveNodeMarquee} onpointerup={finishNodeMarquee} onpointercancel={() => (nodeMarquee = undefined)}>
+    {#if activePath}<div
+        bind:this={pathEditorElement}
+        class="path-editor"
+        class:node-active={editor.tool === 'nodes'}
+        style={pathEditorStyle(activePath)}
+        role="group"
+        aria-label="Path nodes"
+        onpointerdown={beginNodeMarquee}
+        onpointermove={moveNodeMarquee}
+        onpointerup={finishNodeMarquee}
+        onpointercancel={() => (nodeMarquee = undefined)}
+      >
         <svg viewBox="0 0 1 1" preserveAspectRatio="none">
-          {#if editor.tool === 'nodes'}{#if editor.toolDefaults.showNodeHandles}{#each pathHandles(activePath) as handle (handle.key)}<line class="path-handle" x1={handle.x1} y1={handle.y1} x2={handle.x2} y2={handle.y2} /><circle class="path-handle-point control-handle" cx={handle.x2} cy={handle.y2} r={nodeRadius(activePath, 5)} role="button" tabindex="0" aria-label={`Control handle ${handle.key}`} onpointerdown={(event) => beginPathHandle(event, handle)} onpointermove={movePathHandle} onpointerup={finishPathHandle} onpointercancel={finishPathHandle} />{/each}{/if}
-          {#each pathNodes(activePath) as node (node.key)}<circle
-              class:control={node.control}
-              class:anchor={!node.control}
-              class:selected={selectedNodeKeys.has(node.key)}
-              cx={node.x}
-              cy={node.y}
-              r={nodeRadius(activePath, node.control ? 5 : 7)}
-              role="button"
-              tabindex="0"
-              aria-label={`${node.control ? 'Control' : 'Anchor'} point ${node.key}`}
-              onpointerdown={(event) => beginPathNode(event, node)}
-              onpointermove={movePathNode}
-              onpointerup={finishPathNode}
-              onpointercancel={finishPathNode}
-              onclick={(event) => event.stopPropagation()}
-            />{/each}{/if}
+          {#if editor.tool === 'nodes'}{#if editor.toolDefaults.showNodeHandles}{#each pathHandles(activePath) as handle (handle.key)}<line
+                  class="path-handle"
+                  x1={handle.x1}
+                  y1={handle.y1}
+                  x2={handle.x2}
+                  y2={handle.y2}
+                /><circle
+                  class="path-handle-point control-handle"
+                  cx={handle.x2}
+                  cy={handle.y2}
+                  r={nodeRadius(activePath, 5)}
+                  role="button"
+                  tabindex="0"
+                  aria-label={`Control handle ${handle.key}`}
+                  onpointerdown={(event) => beginPathHandle(event, handle)}
+                  onpointermove={movePathHandle}
+                  onpointerup={finishPathHandle}
+                  onpointercancel={finishPathHandle}
+                />{/each}{/if}
+            {#each pathNodes(activePath) as node (node.key)}<circle
+                class:control={node.control}
+                class:anchor={!node.control}
+                class:selected={selectedNodeKeys.has(node.key)}
+                cx={node.x}
+                cy={node.y}
+                r={nodeRadius(activePath, node.control ? 5 : 7)}
+                role="button"
+                tabindex="0"
+                aria-label={`${node.control ? 'Control' : 'Anchor'} point ${node.key}`}
+                onpointerdown={(event) => beginPathNode(event, node)}
+                onpointermove={movePathNode}
+                onpointerup={finishPathNode}
+                onpointercancel={finishPathNode}
+                onclick={(event) => event.stopPropagation()}
+              />{/each}{/if}
           {#if editor.tool === 'box3d' && activePath.generator?.kind === 'box3d'}
-            <line class="box-guide" x1="0.2" y1="0.25" x2={activePath.generator.vanishingX} y2={activePath.generator.vanishingY} />
-            <line class="box-guide" x1="0.8" y1="0.25" x2={activePath.generator.vanishingX} y2={activePath.generator.vanishingY} />
-            {#if activePath.generator.perspective === 'two-point'}<line class="box-guide secondary" x1="0.2" y1="0.25" x2={activePath.generator.secondVanishingX} y2={activePath.generator.secondVanishingY} /><line class="box-guide secondary" x1="0.2" y1="0.75" x2={activePath.generator.secondVanishingX} y2={activePath.generator.secondVanishingY} />{/if}
+            <line
+              class="box-guide"
+              x1="0.2"
+              y1="0.25"
+              x2={activePath.generator.vanishingX}
+              y2={activePath.generator.vanishingY}
+            />
+            <line
+              class="box-guide"
+              x1="0.8"
+              y1="0.25"
+              x2={activePath.generator.vanishingX}
+              y2={activePath.generator.vanishingY}
+            />
+            {#if activePath.generator.perspective === 'two-point'}<line
+                class="box-guide secondary"
+                x1="0.2"
+                y1="0.25"
+                x2={activePath.generator.secondVanishingX}
+                y2={activePath.generator.secondVanishingY}
+              /><line
+                class="box-guide secondary"
+                x1="0.2"
+                y1="0.75"
+                x2={activePath.generator.secondVanishingX}
+                y2={activePath.generator.secondVanishingY}
+              />{/if}
           {/if}
           {#if activePath.generator?.kind === 'box3d'}
-            <circle class="box-handle" cx={activePath.generator.vanishingX} cy={activePath.generator.vanishingY} r="0.035" role="button" tabindex="0" aria-label="Primary vanishing point" onpointerdown={(event) => beginBoxHandle(event, 'primary')} onpointermove={moveBoxHandle} onpointerup={finishBoxHandle} onpointercancel={finishBoxHandle} />
-            {#if activePath.generator.perspective === 'two-point'}<circle class="box-handle secondary" cx={activePath.generator.secondVanishingX} cy={activePath.generator.secondVanishingY} r="0.035" role="button" tabindex="0" aria-label="Secondary vanishing point" onpointerdown={(event) => beginBoxHandle(event, 'secondary')} onpointermove={moveBoxHandle} onpointerup={finishBoxHandle} onpointercancel={finishBoxHandle} />{/if}
+            <circle
+              class="box-handle"
+              cx={activePath.generator.vanishingX}
+              cy={activePath.generator.vanishingY}
+              r="0.035"
+              role="button"
+              tabindex="0"
+              aria-label="Primary vanishing point"
+              onpointerdown={(event) => beginBoxHandle(event, 'primary')}
+              onpointermove={moveBoxHandle}
+              onpointerup={finishBoxHandle}
+              onpointercancel={finishBoxHandle}
+            />
+            {#if activePath.generator.perspective === 'two-point'}<circle
+                class="box-handle secondary"
+                cx={activePath.generator.secondVanishingX}
+                cy={activePath.generator.secondVanishingY}
+                r="0.035"
+                role="button"
+                tabindex="0"
+                aria-label="Secondary vanishing point"
+                onpointerdown={(event) => beginBoxHandle(event, 'secondary')}
+                onpointermove={moveBoxHandle}
+                onpointerup={finishBoxHandle}
+                onpointercancel={finishBoxHandle}
+              />{/if}
           {/if}
         </svg>
-        {#if nodeMarquee}<span class="node-marquee" style={`left:${Math.min(nodeMarquee.start.x, nodeMarquee.current.x) - (pathEditorElement?.getBoundingClientRect().left ?? 0)}px;top:${Math.min(nodeMarquee.start.y, nodeMarquee.current.y) - (pathEditorElement?.getBoundingClientRect().top ?? 0)}px;width:${Math.abs(nodeMarquee.current.x - nodeMarquee.start.x)}px;height:${Math.abs(nodeMarquee.current.y - nodeMarquee.start.y)}px`}></span>{/if}
+        {#if nodeMarquee}<span
+            class="node-marquee"
+            style={`left:${Math.min(nodeMarquee.start.x, nodeMarquee.current.x) - (pathEditorElement?.getBoundingClientRect().left ?? 0)}px;top:${Math.min(nodeMarquee.start.y, nodeMarquee.current.y) - (pathEditorElement?.getBoundingClientRect().top ?? 0)}px;width:${Math.abs(nodeMarquee.current.x - nodeMarquee.start.x)}px;height:${Math.abs(nodeMarquee.current.y - nodeMarquee.start.y)}px`}
+          ></span>{/if}
       </div>{/if}
     {#if marquee}<span
         class="marquee"
@@ -1123,22 +1490,48 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
       ></span>{/if}
     {#if draw}
       {#if editor.tool === 'path'}
-        <svg class="draw-preview path" viewBox="0 0 100 100" preserveAspectRatio="none" style={drawPreviewStyle(draw, editor.tool)} aria-hidden="true">
+        <svg
+          class="draw-preview path"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={drawPreviewStyle(draw, editor.tool)}
+          aria-hidden="true"
+        >
           <path d={drawPreviewPath(draw)} />
         </svg>
       {:else if editor.tool === 'spiral'}
-        <svg class="draw-preview path" viewBox="0 0 100 100" preserveAspectRatio="none" style={drawPreviewStyle(draw, editor.tool)} aria-hidden="true">
+        <svg
+          class="draw-preview path"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={drawPreviewStyle(draw, editor.tool)}
+          aria-hidden="true"
+        >
           <path d={drawSpiralPreviewPath()} />
         </svg>
       {:else if editor.tool === 'dipPen'}
         <span class="draw-preview dip-pen" style={drawPreviewStyle(draw, editor.tool)}></span>
       {:else if editor.tool === 'box3d'}
-        <svg class="draw-preview path" viewBox="0 0 100 100" preserveAspectRatio="none" style={drawPreviewStyle(draw, editor.tool)} aria-hidden="true">
+        <svg
+          class="draw-preview path"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={drawPreviewStyle(draw, editor.tool)}
+          aria-hidden="true"
+        >
           <path d={drawBox3dPreviewPath()} />
         </svg>
       {:else if editor.tool === 'polygon' || editor.tool === 'star'}
-        <svg class="draw-preview shape-draft" viewBox="0 0 100 100" preserveAspectRatio="none" style={drawPreviewStyle(draw, editor.tool)} aria-hidden="true">
-          <polygon points={drawShapePreviewPoints(editor.tool === 'polygon' ? editor.toolDefaults.shapeMode : 'star')} />
+        <svg
+          class="draw-preview shape-draft"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={drawPreviewStyle(draw, editor.tool)}
+          aria-hidden="true"
+        >
+          <polygon
+            points={drawShapePreviewPoints(editor.tool === 'polygon' ? editor.toolDefaults.shapeMode : 'star')}
+          />
         </svg>
       {:else}
         <span
@@ -1151,13 +1544,27 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
       {/if}
     {/if}
     {#if pen}
-      <svg class="draw-preview path pen" viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`} aria-label="Pen draft preview">
+      <svg
+        class="draw-preview path pen"
+        viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`}
+        aria-label="Pen draft preview"
+      >
         <polyline points={pen.points.map((point) => `${point.x},${point.y}`).join(' ')} />
-        {#each pen.points as point, index}<circle class="pen-node" cx={point.x} cy={point.y} r={index === 0 ? 7 : 5} aria-label={`Pen node ${index + 1}`} />{/each}
+        {#each pen.points as point, index}<circle
+            class="pen-node"
+            cx={point.x}
+            cy={point.y}
+            r={index === 0 ? 7 : 5}
+            aria-label={`Pen node ${index + 1}`}
+          />{/each}
         {#if pen.current}<circle cx={pen.current.x} cy={pen.current.y} r="5" />{/if}
       </svg>
     {:else if pencil}
-      <svg class="draw-preview path pen" viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`} aria-label="Pencil draft preview">
+      <svg
+        class="draw-preview path pen"
+        viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`}
+        aria-label="Pencil draft preview"
+      >
         <polyline points={pencilPreviewPoints(pencil)} />
         {#if pencil.current}<circle cx={pencil.current.x} cy={pencil.current.y} r="5" />{/if}
       </svg>
@@ -1324,24 +1731,32 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     position: relative;
     z-index: 1;
   }
-  .shape-preview {
+  .element span.shape-preview {
     box-sizing: border-box;
-    display: block !important;
-    width: 100% !important;
-    height: 100% !important;
+    display: block;
     border-width: var(--mb-stroke-width, 1px);
     border-style: var(--mb-stroke-style, solid);
-    border-color: var(--mb-stroke, black);
-    background: var(--mb-fill, transparent) !important;
+    border-color: var(--mb-stroke, var(--mble-ink));
+    background: var(--mb-fill, transparent);
   }
-  .rectangle-preview { border-radius: var(--mb-radius, 0); }
-  .ellipse-preview { border-radius: 50%; }
-  .triangle-preview { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .rectangle-preview {
+    border-radius: var(--mb-radius, 0);
+  }
+  .ellipse-preview {
+    border-radius: 50%;
+  }
+  .triangle-preview {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
   .polygon-preview,
-  .star-preview { clip-path: var(--mb-polygon); }
-  .triangle-preview,
-  .polygon-preview,
-  .star-preview { border: 0; }
+  .star-preview {
+    clip-path: var(--mb-polygon);
+  }
+  .element span.triangle-preview,
+  .element span.polygon-preview,
+  .element span.star-preview {
+    border: 0;
+  }
   .shape-outline {
     position: absolute;
     inset: 0;
@@ -1351,15 +1766,39 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     overflow: visible;
     pointer-events: none;
   }
-  .line-preview {
-    height: var(--mb-stroke-width, 1px) !important;
+  .element span.line-preview {
+    height: var(--mb-stroke-width, 1px);
     margin-top: calc(50% - var(--mb-stroke-width, 1px) / 2);
     border: 0;
   }
-  .path-preview { display: block; width: 100%; height: 100%; overflow: visible; }
-  .shape-draft { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-  .shape-draft polygon { fill: color-mix(in srgb, var(--mble-primary) 12%, transparent); stroke: var(--mble-primary); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-  .text-path-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
+  .path-preview {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .shape-draft {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .shape-draft polygon {
+    fill: color-mix(in srgb, var(--mble-primary) 12%, transparent);
+    stroke: var(--mble-primary);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+  }
+  .text-path-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 1;
+  }
   .bleed-boundary,
   .trim-boundary,
   .safe-area-boundary {
@@ -1507,7 +1946,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     height: 16px;
     border-radius: 50%;
     cursor: grab;
-    font-size: 14px;
+    font-size: var(--mble-text-handle);
     line-height: 16px;
     text-align: center;
     color: var(--mble-primary);
@@ -1519,8 +1958,12 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     border-radius: 50%;
     cursor: crosshair;
   }
-  .handle.line-start { left: -8px; }
-  .handle.line-end { right: -8px; }
+  .handle.line-start {
+    left: -8px;
+  }
+  .handle.line-end {
+    right: -8px;
+  }
   .rectangle,
   .ellipse,
   .triangle {
@@ -1686,8 +2129,15 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     pointer-events: none;
     z-index: calc(var(--mble-z-canvas-chrome) + 2);
   }
-  .path-editor.node-active { pointer-events: auto; }
-  .node-marquee { position: absolute; border: 1px dashed var(--mble-primary); background: color-mix(in srgb, var(--mble-primary) 12%, transparent); pointer-events: none; }
+  .path-editor.node-active {
+    pointer-events: auto;
+  }
+  .node-marquee {
+    position: absolute;
+    border: 1px dashed var(--mble-primary);
+    background: color-mix(in srgb, var(--mble-primary) 12%, transparent);
+    pointer-events: none;
+  }
   .path-editor svg {
     display: block;
     width: 100%;
@@ -1701,9 +2151,24 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     vector-effect: non-scaling-stroke;
     pointer-events: none;
   }
-  .path-handle-point { fill: var(--mble-accent); stroke: var(--mble-paper); stroke-width: .01; cursor: grab; pointer-events: auto; }
-  .box-guide { stroke: var(--mble-warning); stroke-width: 0.004; stroke-dasharray: 0.02 0.015; vector-effect: non-scaling-stroke; pointer-events: none; opacity: .75; }
-  .box-guide.secondary { stroke: var(--mble-accent); }
+  .path-handle-point {
+    fill: var(--mble-accent);
+    stroke: var(--mble-paper);
+    stroke-width: 0.01;
+    cursor: grab;
+    pointer-events: auto;
+  }
+  .box-guide {
+    stroke: var(--mble-warning);
+    stroke-width: 0.004;
+    stroke-dasharray: 0.02 0.015;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+    opacity: 0.75;
+  }
+  .box-guide.secondary {
+    stroke: var(--mble-accent);
+  }
   .path-editor circle {
     fill: var(--mble-paper);
     stroke: var(--mble-primary);
@@ -1717,11 +2182,26 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     stroke: var(--mble-paper);
     stroke-width: 0.012;
   }
-  .path-editor circle.control { fill: color-mix(in srgb, var(--mble-primary) 25%, var(--mble-paper)); }
-  .path-editor circle.selected { fill: var(--mble-primary); stroke: var(--mble-paper); stroke-width: .008; }
-  .path-editor circle.box-handle { fill: var(--mble-warning); stroke: var(--mble-paper); stroke-width: .01; cursor: grab; }
-  .path-editor circle.box-handle.secondary { fill: var(--mble-accent); }
-  .path-editor circle:active { cursor: grabbing; }
+  .path-editor circle.control {
+    fill: color-mix(in srgb, var(--mble-primary) 25%, var(--mble-paper));
+  }
+  .path-editor circle.selected {
+    fill: var(--mble-primary);
+    stroke: var(--mble-paper);
+    stroke-width: 0.008;
+  }
+  .path-editor circle.box-handle {
+    fill: var(--mble-warning);
+    stroke: var(--mble-paper);
+    stroke-width: 0.01;
+    cursor: grab;
+  }
+  .path-editor circle.box-handle.secondary {
+    fill: var(--mble-accent);
+  }
+  .path-editor circle:active {
+    cursor: grabbing;
+  }
   .viewport.armed {
     cursor: crosshair;
   }
@@ -1731,7 +2211,7 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
     background: color-mix(in srgb, var(--mble-primary) 12%, transparent);
   }
   .draw-preview.line {
-    height: 3px !important;
+    height: 3px;
     border: 0;
     background: var(--mble-primary);
   }
@@ -1739,9 +2219,15 @@ import { CANVAS_PX_PER_MM, box3dPathCommands, hitTestElement, pathSubpaths, smoo
   .draw-preview.radial {
     background: color-mix(in srgb, var(--mble-primary) 12%, transparent);
   }
-  .draw-preview.ellipse { border-radius: 50%; }
-  .draw-preview.radial { border-radius: 50%; }
-  .draw-preview.dip-pen { background: color-mix(in srgb, var(--mble-primary) 28%, transparent); }
+  .draw-preview.ellipse {
+    border-radius: 50%;
+  }
+  .draw-preview.radial {
+    border-radius: 50%;
+  }
+  .draw-preview.dip-pen {
+    background: color-mix(in srgb, var(--mble-primary) 28%, transparent);
+  }
   .draw-preview.path {
     position: absolute;
     overflow: visible;

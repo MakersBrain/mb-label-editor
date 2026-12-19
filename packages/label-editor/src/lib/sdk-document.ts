@@ -113,7 +113,9 @@ function sdkDocument(document: LabelDocument, thermal: boolean): SdkDocument {
     ...document.fonts.filter((font) => !document.resources.some((resource) => resource.id === font.id)),
     ...generatedResources,
   ];
-  const generatedByElement = new Map(generatedResources.map((resource) => [resource.id.replace(/^thermal-svg-/, ''), resource]));
+  const generatedByElement = new Map(
+    generatedResources.map((resource) => [resource.id.replace(/^thermal-svg-/, ''), resource]),
+  );
   const metadata = encodeEditorMetadata(document, allResources);
   const images = document.elements.filter((element) => element.type === 'image');
   const preservedDither = document.extensions?.['makersbrain.render:dither'];
@@ -336,7 +338,14 @@ export function fromSdkDocument(value: unknown): LabelDocument {
         ...(typeof raw.quietZone === 'number' ? { quietZone: raw.quietZone } : {}),
       };
     if (type === 'group') return { ...base, type: 'group', childIds: raw.children };
-    return { ...base, ...gradient, ...pattern, type, strokeWidth: fromMm(Number(raw.strokeWidth ?? 0)), filled: raw.fill === true };
+    return {
+      ...base,
+      ...gradient,
+      ...pattern,
+      type,
+      strokeWidth: fromMm(Number(raw.strokeWidth ?? 0)),
+      filled: raw.fill === true,
+    };
   }) as LabelElement[];
   const editorFonts = complete.fonts.map((font) =>
     resources.find((resource) => resource.id === font.id) ? font : { ...font },
@@ -385,7 +394,9 @@ export function fromSdkDocument(value: unknown): LabelDocument {
       ...(complete.mediaLayout?.bleedMm !== undefined ? { bleedMm: complete.mediaLayout.bleedMm } : {}),
       ...(complete.mediaLayout?.safeArea ? { safeArea: complete.mediaLayout.safeArea } : {}),
       ...(complete.mediaLayout?.showCutLine !== undefined ? { showCutLine: complete.mediaLayout.showCutLine } : {}),
-      ...(complete.mediaLayout?.registrationMarks !== undefined ? { registrationMarks: complete.mediaLayout.registrationMarks } : {}),
+      ...(complete.mediaLayout?.registrationMarks !== undefined
+        ? { registrationMarks: complete.mediaLayout.registrationMarks }
+        : {}),
       ...(zones?.length ? { zones } : {}),
       ...(complete.continuousSettings ? { continuousSettings: complete.continuousSettings } : {}),
     },

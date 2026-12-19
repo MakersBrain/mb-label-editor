@@ -2,7 +2,18 @@
 import type { Bounds, ElementBase, Id, LabelDocument, LabelElement, PathCommand, Point, Transform } from './model.js';
 import { documentsEqual, indexDocument, invalidateDocumentIndex, isEffectivelyLocked, uuid } from './model.js';
 import { elementRootBounds, elementRootOffset } from './zones.js';
-import { breakPathAt, closePathSubpaths, joinPathSubpaths, offsetPath, openPathSubpaths, rebasePathCommands, reversePath, setPathNodeKind, setPathSegmentKind, simplifyPath } from './path-operations.js';
+import {
+  breakPathAt,
+  closePathSubpaths,
+  joinPathSubpaths,
+  offsetPath,
+  openPathSubpaths,
+  rebasePathCommands,
+  reversePath,
+  setPathNodeKind,
+  setPathSegmentKind,
+  simplifyPath,
+} from './path-operations.js';
 import { box3dPathCommands, dipPenPathCommands, spiralPathCommands } from './canvas-geometry.js';
 
 export interface Command {
@@ -159,7 +170,8 @@ export const joinLineElements = (ids: Iterable<Id>): Command => {
     apply: (doc) =>
       changed(doc, (copy) => {
         const lines = copy.elements.filter(
-          (element): element is LabelElement & { type: 'line' } => selected.includes(element.id) && element.type === 'line',
+          (element): element is LabelElement & { type: 'line' } =>
+            selected.includes(element.id) && element.type === 'line',
         );
         if (lines.length < 2) return;
         const first = lines[0];
@@ -168,8 +180,14 @@ export const joinLineElements = (ids: Iterable<Id>): Command => {
           const radians = (line.transform.rotation * Math.PI) / 180;
           const center = { x: root.x + root.width / 2, y: root.y + root.height / 2 };
           return [
-            { x: center.x - Math.cos(radians) * line.transform.width / 2, y: center.y - Math.sin(radians) * line.transform.width / 2 },
-            { x: center.x + Math.cos(radians) * line.transform.width / 2, y: center.y + Math.sin(radians) * line.transform.width / 2 },
+            {
+              x: center.x - (Math.cos(radians) * line.transform.width) / 2,
+              y: center.y - (Math.sin(radians) * line.transform.width) / 2,
+            },
+            {
+              x: center.x + (Math.cos(radians) * line.transform.width) / 2,
+              y: center.y + (Math.sin(radians) * line.transform.width) / 2,
+            },
           ] as [Point, Point];
         });
         const ordered: [Point, Point][] = [segments.shift()!];
@@ -181,8 +199,16 @@ export const joinLineElements = (ids: Iterable<Id>): Command => {
           segments.forEach((segment, index) => {
             const startDistance = Math.hypot(segment[0].x - tail.x, segment[0].y - tail.y);
             const endDistance = Math.hypot(segment[1].x - tail.x, segment[1].y - tail.y);
-            if (startDistance < distance) { best = index; reverse = false; distance = startDistance; }
-            if (endDistance < distance) { best = index; reverse = true; distance = endDistance; }
+            if (startDistance < distance) {
+              best = index;
+              reverse = false;
+              distance = startDistance;
+            }
+            if (endDistance < distance) {
+              best = index;
+              reverse = true;
+              distance = endDistance;
+            }
           });
           const next = segments.splice(best, 1)[0];
           ordered.push(reverse ? [next[1], next[0]] : next);
@@ -201,7 +227,7 @@ export const joinLineElements = (ids: Iterable<Id>): Command => {
           type: 'path' as const,
           transform: { x, y, width: Math.max(0.1, right - x), height: Math.max(0.1, bottom - y), rotation: 0 },
           commands: ordered.flatMap((segment, index) => [
-            { kind: index === 0 ? 'M' as const : 'L' as const, values: normalized(segment[0]) },
+            { kind: index === 0 ? ('M' as const) : ('L' as const), values: normalized(segment[0]) },
             { kind: 'L' as const, values: normalized(segment[1]) },
           ]),
           filled: false,
@@ -219,58 +245,88 @@ export const joinPathElements = (ids: Iterable<Id>): Command => {
   return {
     label: 'Join paths',
     coalesceKey: `join-paths:${selected.sort().join(',')}`,
-    apply: (doc) => changed(doc, (copy) => {
-      const paths = copy.elements.filter((item): item is Extract<LabelElement, { type: 'path' }> => selected.includes(item.id) && item.type === 'path');
-      if (paths.length < 2 || paths.some((path) => path.transform.rotation !== paths[0].transform.rotation)) return;
-      const first = paths[0];
-      const rotation = first.transform.rotation;
-      const radians = rotation * Math.PI / 180;
-      const worldPoint = (path: Extract<LabelElement, { type: 'path' }>, x: number, y: number): Point => {
-        const local = { x: x * path.transform.width, y: y * path.transform.height };
-        const center = { x: path.transform.width / 2, y: path.transform.height / 2 };
-        const rotated = { x: center.x + Math.cos(radians) * (local.x - center.x) - Math.sin(radians) * (local.y - center.y), y: center.y + Math.sin(radians) * (local.x - center.x) + Math.cos(radians) * (local.y - center.y) };
-        const offset = elementRootOffset(copy, path);
-        return { x: path.transform.x + offset.x + rotated.x, y: path.transform.y + offset.y + rotated.y };
-      };
-      const parts = paths.map((path) => path.commands.map((command) => {
-        if (command.kind === 'Z') return { kind: 'Z' as const, values: [] as [] };
-        const values: number[] = [];
-        for (let index = 0; index < command.values.length; index += 2) {
-          const point = worldPoint(path, command.values[index]!, command.values[index + 1]!);
-          values.push(point.x, point.y);
-        }
-        return { kind: command.kind, values } as PathCommand;
-      }));
-      const points = parts.flatMap((commands) => commands.flatMap((command) => {
-        const values = command.values;
-        return Array.from({ length: values.length / 2 }, (_, index) => ({ x: values[index * 2]!, y: values[index * 2 + 1]! }));
-      }));
-      if (!points.length) return;
-      const left = Math.min(...points.map((point) => point.x)), top = Math.min(...points.map((point) => point.y));
-      const width = Math.max(0.1, Math.max(...points.map((point) => point.x)) - left), height = Math.max(0.1, Math.max(...points.map((point) => point.y)) - top);
-      const normalized = (value: number, minimum: number, extent: number) => (value - minimum) / extent;
-      const commands: PathCommand[] = [];
-      parts.forEach((part, partIndex) => {
-        const transformed = part.map((command) => {
-          if (command.kind === 'Z') return command;
-          const values = command.values.map((value, index) => normalized(value, index % 2 ? top : left, index % 2 ? height : width));
-          return { kind: command.kind, values } as PathCommand;
-        });
-        if (partIndex && commands.at(-1)?.kind !== 'Z') {
-          const start = transformed.find((command) => command.kind === 'M');
-          const previous = [...commands].reverse().find((command) => command.kind !== 'Z');
-          if (start && previous) {
-            const end = previous.kind === 'M' || previous.kind === 'L' ? previous.values : previous.kind === 'C' ? previous.values.slice(-2) : previous.values.slice(-2);
-            commands.push({ kind: 'L', values: [start.values[0]!, start.values[1]!] });
-            if (Math.hypot((end[0]! - start.values[0]!) * width, (end[1]! - start.values[1]!) * height) < 0.001) commands.pop();
+    apply: (doc) =>
+      changed(doc, (copy) => {
+        const paths = copy.elements.filter(
+          (item): item is Extract<LabelElement, { type: 'path' }> => selected.includes(item.id) && item.type === 'path',
+        );
+        if (paths.length < 2 || paths.some((path) => path.transform.rotation !== paths[0].transform.rotation)) return;
+        const first = paths[0];
+        const rotation = first.transform.rotation;
+        const radians = (rotation * Math.PI) / 180;
+        const worldPoint = (path: Extract<LabelElement, { type: 'path' }>, x: number, y: number): Point => {
+          const local = { x: x * path.transform.width, y: y * path.transform.height };
+          const center = { x: path.transform.width / 2, y: path.transform.height / 2 };
+          const rotated = {
+            x: center.x + Math.cos(radians) * (local.x - center.x) - Math.sin(radians) * (local.y - center.y),
+            y: center.y + Math.sin(radians) * (local.x - center.x) + Math.cos(radians) * (local.y - center.y),
+          };
+          const offset = elementRootOffset(copy, path);
+          return { x: path.transform.x + offset.x + rotated.x, y: path.transform.y + offset.y + rotated.y };
+        };
+        const parts = paths.map((path) =>
+          path.commands.map((command) => {
+            if (command.kind === 'Z') return { kind: 'Z' as const, values: [] as [] };
+            const values: number[] = [];
+            for (let index = 0; index < command.values.length; index += 2) {
+              const point = worldPoint(path, command.values[index]!, command.values[index + 1]!);
+              values.push(point.x, point.y);
+            }
+            return { kind: command.kind, values } as PathCommand;
+          }),
+        );
+        const points = parts.flatMap((commands) =>
+          commands.flatMap((command) => {
+            const values = command.values;
+            return Array.from({ length: values.length / 2 }, (_, index) => ({
+              x: values[index * 2]!,
+              y: values[index * 2 + 1]!,
+            }));
+          }),
+        );
+        if (!points.length) return;
+        const left = Math.min(...points.map((point) => point.x)),
+          top = Math.min(...points.map((point) => point.y));
+        const width = Math.max(0.1, Math.max(...points.map((point) => point.x)) - left),
+          height = Math.max(0.1, Math.max(...points.map((point) => point.y)) - top);
+        const normalized = (value: number, minimum: number, extent: number) => (value - minimum) / extent;
+        const commands: PathCommand[] = [];
+        parts.forEach((part, partIndex) => {
+          const transformed = part.map((command) => {
+            if (command.kind === 'Z') return command;
+            const values = command.values.map((value, index) =>
+              normalized(value, index % 2 ? top : left, index % 2 ? height : width),
+            );
+            return { kind: command.kind, values } as PathCommand;
+          });
+          if (partIndex && commands.at(-1)?.kind !== 'Z') {
+            const start = transformed.find((command) => command.kind === 'M');
+            const previous = [...commands].reverse().find((command) => command.kind !== 'Z');
+            if (start && previous) {
+              const end =
+                previous.kind === 'M' || previous.kind === 'L'
+                  ? previous.values
+                  : previous.kind === 'C'
+                    ? previous.values.slice(-2)
+                    : previous.values.slice(-2);
+              commands.push({ kind: 'L', values: [start.values[0]!, start.values[1]!] });
+              if (Math.hypot((end[0]! - start.values[0]!) * width, (end[1]! - start.values[1]!) * height) < 0.001)
+                commands.pop();
+            }
           }
-        }
-        commands.push(...transformed);
-      });
-      first.commands = commands;
-      first.transform = { ...first.transform, x: left - elementRootOffset(copy, first).x, y: top - elementRootOffset(copy, first).y, width, height, rotation: 0 };
-      copy.elements = copy.elements.filter((element) => !selected.includes(element.id) || element.id === first.id);
-    }),
+          commands.push(...transformed);
+        });
+        first.commands = commands;
+        first.transform = {
+          ...first.transform,
+          x: left - elementRootOffset(copy, first).x,
+          y: top - elementRootOffset(copy, first).y,
+          width,
+          height,
+          rotation: 0,
+        };
+        copy.elements = copy.elements.filter((element) => !selected.includes(element.id) || element.id === first.id);
+      }),
   };
 };
 export const pathOperation = (
@@ -283,29 +339,53 @@ export const pathOperation = (
     | { kind: 'line' | 'curve'; commandIndex: number }
     | { kind: 'break'; commandIndex: number },
 ): Command => ({
-  label: operation.kind === 'simplify' ? 'Simplify path' : operation.kind === 'offset' ? 'Offset path' : operation.kind === 'inset' ? 'Inset path' : operation.kind === 'reverse' ? 'Reverse path' : operation.kind === 'join' ? 'Join path subpaths' : operation.kind === 'break' ? 'Break path' : `${operation.kind[0].toUpperCase()}${operation.kind.slice(1)} path node`,
+  label:
+    operation.kind === 'simplify'
+      ? 'Simplify path'
+      : operation.kind === 'offset'
+        ? 'Offset path'
+        : operation.kind === 'inset'
+          ? 'Inset path'
+          : operation.kind === 'reverse'
+            ? 'Reverse path'
+            : operation.kind === 'join'
+              ? 'Join path subpaths'
+              : operation.kind === 'break'
+                ? 'Break path'
+                : `${operation.kind[0].toUpperCase()}${operation.kind.slice(1)} path node`,
   apply: (doc) =>
     changed(doc, (copy) => {
       const element = elementById(copy, id);
       if (element.type !== 'path') throw new Error('Path operations require a path element.');
       if (isEffectivelyLocked(copy, element)) return;
-      const result = operation.kind === 'reverse'
-        ? { commands: reversePath(element.commands) }
-        : operation.kind === 'join'
-          ? { commands: joinPathSubpaths(element.commands) }
-          : operation.kind === 'close'
-            ? { commands: closePathSubpaths(element.commands) }
-            : operation.kind === 'open'
-              ? { commands: openPathSubpaths(element.commands) }
-          : operation.kind === 'break'
-            ? { commands: breakPathAt(element.commands, operation.commandIndex) }
-          : operation.kind === 'line' || operation.kind === 'curve'
-            ? { commands: setPathSegmentKind(element.commands, operation.commandIndex, operation.kind) }
-          : operation.kind === 'corner' || operation.kind === 'smooth' || operation.kind === 'symmetric'
-              ? { commands: setPathNodeKind(element.commands, operation.commandIndex, operation.kind) }
-        : operation.kind === 'simplify'
-        ? simplifyPath(element.commands, element.transform.width, element.transform.height, operation.toleranceMm)
-        : offsetPath(element.commands, element.transform, (operation.kind === 'inset' ? -1 : 1) * ('distanceMm' in operation ? operation.distanceMm : 0));
+      const result =
+        operation.kind === 'reverse'
+          ? { commands: reversePath(element.commands) }
+          : operation.kind === 'join'
+            ? { commands: joinPathSubpaths(element.commands) }
+            : operation.kind === 'close'
+              ? { commands: closePathSubpaths(element.commands) }
+              : operation.kind === 'open'
+                ? { commands: openPathSubpaths(element.commands) }
+                : operation.kind === 'break'
+                  ? { commands: breakPathAt(element.commands, operation.commandIndex) }
+                  : operation.kind === 'line' || operation.kind === 'curve'
+                    ? { commands: setPathSegmentKind(element.commands, operation.commandIndex, operation.kind) }
+                    : operation.kind === 'corner' || operation.kind === 'smooth' || operation.kind === 'symmetric'
+                      ? { commands: setPathNodeKind(element.commands, operation.commandIndex, operation.kind) }
+                      : operation.kind === 'simplify'
+                        ? simplifyPath(
+                            element.commands,
+                            element.transform.width,
+                            element.transform.height,
+                            operation.toleranceMm,
+                          )
+                        : offsetPath(
+                            element.commands,
+                            element.transform,
+                            (operation.kind === 'inset' ? -1 : 1) *
+                              ('distanceMm' in operation ? operation.distanceMm : 0),
+                          );
       element.commands = result.commands;
       if (result.bounds) element.transform = { ...element.transform, ...result.bounds };
     }),
@@ -319,10 +399,19 @@ export const insertPathNode = (id: Id, afterCommandIndex: number, point: Point):
       if (isEffectivelyLocked(copy, element)) return;
       const index = Math.max(0, Math.min(element.commands.length - 1, Math.round(afterCommandIndex)));
       const command = element.commands[index];
-      if (!command || (command.kind !== 'M' && command.kind !== 'L' && command.kind !== 'C')) throw new Error('Add nodes requires a drawable segment.');
+      if (!command || (command.kind !== 'M' && command.kind !== 'L' && command.kind !== 'C'))
+        throw new Error('Add nodes requires a drawable segment.');
       if (command.kind === 'C') {
-        const previous = [...element.commands].slice(0, index).reverse().find((item) => item.kind === 'M' || item.kind === 'L' || item.kind === 'C');
-        const p0 = previous?.kind === 'C' ? [previous.values[4], previous.values[5]] : previous?.kind === 'M' || previous?.kind === 'L' ? previous.values : [0, 0];
+        const previous = [...element.commands]
+          .slice(0, index)
+          .reverse()
+          .find((item) => item.kind === 'M' || item.kind === 'L' || item.kind === 'C');
+        const p0 =
+          previous?.kind === 'C'
+            ? [previous.values[4], previous.values[5]]
+            : previous?.kind === 'M' || previous?.kind === 'L'
+              ? previous.values
+              : [0, 0];
         const [x1, y1, x2, y2, x3, y3] = command.values;
         const q0 = [(p0[0] + x1) / 2, (p0[1] + y1) / 2];
         const q1 = [(x1 + x2) / 2, (y1 + y2) / 2];
@@ -330,7 +419,9 @@ export const insertPathNode = (id: Id, afterCommandIndex: number, point: Point):
         const r0 = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2];
         const r1 = [(q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2];
         const mid = [(r0[0] + r1[0]) / 2, (r0[1] + r1[1]) / 2] as [number, number];
-        element.commands.splice(index, 1,
+        element.commands.splice(
+          index,
+          1,
           { kind: 'C', values: [q0[0], q0[1], r0[0], r0[1], mid[0], mid[1]] },
           { kind: 'C', values: [r1[0], r1[1], q2[0], q2[1], x3, y3] },
         );
@@ -348,26 +439,34 @@ export const deletePathNode = (id: Id, commandIndex: number): Command => ({
       if (isEffectivelyLocked(copy, element)) return;
       const index = Math.round(commandIndex);
       const command = element.commands[index];
-      if (!command || command.kind === 'M' || command.kind === 'Z') throw new Error('The start of a subpath cannot be deleted.');
+      if (!command || command.kind === 'M' || command.kind === 'Z')
+        throw new Error('The start of a subpath cannot be deleted.');
       element.commands.splice(index, 1);
     }),
 });
-export const movePathNodes = (id: Id, nodes: { commandIndex: number; valueOffset: number }[], delta: Point): Command => ({
+export const movePathNodes = (
+  id: Id,
+  nodes: { commandIndex: number; valueOffset: number }[],
+  delta: Point,
+): Command => ({
   label: 'Move path nodes',
   coalesceKey: `move-path-nodes:${id}`,
-  apply: (doc) => changed(doc, (copy) => {
-    const element = elementById(copy, id);
-    if (element.type !== 'path' || isEffectivelyLocked(copy, element)) return;
-    for (const node of nodes) {
-      const command = element.commands[node.commandIndex];
-      if (!command || command.kind === 'Z') continue;
-      command.values[node.valueOffset] = (command.values[node.valueOffset] ?? 0) + delta.x / Math.max(0.1, element.transform.width);
-      command.values[node.valueOffset + 1] = (command.values[node.valueOffset + 1] ?? 0) + delta.y / Math.max(0.1, element.transform.height);
-    }
-    const rebased = rebasePathCommands(element.commands, element.transform);
-    element.commands = rebased.commands;
-    element.transform = rebased.transform;
-  }),
+  apply: (doc) =>
+    changed(doc, (copy) => {
+      const element = elementById(copy, id);
+      if (element.type !== 'path' || isEffectivelyLocked(copy, element)) return;
+      for (const node of nodes) {
+        const command = element.commands[node.commandIndex];
+        if (!command || command.kind === 'Z') continue;
+        command.values[node.valueOffset] =
+          (command.values[node.valueOffset] ?? 0) + delta.x / Math.max(0.1, element.transform.width);
+        command.values[node.valueOffset + 1] =
+          (command.values[node.valueOffset + 1] ?? 0) + delta.y / Math.max(0.1, element.transform.height);
+      }
+      const rebased = rebasePathCommands(element.commands, element.transform);
+      element.commands = rebased.commands;
+      element.transform = rebased.transform;
+    }),
 });
 export const replaceElement = (id: Id, replacement: LabelElement): Command => ({
   label: 'Convert element',
@@ -380,32 +479,84 @@ export const replaceElement = (id: Id, replacement: LabelElement): Command => ({
 });
 export const regenerateGeneratedPath = (id: Id): Command => ({
   label: 'Regenerate generated path',
-  apply: (doc) => changed(doc, (copy) => {
-    const element = elementById(copy, id);
-    if (element.type !== 'path' || !element.generator || isEffectivelyLocked(copy, element)) return;
-    if (element.generator.kind === 'spiral') element.commands = spiralPathCommands(element.generator.turns, element.generator.divergence, element.generator.innerRadius, element.generator.reverse);
-    else if (element.generator.kind === 'box3d') element.commands = box3dPathCommands(element.generator.vanishingX, element.generator.vanishingY, element.generator.depth, element.generator.perspective, element.generator.secondVanishingX, element.generator.secondVanishingY);
-    else element.commands = dipPenPathCommands(element.generator.thinning, element.generator.angle, element.generator.mass, element.generator.fixation, element.generator.pressureSensitive, element.generator.minWidth, element.generator.maxWidth);
-  }),
+  apply: (doc) =>
+    changed(doc, (copy) => {
+      const element = elementById(copy, id);
+      if (element.type !== 'path' || !element.generator || isEffectivelyLocked(copy, element)) return;
+      if (element.generator.kind === 'spiral')
+        element.commands = spiralPathCommands(
+          element.generator.turns,
+          element.generator.divergence,
+          element.generator.innerRadius,
+          element.generator.reverse,
+        );
+      else if (element.generator.kind === 'box3d')
+        element.commands = box3dPathCommands(
+          element.generator.vanishingX,
+          element.generator.vanishingY,
+          element.generator.depth,
+          element.generator.perspective,
+          element.generator.secondVanishingX,
+          element.generator.secondVanishingY,
+        );
+      else
+        element.commands = dipPenPathCommands(
+          element.generator.thinning,
+          element.generator.angle,
+          element.generator.mass,
+          element.generator.fixation,
+          element.generator.pressureSensitive,
+          element.generator.minWidth,
+          element.generator.maxWidth,
+        );
+    }),
 });
-export const updateGeneratedPath = (id: Id, generator: NonNullable<Extract<LabelElement, { type: 'path' }>['generator']>): Command => ({
+export const updateGeneratedPath = (
+  id: Id,
+  generator: NonNullable<Extract<LabelElement, { type: 'path' }>['generator']>,
+): Command => ({
   label: 'Update generated path settings',
   coalesceKey: `update-generated-path:${id}`,
-  apply: (doc) => changed(doc, (copy) => {
-    const element = elementById(copy, id);
-    if (element.type !== 'path' || isEffectivelyLocked(copy, element)) return;
-    element.generator = structuredClone(generator);
-    if (generator.kind === 'spiral') element.commands = spiralPathCommands(generator.turns, generator.divergence, generator.innerRadius, generator.reverse);
-    else if (generator.kind === 'box3d') element.commands = box3dPathCommands(generator.vanishingX, generator.vanishingY, generator.depth, generator.perspective, generator.secondVanishingX, generator.secondVanishingY);
-    else element.commands = dipPenPathCommands(generator.thinning, generator.angle, generator.mass, generator.fixation, generator.pressureSensitive, generator.minWidth, generator.maxWidth);
-  }),
+  apply: (doc) =>
+    changed(doc, (copy) => {
+      const element = elementById(copy, id);
+      if (element.type !== 'path' || isEffectivelyLocked(copy, element)) return;
+      element.generator = structuredClone(generator);
+      if (generator.kind === 'spiral')
+        element.commands = spiralPathCommands(
+          generator.turns,
+          generator.divergence,
+          generator.innerRadius,
+          generator.reverse,
+        );
+      else if (generator.kind === 'box3d')
+        element.commands = box3dPathCommands(
+          generator.vanishingX,
+          generator.vanishingY,
+          generator.depth,
+          generator.perspective,
+          generator.secondVanishingX,
+          generator.secondVanishingY,
+        );
+      else
+        element.commands = dipPenPathCommands(
+          generator.thinning,
+          generator.angle,
+          generator.mass,
+          generator.fixation,
+          generator.pressureSensitive,
+          generator.minWidth,
+          generator.maxWidth,
+        );
+    }),
 });
 export const convertGeneratedPath = (id: Id): Command => ({
   label: 'Convert generated path',
-  apply: (doc) => changed(doc, (copy) => {
-    const element = elementById(copy, id);
-    if (element.type === 'path' && element.generator && !isEffectivelyLocked(copy, element)) delete element.generator;
-  }),
+  apply: (doc) =>
+    changed(doc, (copy) => {
+      const element = elementById(copy, id);
+      if (element.type === 'path' && element.generator && !isEffectivelyLocked(copy, element)) delete element.generator;
+    }),
 });
 export const transformElements = (
   ids: Iterable<Id>,
@@ -514,7 +665,7 @@ export const rotateSelection = (ids: Iterable<Id>, center: Point, degrees: numbe
           const offset = elementRootOffset(copy, element);
           element.transform.x = rotated.x - element.transform.width / 2 - offset.x;
           element.transform.y = rotated.y - element.transform.height / 2 - offset.y;
-          element.transform.rotation = ((element.transform.rotation + degrees) % 360 + 360) % 360;
+          element.transform.rotation = (((element.transform.rotation + degrees) % 360) + 360) % 360;
         });
       }),
   };

@@ -1672,7 +1672,9 @@ test('the safe area follows the label edges through new label creation and stock
   const label = page.locator('.media');
   const guide = page.getByLabel('Safe area', { exact: true });
   await expect(page.locator('.statusbar .label-info')).toContainText('40 × 30 mm');
-  await expect.poll(async () => (await label.boundingBox())!.width / (await label.boundingBox())!.height).toBeCloseTo(4 / 3);
+  await expect
+    .poll(async () => (await label.boundingBox())!.width / (await label.boundingBox())!.height)
+    .toBeCloseTo(4 / 3);
   expect(await guide.boundingBox()).toEqual(await label.boundingBox());
 
   await openDialog(page, 'Label', 'Media & zones…');
@@ -1947,7 +1949,9 @@ test('the canvas honours each text overflow mode instead of always wrapping', as
 test('the editing canvas keeps imported font descenders below the line inside the text box', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('tab', { name: 'Assets' }).click();
-  const font = await readFile(new URL('../../packages/label-editor/assets/fonts/merriweather-400.ttf', import.meta.url));
+  const font = await readFile(
+    new URL('../../packages/label-editor/assets/fonts/merriweather-400.ttf', import.meta.url),
+  );
   await page.locator('input[type=file][accept*=".ttf"]').setInputFiles({
     name: 'Merriweather.ttf',
     mimeType: 'font/ttf',
@@ -1970,7 +1974,9 @@ test('the editing canvas keeps imported font descenders below the line inside th
   await expect(body).toHaveText('Jennifer');
   await expect
     .poll(() =>
-      page.evaluate(() => [...document.fonts].some((face) => face.family === 'Merriweather' && face.status === 'loaded')),
+      page.evaluate(() =>
+        [...document.fonts].some((face) => face.family === 'Merriweather' && face.status === 'loaded'),
+      ),
     )
     .toBe(true);
 

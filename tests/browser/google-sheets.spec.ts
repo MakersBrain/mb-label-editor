@@ -316,7 +316,9 @@ async function chooseTemplate(page: Page, baseURL: string, fromDrive = false, la
 }
 
 test('choose rows from the received Sheets snapshot and keep the mapped counts when editing', async ({
-  page, context, baseURL,
+  page,
+  context,
+  baseURL,
 }) => {
   const input = await chooseTemplate(page, baseURL!);
   const rows = [...input.rows, { row: 8, values: ['0008', 'Blue', 'Private team'], labelQuantity: 2 }];

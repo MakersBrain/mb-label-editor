@@ -5,7 +5,24 @@ import type { EditorStore } from './store.svelte.js';
 import { visibleLabelArea } from './view.js';
 import { box3dPathCommands, spiralPathCommands } from './canvas-geometry.js';
 
-export const insertTypes = ['text', 'rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'spiral', 'box3d', 'dipPen', 'pen', 'pencil', 'nodes', 'path', 'line', 'barcode', 'qr'] as const;
+export const insertTypes = [
+  'text',
+  'rectangle',
+  'ellipse',
+  'triangle',
+  'polygon',
+  'star',
+  'spiral',
+  'box3d',
+  'dipPen',
+  'pen',
+  'pencil',
+  'nodes',
+  'path',
+  'line',
+  'barcode',
+  'qr',
+] as const;
 export type InsertType = (typeof insertTypes)[number];
 /** Letter keys that arm a drawing tool from the keyboard. */
 export const toolKeys: Partial<Record<InsertType, string>> = { rectangle: 'R', ellipse: 'E', text: 'T', line: 'L' };
@@ -30,7 +47,21 @@ export const insertLabels: Record<InsertType, string> = {
   qr: 'QR',
 };
 /** Geometry tools arm the canvas by default; click-drag creates their geometry. */
-export const drawOnlyTypes: InsertType[] = ['rectangle', 'ellipse', 'triangle', 'polygon', 'star', 'spiral', 'box3d', 'dipPen', 'pen', 'pencil', 'nodes', 'path', 'line'];
+export const drawOnlyTypes: InsertType[] = [
+  'rectangle',
+  'ellipse',
+  'triangle',
+  'polygon',
+  'star',
+  'spiral',
+  'box3d',
+  'dipPen',
+  'pen',
+  'pencil',
+  'nodes',
+  'path',
+  'line',
+];
 
 export interface InsertSize {
   width: number;
@@ -82,7 +113,16 @@ const defaultSize = (type: InsertType): InsertSize => ({
 export function insertElement(
   editor: EditorStore,
   type: InsertType,
-  options: { at?: Point; size?: InsertSize; rotation?: number; commands?: PathCommand[]; filled?: boolean; fillColor?: string; strokeCap?: 'butt' | 'round' | 'square'; generator?: PathElement['generator'] } = {},
+  options: {
+    at?: Point;
+    size?: InsertSize;
+    rotation?: number;
+    commands?: PathCommand[];
+    filled?: boolean;
+    fillColor?: string;
+    strokeCap?: 'butt' | 'round' | 'square';
+    generator?: PathElement['generator'];
+  } = {},
 ): LabelElement {
   if (type === 'nodes') throw new Error('Nodes is an editing tool and cannot insert an element.');
   const size = options.size ?? defaultSize(type);
@@ -119,10 +159,113 @@ export function insertElement(
     };
   else if (type === 'barcode') element = { ...base, type, value: '123456789', symbology: 'code128', showText: true };
   else if (type === 'qr') element = { ...base, type, value: 'https://makersbrain.com', errorCorrection: 'M' };
-  else if (type === 'polygon') element = { ...base, type, strokeWidth: editor.toolDefaults.strokeWidth, filled: editor.toolDefaults.fillDefault, fillColor: editor.toolDefaults.fillColor, sides: editor.toolDefaults.sides, rounded: editor.toolDefaults.rounded, randomAmount: editor.toolDefaults.randomAmount, randomSeed: editor.toolDefaults.randomSeed };
-  else if (type === 'star') element = { ...base, type, strokeWidth: editor.toolDefaults.strokeWidth, filled: editor.toolDefaults.fillDefault, fillColor: editor.toolDefaults.fillColor, sides: editor.toolDefaults.sides, innerRadius: editor.toolDefaults.innerRadius, rounded: editor.toolDefaults.rounded, randomAmount: editor.toolDefaults.randomAmount, randomSeed: editor.toolDefaults.randomSeed };
-  else if (type === 'path' || type === 'pen' || type === 'pencil' || type === 'spiral' || type === 'dipPen' || type === 'box3d') element = { ...base, type: 'path', strokeWidth: editor.toolDefaults.strokeWidth, strokeCap: options.strokeCap, filled: options.filled ?? editor.toolDefaults.fillDefault, fillColor: options.fillColor ?? editor.toolDefaults.fillColor, commands: options.commands ?? (type === 'spiral' ? spiralPathCommands(editor.toolDefaults.turns, editor.toolDefaults.divergence, editor.toolDefaults.spiralInnerRadius) : type === 'box3d' ? box3dPathCommands(editor.toolDefaults.boxVanishingX, editor.toolDefaults.boxVanishingY, editor.toolDefaults.boxDepth, editor.toolDefaults.boxPerspective, editor.toolDefaults.boxSecondVanishingX, editor.toolDefaults.boxSecondVanishingY) : [{ kind: 'M', values: [0.05, 0.8] }, { kind: 'C', values: [0.25, 0.05, 0.75, 0.95, 0.95, 0.2] }]), ...(options.generator ? { generator: options.generator } : type === 'spiral' ? { generator: { kind: 'spiral' as const, turns: editor.toolDefaults.turns, divergence: editor.toolDefaults.divergence, innerRadius: editor.toolDefaults.spiralInnerRadius, reverse: false } } : type === 'box3d' ? { generator: { kind: 'box3d' as const, perspective: editor.toolDefaults.boxPerspective, vanishingX: editor.toolDefaults.boxVanishingX, vanishingY: editor.toolDefaults.boxVanishingY, depth: editor.toolDefaults.boxDepth, secondVanishingX: editor.toolDefaults.boxSecondVanishingX, secondVanishingY: editor.toolDefaults.boxSecondVanishingY, faceFills: ['#ffffff', '#e8e8e8', '#d0d0d0', '#b8b8b8'] } } : type === 'dipPen' ? { generator: { kind: 'dipPen' as const, widthMm: editor.toolDefaults.dipWidth, thinning: editor.toolDefaults.dipThinning, angle: editor.toolDefaults.dipAngle, mass: editor.toolDefaults.dipMass, fixation: editor.toolDefaults.dipFixation } } : {}) };
-  else element = { ...base, type, strokeWidth: editor.toolDefaults.strokeWidth, filled: editor.toolDefaults.fillDefault, fillColor: editor.toolDefaults.fillColor };
+  else if (type === 'polygon')
+    element = {
+      ...base,
+      type,
+      strokeWidth: editor.toolDefaults.strokeWidth,
+      filled: editor.toolDefaults.fillDefault,
+      fillColor: editor.toolDefaults.fillColor,
+      sides: editor.toolDefaults.sides,
+      rounded: editor.toolDefaults.rounded,
+      randomAmount: editor.toolDefaults.randomAmount,
+      randomSeed: editor.toolDefaults.randomSeed,
+    };
+  else if (type === 'star')
+    element = {
+      ...base,
+      type,
+      strokeWidth: editor.toolDefaults.strokeWidth,
+      filled: editor.toolDefaults.fillDefault,
+      fillColor: editor.toolDefaults.fillColor,
+      sides: editor.toolDefaults.sides,
+      innerRadius: editor.toolDefaults.innerRadius,
+      rounded: editor.toolDefaults.rounded,
+      randomAmount: editor.toolDefaults.randomAmount,
+      randomSeed: editor.toolDefaults.randomSeed,
+    };
+  else if (
+    type === 'path' ||
+    type === 'pen' ||
+    type === 'pencil' ||
+    type === 'spiral' ||
+    type === 'dipPen' ||
+    type === 'box3d'
+  )
+    element = {
+      ...base,
+      type: 'path',
+      strokeWidth: editor.toolDefaults.strokeWidth,
+      strokeCap: options.strokeCap,
+      filled: options.filled ?? editor.toolDefaults.fillDefault,
+      fillColor: options.fillColor ?? editor.toolDefaults.fillColor,
+      commands:
+        options.commands ??
+        (type === 'spiral'
+          ? spiralPathCommands(
+              editor.toolDefaults.turns,
+              editor.toolDefaults.divergence,
+              editor.toolDefaults.spiralInnerRadius,
+            )
+          : type === 'box3d'
+            ? box3dPathCommands(
+                editor.toolDefaults.boxVanishingX,
+                editor.toolDefaults.boxVanishingY,
+                editor.toolDefaults.boxDepth,
+                editor.toolDefaults.boxPerspective,
+                editor.toolDefaults.boxSecondVanishingX,
+                editor.toolDefaults.boxSecondVanishingY,
+              )
+            : [
+                { kind: 'M', values: [0.05, 0.8] },
+                { kind: 'C', values: [0.25, 0.05, 0.75, 0.95, 0.95, 0.2] },
+              ]),
+      ...(options.generator
+        ? { generator: options.generator }
+        : type === 'spiral'
+          ? {
+              generator: {
+                kind: 'spiral' as const,
+                turns: editor.toolDefaults.turns,
+                divergence: editor.toolDefaults.divergence,
+                innerRadius: editor.toolDefaults.spiralInnerRadius,
+                reverse: false,
+              },
+            }
+          : type === 'box3d'
+            ? {
+                generator: {
+                  kind: 'box3d' as const,
+                  perspective: editor.toolDefaults.boxPerspective,
+                  vanishingX: editor.toolDefaults.boxVanishingX,
+                  vanishingY: editor.toolDefaults.boxVanishingY,
+                  depth: editor.toolDefaults.boxDepth,
+                  secondVanishingX: editor.toolDefaults.boxSecondVanishingX,
+                  secondVanishingY: editor.toolDefaults.boxSecondVanishingY,
+                  faceFills: ['#ffffff', '#e8e8e8', '#d0d0d0', '#b8b8b8'],
+                },
+              }
+            : type === 'dipPen'
+              ? {
+                  generator: {
+                    kind: 'dipPen' as const,
+                    widthMm: editor.toolDefaults.dipWidth,
+                    thinning: editor.toolDefaults.dipThinning,
+                    angle: editor.toolDefaults.dipAngle,
+                    mass: editor.toolDefaults.dipMass,
+                    fixation: editor.toolDefaults.dipFixation,
+                  },
+                }
+              : {}),
+    };
+  else
+    element = {
+      ...base,
+      type,
+      strokeWidth: editor.toolDefaults.strokeWidth,
+      filled: editor.toolDefaults.fillDefault,
+      fillColor: editor.toolDefaults.fillColor,
+    };
   editor.execute(addElement(element));
   editor.select([element.id]);
   return element;

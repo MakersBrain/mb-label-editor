@@ -1,3 +1,4 @@
+/* exported mbFontPicker */
 // Load only the metadata on startup. Private faces stay in local stylesheets.
 const mbFontPicker = (() => {
   const data = /* PICKER_DATA */ null;
@@ -90,16 +91,14 @@ const mbFontPicker = (() => {
     const result = [];
     for (const entry of list) {
       if (entry.kind !== 'fonts' || (filters.style !== 'All styles' && filters.style !== entry.style)) continue;
-      if (
-        !(
-          source === 'all' ||
-          entry.source === source ||
-          entry.providers?.includes(source) ||
-          (source === 'local' && entry.source !== 'system' && keep(entry.id)) ||
-          (source === 'starred' && favorite(entry.id)) ||
-          (source === 'recent' && filters.recent.includes(entry.id))
-        )
-      )
+      if (!(
+        source === 'all' ||
+        entry.source === source ||
+        entry.providers?.includes(source) ||
+        (source === 'local' && entry.source !== 'system' && keep(entry.id)) ||
+        (source === 'starred' && favorite(entry.id)) ||
+        (source === 'recent' && filters.recent.includes(entry.id))
+      ))
         continue;
       entry.search ??= fontSearch.index([entry.name], [entry.style, entry.source]);
       const score = rank(entry.search);
