@@ -17,11 +17,11 @@ directly. Keep no feature flag and no second UI.
 - Keep `packages/studio-editor` reusable. Studio Home, Drive and Sheets
   stay in `apps/pwa`. The package exports the workspace pieces and takes
   sources and commands as props, as it does today.
-- Reuse existing state and logic: the [store](../packages/studio-editor/src/lib/store.svelte.ts),
+- Reuse existing state and logic: the [store](../packages/studio-editor/src/ui/store.svelte.ts),
   [commands](../packages/studio-editor/src/core/commands.ts),
   [history](../packages/studio-editor/src/core/history.ts),
-  [asset library](../packages/studio-editor/src/lib/asset-library.svelte.ts)
-  and the [provider contract](../packages/studio-editor/src/lib/external-resources/types.ts).
+  [asset library](../packages/studio-editor/src/ui/assets/asset-library.svelte.ts)
+  and the [provider contract](../packages/studio-editor/src/sources/external-resources/types.ts).
   A stage changes layout and flow. It changes the document model only when
   the stage says so.
 - Move the `.mbx` variables into the structural and theme styles once, in

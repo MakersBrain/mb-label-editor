@@ -207,7 +207,7 @@ plans for **5, 5, 1, 1, 2, 2, 2, 1, 1** copies, totaling **20 labels**.
 The SDK rejected a native multi-document M110 batch. This was an offline
 plan-generation check. Physical output and browser permissions remain untested.
 
-The current [batch executor](../packages/studio-editor/src/lib/print/batch.ts)
+The current [batch executor](../packages/studio-editor/src/output/print/batch.ts)
 has one copy count and may choose `printBatch` based on route support alone.
 Add a separate ordered executor for records with individual counts. Share
 the editor's [materializer](../packages/studio-editor/src/engine/materialization.ts)
@@ -239,9 +239,9 @@ Leave existing CSV, continuous roll and native batch workflows intact.
 
 ### Web Bluetooth
 
-Reuse [DirectPrintRoute](../packages/studio-editor/src/lib/print/direct.ts)
+Reuse [DirectPrintRoute](../packages/studio-editor/src/output/print/direct.ts)
 and the
-[browser transport](../packages/studio-editor/src/lib/print/browser-transports.ts).
+[browser transport](../packages/studio-editor/src/output/transports/browser-transports.ts).
 Call connect from a user click. Keep the chosen GATT connection for the
 whole run and require a new confirmation after disconnect. Do not invoke
 the editor's automatic status query on connect in this view. The M110
@@ -374,8 +374,8 @@ status.
 
 [menus]: https://developers.google.com/apps-script/guides/menus
 [bound]: https://developers.google.com/apps-script/guides/bound
-[journal]: ../packages/studio-editor/src/lib/jobs.ts
-[local]: ../packages/studio-editor/src/lib/print/local-api.ts
+[journal]: ../packages/studio-editor/src/output/jobs.ts
+[local]: ../packages/studio-editor/src/output/print/local-api.ts
 [locks]: https://developer.mozilla.org/en-US/docs/Web/API/LockManager/request
 [dialogs]: https://developers.google.com/apps-script/guides/dialogs
 [sandbox]: https://developers.google.com/apps-script/guides/html/restrictions
