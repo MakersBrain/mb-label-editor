@@ -21,8 +21,8 @@
 
 <script lang="ts">
   import { createAssetPlacement } from '../../sources/asset-placement.js';
-  import { createAssetLibrary } from '../asset-library.svelte.js';
-  import { createAssetQueryController } from '../asset-query.svelte.js';
+  import { createAssetLibrary } from '../assets/asset-library.svelte.js';
+  import { createAssetQueryController } from '../assets/asset-query.svelte.js';
   import { downloadBytes } from '../../formats/browser-files.js';
   import { onMount, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
@@ -31,7 +31,7 @@
   import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from '../../sources/external-resources/types.js';
   import { EditorDatabase } from '../../persistence/database.js';
   import RemoteAssetPreview from './RemoteAssetPreview.svelte';
-  import { assetDrag, ASSET_DRAG_TYPE } from '../asset-drag.svelte.js';
+  import { assetDrag, ASSET_DRAG_TYPE } from '../assets/asset-drag.svelte.js';
   import manifest from '../../../assets/public-catalogue.json';
   import { bundledFonts, bundledFontName as bundledName } from '../../sources/fonts/bundled-fonts.js';
 

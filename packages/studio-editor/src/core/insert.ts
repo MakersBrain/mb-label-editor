@@ -8,7 +8,7 @@ import {
   type PathElement,
   type Point,
 } from '../model/model.js';
-import type { EditorStore } from '../lib/store.svelte.js';
+import type { EditorStore } from '../ui/store.svelte.js';
 import { visibleLabelArea } from './view.js';
 import { box3dPathCommands, spiralPathCommands } from './geometry/canvas-geometry.js';
 

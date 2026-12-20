@@ -6,7 +6,7 @@ import { sha256 } from '../formats/files.js';
 import { importFont } from '../formats/imports.js';
 import { uuid, type FontResource, type LabelDocument, type Resource } from '../model/model.js';
 import type { EditorDatabase } from '../persistence/database.js';
-import type { createAssetLibrary } from '../lib/asset-library.svelte.js';
+import type { createAssetLibrary } from '../ui/assets/asset-library.svelte.js';
 import { matchesQuery, pageItems, withOrigin } from './registry.js';
 import {
   assetKey,

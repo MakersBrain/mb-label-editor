@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { createAssetQueryController } from '../src/lib/asset-query.svelte.js';
+import { createAssetQueryController } from '../src/ui/assets/asset-query.svelte.js';
 import { effectScope, reactiveValue } from './helpers/runes.svelte.js';
 import type {
   ExternalResourcePage,

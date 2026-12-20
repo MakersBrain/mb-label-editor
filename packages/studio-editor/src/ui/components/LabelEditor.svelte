@@ -30,9 +30,9 @@
   import { createBrowserAssetSource } from '../../sources/browser.js';
   import { createExternalAssetSource } from '../../sources/external.js';
   import { providerSourceKind } from '../../sources/external-resources/settings.js';
-  import { createAssetLibrary } from '../asset-library.svelte.js';
+  import { createAssetLibrary } from '../assets/asset-library.svelte.js';
   import { EditorDatabase } from '../../persistence/database.js';
-  import { assetDrag, ASSET_DRAG_TYPE } from '../asset-drag.svelte.js';
+  import { assetDrag, ASSET_DRAG_TYPE } from '../assets/asset-drag.svelte.js';
   import { applyFontContent, insertGraphic, templateDocument } from '../../sources/asset-insert.js';
   import type { LabelDocument } from '../../model/model.js';
   import MediaPanel from './MediaPanel.svelte';

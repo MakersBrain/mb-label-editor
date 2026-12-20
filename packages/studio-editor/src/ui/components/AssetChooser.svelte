@@ -26,7 +26,7 @@
 <script lang="ts">
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import type { AssetSourceRegistry } from '../../sources/types.js';
-  import { assetDrag, ASSET_DRAG_TYPE } from '../asset-drag.svelte.js';
+  import { assetDrag, ASSET_DRAG_TYPE } from '../assets/asset-drag.svelte.js';
   import {
     appendHits,
     assetKindLabels,

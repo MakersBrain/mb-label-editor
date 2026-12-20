@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { createAssetPlacement } from '../../sources/asset-placement.js';
-  import type { createAssetLibrary } from '../asset-library.svelte.js';
+  import type { createAssetLibrary } from '../assets/asset-library.svelte.js';
   import { downloadBytes } from '../../formats/browser-files.js';
   import type { CatalogueAsset } from '../../sources/catalogue.js';
   import type { EditorStore } from '../store.svelte.js';

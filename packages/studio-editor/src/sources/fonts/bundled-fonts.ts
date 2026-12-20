@@ -3,7 +3,7 @@ import bundledFonts from '../../../assets/fonts/bundled-fonts.json';
 import { addFont } from '../../core/commands.js';
 import { importFont } from '../../formats/imports.js';
 import type { FontResource, LabelDocument, Resource, ResourceOrigin, TextElement, TextRun } from '../../model/model.js';
-import type { EditorStore } from '../../lib/store.svelte.js';
+import type { EditorStore } from '../../ui/store.svelte.js';
 
 export type BundledFont = (typeof bundledFonts)[number];
 export { bundledFonts };

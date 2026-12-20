@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, it, vi } from 'vitest';
-import { createCanvasInteractions, type CanvasPointer } from '../src/lib/canvas-interaction.svelte.js';
+import { createCanvasInteractions, type CanvasPointer } from '../src/ui/canvas/interaction.svelte.js';
 import { CANVAS_PX_PER_MM } from '../src/core/geometry/canvas-geometry.js';
 import { addElement, createEditorStore, defaultDocument } from '../src/index.js';
 

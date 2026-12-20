@@ -4,10 +4,10 @@ import { fontMimeType, importAsset, importFont, type ImportedSvgElement } from '
 import { uuid, type Resource, type FontResource, type Point } from '../model/model.js';
 import type { CatalogueAsset } from './catalogue.js';
 import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from './external-resources/types.js';
-import type { EditorStore } from '../lib/store.svelte.js';
+import type { EditorStore } from '../ui/store.svelte.js';
 import type { PrinterSdk } from '../engine/sdk-types.js';
 import { bundledFontName as bundledName, embedBundledFont, type BundledFont } from './fonts/bundled-fonts.js';
-import type { createAssetLibrary } from '../lib/asset-library.svelte.js';
+import type { createAssetLibrary } from '../ui/assets/asset-library.svelte.js';
 import { assetKey, type AssetContent } from './types.js';
 import { providerSourceKind } from './external-resources/settings.js';
 import type { ExternalResourceConnectionManager } from './external-resources/manager.js';

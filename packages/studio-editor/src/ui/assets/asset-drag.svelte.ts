@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Point } from '../model/model.js';
+import type { Point } from '../../model/model.js';
 
 /** Asset being dragged out of the asset browser; the canvas resolves the drop into a label position. */
 export interface AssetDrag {

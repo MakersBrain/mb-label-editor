@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { createCanvasInteractions } from '../canvas-interaction.svelte.js';
+  import { createCanvasInteractions } from '../canvas/interaction.svelte.js';
   import {
     CANVAS_PX_PER_MM,
     box3dPathCommands,
@@ -10,7 +10,7 @@
     spiralPathCommands,
     type ResizeHandle,
   } from '../../core/geometry/canvas-geometry.js';
-  import { assetDrag } from '../asset-drag.svelte.js';
+  import { assetDrag } from '../assets/asset-drag.svelte.js';
   import { evaluateTemplate } from '../../core/template/evaluate.js';
   import {
     elementRootBounds,
