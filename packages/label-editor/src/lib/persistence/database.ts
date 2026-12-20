@@ -2,6 +2,7 @@
 import type { LabelDocument, Resource, TemplateData } from '../model.js';
 import type { SheetPreferencesV1 } from '../sheets/types.js';
 import type { ContinuousPrintOptions } from '../print/types.js';
+import { portableOrigins, portableResource } from '../editor-metadata.js';
 
 const DB_NAME = 'makersbrain-label-editor';
 const DB_VERSION = 1;
@@ -79,8 +80,9 @@ export class EditorDatabase {
     const [keys, values] = await Promise.all([keysRequest, valuesRequest, done]);
     return keys.map((key, index) => ({ key, value: values[index] }));
   }
+  /** Resource origins are stored without their account, as in files; the open document keeps full keys. */
   saveDocument(document: LabelDocument) {
-    return this.put('documents', document.id, document);
+    return this.put('documents', document.id, portableOrigins(document));
   }
   async listDocuments() {
     return (await this.entries<LabelDocument>('documents'))
@@ -92,7 +94,10 @@ export class EditorDatabase {
     await this.delete('autosaves', id);
   }
   autosave(document: LabelDocument) {
-    return this.put('autosaves', document.id, { document, savedAt: new Date().toISOString() });
+    return this.put('autosaves', document.id, {
+      document: portableOrigins(document),
+      savedAt: new Date().toISOString(),
+    });
   }
   async latestAutosave() {
     const entries = await this.entries<{ document: LabelDocument; savedAt: string }>('autosaves');
@@ -102,7 +107,7 @@ export class EditorDatabase {
     return this.put('templates', id, template);
   }
   saveAsset(asset: Resource) {
-    return this.put('assets', asset.sha256, asset);
+    return this.put('assets', asset.sha256, portableResource(asset));
   }
   saveJob(job: PersistedJob) {
     return this.put('jobs', job.id, job);

@@ -22,6 +22,27 @@ describe('local persistence', () => {
     await database.saveDocument(doc);
     expect(await database.get('documents', doc.id)).toEqual(doc);
   });
+  it('stores resource origins without the account while the open document keeps the full key', async () => {
+    const database = new EditorDatabase();
+    const origin = { key: 'drive:account-one:file-1', source: 'drive' };
+    const resource = { id: 'r', name: 'R', mimeType: 'image/png', sha256: 'h-origin', data: 'AA==', origin };
+    const font = { ...resource, id: 'f', mimeType: 'font/ttf', family: 'Face', weight: 400, style: 'normal' as const };
+    const doc = { ...defaultDocument(), resources: [resource], fonts: [font] };
+    await database.saveDocument(doc);
+    await database.autosave(doc);
+    await database.saveAsset(resource);
+    const stored = JSON.stringify([
+      await database.get('documents', doc.id),
+      await database.get('autosaves', doc.id),
+      await database.get('assets', 'h-origin'),
+    ]);
+    expect(stored).not.toContain('account-one');
+    expect(stored).toContain('drive::file-1');
+    expect(doc.resources[0].origin.key).toBe('drive:account-one:file-1');
+    expect(doc.fonts[0].origin.key).toBe('drive:account-one:file-1');
+    await database.removeDocument(doc.id);
+    await database.delete('assets', 'h-origin');
+  });
   it('selects the newest autosave for crash recovery', async () => {
     const database = new EditorDatabase();
     const older = defaultDocument('2026-01-01T00:00:00Z');

@@ -25,11 +25,16 @@ export function catalogConnection(
 }
 
 /**
- * The asset source a provider feeds: the default catalog connection is the MakersBrain library, any other
- * connection an external source. Used to record the origin of items inserted outside the chooser.
+ * The asset source a provider feeds: the catalog connection (`catalogConnection`) is the MakersBrain library,
+ * any other connection an external source, as in `externalAssetSources`. Without the connections, only the
+ * default catalog connection counts as the library.
  */
-export function providerSourceKind(provider: Pick<ExternalResourceProvider, 'connectionId'>): 'library' | 'external' {
-  return provider.connectionId === catalogConnectionId ? 'library' : 'external';
+export function providerSourceKind(
+  provider: Pick<ExternalResourceProvider, 'connectionId'>,
+  manager?: Pick<ExternalResourceConnectionManager, 'connections'>,
+): 'library' | 'external' {
+  const library = manager ? catalogConnection(manager)?.id : catalogConnectionId;
+  return provider.connectionId === library ? 'library' : 'external';
 }
 
 function readConnections(storage: SettingsStorage): ExternalResourceConnection[] | undefined {
@@ -108,7 +113,8 @@ export function loadExternalResourceSettings(
     },
     /**
      * Points the MakersBrain library at a catalog server. A token, when given, is kept for this tab only;
-     * an empty string clears it and `undefined` keeps the current one.
+     * an empty string clears it and `undefined` keeps the current one, unless the URL changed: a token is
+     * never carried over to another server.
      */
     setCatalogServer(value: { url: string; token?: string; enabled?: boolean }) {
       const existing = catalogConnection(manager);

@@ -30,10 +30,17 @@
     try {
       const address = new URL(url.trim());
       if (address.protocol !== 'https:' && address.protocol !== 'http:') throw new Error('Use an http or https URL.');
+      const hadToken = hasToken;
+      // A changed URL drops the old token (setCatalogServer), so it is never sent to the new host.
       settings.setCatalogServer({ url: url.trim(), enabled, ...(token ? { token } : {}) });
       token = '';
       hasToken = settings.catalogServer()?.hasToken ?? false;
-      status = enabled ? 'MakersBrain library server saved.' : 'MakersBrain library turned off.';
+      url = settings.catalogServer()?.url ?? url.trim();
+      status = !enabled
+        ? 'MakersBrain library turned off.'
+        : hadToken && !hasToken
+          ? 'MakersBrain library server saved. The token was cleared because the server changed; enter it again.'
+          : 'MakersBrain library server saved.';
       onChange();
     } catch (error) {
       failed = true;

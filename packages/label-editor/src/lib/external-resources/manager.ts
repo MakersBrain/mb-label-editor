@@ -77,6 +77,8 @@ export class ExternalResourceConnectionManager {
       enabled: input.enabled ?? true,
     };
     const index = this.#connections.findIndex((value) => value.id === item.id);
+    // A token belongs to the host it was entered for: a new endpoint must never receive the old one.
+    if (index >= 0 && this.#connections[index].endpoint !== endpoint) this.#tokens.delete(item.id);
     if (index >= 0) this.#connections[index] = item;
     else this.#connections.push(item);
     this.#providers.delete(item.id);

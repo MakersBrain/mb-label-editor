@@ -149,13 +149,32 @@ export function completeEditorMetadata(metadata: Partial<EditorMetadata>): Edito
  * The origin as saved in a file: the account part of the key is left empty (`drive::fileId`), so a shared
  * design never names the Drive account or connection it was assembled from.
  */
-function portableOrigin(origin: ResourceOrigin | undefined): ResourceOrigin | undefined {
+export function portableOrigin(origin: ResourceOrigin | undefined): ResourceOrigin | undefined {
   const valid = resourceOrigin(origin);
   if (!valid) return undefined;
   const first = valid.key.indexOf(':');
   const second = first < 0 ? -1 : valid.key.indexOf(':', first + 1);
   if (second < 0 || second === first + 1) return valid.key === origin?.key ? origin : valid;
   return { key: valid.key.slice(0, first + 1) + valid.key.slice(second), source: valid.source };
+}
+/** A resource with its origin made portable; the same object when there is nothing to strip. */
+export function portableResource<T extends Resource>(resource: T): T {
+  if (!resource.origin) return resource;
+  const origin = portableOrigin(resource.origin);
+  if (origin === resource.origin) return resource;
+  const { origin: _full, ...rest } = resource;
+  return (origin ? { ...rest, origin } : rest) as T;
+}
+/**
+ * A document whose resource and font origins no longer name the account, for browser storage. Full keys stay
+ * only in memory, in the open document.
+ */
+export function portableOrigins<T extends Pick<LabelDocument, 'resources' | 'fonts'>>(document: T): T {
+  return {
+    ...document,
+    resources: document.resources.map(portableResource),
+    fonts: document.fonts.map(portableResource),
+  };
 }
 function originsOf(resources: Resource[]): Pick<EditorMetadata, 'resourceOrigins'> {
   const entries = resources.flatMap((resource) => {

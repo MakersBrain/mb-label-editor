@@ -10,6 +10,7 @@ import { bundledFontName as bundledName, embedBundledFont, type BundledFont } fr
 import type { createAssetLibrary } from './asset-library.svelte.js';
 import { assetKey, type AssetContent } from './asset-sources/types.js';
 import { providerSourceKind } from './external-resources/settings.js';
+import type { ExternalResourceConnectionManager } from './external-resources/manager.js';
 
 export function createAssetPlacement(options: {
   editor: EditorStore;
@@ -19,6 +20,8 @@ export function createAssetPlacement(options: {
   library: Pick<ReturnType<typeof createAssetLibrary>, 'remember' | 'saveResource'>;
   status(value: string): void;
   refresh(): Promise<void>;
+  /** The connections, so a remote origin names the same source kind as `externalAssetSources`. */
+  readonly connections?: Pick<ExternalResourceConnectionManager, 'connections'>;
 }) {
   const { remember, saveResource } = options.library;
   function place(resource: Resource, width = 20, height = 20, at?: Point, editableElement?: ImportedSvgElement) {
@@ -110,7 +113,7 @@ export function createAssetPlacement(options: {
   }
   /** The key a remote item gets from the matching asset source, so both paths record the same origin. */
   function remoteOrigin(provider: ExternalResourceProvider, itemId: string) {
-    const source = providerSourceKind(provider);
+    const source = providerSourceKind(provider, options.connections);
     return { key: assetKey(source, provider.connectionId, itemId), source };
   }
   async function useRemoteAsset(item: ExternalAsset, at?: Point) {
