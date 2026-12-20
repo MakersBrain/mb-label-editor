@@ -2,7 +2,7 @@
 <script module lang="ts">
   import type { Snippet } from 'svelte';
   import type { Point, Resource } from '../../model/model.js';
-  import type { CatalogueAsset } from '../catalogue.js';
+  import type { CatalogueAsset } from '../../sources/catalogue.js';
 
   export interface PersonalAssetContext {
     active: boolean;
@@ -20,20 +20,20 @@
 </script>
 
 <script lang="ts">
-  import { createAssetPlacement } from '../asset-placement.js';
+  import { createAssetPlacement } from '../../sources/asset-placement.js';
   import { createAssetLibrary } from '../asset-library.svelte.js';
   import { createAssetQueryController } from '../asset-query.svelte.js';
   import { downloadBytes } from '../../formats/browser-files.js';
   import { onMount, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
   import type { PrinterSdk } from '../../engine/sdk-types.js';
-  import { AssetCatalogue } from '../catalogue.js';
-  import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from '../external-resources/types.js';
+  import { AssetCatalogue } from '../../sources/catalogue.js';
+  import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from '../../sources/external-resources/types.js';
   import { EditorDatabase } from '../../persistence/database.js';
   import RemoteAssetPreview from './RemoteAssetPreview.svelte';
   import { assetDrag, ASSET_DRAG_TYPE } from '../asset-drag.svelte.js';
   import manifest from '../../../assets/public-catalogue.json';
-  import { bundledFonts, bundledFontName as bundledName } from '../bundled-fonts.js';
+  import { bundledFonts, bundledFontName as bundledName } from '../../sources/fonts/bundled-fonts.js';
 
   interface Props {
     personalAssets?: PersonalAssetPanel;

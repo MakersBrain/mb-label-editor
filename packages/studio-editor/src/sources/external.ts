@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { fontMimeType, importAsset, importFont } from '../../formats/imports.js';
-import type { ExternalResourceConnectionManager } from '../external-resources/manager.js';
-import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from '../external-resources/types.js';
-import { catalogConnection } from '../external-resources/settings.js';
+import { fontMimeType, importAsset, importFont } from '../formats/imports.js';
+import type { ExternalResourceConnectionManager } from './external-resources/manager.js';
+import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from './external-resources/types.js';
+import { catalogConnection } from './external-resources/settings.js';
 import { withOrigin } from './registry.js';
 import { assetKey, parseAssetKey, type AssetContent, type AssetItem, type AssetSource } from './types.js';
 

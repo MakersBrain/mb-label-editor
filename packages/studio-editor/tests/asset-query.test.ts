@@ -7,7 +7,7 @@ import type {
   ExternalResourcePage,
   ExternalAsset,
   ExternalResourceProvider,
-} from '../src/lib/external-resources/types.js';
+} from '../src/sources/external-resources/types.js';
 
 const cleanup: Array<() => void> = [];
 afterEach(() => {

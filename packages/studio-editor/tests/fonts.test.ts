@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { FONT_GROUPS, faceMetrics, fontStack, genericFor, pickFace } from '../src/lib/fonts.js';
+import { FONT_GROUPS, faceMetrics, fontStack, genericFor, pickFace } from '../src/sources/fonts/fonts.js';
 
 describe('font menu', () => {
   it('lists the expected families in four groups', () => {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Resource } from '../../model/model.js';
+import type { Resource } from '../model/model.js';
 import {
   parseAssetKey,
   type AssetKey,

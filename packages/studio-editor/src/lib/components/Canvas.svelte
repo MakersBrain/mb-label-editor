@@ -23,7 +23,7 @@
   import { onDestroy, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
   import { fitToView, labelToScreen, rulerTicks, screenToLabel, PX_PER_MM, RULER_SIZE } from '../../core/view.js';
-  import { fontStack } from '../fonts.js';
+  import { fontStack } from '../../sources/fonts/fonts.js';
   import { currentResolvedRecord } from '../../core/template/derived.js';
   import { deletePathNode, insertPathNode, patchElement, updateGeneratedPath } from '../../core/commands.js';
   import ZoomControl from './ZoomControl.svelte';

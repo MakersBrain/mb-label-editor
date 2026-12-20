@@ -5,10 +5,10 @@ import { fromSdkDocument } from '../engine/sdk-document.js';
 import { createAssetPlacement } from './asset-placement.js';
 import { insertElement, insertPlacement } from '../core/insert.js';
 import { uuid, type FontResource, type LabelDocument, type Point, type Resource } from '../model/model.js';
-import type { EditorStore } from './store.svelte.js';
+import type { EditorStore } from '../lib/store.svelte.js';
 import type { PrinterSdk } from '../engine/sdk-types.js';
 import { visibleLabelArea } from '../core/view.js';
-import type { AssetContent } from './asset-sources/types.js';
+import type { AssetContent } from './types.js';
 
 const decode = (data: string) => Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
 

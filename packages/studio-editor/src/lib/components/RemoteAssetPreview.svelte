@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import type { ExternalResourceProvider } from '../external-resources/types.js';
+  import type { ExternalResourceProvider } from '../../sources/external-resources/types.js';
   /** `trim` crops large transparent margins that catalogue previews often carry, so the artwork fills its tile. */
   let {
     provider,

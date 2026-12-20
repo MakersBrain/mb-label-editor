@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import manifest from '../../../assets/public-catalogue.json';
-import { bundledFontName, bundledFonts, loadBundledFont, type BundledFont } from '../bundled-fonts.js';
-import type { CatalogueAsset } from '../catalogue.js';
-import { sha256 } from '../../formats/files.js';
-import { importFont } from '../../formats/imports.js';
-import { uuid, type FontResource, type LabelDocument, type Resource } from '../../model/model.js';
-import type { EditorDatabase } from '../../persistence/database.js';
-import type { createAssetLibrary } from '../asset-library.svelte.js';
+import manifest from '../../assets/public-catalogue.json';
+import { bundledFontName, bundledFonts, loadBundledFont, type BundledFont } from './fonts/bundled-fonts.js';
+import type { CatalogueAsset } from './catalogue.js';
+import { sha256 } from '../formats/files.js';
+import { importFont } from '../formats/imports.js';
+import { uuid, type FontResource, type LabelDocument, type Resource } from '../model/model.js';
+import type { EditorDatabase } from '../persistence/database.js';
+import type { createAssetLibrary } from '../lib/asset-library.svelte.js';
 import { matchesQuery, pageItems, withOrigin } from './registry.js';
 import {
   assetKey,

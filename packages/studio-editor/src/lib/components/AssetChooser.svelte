@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script module lang="ts">
-  import type { AssetContent, AssetItem, AssetKind, AssetSource } from '../asset-sources/types.js';
+  import type { AssetContent, AssetItem, AssetKind, AssetSource } from '../../sources/types.js';
   import type { Point } from '../../model/model.js';
 
   /** How a raster graphic is prepared for the thermal printer. */
@@ -25,7 +25,7 @@
 
 <script lang="ts">
   import { onMount, tick, untrack, type Snippet } from 'svelte';
-  import type { AssetSourceRegistry } from '../asset-sources/types.js';
+  import type { AssetSourceRegistry } from '../../sources/types.js';
   import { assetDrag, ASSET_DRAG_TYPE } from '../asset-drag.svelte.js';
   import {
     appendHits,
@@ -46,7 +46,7 @@
     type AssetSearchResult,
     type SourceFailure,
     type SourceFilter,
-  } from '../asset-chooser.js';
+  } from '../../sources/asset-chooser.js';
 
   interface Props {
     registry: AssetSourceRegistry;

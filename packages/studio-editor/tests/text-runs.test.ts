@@ -18,7 +18,7 @@ import {
 } from '../src/core/text/text-runs.js';
 import { mergeText } from '../src/core/template/materialize.js';
 import { patchElement } from '../src/core/commands.js';
-import { bundledFace, withThermalFallback } from '../src/lib/bundled-fonts.js';
+import { bundledFace, withThermalFallback } from '../src/sources/fonts/bundled-fonts.js';
 import { defaultDocument, downgradeSdkDocument, exportSvg, fromSdkDocument, toSdkDocument } from '../src/index.js';
 
 const face = (id: string, file: string, weight: number): FontResource => ({

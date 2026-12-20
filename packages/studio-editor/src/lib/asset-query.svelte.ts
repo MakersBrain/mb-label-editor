@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { untrack } from 'svelte';
-import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from './external-resources/types.js';
+import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from '../sources/external-resources/types.js';
 
 export function createAssetQueryController(options: {
   query(): string;

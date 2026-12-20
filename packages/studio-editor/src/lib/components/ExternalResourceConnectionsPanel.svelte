@@ -2,8 +2,8 @@
 <script lang="ts">
   import Panel from './Panel.svelte';
   import { untrack } from 'svelte';
-  import type { ExternalResourceConnection } from '../external-resources/types.js';
-  import type { ExternalResourceConnectionManager } from '../external-resources/manager.js';
+  import type { ExternalResourceConnection } from '../../sources/external-resources/types.js';
+  import type { ExternalResourceConnectionManager } from '../../sources/external-resources/manager.js';
 
   interface Props {
     /** Heading text; pass undefined when the host names the region (a dialog title). */

@@ -4,7 +4,7 @@
  * Every source (This browser, My Drive, MakersBrain library, External sources, Team assets) answers the same calls,
  * and every item is named by `source:account:itemId` so identical item ids from two sources never collide.
  */
-import type { Resource } from '../../model/model.js';
+import type { Resource } from '../model/model.js';
 
 export type AssetSourceKind = 'browser' | 'drive' | 'library' | 'external' | 'team';
 export type AssetKind = 'graphic' | 'font' | 'template';

@@ -17,7 +17,7 @@
     type CharacterStyle,
   } from '../../core/text/text-runs.js';
   import { elementRootBounds } from '../../core/geometry/zones.js';
-  import type { ExternalResourceProvider } from '../external-resources/types.js';
+  import type { ExternalResourceProvider } from '../../sources/external-resources/types.js';
   import {
     FONT_GROUPS,
     embedLocalFont,
@@ -29,8 +29,8 @@
     queryLocalFontFamilies,
     supportsLocalFonts,
     type LocalFontData,
-  } from '../fonts.js';
-  import { bundledFace, embedBundledFont } from '../bundled-fonts.js';
+  } from '../../sources/fonts/fonts.js';
+  import { bundledFace, embedBundledFont } from '../../sources/fonts/bundled-fonts.js';
   import { outlineTextElement } from '../../core/text/text-outline.js';
   import { parseSvgPathData } from '../../formats/imports.js';
   import { machineReadableWarnings } from '../../core/codes/machine-readable.js';

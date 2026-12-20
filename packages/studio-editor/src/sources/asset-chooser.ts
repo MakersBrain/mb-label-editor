@@ -3,8 +3,8 @@
  * The Assets chooser's logic, kept apart from its markup: which sources a search asks, which it skips,
  * how pages from several sources merge, and which actions an item offers.
  */
-import { searchSources, sourceId, type SourcesSearchResult } from './asset-sources/registry.js';
-import type { AssetItem, AssetKind, AssetSource, AssetSourceKind, AssetSourceRegistry } from './asset-sources/types.js';
+import { searchSources, sourceId, type SourcesSearchResult } from './registry.js';
+import type { AssetItem, AssetKind, AssetSource, AssetSourceKind, AssetSourceRegistry } from './types.js';
 
 export type SourceFilter = 'all' | AssetSourceKind;
 
