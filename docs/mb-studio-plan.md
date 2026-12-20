@@ -42,7 +42,9 @@ catalog searched in place, and other connections are external sources. The
 PWA; it connects only through `connect()`, and Save offline writes the
 verified file to the Drive cache. Inserted resources record `origin`
 (`{ key, source }`), saved in `.mbs.json` as the optional `resourceOrigins`
-map inside `makersbrain.editor:state`; the artwork stays embedded. Catalog
+map inside `makersbrain.editor:state` without the account part of the key
+(`drive::fileId`), so shared files never name the account; the artwork
+stays embedded. Catalog
 URL and token load through `loadExternalResourceSettings`, whose
 `catalogServer()` and `setCatalogServer()` serve Storage and sync. The
 chooser UI (stage 4) remains.

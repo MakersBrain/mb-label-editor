@@ -91,7 +91,10 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
         ? { registrationMarks: document.media.registrationMarks }
         : {}),
     },
-    fonts: document.fonts,
+    fonts: document.fonts.map((font) => {
+      const origin = portableOrigin(font.origin);
+      return origin === font.origin ? font : { ...font, origin };
+    }),
     resourceNames: Object.fromEntries(allResources.map((resource) => [resource.id, resource.name])),
     ...originsOf(allResources),
     elements: Object.fromEntries(
@@ -142,9 +145,21 @@ export function completeEditorMetadata(metadata: Partial<EditorMetadata>): Edito
     elements: metadata.elements ?? {},
   };
 }
+/**
+ * The origin as saved in a file: the account part of the key is left empty (`drive::fileId`), so a shared
+ * design never names the Drive account or connection it was assembled from.
+ */
+function portableOrigin(origin: ResourceOrigin | undefined): ResourceOrigin | undefined {
+  const valid = resourceOrigin(origin);
+  if (!valid) return undefined;
+  const first = valid.key.indexOf(':');
+  const second = first < 0 ? -1 : valid.key.indexOf(':', first + 1);
+  if (second < 0 || second === first + 1) return valid.key === origin?.key ? origin : valid;
+  return { key: valid.key.slice(0, first + 1) + valid.key.slice(second), source: valid.source };
+}
 function originsOf(resources: Resource[]): Pick<EditorMetadata, 'resourceOrigins'> {
   const entries = resources.flatMap((resource) => {
-    const origin = resourceOrigin(resource.origin);
+    const origin = portableOrigin(resource.origin);
     return origin ? [[resource.id, origin] as const] : [];
   });
   return entries.length ? { resourceOrigins: Object.fromEntries(entries) } : {};

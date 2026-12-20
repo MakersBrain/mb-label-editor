@@ -12,8 +12,9 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   connects only on request, and Save offline keeps the cached Drive copy.
 - Inserted graphics and fonts record their asset key and source. `.mbs.json`
   files keep embedding the artwork and carry the origins in the optional
-  `resourceOrigins` map of `makersbrain.editor:state`; older files open
-  unchanged.
+  `resourceOrigins` map of `makersbrain.editor:state`, with the account part
+  of the key left empty so a shared file never names the Drive account.
+  Older files open unchanged.
 - Catalog server settings (URL and token) load through
   `loadExternalResourceSettings`, ready for a Storage and sync screen.
 - New Studio documents and templates use `.mbs.json` for local exports and Drive.

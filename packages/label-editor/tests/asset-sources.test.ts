@@ -476,6 +476,19 @@ describe('inserted asset origin', () => {
     expect(parseDocument(plain).resources).toEqual([]);
   });
 
+  it('never saves the account part of a key, so shared files do not name the Drive account', () => {
+    const origin = { key: 'drive:account-one:file-1', source: 'drive' };
+    const resource = { id: 'r', name: 'R', mimeType: 'image/png', sha256: 'h', data: 'AA==', origin };
+    const font = { ...resource, id: 'f', mimeType: 'font/ttf', family: 'Face', weight: 400, style: 'normal' as const };
+    const document = { ...defaultDocument(), resources: [resource], fonts: [font] };
+    const text = serializeDocument(document);
+    expect(text).not.toContain('account-one');
+    const reopened = parseDocument(text);
+    expect(reopened.resources[0].origin).toEqual({ key: 'drive::file-1', source: 'drive' });
+    expect(reopened.fonts[0].origin).toEqual({ key: 'drive::file-1', source: 'drive' });
+    expect(document.resources[0].origin.key).toBe('drive:account-one:file-1');
+  });
+
   it('drops malformed origins written by other tools', () => {
     const editor = createEditorStore(defaultDocument());
     const resource = { id: 'r', name: 'R', mimeType: 'image/png', sha256: 'h', data: 'AA==' };
