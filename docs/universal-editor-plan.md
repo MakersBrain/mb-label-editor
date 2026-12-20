@@ -975,3 +975,7 @@ No success measures are defined for release 1.
   because the converter needs the v5 types and the repositories may not
   depend on each other. Phase 2 moves them to `mb-studio-sdk` with their
   history. Crate names are still open (C1).
+- 2026-12-20 — E0-01 done: `model.ts` is in `src/model/` and the 25 core
+  files are in `src/core/`, and a test guards the 300 runtime exports of the
+  root entry. The six model and core tests run in a `pure` Vitest project
+  in plain Node, which refuses Svelte, components and runes modules.
