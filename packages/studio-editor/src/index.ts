@@ -100,4 +100,10 @@ export {
   resolvedRecords,
   validateDerivedField,
 } from './core/template/derived.js';
-export { FONT_GROUPS, fontStack, genericFor, supportsLocalFonts, queryLocalFontFamilies } from './sources/fonts/fonts.js';
+export {
+  FONT_GROUPS,
+  fontStack,
+  genericFor,
+  supportsLocalFonts,
+  queryLocalFontFamilies,
+} from './sources/fonts/fonts.js';

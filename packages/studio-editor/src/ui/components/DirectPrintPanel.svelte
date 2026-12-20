@@ -3,7 +3,11 @@
   import { continuousLimitsForPrinter } from '../../output/continuous-media.js';
   import { DirectPrintRoute } from '../../output/print/direct.js';
   import { printCurrentLabel } from '../../output/print/current-label.js';
-  import { WebBluetoothTransport, WebSerialTransport, WebUsbTransport } from '../../output/transports/browser-transports.js';
+  import {
+    WebBluetoothTransport,
+    WebSerialTransport,
+    WebUsbTransport,
+  } from '../../output/transports/browser-transports.js';
   import { JobJournal } from '../../output/jobs.js';
   import type { LocalApiConnection, LocalApiPrintRoute } from '../../output/print/local-api.js';
   import type { EditorDatabase } from '../../persistence/database.js';

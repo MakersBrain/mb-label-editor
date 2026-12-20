@@ -28,7 +28,11 @@
   import type { EditorStore } from '../store.svelte.js';
   import type { PrinterSdk } from '../../engine/sdk-types.js';
   import { AssetCatalogue } from '../../sources/catalogue.js';
-  import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from '../../sources/external-resources/types.js';
+  import type {
+    ExternalAsset,
+    ExternalFont,
+    ExternalResourceProvider,
+  } from '../../sources/external-resources/types.js';
   import { EditorDatabase } from '../../persistence/database.js';
   import RemoteAssetPreview from './RemoteAssetPreview.svelte';
   import { assetDrag, ASSET_DRAG_TYPE } from '../assets/asset-drag.svelte.js';
