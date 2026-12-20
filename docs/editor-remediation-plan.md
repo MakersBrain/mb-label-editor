@@ -133,7 +133,7 @@ These land first, in one commit, so that every later commit is checked.
 
 ### 3.1 Compiler-level runes enforcement
 
-Add `packages/label-editor/svelte.config.js` and
+Add `packages/studio-editor/svelte.config.js` and
 `apps/pwa/svelte.config.js`:
 
 ```js
@@ -167,7 +167,7 @@ linger.
 
 Add `scripts/check-runes.mjs`, wired as `npm run check:runes` and added to
 `ci.yml` and `deploy-pages.yml` next to `check:workflows`. It scans every
-`.svelte` file under `packages/label-editor/src` and `apps/pwa/src` and fails
+`.svelte` file under `packages/studio-editor/src` and `apps/pwa/src` and fails
 on:
 
 - `export let ` outside a `<script context="module">` or `<script module>`;

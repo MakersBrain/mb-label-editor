@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { drawShape } from './draw-shape.js';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
-import { labelFileTypes } from '../../packages/label-editor/src/lib/files.js';
+import { labelFileTypes } from '../../packages/studio-editor/src/lib/files.js';
 import { openPanel, panelButton } from './panels.js';
 
 /** Opens a menu-bar dialog, e.g. Label > Assets…. */
@@ -23,7 +23,7 @@ test('open, edit, save, and reload the installed shell offline', async ({ page, 
     if (message.type() === 'error') problems.push(message.text());
   });
   const fixture = await readFile(
-    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
+    new URL('../../packages/studio-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
   );
   await page.addInitScript(() => Object.defineProperty(window, 'showSaveFilePicker', { value: undefined }));
   await page.goto('/');
@@ -1208,7 +1208,7 @@ test('wheel navigation and selection keyboard nudging work on the canvas', async
 
 test('compiled SDK rejects an unknown canonical field before replacing the document', async ({ page }) => {
   const fixture = JSON.parse(
-    await readFile(new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url), 'utf8'),
+    await readFile(new URL('../../packages/studio-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url), 'utf8'),
   ) as Record<string, unknown>;
   fixture.unknownField = true;
   await page.goto('/');
@@ -1346,7 +1346,7 @@ test('classic sheet preview and PDF export use the compiled Rust planner', async
 
 test('File System Access open picker validates and opens v4', async ({ page }) => {
   const fixture = await readFile(
-    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
+    new URL('../../packages/studio-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
     'utf8',
   );
   await page.addInitScript(
@@ -1930,7 +1930,7 @@ test('the file pickers use extensions the File System Access API accepts', async
 
 test('the canvas honours each text overflow mode instead of always wrapping', async ({ page }) => {
   const fixture = await readFile(
-    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
+    new URL('../../packages/studio-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
   );
   await page.goto('/');
   const input = page.locator('input[type=file][accept*=".mbs.json"]');
@@ -1966,7 +1966,7 @@ test('the editing canvas keeps imported font descenders below the line inside th
   await page.goto('/');
   await openPanel(page, 'Assets');
   const font = await readFile(
-    new URL('../../packages/label-editor/assets/fonts/merriweather-400.ttf', import.meta.url),
+    new URL('../../packages/studio-editor/assets/fonts/merriweather-400.ttf', import.meta.url),
   );
   await page.locator('input[type=file][accept*=".ttf"]').setInputFiles({
     name: 'Merriweather.ttf',
@@ -2008,7 +2008,7 @@ test('the editing canvas keeps imported font descenders below the line inside th
 
 test('an imported face is bound to the element and painted on the canvas', async ({ page }) => {
   const fixture = await readFile(
-    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
+    new URL('../../packages/studio-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
   );
   const face = await readFile(new URL('../../node_modules/@makersbrain/ui/fonts/plex-latin.woff2', import.meta.url));
   await page.goto('/');
@@ -2039,7 +2039,7 @@ test('an imported face is bound to the element and painted on the canvas', async
 
 test('a bundled face embeds into the label and prints', async ({ page }) => {
   const fixture = await readFile(
-    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
+    new URL('../../packages/studio-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
   );
   await page.goto('/');
   const input = page.locator('input[type=file][accept*=".mbs.json"]');
@@ -2541,7 +2541,7 @@ test('derived columns are computed from a formula and flow to the label and the 
 });
 
 test('the font menu offers common families and embeds one from the catalogue when it has it', async ({ page }) => {
-  const ttf = await readFile(new URL('../../packages/label-editor/assets/fonts/plex-sans-400.ttf', import.meta.url));
+  const ttf = await readFile(new URL('../../packages/studio-editor/assets/fonts/plex-sans-400.ttf', import.meta.url));
   await page.route('http://127.0.0.1:8766/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/v1/fonts' && (url.searchParams.get('q') ?? '').toLowerCase() === 'arial') {

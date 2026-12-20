@@ -100,7 +100,7 @@ test('choosing a TTF in the scrolled Assets panel keeps the editor in view', asy
   await panel.getByText('Import files', { exact: true }).click();
 
   // Setting files directly on the hidden input skips the focus scroll triggered by its label.
-  const font = fileURLToPath(new URL('../../packages/label-editor/assets/fonts/inter-400.ttf', import.meta.url));
+  const font = fileURLToPath(new URL('../../packages/studio-editor/assets/fonts/inter-400.ttf', import.meta.url));
   const chooser = page.waitForEvent('filechooser');
   await panel.getByText('Font', { exact: true }).click();
   await (await chooser).setFiles(font);

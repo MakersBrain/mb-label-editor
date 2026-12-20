@@ -4,7 +4,7 @@
 // Usage: npx tsx tools/pptx-to-label/save.mts <dir>
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-const lib = new URL('../../packages/label-editor/src/lib', import.meta.url).href;
+const lib = new URL('../../packages/studio-editor/src/lib', import.meta.url).href;
 const { serializeDocument, parseDocument } = await import(`${lib}/files.ts`);
 const { assertV4Document } = await import(`${lib}/model.ts`);
 const { exportSvg } = await import(`${lib}/svg-export.ts`);

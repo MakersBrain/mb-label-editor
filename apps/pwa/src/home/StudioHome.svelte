@@ -21,7 +21,7 @@
 
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
-  import { findStock, stockKey, stockSize, type LabelDocument, type StockGroup } from '@makersbrain/label-editor';
+  import { findStock, stockKey, stockSize, type LabelDocument, type StockGroup } from '@makersbrain/studio-editor';
 
   interface Props {
     brand: Snippet;

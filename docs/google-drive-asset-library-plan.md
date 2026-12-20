@@ -461,7 +461,7 @@ file pickers.
 | --- | --- | --- |
 | 1. Drive adapter | Extend `apps/pwa/src/google-drive/{google,index}.ts` and `tests/browser/mock-drive.ts`. Add identity, multi-select, metadata listing, folder creation, typed uploads and cancellation. | Two simulated accounts can list only their authorized files. Existing Drive and Sheets tests pass. |
 | 2. Library setup | Reuse the single-folder Picker for location selection. Add discovery and account state under `apps/pwa/src/google-drive/`. Wire `App.svelte` and `session.svelte.ts`. | Create the library under a chosen parent or reuse a selected folder. Cancel a change and rediscover a renamed library on a clean device. |
-| 3. First usable release | Add an optional library interface to `packages/label-editor/src/lib/components/LabelEditor.svelte` and `AssetPanel.svelte`. Implement image upload, reuse, search, validation and cache isolation. | Upload a logo on device A, place it on B, then reopen and print a locally saved label offline. |
+| 3. First usable release | Add an optional library interface to `packages/studio-editor/src/lib/components/LabelEditor.svelte` and `AssetPanel.svelte`. Implement image upload, reuse, search, validation and cache isolation. | Upload a logo on device A, place it on B, then reopen and print a locally saved label offline. |
 | 4. Remaining asset types | Extend `imports.ts`, `asset-placement.ts` and `asset-library.svelte.ts` under the package's `src/lib/`. Cover fonts, links, favorites and explicit local copies. | A saved link creates an editable QR code. A font renders consistently after reopening. |
 | 5. Document destinations | Integrate `LibraryPanel.svelte`, Drive saves, Data selection and `apps/pwa/src/google-sheets/templates.ts`. | Reuse a template in Design and Sheets without leaking records or changing the original label's target. |
 | 6. Preference snapshots | Add a separate settings adapter and connect it to `apps/pwa/src/preference-persistence.svelte.ts`. Update Google consent and deployment instructions. | Restore a verified snapshot in a clean browser. A failed backup preserves earlier snapshots. Denying the extra scope leaves the library usable. |
@@ -575,11 +575,11 @@ usable through File → Open and the one-off Drive picker.
 
 [setup]: ../DEPLOYMENT.md#optional-google-drive-access
 [adapter]: ../apps/pwa/src/google-drive/index.ts
-[storage-tests]: ../packages/label-editor/tests/drive-library.test.ts
+[storage-tests]: ../packages/studio-editor/tests/drive-library.test.ts
 [asset-tests]: ../tests/browser/google-drive-library.spec.ts
 [backup-tests]: ../tests/browser/google-settings.spec.ts
 [guide]: user-guide.md
-[unit]: ../packages/label-editor/tests/google-drive.test.ts
+[unit]: ../packages/studio-editor/tests/google-drive.test.ts
 [browser]: ../tests/browser/google-drive.spec.ts
 [gis]: https://developers.google.com/identity/oauth2/web/guides/use-token-model
 [scopes]: https://developers.google.com/workspace/drive/api/guides/api-specific-auth

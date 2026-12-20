@@ -46,7 +46,7 @@ WORKDIR /workspace
 COPY mb-ui ./mb-ui
 # Install from the manifests alone so source edits do not invalidate the npm layer.
 COPY mb-label-editor/package.json mb-label-editor/package-lock.json ./mb-label-editor/
-COPY mb-label-editor/packages/label-editor/package.json ./mb-label-editor/packages/label-editor/
+COPY mb-label-editor/packages/studio-editor/package.json ./mb-label-editor/packages/studio-editor/
 COPY mb-label-editor/apps/pwa/package.json ./mb-label-editor/apps/pwa/
 WORKDIR /workspace/mb-label-editor
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
@@ -60,8 +60,8 @@ ARG VITE_GOOGLE_PICKER_API_KEY=
 ARG VITE_GOOGLE_CLOUD_PROJECT_NUMBER=
 ARG MB_BUILD_TAG=
 ENV MB_BUILD_TAG=$MB_BUILD_TAG
-RUN npm run build --workspace @makersbrain/label-editor \
-    && npm run build --workspace @makersbrain/label-editor-pwa \
+RUN npm run build --workspace @makersbrain/studio-editor \
+    && npm run build --workspace @makersbrain/studio-pwa \
     && chmod -R a+rX apps/pwa/dist
 
 # Public editor with no catalogue, proxy credentials or private network dependency.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { assetKey, sha256 } from '@makersbrain/label-editor';
+import { assetKey, sha256 } from '@makersbrain/studio-editor';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { libraryText as tr } from '../locale.js';
 import type { GoogleDriveService } from './index.js';

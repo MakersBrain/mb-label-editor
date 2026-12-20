@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
-  import { type EditorStore, type PersonalAssetContext, sha256 } from '@makersbrain/label-editor';
+  import { type EditorStore, type PersonalAssetContext, sha256 } from '@makersbrain/studio-editor';
   import { libraryText as tr } from '../locale.js';
   import { driveMessage, DriveError, DriveExpired } from './index.js';
   import { invalid, driveUrl, type StorageFile } from './storage.js';

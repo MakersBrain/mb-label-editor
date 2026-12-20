@@ -52,7 +52,7 @@ jobs:
           CHROMIUM_PATH: '${{ steps.chrome.outputs.chrome-path }}'
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
         with: { subject-path: 'mb-label-editor/release-artifacts/*' }
-      - run: npm publish "release-artifacts/makersbrain-label-editor-$(node -p "require('./packages/label-editor/package.json').version").tgz" --access public --provenance
+      - run: npm publish "release-artifacts/makersbrain-studio-editor-$(node -p "require('./packages/studio-editor/package.json').version").tgz" --access public --provenance
         env: { NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}' }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

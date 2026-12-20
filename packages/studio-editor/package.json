@@ -1,5 +1,5 @@
 {
-  "name": "@makersbrain/label-editor",
+  "name": "@makersbrain/studio-editor",
   "version": "0.1.0",
   "description": "Reusable Svelte 5 thermal label editor",
   "license": "AGPL-3.0-or-later",

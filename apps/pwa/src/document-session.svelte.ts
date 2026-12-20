@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { untrack } from 'svelte';
 import { SvelteDate } from 'svelte/reactivity';
-import { createAutosaver, type EditorDatabase, type EditorStore, type LabelDocument } from '@makersbrain/label-editor';
+import { createAutosaver, type EditorDatabase, type EditorStore, type LabelDocument } from '@makersbrain/studio-editor';
 import type { DocumentFileHandle, DocumentFileService } from './document-files.js';
 import { debounced } from './persistence-timer.js';
 

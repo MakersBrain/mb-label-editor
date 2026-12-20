@@ -91,8 +91,8 @@ classic-sheet plan. No production source was changed.
 
 Verified:
 
-- `npm test --workspace @makersbrain/label-editor`: 63 tests passed;
-- `npm run check --workspace @makersbrain/label-editor`: zero errors and zero
+- `npm test --workspace @makersbrain/studio-editor`: 63 tests passed;
+- `npm run check --workspace @makersbrain/studio-editor`: zero errors and zero
   warnings; and
 - `cargo clippy --workspace --all-targets --all-features -- -D warnings` in
   `mb-printer-sdk`: passed.
@@ -109,7 +109,7 @@ without explicit approval; rerun the full suite after space is recovered.
 
 1. **Canonical open/save is not semantically lossless.**
 
-   `packages/label-editor/src/lib/sdk-document.ts` reconstructs fonts and image
+   `packages/studio-editor/src/lib/sdk-document.ts` reconstructs fonts and image
    rendering primarily from private `makersbrain.editor:state`. A canonical
    SDK document without that extension can lose `fontResource`, global dither,
    and image-render settings when opened and saved. Editor-private metadata
@@ -948,10 +948,10 @@ mb-printer-cli/
   CI/release workflows and contract tests
 
 mb-label-editor/
-  packages/label-editor/src/lib/{model,commands,history,sdk-document,store}.ts
-  packages/label-editor/src/lib/persistence/database.ts
-  packages/label-editor/src/lib/print/{types,direct,local-api,cloud}.ts
-  packages/label-editor/src/lib/{batch,sheets,browser-files,materializer}/*
+  packages/studio-editor/src/lib/{model,commands,history,sdk-document,store}.ts
+  packages/studio-editor/src/lib/persistence/database.ts
+  packages/studio-editor/src/lib/print/{types,direct,local-api,cloud}.ts
+  packages/studio-editor/src/lib/{batch,sheets,browser-files,materializer}/*
   apps/pwa/src/App.svelte
   apps/pwa/src/sdk.ts
   canonical, persistence, route, WASM, and browser tests

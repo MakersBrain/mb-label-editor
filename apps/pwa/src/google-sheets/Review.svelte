@@ -17,7 +17,7 @@
     type LabelDocument,
     type DataTable,
     type RasterPreview,
-  } from '@makersbrain/label-editor';
+  } from '@makersbrain/studio-editor';
   import { loadPrinterSdk } from '../sdk.js';
   import { configuredDrive, driveMessage } from '../google-drive/index.js';
   import type { Snapshot, InventoryRow } from './handoff.js';

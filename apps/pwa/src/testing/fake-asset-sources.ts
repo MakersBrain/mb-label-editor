@@ -15,7 +15,7 @@ import {
   type LabelDocument,
   type MemoryAssetEntry,
   type Resource,
-} from '@makersbrain/label-editor';
+} from '@makersbrain/studio-editor';
 
 const hex = (buffer: ArrayBuffer) => [...new Uint8Array(buffer)].map((v) => v.toString(16).padStart(2, '0')).join('');
 
@@ -51,7 +51,7 @@ function font(source: string, id: string, family: string, file: string): MemoryA
   return {
     item: { key: assetKey(source, '', id), kind: 'font', title: family, detail: 'Regular', offline: true },
     content: async (): Promise<AssetContent> => {
-      const response = await fetch(new URL(`../../../../packages/label-editor/assets/fonts/${file}`, import.meta.url));
+      const response = await fetch(new URL(`../../../../packages/studio-editor/assets/fonts/${file}`, import.meta.url));
       const blob = await response.blob();
       const face = await importFont(new File([blob], file, { type: 'font/ttf' }), {
         family,

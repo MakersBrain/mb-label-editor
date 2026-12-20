@@ -481,8 +481,8 @@ warnings rather than adding broad `allow` attributes.
 Add a checked-in catalogue in the editor package, for example:
 
 ```text
-packages/label-editor/assets/sheet-layouts.json
-packages/label-editor/src/lib/sheets/catalogue.ts
+packages/studio-editor/assets/sheet-layouts.json
+packages/studio-editor/src/lib/sheets/catalogue.ts
 ```
 
 Each entry contains:
@@ -985,16 +985,16 @@ mb-printer-sdk/
 
 mb-label-editor/
   .github/sdk-ref
-  packages/label-editor/assets/sheet-layouts.json
-  packages/label-editor/src/index.ts
-  packages/label-editor/src/lib/print/types.ts
-  packages/label-editor/src/lib/sheets/catalogue.ts
-  packages/label-editor/src/lib/sheets/job.ts
-  packages/label-editor/src/lib/sheets/normalize.ts
-  packages/label-editor/src/lib/sheets/types.ts
-  packages/label-editor/src/lib/components/SheetPanel.svelte
-  packages/label-editor/src/lib/persistence/database.ts
-  packages/label-editor/tests/sheet*.test.ts
+  packages/studio-editor/assets/sheet-layouts.json
+  packages/studio-editor/src/index.ts
+  packages/studio-editor/src/lib/print/types.ts
+  packages/studio-editor/src/lib/sheets/catalogue.ts
+  packages/studio-editor/src/lib/sheets/job.ts
+  packages/studio-editor/src/lib/sheets/normalize.ts
+  packages/studio-editor/src/lib/sheets/types.ts
+  packages/studio-editor/src/lib/components/SheetPanel.svelte
+  packages/studio-editor/src/lib/persistence/database.ts
+  packages/studio-editor/tests/sheet*.test.ts
   apps/pwa/src/App.svelte
   apps/pwa/src/sdk.ts
   tests/browser/editor.spec.ts

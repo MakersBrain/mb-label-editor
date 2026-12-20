@@ -8,7 +8,7 @@
     type PersonalAssetContext,
     type EditorStore,
     type Point,
-  } from '@makersbrain/label-editor';
+  } from '@makersbrain/studio-editor';
   import { libraryText as tr } from '../locale.js';
   import { directories, requireConfirmation } from './folders.js';
   import { placeAsset } from './assets.js';

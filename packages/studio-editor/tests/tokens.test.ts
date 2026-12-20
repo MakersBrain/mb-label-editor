@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // `new URL(import.meta.url)` is rewritten in web transform mode, so find the repository from the working directory.
 function repositoryRoot(): string {
   let directory = process.cwd();
-  while (!existsSync(join(directory, 'packages/label-editor/package.json'))) {
+  while (!existsSync(join(directory, 'packages/studio-editor/package.json'))) {
     const parent = dirname(directory);
     if (parent === directory) throw new Error('repository root not found');
     directory = parent;
@@ -14,8 +14,8 @@ function repositoryRoot(): string {
   return directory + '/';
 }
 const root = repositoryRoot();
-const standalonePath = join(root, 'packages/label-editor/src/themes/standalone.css');
-const adapterPath = join(root, 'packages/label-editor/src/themes/mb-ui.css');
+const standalonePath = join(root, 'packages/studio-editor/src/themes/standalone.css');
+const adapterPath = join(root, 'packages/studio-editor/src/themes/mb-ui.css');
 
 function walk(directory: string, out: string[] = []): string[] {
   for (const name of readdirSync(directory)) {
@@ -25,7 +25,7 @@ function walk(directory: string, out: string[] = []): string[] {
   }
   return out;
 }
-const sources = [...walk(join(root, 'packages/label-editor/src')), ...walk(join(root, 'apps/pwa/src'))];
+const sources = [...walk(join(root, 'packages/studio-editor/src')), ...walk(join(root, 'apps/pwa/src'))];
 const standalone = readFileSync(standalonePath, 'utf8');
 const adapter = readFileSync(adapterPath, 'utf8');
 
@@ -41,7 +41,7 @@ const declarations = (css: string) =>
   [...css.matchAll(/(--mble-[a-z0-9-]+):\s*([^;]+);/g)].map((match) => `${match[1]}: ${match[2].trim()}`).sort();
 const mapped = declared(adapter);
 /** Theme-independent scales (type, z-index) are declared in core.css and need no dark or adapter values. */
-const scales = declared(readFileSync(join(root, 'packages/label-editor/src/core.css'), 'utf8'));
+const scales = declared(readFileSync(join(root, 'packages/studio-editor/src/core.css'), 'utf8'));
 const referenced = new Map<string, string[]>();
 // The pattern snapshot in the standalone theme references tokens too.
 for (const file of [...sources, standalonePath]) {

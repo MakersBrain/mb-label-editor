@@ -1,5 +1,5 @@
 {
-  "name": "@makersbrain/label-editor-pwa",
+  "name": "@makersbrain/studio-pwa",
   "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@duckdb/duckdb-wasm": "^1.33.1-dev57.0",
-    "@makersbrain/label-editor": "0.1.0",
+    "@makersbrain/studio-editor": "0.1.0",
     "@makersbrain/printer-sdk": "file:../../../mb-printer-sdk/crates/mb-printer-wasm",
     "@makersbrain/ui": "file:../../../mb-ui",
     "fflate": "^0.8.4",

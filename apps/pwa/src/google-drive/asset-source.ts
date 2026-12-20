@@ -11,7 +11,7 @@ import {
   type AssetKind,
   type AssetSource,
   type LabelDocument,
-} from '@makersbrain/label-editor';
+} from '@makersbrain/studio-editor';
 import { DriveError } from './google.js';
 import { libraryText as tr } from '../locale.js';
 import { checkEmbedded } from './assets.js';

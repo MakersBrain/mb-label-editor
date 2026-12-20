@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { DataSource, DataTable } from '@makersbrain/label-editor';
+import type { DataSource, DataTable } from '@makersbrain/studio-editor';
 import type { FileRequest } from './file-worker.js';
 import { maxTables } from './table.js';
 

@@ -32,7 +32,7 @@ account and two sample logos.
       still opens Review and **Edit labels** preserves the template and rows.
 
 **Progress (20 December 2026).** The sources are in place without UI
-changes. [asset-sources](../packages/label-editor/src/lib/asset-sources/)
+changes. [asset-sources](../packages/studio-editor/src/lib/asset-sources/)
 holds the contract, the registry with `searchSources`, and adapters for
 This browser (IndexedDB library, shipped artwork and fonts, saved designs as
 templates) and for each external resource connection: the default catalog
@@ -176,15 +176,15 @@ what passed and the next task. Keep credentials and user files out of it.
   for grid previews. Production needs its initial Toxora setup before
   the Studio-only migration can run.
 
-[library]: ../packages/label-editor/src/lib/asset-library.svelte.ts
+[library]: ../packages/studio-editor/src/lib/asset-library.svelte.ts
 [drive]: ../apps/pwa/src/google-drive/
 [test]: ../tests/browser/google-drive-library.spec.ts
-[provider]: ../packages/label-editor/src/lib/external-resources/types.ts
+[provider]: ../packages/studio-editor/src/lib/external-resources/types.ts
 [changes]: ../CHANGELOG.md
 [sheets]: ../tests/browser/google-sheets.spec.ts
 [launch]: ../DEPLOYMENT.md#open-with-makersbrain-studio-in-drive
 [deploy]: ../DEPLOYMENT.md#independent-github-release
-[imports]: ../packages/label-editor/src/lib/imports.ts
-[pdfout]: ../packages/label-editor/src/lib/print/batch-pdf.ts
+[imports]: ../packages/studio-editor/src/lib/imports.ts
+[pdfout]: ../packages/studio-editor/src/lib/print/batch-pdf.ts
 [pdfcraft]: https://github.com/storytold/pdfcraft
 [vectorcraft]: https://github.com/storytold/vectorcraft

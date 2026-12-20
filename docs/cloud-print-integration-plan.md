@@ -127,7 +127,7 @@ route/spec macro. The cloud service has only eight endpoints, so the standard
 `utoipa-axum` route registration is sufficient.
 
 Check the resulting OpenAPI document into
-`packages/label-editor/openapi/mb-print-cloud.json` and generate TypeScript
+`packages/studio-editor/openapi/mb-print-cloud.json` and generate TypeScript
 types with the same `openapi-typescript` pattern already used by the remote
 asset catalogue. Do not hand-maintain a second set of wire types.
 

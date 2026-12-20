@@ -18,7 +18,7 @@ import {
   type Point,
   type Resource,
   type ResourceOrigin,
-} from '@makersbrain/label-editor';
+} from '@makersbrain/studio-editor';
 import { DriveError } from './google.js';
 import { invalid, type StorageFile } from './storage.js';
 import { libraryText as tr } from '../locale.js';

@@ -243,7 +243,7 @@ test('a batch keeps a font embedded in the label and only saves a local logo on 
   await start(page);
   await propose(page, 'create');
   await accept(page);
-  const font = await readFile(new URL('../../packages/label-editor/assets/fonts/inter-400.ttf', import.meta.url));
+  const font = await readFile(new URL('../../packages/studio-editor/assets/fonts/inter-400.ttf', import.meta.url));
   await page.getByLabel('Upload from device').setInputFiles([
     { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(logo) },
     { name: 'workshop.ttf', mimeType: 'font/ttf', buffer: font },

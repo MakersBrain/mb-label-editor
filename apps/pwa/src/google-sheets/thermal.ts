@@ -7,7 +7,7 @@ import {
   type LabelDocument,
   type PrinterSdk,
   type Resource,
-} from '@makersbrain/label-editor';
+} from '@makersbrain/studio-editor';
 import { decodePng, imageDocument, pngResource } from '../sdk.js';
 
 type Renderer = Pick<PrinterSdk, 'exportPng' | 'measure'>;

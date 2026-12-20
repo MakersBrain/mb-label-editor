@@ -18,13 +18,13 @@ try {
   let archive = process.env.PACKAGE_TARBALL;
   if (!archive) {
     const { stdout } = await exec('npm', ['pack', '--json', '--pack-destination', temporary], {
-      cwd: join(root, 'packages/label-editor'),
+      cwd: join(root, 'packages/studio-editor'),
       env: { ...process.env, npm_config_cache: join(temporary, 'cache') },
     });
     archive = join(temporary, JSON.parse(stdout)[0].filename);
   }
 
-  const output = join(scope, 'label-editor');
+  const output = join(scope, 'studio-editor');
   await mkdir(output);
   await exec('tar', ['-xzf', archive, '-C', output, '--strip-components=1']);
   await symlink(join(root, 'node_modules', 'svelte'), join(modules, 'svelte'), 'dir');
@@ -74,7 +74,7 @@ try {
   await writeFile(join(temporary, 'index.html'), '<div id="app"></div><script type="module" src="/main.js"></script>');
   await writeFile(
     join(temporary, 'main.js'),
-    "import{mount}from'svelte';import{LabelEditor,createEditorStore,defaultDocument}from'@makersbrain/label-editor';import'@makersbrain/label-editor/core.css';import'@makersbrain/label-editor/themes/standalone.css';mount(LabelEditor,{target:document.querySelector('#app'),props:{editor:createEditorStore(defaultDocument())}});",
+    "import{mount}from'svelte';import{LabelEditor,createEditorStore,defaultDocument}from'@makersbrain/studio-editor';import'@makersbrain/studio-editor/core.css';import'@makersbrain/studio-editor/themes/standalone.css';mount(LabelEditor,{target:document.querySelector('#app'),props:{editor:createEditorStore(defaultDocument())}});",
   );
   await build({
     root: temporary,

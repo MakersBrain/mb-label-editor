@@ -73,7 +73,7 @@ export default defineConfig({
     fs: {
       allow: [
         searchForWorkspaceRoot('.'),
-        new URL('../../packages/label-editor', import.meta.url).pathname,
+        new URL('../../packages/studio-editor', import.meta.url).pathname,
         new URL(`${siblingDepth}mb-printer-sdk`, import.meta.url).pathname,
         new URL(`${siblingDepth}mb-ui`, import.meta.url).pathname,
       ],

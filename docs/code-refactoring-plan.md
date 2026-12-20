@@ -71,11 +71,11 @@ Physical printer behavior was tested with mocks rather than hardware.
 
 Sources:
 
-- `packages/label-editor/src/lib/files.ts`: fallback document download.
-- `packages/label-editor/src/lib/components/DataSheet.svelte`: CSV download.
-- `packages/label-editor/src/lib/components/AssetPanel.svelte`: private collection export.
-- `packages/label-editor/src/lib/components/LaPostePanel.svelte`: PDF download.
-- Existing helper: `packages/label-editor/src/lib/browser-files.ts`.
+- `packages/studio-editor/src/lib/files.ts`: fallback document download.
+- `packages/studio-editor/src/lib/components/DataSheet.svelte`: CSV download.
+- `packages/studio-editor/src/lib/components/AssetPanel.svelte`: private collection export.
+- `packages/studio-editor/src/lib/components/LaPostePanel.svelte`: PDF download.
+- Existing helper: `packages/studio-editor/src/lib/browser-files.ts`.
 
 Work:
 
@@ -120,7 +120,7 @@ Completion: all four callers derive identical limits for identical inputs.
 
 ## Phase 3A: unify direct-print execution
 
-Source: `packages/label-editor/src/lib/print/direct.ts`.
+Source: `packages/studio-editor/src/lib/print/direct.ts`.
 
 Work:
 
@@ -148,7 +148,7 @@ single/batch differences remain explicit and the existing transport tests pass.
 
 ## Phase 3B: unify cloud submission transitions
 
-Source: `packages/label-editor/src/lib/print/cloud.ts`.
+Source: `packages/studio-editor/src/lib/print/cloud.ts`.
 
 Work:
 
@@ -201,7 +201,7 @@ timers, and the session can be tested independently of the application shell.
 
 ## Phase 5: separate asset queries and placement
 
-Source: `packages/label-editor/src/lib/components/AssetPanel.svelte`.
+Source: `packages/studio-editor/src/lib/components/AssetPanel.svelte`.
 
 Prerequisite: asset-query correctness checkpoint (separate change).
 
@@ -249,7 +249,7 @@ panel; component extraction does not change when network or storage work occurs.
 
 ## Phase 6: extract the editor-metadata codec
 
-Source: `packages/label-editor/src/lib/sdk-document.ts`.
+Source: `packages/studio-editor/src/lib/sdk-document.ts`.
 
 Work:
 

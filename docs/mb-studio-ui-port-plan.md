@@ -14,14 +14,14 @@ directly. Keep no feature flag and no second UI.
 
 ## Ground rules
 
-- Keep `packages/label-editor` reusable. Studio Home, Drive and Sheets
+- Keep `packages/studio-editor` reusable. Studio Home, Drive and Sheets
   stay in `apps/pwa`. The package exports the workspace pieces and takes
   sources and commands as props, as it does today.
-- Reuse existing state and logic: the [store](../packages/label-editor/src/lib/store.svelte.ts),
-  [commands](../packages/label-editor/src/lib/commands.ts),
-  [history](../packages/label-editor/src/lib/history.ts),
-  [asset library](../packages/label-editor/src/lib/asset-library.svelte.ts)
-  and the [provider contract](../packages/label-editor/src/lib/external-resources/types.ts).
+- Reuse existing state and logic: the [store](../packages/studio-editor/src/lib/store.svelte.ts),
+  [commands](../packages/studio-editor/src/lib/commands.ts),
+  [history](../packages/studio-editor/src/lib/history.ts),
+  [asset library](../packages/studio-editor/src/lib/asset-library.svelte.ts)
+  and the [provider contract](../packages/studio-editor/src/lib/external-resources/types.ts).
   A stage changes layout and flow. It changes the document model only when
   the stage says so.
 - Move the `.mbx` variables into the structural and theme styles once, in

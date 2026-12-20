@@ -6,7 +6,7 @@ The application links to Svelte, Vite, TypeScript, Playwright, Vitest, AJV,
 and publisher license metadata are locked in `package-lock.json`. MakersBrain UI
 is AGPL-3.0-only; its Bitter and IBM Plex Sans WOFF2 subsets retain the
 SIL Open Font License 1.1. The label editor also bundles static TrueType faces
-(regular and bold) in `packages/label-editor/assets/fonts` so a label can embed
+(regular and bold) in `packages/studio-editor/assets/fonts` so a label can embed
 a printable face without a network fetch: IBM Plex Sans, IBM Plex Mono, Inter,
 Open Sans, Lato, Montserrat, Oswald, Playfair Display, Merriweather and Source
 Code Pro under the same SIL Open Font License 1.1, and Roboto and Roboto Mono

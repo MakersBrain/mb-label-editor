@@ -14,7 +14,7 @@
     type Recovery,
   } from './printing.js';
   import { mediaSize, type Preview } from './preview.js';
-  import type { PrinterDefinition } from '@makersbrain/label-editor';
+  import type { PrinterDefinition } from '@makersbrain/studio-editor';
   let { jobs, model, onBusy }: { jobs: Preview[]; model: string; onBusy: (busy: boolean) => void } = $props();
   const total = $derived(jobs.reduce((n, j) => n + j.copies, 0));
   const printIssue = $derived(jobs.find((job) => job.printIssue)?.printIssue);

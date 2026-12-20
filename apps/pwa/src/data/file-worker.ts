@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { DataReadOptions, DataTable } from '@makersbrain/label-editor';
+import type { DataReadOptions, DataTable } from '@makersbrain/studio-editor';
 
 export interface FileRequest {
   file: File;

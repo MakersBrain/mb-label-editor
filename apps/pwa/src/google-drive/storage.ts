@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { sha256 } from '@makersbrain/label-editor';
+import { sha256 } from '@makersbrain/studio-editor';
 import { folderType, DriveError } from './google.js';
 import type { DriveFile } from './index.js';
 import { tr } from '../locale.js';

@@ -2,7 +2,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { untrack } from 'svelte';
-  import type { ExternalResourceSettings } from '@makersbrain/label-editor';
+  import type { ExternalResourceSettings } from '@makersbrain/studio-editor';
 
   /**
    * Storage and sync: where assets come from. The MakersBrain library's catalog server (URL and a token kept

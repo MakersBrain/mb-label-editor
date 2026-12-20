@@ -6,7 +6,7 @@
     type AssetInsertRequest,
     type AssetKind,
     type AssetSourceRegistry,
-  } from '@makersbrain/label-editor';
+  } from '@makersbrain/studio-editor';
 
   /** The Assets chooser as a page of its own, opened from Home. Choosing an asset starts a design with it. */
   interface Props {

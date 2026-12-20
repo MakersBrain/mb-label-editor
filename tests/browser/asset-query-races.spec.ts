@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import type { mountAssetChooser } from '../../packages/label-editor/tests/helpers/asset-chooser.svelte.js';
+import type { mountAssetChooser } from '../../packages/studio-editor/tests/helpers/asset-chooser.svelte.js';
 
 declare global {
   interface Window {
@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.clock.install();
   await page.evaluate(async (root) => {
-    const { mountAssetChooser } = await import(`${root}packages/label-editor/tests/helpers/asset-chooser.svelte.ts`);
+    const { mountAssetChooser } = await import(`${root}packages/studio-editor/tests/helpers/asset-chooser.svelte.ts`);
     const target = document.createElement('div');
     target.id = 'asset-query-test';
     document.body.prepend(target);

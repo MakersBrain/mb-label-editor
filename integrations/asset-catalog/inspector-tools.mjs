@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-export { encodeBarcode, encodeQr } from '../../packages/label-editor/src/lib/encoders.ts';
+export { encodeBarcode, encodeQr } from '../../packages/studio-editor/src/lib/encoders.ts';
 export { pineRidge, cropGeometry, toneImage };
 
 export function rotateVector(x, y, angle = 0) {

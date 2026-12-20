@@ -10,7 +10,7 @@ import {
   type PrinterDefinition,
   type PrinterSdk,
   type PrintOutcome,
-} from '@makersbrain/label-editor';
+} from '@makersbrain/studio-editor';
 import { labels } from './counts.js';
 import type { Preview } from './preview.js';
 

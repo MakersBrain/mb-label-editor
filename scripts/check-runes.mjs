@@ -7,8 +7,8 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
 
 const root = new URL('../', import.meta.url).pathname;
-const sourceRoots = ['packages/label-editor/src', 'apps/pwa/src'];
-const configs = ['packages/label-editor/svelte.config.js', 'apps/pwa/svelte.config.js'];
+const sourceRoots = ['packages/studio-editor/src', 'apps/pwa/src'];
+const configs = ['packages/studio-editor/svelte.config.js', 'apps/pwa/svelte.config.js'];
 const allowListPath = join(root, 'svelte.legacy.mjs');
 
 /** @typedef {{ line: number; rule: string }} Finding */

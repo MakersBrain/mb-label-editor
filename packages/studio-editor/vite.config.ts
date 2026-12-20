@@ -14,7 +14,7 @@ export default defineConfig({
   test: {
     // PWA helpers imported by unit tests must resolve the workspace before dist exists.
     alias: [
-      { find: /^@makersbrain\/label-editor$/, replacement: fileURLToPath(new URL('./src/index.ts', import.meta.url)) },
+      { find: /^@makersbrain\/studio-editor$/, replacement: fileURLToPath(new URL('./src/index.ts', import.meta.url)) },
     ],
     environment: 'node',
     include: ['tests/**/*.test.ts'],

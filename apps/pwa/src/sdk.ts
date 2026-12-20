@@ -28,7 +28,7 @@ import {
   type SheetDiagnostic,
   type SheetExporter,
   type ZoneBatchOptions,
-} from '@makersbrain/label-editor';
+} from '@makersbrain/studio-editor';
 
 interface NormalizedPage {
   page: number;

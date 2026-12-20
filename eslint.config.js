@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import ts from 'typescript-eslint';
 import svelte from 'eslint-plugin-svelte';
-import svelteConfig from './packages/label-editor/svelte.config.js';
+import svelteConfig from './packages/studio-editor/svelte.config.js';
 
 export default ts.config(
   {
@@ -12,7 +12,7 @@ export default ts.config(
       '**/.worktrees/**',
       '**/.svelte-kit/**',
       'apps/pwa/public/**',
-      'packages/label-editor/assets/**',
+      'packages/studio-editor/assets/**',
       'release-artifacts/**',
       'test-results/**',
       'playwright-report/**',

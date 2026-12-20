@@ -64,7 +64,7 @@
     createAssetSourceRegistry,
     createBrowserAssetSource,
     externalAssetSources,
-  } from '@makersbrain/label-editor';
+  } from '@makersbrain/studio-editor';
   import { createDocumentFileService } from './document-files.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
   import { configuredDrive } from './google-drive/index.js';
@@ -529,7 +529,7 @@
     );
   }
   function continuousSettingsError(
-    document: import('@makersbrain/label-editor').LabelDocument,
+    document: import('@makersbrain/studio-editor').LabelDocument,
     printer: PrinterDefinition | undefined,
   ) {
     try {
@@ -735,7 +735,7 @@
       status = `Selected cloud printer ${value.displayName}${value.online ? '' : ' (offline; current labels will queue)'}.`;
     } else localStorage.removeItem('mb-cloud-print-printer');
   }
-  async function retryRecovered(job: import('@makersbrain/label-editor').PersistedJob) {
+  async function retryRecovered(job: import('@makersbrain/studio-editor').PersistedJob) {
     if (job.route === 'cloud-api') {
       if (!cloudRoute) {
         dialog = 'cloud-connect';

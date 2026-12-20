@@ -11,7 +11,7 @@ import {
   type DataSource,
   type EditorStore,
   type LabelDocument,
-} from '@makersbrain/label-editor';
+} from '@makersbrain/studio-editor';
 import { maxDataFileBytes, openDataFile } from '../data/files.js';
 import type { DocumentSessionDependencies } from '../document-session.svelte.js';
 import { maxTemplateBytes } from '../google-sheets/preview.js';

@@ -7,7 +7,7 @@ import type {
   PrinterDefinition,
   PrinterSdk,
   RasterPreview,
-} from '@makersbrain/label-editor';
+} from '@makersbrain/studio-editor';
 import type { Review } from './inventory.js';
 
 export interface Preview {

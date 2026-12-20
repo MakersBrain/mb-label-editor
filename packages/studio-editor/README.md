@@ -1,20 +1,20 @@
-# @makersbrain/label-editor
+# @makersbrain/studio-editor
 
 Reusable Svelte 5 thermal-label editor, strict v4 document adapters, browser
 print routes, offline persistence, batch data, and La Poste workflows.
 
-Install with `npm install @makersbrain/label-editor`. The JavaScript package has
+Install with `npm install @makersbrain/studio-editor`. The JavaScript package has
 no dependency on MakersBrain UI and does not inject global styles.
 
 For the dependency-free standalone theme:
 
 ```ts
-import { LabelEditor } from '@makersbrain/label-editor';
-import '@makersbrain/label-editor/core.css';
-import '@makersbrain/label-editor/themes/standalone.css';
+import { LabelEditor } from '@makersbrain/studio-editor';
+import '@makersbrain/studio-editor/core.css';
+import '@makersbrain/studio-editor/themes/standalone.css';
 ```
 
-The legacy `@makersbrain/label-editor/style.css` export combines those two
+The legacy `@makersbrain/studio-editor/style.css` export combines those two
 stylesheets for backwards compatibility.
 
 ## Editor composition
@@ -48,7 +48,7 @@ External assets use a provider boundary. A host may pass a client directly:
 
 ```svelte
 <script lang="ts">
-  import { AssetCatalogClient, LabelEditor } from '@makersbrain/label-editor';
+  import { AssetCatalogClient, LabelEditor } from '@makersbrain/studio-editor';
   const resourceProvider = new AssetCatalogClient({
     baseUrl: 'http://127.0.0.1:8766',
     token: () => sessionStorage.getItem('asset-catalog-token') ?? undefined
@@ -86,9 +86,9 @@ For MakersBrain products, install `@makersbrain/ui` separately and select the
 optional adapter:
 
 ```ts
-import { LabelEditor } from '@makersbrain/label-editor';
-import '@makersbrain/label-editor/core.css';
-import '@makersbrain/label-editor/themes/mb-ui.css';
+import { LabelEditor } from '@makersbrain/studio-editor';
+import '@makersbrain/studio-editor/core.css';
+import '@makersbrain/studio-editor/themes/mb-ui.css';
 ```
 
 The adapter imports MB UI tokens, fonts, foundations, and its Shadcn semantic

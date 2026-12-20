@@ -1,6 +1,6 @@
 # MakersBrain label editor
 
-`@makersbrain/label-editor` is the reusable Svelte 5 editor for strict v4
+`@makersbrain/studio-editor` is the reusable Svelte 5 editor for strict v4
 MakersBrain label documents. `apps/pwa` is the installable, offline-capable MB
 UI application. Documents and print jobs remain local unless the user selects
 the authenticated loopback route or explicitly submits through a configured
@@ -62,7 +62,7 @@ connection at `http://127.0.0.1:8766`. Users can add, edit, test, enable, and
 select named connections from the File menu. Connection metadata is remembered
 but bearer tokens remain in memory. `VITE_ASSET_CATALOG_URL` changes the first
 connection's build-time default. Its typed client is generated from the pinned
-OpenAPI contract with `npm run generate:asset-catalog -w @makersbrain/label-editor`.
+OpenAPI contract with `npm run generate:asset-catalog -w @makersbrain/studio-editor`.
 
 In a Drive-enabled build, [choose a folder in My Drive](docs/user-guide.md#choosing-a-folder-in-my-drive)
 to reuse artwork, fonts and links across devices. Settings backup has its own
@@ -74,7 +74,7 @@ Cloud printing connects to the standalone `mb-print-cloud` JSON API. The PWA
 remembers only its service URL, tenant, and selected printer; the print-only
 bearer token remains in memory for the current page session. The typed client
 is generated from the pinned broker contract with
-`npm run generate:cloud-print -w @makersbrain/label-editor`.
+`npm run generate:cloud-print -w @makersbrain/studio-editor`.
 
 Licensed under AGPL-3.0-or-later. See [LICENSE](LICENSE).
 

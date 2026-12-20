@@ -207,11 +207,11 @@ plans for **5, 5, 1, 1, 2, 2, 2, 1, 1** copies, totaling **20 labels**.
 The SDK rejected a native multi-document M110 batch. This was an offline
 plan-generation check. Physical output and browser permissions remain untested.
 
-The current [batch executor](../packages/label-editor/src/lib/print/batch.ts)
+The current [batch executor](../packages/studio-editor/src/lib/print/batch.ts)
 has one copy count and may choose `printBatch` based on route support alone.
 Add a separate ordered executor for records with individual counts. Share
-the editor's [materializer](../packages/label-editor/src/lib/materialization.ts)
-and [print interfaces](../packages/label-editor/src/lib/print/types.ts).
+the editor's [materializer](../packages/studio-editor/src/lib/materialization.ts)
+and [print interfaces](../packages/studio-editor/src/lib/print/types.ts).
 Leave existing CSV, continuous roll and native batch workflows intact.
 
 1. Materialize one immutable document per printable row. Validate and
@@ -239,9 +239,9 @@ Leave existing CSV, continuous roll and native batch workflows intact.
 
 ### Web Bluetooth
 
-Reuse [DirectPrintRoute](../packages/label-editor/src/lib/print/direct.ts)
+Reuse [DirectPrintRoute](../packages/studio-editor/src/lib/print/direct.ts)
 and the
-[browser transport](../packages/label-editor/src/lib/print/browser-transports.ts).
+[browser transport](../packages/studio-editor/src/lib/print/browser-transports.ts).
 Call connect from a user click. Keep the chosen GATT connection for the
 whole run and require a new confirmation after disconnect. Do not invoke
 the editor's automatic status query on connect in this view. The M110
@@ -326,7 +326,7 @@ status.
 | --- | --- |
 | 1. Prove the handoff | Review workbook access and the deployed script. Test a minimal receiver in a private workbook. Confirm origins, consent, popup behavior and one-time receipt across a sign-in. No printer connection. |
 | 2. Prepare previews | Add the import view under `apps/pwa/src`, with mapping, totals, template selection and SDK rendering. Verify the nine-row fixture and QR values without altering an open editor document. |
-| 3. Implement safe printing | Add the ordered executor, cross-tab lock, recovery records and BLE changes under `packages/label-editor/src/lib/print` and `apps/pwa/src`. Implement and test the private run API in `mb-printer-cli`. Pass the failure cases below before hardware tests. |
+| 3. Implement safe printing | Add the ordered executor, cross-tab lock, recovery records and BLE changes under `packages/studio-editor/src/lib/print` and `apps/pwa/src`. Implement and test the private run API in `mb-printer-cli`. Pass the failure cases below before hardware tests. |
 | 4. Qualify hardware | Start with one test label per route. On Linux use a BLE-enabled `mb-printer` build and BlueZ. Scan the QR, check text, logo, alignment and feed. With operator approval print the reference run and reconcile all 20 copies in order. Record browser, OS, SDK, service, media and device results separately per route. |
 | 5. Roll out | Document workbook trust, installation, service compatibility, pairing, recovery and reprints in the [user guide](user-guide.md) and [device guide](device-guide.md). Pilot in a copy of the workbook. Enable the production menu after acceptance. |
 
@@ -374,8 +374,8 @@ status.
 
 [menus]: https://developers.google.com/apps-script/guides/menus
 [bound]: https://developers.google.com/apps-script/guides/bound
-[journal]: ../packages/label-editor/src/lib/jobs.ts
-[local]: ../packages/label-editor/src/lib/print/local-api.ts
+[journal]: ../packages/studio-editor/src/lib/jobs.ts
+[local]: ../packages/studio-editor/src/lib/print/local-api.ts
 [locks]: https://developer.mozilla.org/en-US/docs/Web/API/LockManager/request
 [dialogs]: https://developers.google.com/apps-script/guides/dialogs
 [sandbox]: https://developers.google.com/apps-script/guides/html/restrictions

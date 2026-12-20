@@ -242,5 +242,5 @@ final count and return to edit a selection without losing their layout.
 [bridge]: ../apps/pwa/src/google-sheets/handoff.ts
 [draft]: ../apps/pwa/src/google-sheets/editing.ts
 [session]: ../apps/pwa/src/document-session.svelte.ts
-[batch]: ../packages/label-editor/src/lib/print/batch.ts
-[pdf]: ../packages/label-editor/src/lib/print/batch-pdf.ts
+[batch]: ../packages/studio-editor/src/lib/print/batch.ts
+[pdf]: ../packages/studio-editor/src/lib/print/batch-pdf.ts

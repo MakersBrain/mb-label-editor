@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import initSqlJs from 'sql.js';
 import { strToU8, zipSync } from 'fflate';
-import type { DataReadOptions } from '@makersbrain/label-editor';
+import type { DataReadOptions } from '@makersbrain/studio-editor';
 
 test.skip(!!process.env.PLAYWRIGHT_BASE_URL, 'The tests load data reader modules directly from Vite.');
 test.beforeEach(async ({ page }) => {
