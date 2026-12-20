@@ -104,6 +104,7 @@
   "currentResolvedRecord",
   "defaultContinuousSettings",
   "defaultDocument",
+  "defaultToolDefaults",
   "deletePathNode",
   "distributeElements",
   "ditherImage",

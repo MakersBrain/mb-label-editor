@@ -237,6 +237,7 @@
   "TextEditSession",
   "TextElement",
   "TextRun",
+  "ToolDefaults",
   "Transform",
   "UsbOptions",
   "ViewPlacement",

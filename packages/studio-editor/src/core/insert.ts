@@ -70,6 +70,76 @@ export const drawOnlyTypes: InsertType[] = [
   'line',
 ];
 
+/** Per-tool creation defaults: what a new shape, path or pen stroke starts with. */
+export interface ToolDefaults {
+  strokeWidth: number;
+  fillDefault: boolean;
+  fillColor: string;
+  penAngleSnap: number;
+  showNodeHandles: boolean;
+  sides: number;
+  innerRadius: number;
+  rounded: number;
+  randomAmount: number;
+  randomSeed: number;
+  shapeMode: 'polygon' | 'star';
+  turns: number;
+  divergence: number;
+  spiralInnerRadius: number;
+  spiralReverse: boolean;
+  boxPerspective: 'one-point' | 'two-point';
+  boxVanishingX: number;
+  boxVanishingY: number;
+  boxDepth: number;
+  boxSecondVanishingX: number;
+  boxSecondVanishingY: number;
+  dipWidth: number;
+  dipThinning: number;
+  dipAngle: number;
+  dipMass: number;
+  dipFixation: number;
+  pressureSensitive: boolean;
+  minWidth: number;
+  maxWidth: number;
+  pencilSmoothing: number;
+  pencilCap: 'butt' | 'round' | 'square';
+}
+
+/** The tool defaults a new editor starts with. */
+export const defaultToolDefaults = (): ToolDefaults => ({
+  strokeWidth: 0.3,
+  fillDefault: false,
+  fillColor: '#000000',
+  penAngleSnap: 15,
+  showNodeHandles: true,
+  sides: 6,
+  innerRadius: 0.45,
+  rounded: 0,
+  randomAmount: 0,
+  randomSeed: 1,
+  shapeMode: 'polygon',
+  turns: 3,
+  divergence: 1,
+  spiralInnerRadius: 0,
+  spiralReverse: false,
+  boxPerspective: 'one-point',
+  boxVanishingX: 0.5,
+  boxVanishingY: 0.05,
+  boxDepth: 1,
+  boxSecondVanishingX: 1.5,
+  boxSecondVanishingY: 0.5,
+  dipWidth: 4,
+  dipThinning: 10,
+  dipAngle: 30,
+  dipMass: 2,
+  dipFixation: -90,
+  pressureSensitive: false,
+  minWidth: 0.5,
+  maxWidth: 2,
+  pencilSmoothing: 15,
+  pencilCap: 'round',
+});
+
 export interface InsertSize {
   width: number;
   height: number;

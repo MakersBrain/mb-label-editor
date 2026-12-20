@@ -243,6 +243,7 @@ export type {
   TextEditSession,
   TextElement,
   TextRun,
+  ToolDefaults,
   Transform,
   UsbOptions,
   ViewPlacement,
