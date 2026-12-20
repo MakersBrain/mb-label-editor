@@ -13,6 +13,8 @@ export default defineConfig({
   use: {
     baseURL: origin,
     serviceWorkers: 'allow',
+    // Studio Home is the landing page; most tests start in the editor, as a returning user would.
+    storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: 'mb-studio:view', value: 'editor' }] }] },
     launchOptions: {
       ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
       args: ['--no-sandbox'],

@@ -9,6 +9,7 @@
     emptyLayout,
     reviewQuantities,
     type DataDraft,
+    type LabelDocument,
     CloudPrintClient,
     CloudPrintPanel,
     CloudPrintRoute,
@@ -58,6 +59,7 @@
   import { dataFileAccept, openDataFile } from './data/files.js';
   import { configuredDrive } from './google-drive/index.js';
   import { takeDriveLaunch } from './google-drive/launch.js';
+  import StudioHome, { type NewDesign } from './home/StudioHome.svelte';
   import { createDriveSession } from './google-drive/session.svelte.js';
   import DriveAssets from './google-drive/DriveAssets.svelte';
   import DriveSettings from './google-drive/DriveSettings.svelte';
@@ -110,6 +112,8 @@
     browsing = true;
   }
   function useData(draft: DataDraft) {
+    // Applying data from Home lands in the editor, so Return to original shows the label, not Home.
+    leaveHome();
     // The original store continues to own the autosave and the linked Drive file.
     const working = createEditorStore(draft.document);
     working.setView({ ...editor.view, zoomMode: 'fit' });
@@ -147,33 +151,14 @@
   }
   const database = new EditorDatabase();
   let status = $state('Ready');
-  let newFileOpen = $state(false);
-  let newFileTab = $state<'print' | 'label'>('print');
-  let newLabelWidth = $state(103);
-  let newLabelHeight = $state(164);
-  let newLabelDpi = $state(300);
-  let newLabelShape = $state<'rectangle' | 'round' | 'continuous'>('rectangle');
-  let newLabelBleed = $state(0);
-  let newLabelSafe = $state(0);
-  let newLabelCut = $state(false);
-  let newLabelMarks = $state(false);
-  const newFileFormats = {
-    print: [
-      ['A4 Portrait', 210, 297],
-      ['A4 Landscape', 297, 210],
-      ['US Letter', 215.9, 279.4],
-      ['A3', 297, 420],
-      ['A5', 148, 210],
-      ['Business Card', 89, 51],
-    ],
-    label: [
-      ['Small Label', 50, 30],
-      ['Square Label', 60, 60],
-      ['Round Label', 60, 60],
-      ['Shipping Label', 100, 150],
-      ['Continuous Label', 100, 100],
-    ],
-  } as const;
+  const blankFormats = [
+    ['A4 Portrait', 210, 297],
+    ['A4 Landscape', 297, 210],
+    ['US Letter', 215.9, 279.4],
+    ['A3', 297, 420],
+    ['A5', 148, 210],
+    ['Business Card', 89, 51],
+  ] as const;
   let sdk = $state.raw<Awaited<ReturnType<typeof loadPrinterSdk>> | undefined>();
   let printers = $state.raw<PrinterDefinition[]>([]);
   let printerId = $state('');
@@ -241,6 +226,55 @@
   const drive = service && createDriveSession(service, persistence);
   let launch = $state.raw(takeDriveLaunch());
   let launchError = $state('');
+  /**
+   * Studio Home is the landing page. A reload returns to the editor when the user left it there, and a
+   * Drive launch goes straight to the file.
+   */
+  const viewKey = 'mb-studio:view';
+  let home = $state(
+    (() => {
+      if (untrack(() => launch)) return false;
+      try {
+        return globalThis.localStorage?.getItem(viewKey) !== 'editor';
+      } catch {
+        return true;
+      }
+    })(),
+  );
+  /** The inspector page the editor opens on when Home hands over, such as Assets. */
+  let startTab = $state<'assets' | undefined>();
+  let recent = $state.raw<LabelDocument[]>([]);
+  $effect(() => {
+    const view = home ? 'home' : 'editor';
+    try {
+      globalThis.localStorage?.setItem(viewKey, view);
+    } catch {
+      /* storage unavailable */
+    }
+  });
+  $effect(() => {
+    if (!home) return;
+    void database
+      .listDocuments()
+      .then((documents) => (recent = documents.slice(0, 6)))
+      .catch(() => (recent = []));
+  });
+  function leaveHome(tab?: 'assets') {
+    startTab = tab;
+    home = false;
+  }
+  /** The editor reads the start tab once on mount; later remounts keep the saved inspector page. */
+  $effect(() => {
+    if (!home && startTab) queueMicrotask(() => (startTab = undefined));
+  });
+  async function openRecent(document: LabelDocument) {
+    editor.replace(structuredClone(document));
+    leaveHome();
+    status = `Opened ${document.title} from this browser.`;
+    await database
+      .saveRecent({ id: document.id, kind: 'document', openedAt: new Date().toISOString() })
+      .catch(() => {});
+  }
   async function openDriveLaunch() {
     if (!drive || !launch || launch === 'invalid' || drive.busy) return;
     launchError = '';
@@ -331,34 +365,29 @@
   async function open(event?: Event) {
     await session.open((event?.currentTarget as HTMLInputElement)?.files?.[0]);
   }
+  /** New opens Home, which offers blank designs, labels, templates and data. */
   function newDocument() {
-    if (selectedPrinterDefinition) {
-      newLabelDpi = selectedPrinterDefinition.dpi;
-      if (newLabelShape === 'continuous' && !selectedPrinterDefinition.continuousMedia?.supported)
-        newLabelShape = 'rectangle';
-    }
-    newFileOpen = true;
+    home = true;
   }
-  function chooseNewFile(title: string, width: number, height: number) {
+  function createDesign({ title, width, height, label }: NewDesign) {
     const document = defaultDocument();
     document.title = title;
-    const inset = Math.max(0, Math.min(newLabelSafe, Math.min(width, height) / 2));
-    const label = newFileTab === 'label';
+    const inset = Math.max(0, Math.min(label?.safe ?? 0, Math.min(width, height) / 2));
     document.media = {
       ...document.media,
       width,
       height,
       orientation: width < height ? 'portrait' : 'landscape',
       printableBounds: { x: 0, y: 0, width, height },
-      dpi: label ? newLabelDpi : document.media.dpi,
-      shape: label ? newLabelShape : 'rectangle',
-      bleedMm: label ? Math.max(0, newLabelBleed) : 0,
+      dpi: label ? label.dpi : document.media.dpi,
+      shape: label ? label.shape : 'rectangle',
+      bleedMm: label ? Math.max(0, label.bleed) : 0,
       safeArea: { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2 },
-      showCutLine: label && newLabelCut,
-      registrationMarks: label && newLabelMarks,
+      showCutLine: !!label?.cut,
+      registrationMarks: !!label?.marks,
     };
     editor.replace(document);
-    newFileOpen = false;
+    leaveHome();
     status = `Created ${title}.`;
   }
   async function save() {
@@ -677,7 +706,35 @@
       />
     </div>
   {/if}
-  {#if !browsing}
+  {#if !browsing && home && !temporary}
+    <StudioHome
+      formats={blankFormats}
+      labelDefaults={{
+        dpi: selectedPrinterDefinition?.dpi ?? 300,
+        continuous: selectedPrinterDefinition?.continuousMedia?.supported ?? true,
+      }}
+      current={editor.document.elements.length
+        ? { title: editor.document.title, elements: editor.document.elements.length }
+        : undefined}
+      {recent}
+      dataReady={session.ready}
+      onCreate={createDesign}
+      onResume={() => leaveHome()}
+      onOpenRecent={openRecent}
+      onOpenFile={async (file) => {
+        if (await session.open(file)) leaveHome();
+      }}
+      onOpenDrive={drive?.connected
+        ? async () => {
+            if (await drive.open()) leaveHome();
+          }
+        : undefined}
+      onData={chooseData}
+      onAssets={() => leaveHome('assets')}
+    >
+      {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
+    </StudioHome>
+  {:else if !browsing}
     <div class="design" class:working={!!temporary}>
       {#if temporary}
         <nav class="batch-nav mb-label-editor" aria-label="Label workflow">
@@ -707,7 +764,7 @@
           onPrinter={selectPrinter}
           saveState={temporary ? 'Working copy' : saveState}
           persistData={!temporary}
-          initialTab={temporary ? 'data' : undefined}
+          initialTab={temporary ? 'data' : startTab}
           onChooseData={chooseData}
         >
           {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
@@ -723,7 +780,7 @@
                 <button onclick={exportJson} disabled={!!outputSettingsError}>Export JSON with records</button>
                 <button onclick={endData}>Return to original</button>
               {:else}
-                <button onclick={newDocument} title="Create a new blank label">New</button>
+                <button onclick={newDocument} title="Start a new design from Home">New</button>
                 <hr />
                 <button onclick={() => open()}>Open picker</button>
                 <label class="file"
@@ -969,52 +1026,6 @@
       </section>
     </Modal>
   {/if}
-  <Modal open={newFileOpen} title="Create a new document" size="lg" onClose={() => (newFileOpen = false)}
-    ><div class="new-file-picker">
-      <nav class="new-file-tabs" aria-label="Document type">
-        <button class:active={newFileTab === 'print'} onclick={() => (newFileTab = 'print')}>Print</button><button
-          class:active={newFileTab === 'label'}
-          onclick={() => (newFileTab = 'label')}>Label</button
-        >
-      </nav>
-      {#if newFileTab === 'print'}<div class="new-file-grid">
-          {#each newFileFormats.print as format (format[0])}<button
-              class="new-file-card"
-              onclick={() => chooseNewFile(format[0], format[1], format[2])}
-              ><span class="format-icon"><span></span></span><strong>{format[0]}</strong><small
-                >{format[1]} × {format[2]} mm</small
-              ></button
-            >{/each}
-        </div>
-      {:else}<form
-          class="new-label-form"
-          onsubmit={(event) => {
-            event.preventDefault();
-            chooseNewFile('Label', newLabelWidth, newLabelHeight);
-          }}
-        >
-          <p class="form-help">Set the stock size and print behavior for the new label.</p>
-          <div class="new-label-fields">
-            <label>Width (mm)<input type="number" min="1" step="0.1" bind:value={newLabelWidth} /></label><label
-              >Height (mm)<input type="number" min="1" step="0.1" bind:value={newLabelHeight} /></label
-            ><label>DPI<input type="number" min="1" step="1" bind:value={newLabelDpi} /></label><label
-              >Shape<select bind:value={newLabelShape}
-                ><option value="rectangle">Rectangle</option><option value="round">Round</option><option
-                  value="continuous">Continuous</option
-                ></select
-              ></label
-            ><label>Bleed (mm)<input type="number" min="0" step="0.1" bind:value={newLabelBleed} /></label><label
-              >Safe inset (mm)<input type="number" min="0" step="0.1" bind:value={newLabelSafe} /></label
-            >
-          </div>
-          <label class="new-label-check"><input type="checkbox" bind:checked={newLabelCut} /> Show cut line</label
-          ><label class="new-label-check"
-            ><input type="checkbox" bind:checked={newLabelMarks} /> Registration marks</label
-          >
-          <button class="new-label-create" type="submit">Create label</button>
-        </form>{/if}
-    </div></Modal
-  >
   <Modal open={dialog === 'service'} title="Local service" onClose={() => (dialog = '')}
     ><LocalServicePanel
       title=""
@@ -1128,98 +1139,6 @@
   }
   .open-data {
     color: var(--mb-text-muted);
-  }
-  .new-file-picker {
-    padding: 0.9rem;
-  }
-  .new-file-tabs {
-    display: flex;
-    gap: 0.25rem;
-    border-bottom: 1px solid var(--mb-border);
-    margin-bottom: 1rem;
-  }
-  .new-file-tabs button {
-    padding: 0.55rem 1rem;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--mb-text-muted);
-  }
-  .new-file-tabs button.active {
-    border-bottom-color: var(--mb-accent);
-    color: var(--mb-text);
-  }
-  .new-file-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-    gap: 0.8rem;
-  }
-  .new-file-card {
-    display: grid;
-    justify-items: center;
-    gap: 0.3rem;
-    padding: 0.8rem 0.5rem;
-    border: 1px solid var(--mb-border);
-    background: var(--mb-surface);
-    color: var(--mb-text);
-  }
-  .new-file-card:hover,
-  .new-file-card:focus-visible {
-    border-color: var(--mb-accent);
-    background: var(--mb-surface-sunken);
-  }
-  .new-file-card small {
-    color: var(--mb-text-muted);
-  }
-  .format-icon {
-    width: 4rem;
-    height: 5rem;
-    display: block;
-    border: 2px solid var(--mb-border-strong);
-    background: linear-gradient(
-      var(--mb-border) 0 18%,
-      transparent 18% 24%,
-      var(--mb-border-strong) 24% 28%,
-      transparent 28% 34%,
-      var(--mb-border-strong) 34% 38%,
-      transparent 38% 44%,
-      var(--mb-border-strong) 44% 48%,
-      transparent 48%
-    );
-    box-shadow: 0.25rem 0.25rem 0 color-mix(in srgb, var(--mb-border) 60%, transparent);
-  }
-  .new-label-form {
-    display: grid;
-    gap: 0.8rem;
-  }
-  .form-help {
-    margin: 0;
-    color: var(--mb-text-muted);
-  }
-  .new-label-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.65rem;
-  }
-  .new-label-fields label {
-    display: grid;
-    gap: 0.25rem;
-    color: var(--mb-text-muted);
-    font-size: 0.8rem;
-  }
-  .new-label-fields input,
-  .new-label-fields select {
-    width: 100%;
-    box-sizing: border-box;
-  }
-  .new-label-check {
-    display: inline-flex;
-    gap: 0.4rem;
-    align-items: center;
-    color: var(--mb-text-muted);
-  }
-  .new-label-create {
-    justify-self: end;
   }
   .app {
     height: 100dvh;

@@ -11,6 +11,10 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   inspector. Properties and Layers are its tabs; the tool rail opens Assets,
   Records and Printer in their place, each with a way back. `initialTab`
   also accepts `properties`.
+- Studio Home is the landing page and replaces the New dialog. It offers a
+  blank design, a label with its stock settings, a template, starting from
+  data, the design in progress, recent browser designs and Assets. A reload
+  returns to the editor when the user left it there.
 
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.

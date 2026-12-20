@@ -1166,6 +1166,8 @@ test('with no Drive configuration the editor and Sheets work without Google libr
     await server.listen();
     const url = server.resolvedUrls!.local[0].replace(/\/$/, '');
     const mock = await mockDrive(context);
+    // This server has its own origin, so the configured start-in-editor preference does not reach it.
+    await page.addInitScript(() => localStorage.setItem('mb-studio:view', 'editor'));
     await page.goto(url);
     await expect(page.locator('.save-state')).toBeVisible();
     await page.getByText('File', { exact: true }).click();

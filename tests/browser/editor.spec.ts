@@ -1675,12 +1675,14 @@ test('the label takes its size from the media the printer reports', async ({ pag
 test('the safe area follows the label edges through new label creation and stock changes', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Printer model').selectOption('m110s');
-  await openDialog(page, 'File', 'New');
+  await page.getByLabel('Editor menus').getByText('File', { exact: true }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  const home = page.getByRole('main', { name: 'What are you making?' });
+  await home.getByRole('button', { name: 'Set label stock' }).click();
+  await home.getByLabel('Width (mm)').fill('60');
+  await home.getByLabel('Height (mm)').fill('40');
+  await home.getByRole('button', { name: 'Create label' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Label', exact: true }).click();
-  await dialog.getByLabel('Width (mm)').fill('60');
-  await dialog.getByLabel('Height (mm)').fill('40');
-  await dialog.getByRole('button', { name: 'Create label' }).click();
   await openDialog(page, 'Label', 'Media & zones…');
   await dialog.getByLabel('Media for this printer').selectOption('40x30');
   await dialog.getByRole('button', { name: 'Close Media & zones' }).click();

@@ -68,6 +68,7 @@ export function createDocumentSession({ editor, database, files, prepare, status
       }
       armed = true;
     },
+    /** Resolves true once a document has replaced the current one. */
     async open(file?: File) {
       try {
         const opened = await files.open(file);
@@ -76,8 +77,10 @@ export function createDocumentSession({ editor, database, files, prepare, status
         handle = opened.handle;
         handleSession = editor.documentSession;
         status(`Opened ${opened.document.title}`);
+        return true;
       } catch (error) {
         status(message(error));
+        return false;
       }
     },
     async save() {

@@ -55,6 +55,12 @@ and 3 can then go in either order. Stage 4 waits for roadmap step 1.
   tabs. The rail opens Assets, Records and Printer in their place, with
   **Back**. Next in stage 1: the `.mbx` tokens and the shorter document bar.
   The visual baselines need regenerating with `npm run test:visual:update`.
+- Stage 1 is done. Colours stay on the MakersBrain UI tokens, which already
+  match the prototype's copper and warm neutrals within a shade. The shorter
+  document bar moves to stage 3, where the bar gains the workspace switch.
+- Stage 2 is done. Studio Home in `apps/pwa/src/home/` is the landing page
+  and replaces the New dialog. Browser tests start in the editor through a
+  saved view preference in `playwright.config.ts`; `home.spec.ts` covers Home.
 
 ## Before each stage
 
