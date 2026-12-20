@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { LabelDocument, Resource, TemplateData } from '../model/model.js';
-import type { SheetPreferencesV1 } from '../output/sheets/types.js';
-import type { ContinuousPrintOptions } from '../engine/sdk-types.js';
 import { portableOrigins, portableResource } from '../core/resources.js';
 
 const DB_NAME = 'makersbrain-studio';
@@ -20,17 +18,6 @@ export interface RecentItem {
   id: string;
   kind: 'document' | 'template' | 'asset';
   openedAt: string;
-}
-export interface EditorPreferences {
-  gridSize: number;
-  showGrid: boolean;
-  showRulers: boolean;
-  snapping: boolean;
-  defaultPrinterId?: string;
-  defaultRoute?: string;
-  theme: 'system' | 'light' | 'dark';
-  sheet?: SheetPreferencesV1;
-  continuousPrint?: Record<string, ContinuousPrintOptions>;
 }
 const stores: StoreName[] = ['documents', 'autosaves', 'templates', 'assets', 'recent', 'preferences', 'jobs'];
 export class EditorDatabase {
@@ -121,11 +108,12 @@ export class EditorDatabase {
       .sort((a, b) => b.openedAt.localeCompare(a.openedAt))
       .slice(0, limit);
   }
-  savePreferences(preferences: EditorPreferences) {
+  /** The editor's preferences, stored as one value; the app gives their shape (`EditorPreferences`). */
+  savePreferences<T>(preferences: T) {
     return this.put('preferences', 'editor', preferences);
   }
-  getPreferences() {
-    return this.get<EditorPreferences>('preferences', 'editor');
+  getPreferences<T = unknown>() {
+    return this.get<T>('preferences', 'editor');
   }
 }
 const requestResult = <T>(request: IDBRequest<T>) =>

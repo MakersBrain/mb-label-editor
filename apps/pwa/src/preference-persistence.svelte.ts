@@ -29,7 +29,7 @@ export function createPreferencePersistence(options: {
     save,
     async restore() {
       try {
-        const preferences = await options.database.getPreferences();
+        const preferences = await options.database.getPreferences<EditorPreferences>();
         if (preferences) options.apply(preferences);
       } catch (error) {
         report('Preferences unavailable')(error);
