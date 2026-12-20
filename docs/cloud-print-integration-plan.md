@@ -16,7 +16,7 @@ returned the same job without another write.
 Add the standalone `mb-print-cloud` service as a third print route beside the
 existing local-service and direct-browser routes.
 
-The label editor uses only the cloud HTTPS/JSON API. It does not connect to the
+Studio uses only the cloud HTTPS/JSON API. It does not connect to the
 agent gRPC service, enroll agents, configure local transports, or depend on
 `mb-control-plane`.
 
@@ -213,7 +213,7 @@ For each explicit print action it:
    printer's `model`;
 3. converts the label once with the existing `toSdkDocument` function;
 4. creates one idempotency key and records it before submission;
-5. submits `{ printerId, source: "mb-label-editor", request }`;
+5. submits `{ printerId, source: "mb-studio", request }`;
 6. records the returned cloud job ID;
 7. publishes the job through the controller;
 8. polls the job every second until terminal or aborted; and
@@ -225,7 +225,7 @@ The request is limited to the canonical document and supported print options:
 ```json
 {
   "printerId": "cloud-printer-id",
-  "source": "mb-label-editor",
+  "source": "mb-studio",
   "request": {
     "document": {},
     "model": "ql-1110nwb",

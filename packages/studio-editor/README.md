@@ -36,7 +36,7 @@ Host applications extend the shell through four slots:
 
 ```svelte
 <LabelEditor {editor} {sdk}>
-  <BrandLockup slot="brand" product="Label Editor"/>
+  <BrandLockup slot="brand" product="Studio"/>
   <Menu slot="menu-start" label="File">…</Menu>
   <Menu slot="menu-end" label="Print">…</Menu>
   <svelte:fragment slot="actions">…</svelte:fragment>

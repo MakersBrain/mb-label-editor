@@ -2,7 +2,7 @@
 
 ## 1. Goal
 
-Bring the label editor to a state where:
+Bring the Studio editor to a state where:
 
 - every Svelte component is written in Svelte 5 runes mode and legacy syntax
   cannot be reintroduced;
@@ -522,7 +522,7 @@ on wide screens or a dialog on narrow ones.
 Shift+Arrow resizes, Ctrl+Shift+Arrow rotates by 1 degree, `[` and `]`
 rotate by 15. `role="application"` on the canvas stays only once this
 contract exists. Focus-visible ring on every interactive element via
-`.mb-label-editor :focus-visible`. `aria-live` on row and layer counts.
+`.mb-studio :focus-visible`. `aria-live` on row and layer counts.
 
 Gate for Phase 3: browser tests for fit-to-view on open, cascade insert,
 layer naming, keyboard resize, and focus trap in Modal.

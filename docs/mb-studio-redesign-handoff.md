@@ -10,8 +10,8 @@ areas. **Studio Home, Design and Assets** are now in the prototype and
 await review. See [Review status](#review-status).
 
 Read the [Studio roadmap](mb-studio-plan.md) for product scope and milestones.
-Work in `mb-label-editor` through the redesign. The public rename to `mb-studio`
-comes later. The user wants a general-purpose, Canva-style creation experience.
+The code uses the Studio name. The GitHub repository becomes `mb-studio`;
+local checkouts may keep the old directory name until then. The user wants a general-purpose, Canva-style creation experience.
 Labels are the first supported workflow. Keep label-specific capabilities
 available within that workflow.
 

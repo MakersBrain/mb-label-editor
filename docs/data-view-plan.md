@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Data view for the label editor
+# Data view for Studio
 
 **Implementation status.** The editor has a full Data view and a Review
 dialog. The sidebar keeps the Data tab and names its editable panel Records.

@@ -36,7 +36,7 @@ printer may still produce labels.
 ## 2. Integration boundary
 
 ```text
-Google Sheets                         Label editor in a new HTTPS tab
+Google Sheets                         Studio in a new HTTPS tab
 Bound Apps Script menu
   -> capture and review rows
   -> Open preview  -----------------> validate snapshot and map fields

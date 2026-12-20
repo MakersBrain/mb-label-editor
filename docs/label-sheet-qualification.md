@@ -11,7 +11,7 @@ to the label stock, artwork safe area, printer, and operational risk.
 Record enough information to reproduce the result:
 
 - date and operator;
-- Label Editor and printer SDK version or commit;
+- Studio and printer SDK version or commit;
 - browser and version, operating system, and PDF viewer;
 - printer make/model, firmware, connection, and driver version;
 - input tray, media type, print quality, and simplex/duplex setting;

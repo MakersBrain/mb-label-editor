@@ -85,7 +85,7 @@ selection. Confirm the subset to recalculate the batch. **Restore original
 batch** restores the received snapshot. To include other spreadsheet rows,
 start again from Sheets or open **Data → Open Google Sheets** in the editor.
 
-Choose **Edit in Label Editor** from either preview or print review. The
+Choose **Edit in Studio** from either preview or print review. The
 editor opens a copy of the label with the **Data** tab selected. Edit the
 design on the canvas or change a cell. Each imported row appears once.
 The **Copies** column controls the number of labels for that row. If that
@@ -101,7 +101,7 @@ while editing. Closing the review discards the working copy.
 
 Choose **Export PDF** to download `labels.pdf` without connecting a printer.
 The browser creates one page at the label's actual size for each copy, up to
-1,000 pages. To resize the batch, choose **Edit in Label Editor → Label →
+1,000 pages. To resize the batch, choose **Edit in Studio → Label →
 Media & zones** and then **Review changes**. Direct printing requires media
 and resolution supported by the selected printer. PDF export remains available
 when the label exceeds the printer's limits.
@@ -236,7 +236,7 @@ add-on frame origin. The bound pilot and Gestion keep their existing settings.
 
 ## Build and test offline
 
-Run from the root of `mb-label-editor`. The add-on build uses Node built-ins.
+Run from the root of this repository. The add-on build uses Node built-ins.
 The CI job tests and packages all three environments without Google credentials.
 
 ```sh
@@ -284,7 +284,7 @@ run_labels dev --check
 
 The command creates a standalone project with no parent, uploads its files
 and reads them back. It never writes a spreadsheet. Keep the environment
-directory under `${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/label-editor-addon/`
+directory under `${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/studio-addon/`
 private. It holds `project.json` with the script ID and last verified digest,
 and a separate `gcloud/` directory for the operator.
 
@@ -314,7 +314,7 @@ For the MakersBrain dev1 stack, save the verified comma-separated list on
 one line in the following private file.
 
 ```text
-${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/label-editor-addon/studio.dev1.makersbrain.net.origins
+${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/studio-addon/studio.dev1.makersbrain.net.origins
 ```
 
 Rebuild the editor with the workspace's usual Drive settings. Keep the

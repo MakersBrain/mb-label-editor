@@ -73,7 +73,7 @@ This plan covers:
 
 - `mb-printer-sdk` core, WASM, and native crates;
 - `mb-printer-cli` commands, loopback API, job execution, and SDK pinning;
-- `mb-label-editor` model projection, commands, history, persistence, SDK
+- `mb-studio` model projection, commands, history, persistence, SDK
   adapter, batch operations, and print routes;
 - the editor-to-cloud and cloud-to-agent job boundary where it affects printing
   semantics and observability; and
@@ -181,7 +181,8 @@ without explicit approval; rerun the full suite after space is recovered.
 
     `mb-printer-wasm/browser-adapters.ts` delays after every physical transport
     fragment, matching `delay_after_each_physical_write_ms`.
-    `mb-label-editor/src/lib/print/direct.ts` delays once per logical chunk.
+    `mb-studio/packages/studio-editor/src/lib/print/direct.ts` delays once per
+    logical chunk.
     They also duplicate atomic-write, response, cancellation, and ambiguous
     outcome behavior.
 
@@ -272,8 +273,8 @@ without explicit approval; rerun the full suite after space is recovered.
 | Printer/media resolution | `mb-printer-core` | Host supplies selected model/connection |
 | Protocol planning/status decoding | `mb-printer-core` | Executor performs actions only |
 | Transport execution | SDK browser adapter or `mb-printer-native` | Routes journal and map progress/outcomes |
-| Selection, snapping, guides, history | `mb-label-editor` TypeScript | Never move interactive state into Rust |
-| IndexedDB and browser credentials | `mb-label-editor` TypeScript | Rust never sees tokens/preferences |
+| Selection, snapping, guides, history | `mb-studio` TypeScript | Never move interactive state into Rust |
+| IndexedDB and browser credentials | `mb-studio` TypeScript | Rust never sees tokens/preferences |
 | UI and accessibility | Svelte | Components do not implement canonical algorithms |
 | Local job persistence/auth/API | `mb-printer-cli` | Core remains side-effect free |
 | Cloud queue and agent delivery | `mb-print-cloud`/agent | Cloud does not reinterpret document rendering |
@@ -947,7 +948,7 @@ mb-printer-cli/
   src/{main,raster,jobs}.rs
   CI/release workflows and contract tests
 
-mb-label-editor/
+mb-studio/
   packages/studio-editor/src/lib/{model,commands,history,sdk-document,store}.ts
   packages/studio-editor/src/lib/persistence/database.ts
   packages/studio-editor/src/lib/print/{types,direct,local-api,cloud}.ts

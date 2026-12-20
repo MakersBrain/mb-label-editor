@@ -211,7 +211,7 @@ stale dev1 connector running anywhere other than the assigned workspace host.
 
 ### nginx routing
 
-In `mb-label-editor/deploy/nginx.conf`:
+In `mb-studio/deploy/nginx.conf`:
 
 - add a `location ^~ /v1/` block that proxies to
   `http://asset-catalog:8766` while preserving the `/v1/...` URI;
@@ -241,7 +241,7 @@ responses.
 
 ### Service-worker boundary
 
-In `mb-label-editor/apps/pwa/public/sw.js`:
+In `mb-studio/apps/pwa/public/sw.js`:
 
 - return without calling `respondWith` for every cross-origin request,
   including `http://127.0.0.1:9847`; Local Network Access must be initiated by
@@ -515,7 +515,7 @@ apply cannot accidentally publish unfinished application work:
 At minimum, run these repository-native gates before activation:
 
 ```sh
-# mb-label-editor
+# mb-studio
 npm run check
 npm test
 npm run test:browser

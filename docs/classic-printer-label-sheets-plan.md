@@ -162,7 +162,7 @@ document and support record layout, but they are not persisted paper layouts.
 Preserve these boundaries:
 
 ```text
-mb-label-editor
+mb-studio
   UI, local preferences, preset selection, CSV materialization, preview state
 
 mb-printer-wasm
@@ -921,7 +921,7 @@ semantics in native Rust, Node WASM, and headless Chromium.
 1. Merge the verified `mb-printer-sdk` change to the SDK repository’s `main`.
 2. Record the merged SDK commit and regenerate its release/build evidence as
    required by that repository.
-3. In `mb-label-editor`, run `npm run sdk:pin -- <sha>` with that merged commit.
+3. In `mb-studio`, run `npm run sdk:pin -- <sha>` with that merged commit.
 4. Verify the editor CI checkout builds the generated WASM package from the new
    pin before starting UI integration.
 5. Add the equivalent merged-commit SDK pin to `mb-printer-cli`, update its CI
@@ -983,7 +983,7 @@ mb-printer-sdk/
   crates/mb-printer-wasm/wasm-node-equivalence.cjs
   fixtures/sheet/*
 
-mb-label-editor/
+mb-studio/
   .github/sdk-ref
   packages/studio-editor/assets/sheet-layouts.json
   packages/studio-editor/src/index.ts

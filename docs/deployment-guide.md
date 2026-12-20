@@ -53,5 +53,5 @@ The canonical registry for `@makersbrain/studio-editor` is public npmjs, not
 GitHub Packages. Before tagging, run `npm run release:candidate` with
 `CHROMIUM_PATH` set when the Playwright-managed browser is unavailable. The
 command verifies a clean Svelte consumer and an offline installation below
-`/mb-label-editor/`, then creates deterministic source/PWA archives, package
+`/mb-studio/`, then creates deterministic source/PWA archives, package
 tarball, CycloneDX SBOMs, notices, and `SHA256SUMS` in `release-artifacts/`.
