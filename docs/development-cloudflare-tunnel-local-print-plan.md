@@ -69,7 +69,7 @@ studio.dev1.makersbrain.net
   |
   | existing dev1 Cloudflare Tunnel
   v
-127.0.0.1:4173 -> label-editor nginx
+127.0.0.1:4173 -> studio nginx
   |                  |
   | static PWA       | /v1/* on the Docker network
   |                  v
@@ -269,12 +269,12 @@ assets already used in a saved document.
 
 In the root `compose.yml`, `.env.example`, and Infisical-backed stack launcher:
 
-- introduce `LABEL_EDITOR_PUBLIC_ORIGIN`, defaulting to the local editor URL;
+- introduce `STUDIO_PUBLIC_ORIGIN`, defaulting to the local editor URL;
 - pass that value as `VITE_ASSET_CATALOG_URL` for the PWA build;
 - for the dev1 tunnel, set it to
   `https://studio.dev1.makersbrain.net`, causing asset requests and returned
   root-relative `/v1/...` asset URLs to stay on the editor origin;
-- introduce one explicit `LABEL_EDITOR_ORIGINS` value for the printer daemon
+- introduce one explicit `STUDIO_ORIGINS` value for the printer daemon
   and default it to the two current loopback origins;
 - derive the dev1 origin allowlist from the reviewed workspace registry rather
   than accepting it from an ignored `.env`;
@@ -294,7 +294,7 @@ Use Infisical according to the identity of the caller:
 
 - a developer starts the local stack with their authenticated Infisical CLI
   user session; the repository stores no personal token or machine credential;
-- `scripts/infisical-label-stack.sh` resolves the exact workspace project ID,
+- `scripts/infisical-studio-stack.sh` resolves the exact workspace project ID,
   reads only `dev:/application/ASSET_CATALOG_API_KEY` through the v4 API, stages
   it in a mode-restricted directory on `XDG_RUNTIME_DIR`, and removes staging
   on every exit;
@@ -316,8 +316,8 @@ workflow exchanges its GitHub JWT at runtime and stores no Infisical client
 secret in GitHub Secrets. Reconcile and test these exact claims before enabling
 the consuming job; reject drift rather than broadening trust automatically.
 
-Avoid ambiguous Compose interpolation between `LABEL_EDITOR_PORT` and
-`LABEL_EDITOR_PUBLIC_ORIGIN`: document that changing the local port requires
+Avoid ambiguous Compose interpolation between `STUDIO_PORT` and
+`STUDIO_PUBLIC_ORIGIN`: document that changing the local port requires
 changing the complete origin value as well, and add a rendered-configuration
 test for the non-default port case.
 
@@ -345,7 +345,7 @@ No new PNA implementation is expected in `mb-printer-cli`; it already uses
 guard. Make only the following scoped changes if tests expose a gap:
 
 - ensure the public HTTPS editor origin reaches the daemon through
-  `LABEL_EDITOR_ORIGINS`;
+  `STUDIO_ORIGINS`;
 - preserve `GET`, `POST`, and `OPTIONS` plus the Authorization, Content-Type,
   and Idempotency-Key headers;
 - preserve `Vary: Origin`;
@@ -545,11 +545,11 @@ results in the activation evidence.
 
 1. Land tests and configuration changes with the new public route disabled.
 2. Have the operator generate `ASSET_CATALOG_API_KEY` in the dev1 Infisical
-   project at `dev:/application`, then build and start the root label stack via
-   `scripts/infisical-label-stack.sh`; never copy the key to `.env`.
+   project at `dev:/application`, then build and start the root Studio stack via
+   `scripts/infisical-studio-stack.sh`; never copy the key to `.env`.
 3. Verify the local editor, same-origin asset proxy, and loopback printer flow.
 4. Ensure the existing dev1 workspace connector is healthy; do not start a
-   duplicate connector in the label stack.
+   duplicate connector in the Studio stack.
 5. Confirm `label_editor_enabled` is still false and verify that an unrelated
    developer-tunnels apply cannot publish the route.
 6. In a dedicated activation change, set dev1 `label_editor_enabled` to true,
@@ -570,7 +570,7 @@ results in the activation evidence.
 
 Application rollback does not require destroying the workspace tunnel:
 
-1. stop or revert the root label stack;
+1. stop or revert the root Studio stack;
 2. set dev1 `label_editor_enabled` back to false, which derives removal from
    the developer tunnel origins and `access_labels`;
 3. review a plan that deletes only the labels DNS record, ingress rule, and

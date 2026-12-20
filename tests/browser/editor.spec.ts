@@ -1112,7 +1112,7 @@ test.describe('local printer pairing', () => {
     const secret = page.getByLabel('One-time pairing secret');
     await secret.fill('wrong-origin');
     await page.getByRole('button', { name: 'Pair on localhost' }).dispatchEvent('click');
-    await expect(page.getByText(/exact editor origin.*LABEL_EDITOR_ORIGINS/i)).toBeVisible();
+    await expect(page.getByText(/exact editor origin.*STUDIO_ORIGINS/i)).toBeVisible();
 
     status = 401;
     await secret.fill('expired');

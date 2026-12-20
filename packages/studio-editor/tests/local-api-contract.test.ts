@@ -283,7 +283,7 @@ it('keeps the default API on literal loopback and explains origin and grant fail
   });
   vi.stubGlobal('fetch', fetch);
   const route = new LocalApiPrintRoute({ token: () => undefined });
-  await expect(route.pair('first')).rejects.toThrow(/exact editor origin.*LABEL_EDITOR_ORIGINS/i);
+  await expect(route.pair('first')).rejects.toThrow(/exact editor origin.*STUDIO_ORIGINS/i);
   await expect(route.pair('second')).rejects.toThrow(/secret expired.*fresh one-time secret/i);
   expect(calls).toEqual(['http://127.0.0.1:9847/v1/pair', 'http://127.0.0.1:9847/v1/pair']);
 });

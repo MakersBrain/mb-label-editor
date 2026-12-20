@@ -687,7 +687,7 @@ async function actionableResponse(response: Response) {
   if (response.status === 401)
     return 'Pairing secret expired or the saved grant was revoked. Generate a fresh one-time secret and pair with the local service again.';
   if (response.status === 403)
-    return 'The local service denied this editor origin. Add the exact editor origin to LABEL_EDITOR_ORIGINS, restart mb-printer api, and pair again.';
+    return 'The local service denied this editor origin. Add the exact editor origin to STUDIO_ORIGINS, restart mb-printer api, and pair again.';
   if (response.status === 413) return 'The document or job is too large for the local service.';
   return `${response.status} ${response.statusText}: ${await response.text()}`;
 }

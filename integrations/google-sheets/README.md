@@ -3,7 +3,7 @@
 # Inventory labels from Google Sheets
 
 For an account-wide menu, use the
-[MakersBrain Labels Editor add-on](addon/README.md). Its release tooling
+[MakersBrain Studio add-on](addon/README.md). Its release tooling
 and column mapping are independent of these workbook installations.
 
 The standalone preview pilot opens a frozen copy of selected inventory fields in Studio.
@@ -141,7 +141,7 @@ the editor repository.
 
 ```sh
 nix develop --no-write-lock-file "path:$HOME/projects-caddy/nix-dev-shells/makersbrain" -c \
-  ../scripts/infisical-label-stack.sh --workspace dev1 -- up --build --no-deps -d label-editor
+  ../scripts/infisical-studio-stack.sh --workspace dev1 -- up --build --no-deps -d studio
 ```
 
 Dismiss any expired dialog, then start a new preview from Sheets. Reloading

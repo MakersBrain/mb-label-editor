@@ -322,8 +322,8 @@ optional Drive browser configuration separate from the deployment account.
 
 ```sh
 nix develop --no-write-lock-file "$profile" -c \
-  ../scripts/infisical-label-stack.sh --workspace dev1 -- \
-  up --build --no-deps -d label-editor
+  ../scripts/infisical-studio-stack.sh --workspace dev1 -- \
+  up --build --no-deps -d studio
 ```
 
 Repeat the preview and check a one-label job with consent. A new frame
