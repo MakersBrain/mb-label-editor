@@ -1,0 +1,75 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
+# Studio UI port plan
+
+**20 December 2026 · Draft for review.** Port the reviewed Single Inspector
+prototype into the production editor. The [redesign handoff](mb-studio-redesign-handoff.md)
+holds the design rules, the visual baseline and the decisions. The
+[prototype](../integrations/asset-catalog/single-inspector.html) shows the
+intended behavior. Port the screens, not the prototype code: it is one
+string-built file with simulated printing, storage and sources.
+
+Nobody uses the editor yet, so each stage replaces the old screen
+directly. Keep no feature flag and no second UI.
+
+## Ground rules
+
+- Keep `packages/label-editor` reusable. Studio Home, Drive and Sheets
+  stay in `apps/pwa`. The package exports the workspace pieces and takes
+  sources and commands as props, as it does today.
+- Reuse existing state and logic: the [store](../packages/label-editor/src/lib/store.svelte.ts),
+  [commands](../packages/label-editor/src/lib/commands.ts),
+  [history](../packages/label-editor/src/lib/history.ts),
+  [asset library](../packages/label-editor/src/lib/asset-library.svelte.ts)
+  and the [provider contract](../packages/label-editor/src/lib/external-resources/types.ts).
+  A stage changes layout and flow. It changes the document model only when
+  the stage says so.
+- Move the `.mbx` variables into the structural and theme styles once, in
+  stage 1. Later stages use those tokens only.
+- Every stage keeps the Sheets path working: **Sheets → Review → Edit labels**
+  preserves the template and the chosen rows.
+- Roadmap step 1, local and Drive logos in one Assets panel, belongs to
+  another contributor. Stage 4 builds on it. Agree the provider changes
+  with them before stage 4 starts.
+
+## Stages
+
+Each stage is one or more commits that leave `main` releasable.
+
+| Stage | Production pieces | Result |
+| --- | --- | --- |
+| 1. Workspace shell | `LabelEditor`, `ToolRail`, `Inspector`, `Layers`, `SelectionBar`, `StatusBar`, `EditorMenus`, `DocumentTitle`, `ZoomControl` | Short document bar, narrow rail, one inspector shared by Properties and Layers, the 700 px narrow layout. No new features. |
+| 2. Studio Home | `App.svelte` new-file dialog, drafts, Drive recent files | Home replaces New label. Blank design, Label, Template and Start from data. Label stock, printer and thermal fields move into the Label flow. |
+| 3. Design, Data, Review | `DataPanel`, `DataSheet`, `BatchPanel`, `QuantityReview`, Sheets `Review`, `EditLabels` | Workspace switch in the document bar. Data becomes a full view and Records the Design panel. Checked rows survive every switch. |
+| 4. Assets chooser | `AssetPanel`, `LibraryPanel`, `DriveAssets`, `DriveBrowser`, `TemplatePicker` | One chooser for graphics, fonts and templates across This browser, My Drive, MakersBrain library and External sources. Keys are `source:account:itemId`. |
+| 5. Output | `ThermalPreview`, `DirectPrintPanel`, `CloudPrintPanel`, `SheetPanel`, `MediaPanel`, `JobRecoveryPanel`, export code | Review owns preview, print and export. Size settings own bleed. Blank designs export instead of printing. |
+| 6. Precision tools | `GuidesPanel`, `ToolSettings`, `Canvas`, `ShortcutsPanel` | Rulers, guides, measurement and distribution as in the prototype, where production lacks them. |
+
+Stage 1 comes first because every later screen sits inside it. Stages 2
+and 3 can then go in either order. Stage 4 waits for roadmap step 1.
+
+## Before each stage
+
+1. List the prototype routes the stage covers, from the
+   [handoff table](mb-studio-redesign-handoff.md#what-exists-today).
+2. Check each behavior against production. Mark it as already present,
+   layout only, or new logic. Port new logic only when the stage needs it.
+3. Note the production tests that cover the screen. Update them in the
+   same commit as the UI.
+
+## Checks
+
+- Unit tests with Vitest and the browser tests in `tests/browser/`.
+  Update selectors with the UI. Add a browser test for each new flow.
+- The layout checks from the handoff: 390, 736, 1024 and 1440 px, both
+  themes, keyboard only, and coarse pointers with 44 px targets.
+- Each stage on staging at `studio.staging.makersbrain.net` before the
+  next starts. Physical printing and a live Drive account are checked by
+  hand.
+
+## Open before starting
+
+- Confirm the three proposals in the handoff's **Still open** list. They
+  change stages 3, 4 and 5.
+- Decide whether the port happens before or after the repository rename
+  to `mb-studio`. The rename only moves paths, so either order works.
