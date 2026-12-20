@@ -46,8 +46,16 @@ map inside `makersbrain.editor:state` without the account part of the key
 (`drive::fileId`), so shared files never name the account; the artwork
 stays embedded. Catalog
 URL and token load through `loadExternalResourceSettings`, whose
-`catalogServer()` and `setCatalogServer()` serve Storage and sync. The
-chooser UI (stage 4) remains.
+`catalogServer()` and `setCatalogServer()` serve Storage and sync.
+
+**Progress (20 December 2026, later).** The PWA now builds the registry from
+these sources and shows the Assets chooser (UI port stage 4) on the Assets
+page and from Home. This browser, My Drive (listed but skipped until the user
+connects it), the MakersBrain library and the other connections answer one
+search. Local inserts keep working while Drive is disconnected or the catalog
+is unreachable. Drive **Save offline** uses the adapter's cached copy.
+**Storage and sync** holds the catalog server URL and token, the external
+connections and the My Drive library setup.
 
 **Ship here.** Users can already share files through Drive. The next step
 is independent of the rename.

@@ -67,17 +67,23 @@ and 3 can then go in either order. Stage 4 waits for roadmap step 1.
   stage 5 turns it into a page. The rendering toggle moved into the status
   bar. From 64rem to 90rem the bar keeps one row by hiding the
   product name and narrowing the printer selects.
-- Stage 4, the chooser. `AssetChooser` is built on the asset source contract
+- Stage 4 is done. `AssetChooser` is built on the asset source contract
   (`asset-sources/types.ts`) with Graphics, Fonts and Templates, source
-  filters, skipped and failing sources, paging, keyboard and 44 px targets.
-  The Assets page shows it when the host passes a registry, and Home opens it
-  from Assets and the Template card; **Manage templates** keeps the template
-  manager reachable. Browser tests run it against stand-in sources that load
-  only in test mode. Production still shows the older Assets panel until the
-  step 1 adapters land. Then App.svelte builds the registry from them, and
-  `AssetPanel` with its `personalAssets` and `personalPanel` props,
-  `DriveAssets` and the asset use of `DriveBrowser` can go. `LibraryPanel`
-  stays as the template manager.
+  filters, skipped and failing sources (with Retry), paging, keyboard,
+  favourites, drag onto the label and 44 px targets. `App.svelte` builds the
+  registry from the step 1 adapters: This browser, My Drive, the MakersBrain
+  library and external sources. Stand-in sources still load in test mode with
+  `mb-studio:test-asset-sources`. The Design rail's Assets page shows only the
+  chooser, with **Import files** under it; without a host registry the editor
+  offers This browser and `resourceProvider`. The Fonts tab searches the full
+  font catalog in place. **Storage and sync** (from the chooser, Home and the
+  File menu) holds the catalog server URL and token, the external
+  connections and the My Drive library setup. `AssetPanel` and its
+  `personalAssets` and `personalPanel` props are deprecated and no longer
+  used; they stay exported until the next major release. `DriveAssets` and
+  `DriveBrowser` moved into Storage and sync, because the chooser does not
+  cover Drive library setup, uploads, links and **Open label**.
+  `LibraryPanel` stays as the template manager.
 - Stage 5 is done. `apps/pwa/src/review/ReviewView.svelte` replaces the
   Batch printing, Label sheet and La Poste dialogs with one Review page and
   adds an Export tab. The Print menu opens the matching tab. Review opens on

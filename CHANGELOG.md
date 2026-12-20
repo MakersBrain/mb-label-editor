@@ -17,6 +17,23 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   Older files open unchanged.
 - Catalog server settings (URL and token) load through
   `loadExternalResourceSettings`, ready for a Storage and sync screen.
+- The Assets page is now the Assets chooser over the real sources: This
+  browser, My Drive (skipped until connected), the MakersBrain library and
+  external sources. The Fonts tab searches the full font catalog in place,
+  catalog previews load with the connection's token, failing sources offer
+  Retry, items can be starred, and graphics can be dragged onto the label.
+  **Import files** sits under the chooser. Home opens the same chooser.
+- **Storage and sync**, reachable from the chooser, Home and the File menu,
+  holds the MakersBrain library server URL and token, the external
+  connections and the My Drive library setup, which moved there from the
+  Assets page.
+- `LabelEditor` takes `assetLibrary`, `assetRevision` and
+  `onStorageSettings`. Without `assetSources` it offers This browser and
+  `resourceProvider` in the chooser. `insertGraphic` accepts a drop point.
+  `searchSources` also returns `skippedSources`, and `searchAssetSources`
+  is built on it.
+- Deprecated: `AssetPanel` and the `personalAssets` and `personalPanel`
+  props of `LabelEditor`, which no longer have any effect.
 - New Studio documents and templates use `.mbs.json` for local exports and Drive.
 - Added optional Google Drive **Open with** support for a single Studio document.
 - Replaced the side-panel tabs and the wide-screen pinned column with one

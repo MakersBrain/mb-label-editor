@@ -172,7 +172,8 @@ Decided on 19 December 2026:
   separately. Roadmap step 1 in the production editor is assigned to
   another contributor. Leave both alone here.
 
-Still open, with proposals from 20 December 2026 awaiting the user's decision:
+Open questions, with proposals from 20 December 2026. The first awaits the
+user's decision; the second and third are accepted and implemented:
 
 1. Should Review for a design without data open Export directly, or a
    general preview first? Export still produces the thermal PNG, SVG and PDF.
@@ -181,7 +182,7 @@ Still open, with proposals from 20 December 2026 awaiting the user's decision:
    A label without data keeps the printer preview, because Print needs it.
 2. Should **Save offline** copy a Drive item into This browser as a new
    item, or stay a cached copy of the Drive item as it is now?
-   **Proposal: keep the cached copy.** The key stays
+   **Accepted and implemented: keep the cached copy.** The key stays
    `drive:account:itemId`, so the item is not duplicated and Drive stays the
    source of truth. A newer Drive revision replaces the copy when Drive is
    connected. Designs already embed the artwork they use, so they open
@@ -190,12 +191,13 @@ Still open, with proposals from 20 December 2026 awaiting the user's decision:
    later only if someone needs an independent copy.
 3. Retire the older full Library once the chooser can search the whole
    font catalog? It still serves `#mbs-assets` and the full font list.
-   **Proposal: yes, and do not port it.** Before removing it from the
+   **Accepted and implemented: yes, and do not port it.** Before removing it from the
    prototype, the chooser needs three things. It must search the full font
    catalog in place, instead of opening the Library. It must list
    `mbs-assets` under MakersBrain library. Server settings must move to
    **Storage and sync**. Production then gets only the chooser, in stage 4
-   of the [UI port plan](mb-studio-ui-port-plan.md).
+   of the [UI port plan](mb-studio-ui-port-plan.md). All three are done,
+   and stage 4 is complete.
 
 ## Reproduce and verify
 
