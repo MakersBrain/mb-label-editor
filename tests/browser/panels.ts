@@ -13,5 +13,9 @@ export async function openPanel(page: Page, name: PanelName) {
     const back = page.getByRole('button', { name: /^Back to / });
     if (await back.isVisible()) await back.click();
     await page.getByRole('tab', { name, exact: true }).click();
-  } else await panelButton(page, name).click();
+  } else {
+    // Rail buttons toggle: pressing an open page's button goes back.
+    const button = panelButton(page, name);
+    if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+  }
 }

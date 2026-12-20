@@ -101,6 +101,10 @@
     flex-direction: inherit;
     gap: inherit;
   }
+  /* The vertical rail scrolls, which clips sideways too: keep focus rings inside the buttons. */
+  .tool:focus-visible {
+    outline-offset: -2px;
+  }
   .tool.open {
     background: var(--mble-surface-sunken);
     border-color: var(--mble-primary);

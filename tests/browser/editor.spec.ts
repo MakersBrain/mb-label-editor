@@ -451,6 +451,15 @@ test('the inspector switches between its tabs and rail pages and remembers the c
   await panelButton(page, 'Records').click();
   await page.getByRole('button', { name: 'Back to Layers' }).click();
   await expect(layersTab).toHaveAttribute('aria-selected', 'true');
+  await expect(layersTab).toBeFocused();
+  await panelButton(page, 'Records').click();
+  await page.getByRole('complementary', { name: 'Inspector' }).getByRole('button', { name: 'Load sample CSV' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(layersTab).toBeFocused();
+  await panelButton(page, 'Printer').click();
+  await panelButton(page, 'Printer').click();
+  await expect(panelButton(page, 'Printer')).toHaveAttribute('aria-pressed', 'false');
+  await expect(layersTab).toHaveAttribute('aria-selected', 'true');
   await openMenu(page, 'Label');
   await page.getByRole('button', { name: 'Assets…' }).click();
   await expect(panelButton(page, 'Assets')).toHaveAttribute('aria-pressed', 'true');

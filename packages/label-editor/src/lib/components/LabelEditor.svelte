@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { executeSelectionRequest } from '../selection-operations.js';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { Snippet } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
   import { ZOOM_STEP } from '../view.js';
@@ -123,7 +123,8 @@
     data: 'Records',
     printer: 'Printer',
   };
-  const sidebarTabKey = 'mb-label-editor:sidebar-tab';
+  /** A new key: the old one stored "layers" when that tab also showed the properties. */
+  const sidebarTabKey = 'mb-label-editor:inspector-page';
   const isInspectorTab = (tab: SidebarTab): tab is InspectorTab => (inspectorTabs as string[]).includes(tab);
   /** The chosen page survives reloads; storage may be unavailable in private windows. */
   let activeTab: SidebarTab = $state(
@@ -132,6 +133,7 @@
       if (requested) return requested;
       try {
         const saved = globalThis.localStorage?.getItem(sidebarTabKey);
+        if (saved === 'printer' && !untrack(() => sidebar)) return 'properties';
         return sidebarTabs.includes(saved as SidebarTab) ? (saved as SidebarTab) : 'properties';
       } catch {
         return 'properties';
@@ -157,6 +159,18 @@
     selectSidebarTab(tab);
     setSidebarOpen(true);
   }
+  /** Leaving a rail page returns to the tab it replaced and puts focus on that tab. */
+  async function goBack() {
+    selectSidebarTab(returnTab);
+    await tick();
+    (document.getElementById(`sidebar-tab-${returnTab}`) as HTMLElement | null)?.focus();
+  }
+  function pageKeys(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || isInspectorTab(activeTab) || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void goBack();
+  }
   function tabKeys(event: KeyboardEvent) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
@@ -175,7 +189,7 @@
       icon,
       label: tabTitles[id],
       open: sidebarOpen && activeTab === id,
-      onOpen: () => openPage(id),
+      onOpen: () => (sidebarOpen && activeTab === id ? void goBack() : openPage(id)),
     })),
   );
   /** Assets and Records open in the inspector; the other menu entries open dialogs. */
@@ -528,9 +542,10 @@
         onkeydown={sidebarResizeKeys}
         ondblclick={() => setSidebarWidth(defaultSidebarWidth)}
       ></div>{/if}
-    <aside id="side-panels" class:open={sidebarOpen} aria-label="Inspector">
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <aside id="side-panels" class:open={sidebarOpen} aria-label="Inspector" onkeydown={pageKeys}>
       {#if isInspectorTab(activeTab)}
-        <div class="tabs mb-tabs" role="tablist" aria-label="Inspector">
+        <div class="tabs mb-tabs" role="tablist" aria-label="Inspector tabs">
           {#each inspectorTabs as tab (tab)}
             <button
               type="button"
@@ -552,7 +567,7 @@
             class="back"
             aria-label={`Back to ${tabTitles[returnTab]}`}
             title={`Back to ${tabTitles[returnTab]}`}
-            onclick={() => selectSidebarTab(returnTab)}><span aria-hidden="true">‹</span> Back</button
+            onclick={goBack}><span aria-hidden="true">‹</span> Back</button
           >
           <h2>{tabTitles[activeTab]}</h2>
         </div>
