@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { LabelDocument } from '../model/model.js';
-import { ContinuousMediaError, type DocumentMeasurer } from '../output/continuous-media.js';
+import type { Bounds, LabelDocument } from '../model/model.js';
+import { ContinuousMediaError } from '../core/continuous.js';
 
 export type ProtocolAction =
   | { type: 'job-boundary'; phase: 'start' | 'end'; id: string }
@@ -279,6 +279,20 @@ export interface LaPosteSlot {
   widthMm: 63.5;
   heightMm: 33.9;
   preview: RasterPreview;
+}
+export interface MeasuredElementBounds {
+  instanceId: string;
+  sourceElementId: string;
+  zoneId?: string;
+  bounds: Bounds;
+}
+export interface DocumentMeasurement {
+  elements: MeasuredElementBounds[];
+  contentBounds?: Bounds;
+  layoutVersion: string;
+}
+export interface DocumentMeasurer {
+  measure(document: LabelDocument): Promise<DocumentMeasurement>;
 }
 export interface PrinterSdk extends Partial<DocumentMeasurer> {
   /** Validates an unmodified canonical value so schema-unknown fields cannot be lost by an adapter. */

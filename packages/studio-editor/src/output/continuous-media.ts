@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { PrinterDefinition } from '../engine/sdk-types.js';
+import type { DocumentMeasurement, PrinterDefinition } from '../engine/sdk-types.js';
 import {
   cloneDocument,
   type Bounds,
@@ -28,6 +28,8 @@ export {
   type ResolutionStamp,
   type ResolvedLabelDocument,
 } from '../core/continuous.js';
+/* The measurement contract is part of the printer SDK's; this module keeps exporting it. */
+export type { DocumentMeasurement, DocumentMeasurer, MeasuredElementBounds } from '../engine/sdk-types.js';
 
 export const CONTINUOUS_LAYOUT_VERSION = 'continuous-layout-v1';
 export const GENERIC_CONTINUOUS_LIMITS: ContinuousMediaLimits = Object.freeze({
@@ -46,23 +48,6 @@ export function continuousLimitsForPrinter(printer?: PrinterDefinition): Continu
         printerModel: printer.id,
       }
     : GENERIC_CONTINUOUS_LIMITS;
-}
-
-export interface MeasuredElementBounds {
-  instanceId: string;
-  sourceElementId: string;
-  zoneId?: string;
-  bounds: Bounds;
-}
-
-export interface DocumentMeasurement {
-  elements: MeasuredElementBounds[];
-  contentBounds?: Bounds;
-  layoutVersion: string;
-}
-
-export interface DocumentMeasurer {
-  measure(document: LabelDocument): Promise<DocumentMeasurement>;
 }
 
 export interface ContinuousMediaLimits {
