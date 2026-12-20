@@ -21,3 +21,14 @@ export function driveConfig(env: Record<string, string | undefined>): DriveConfi
     return null;
   return { clientId, key, appId };
 }
+
+/** One signed image, separate public OAuth configurations on the two Studio hosts. */
+export function runtimeDriveConfig(content: string, origin: string) {
+  const fields = content.split(' ');
+  if (fields.length !== 4 || fields[0] !== origin) return undefined;
+  return driveConfig({
+    VITE_GOOGLE_CLIENT_ID: fields[1],
+    VITE_GOOGLE_PICKER_API_KEY: fields[2],
+    VITE_GOOGLE_CLOUD_PROJECT_NUMBER: fields[3],
+  });
+}

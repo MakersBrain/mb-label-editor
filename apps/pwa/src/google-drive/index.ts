@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { DataSource } from '@makersbrain/label-editor';
 import { tr } from '../locale.js';
-import { driveConfig, type DriveConfig } from './config.js';
+import { driveConfig, runtimeDriveConfig, type DriveConfig } from './config.js';
 import type { DriveLaunch } from './launch.js';
 import {
   authorize,
@@ -108,11 +108,14 @@ async function download(response: Response, file: DriveFile, limit: number) {
 }
 
 export function configuredDrive() {
-  const config = driveConfig({
-    VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-    VITE_GOOGLE_PICKER_API_KEY: import.meta.env.VITE_GOOGLE_PICKER_API_KEY,
-    VITE_GOOGLE_CLOUD_PROJECT_NUMBER: import.meta.env.VITE_GOOGLE_CLOUD_PROJECT_NUMBER,
-  });
+  const runtime = document.querySelector<HTMLMetaElement>('meta[name="mb-studio-drive"]');
+  const config = runtime
+    ? runtimeDriveConfig(runtime.content, location.origin)
+    : driveConfig({
+        VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+        VITE_GOOGLE_PICKER_API_KEY: import.meta.env.VITE_GOOGLE_PICKER_API_KEY,
+        VITE_GOOGLE_CLOUD_PROJECT_NUMBER: import.meta.env.VITE_GOOGLE_CLOUD_PROJECT_NUMBER,
+      });
   return config ? createDrive(config) : undefined;
 }
 

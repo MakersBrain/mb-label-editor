@@ -56,9 +56,6 @@ jobs:
       - name: Build and test the public editor
         env:
           SHEETS_ADDON_ORIGINS: ${{ vars.SHEETS_ADDON_ORIGINS }}
-          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
-          VITE_GOOGLE_PICKER_API_KEY: ${{ vars.VITE_GOOGLE_PICKER_API_KEY }}
-          VITE_GOOGLE_CLOUD_PROJECT_NUMBER: ${{ vars.VITE_GOOGLE_CLOUD_PROJECT_NUMBER }}
         run: |
           set -euo pipefail
           export EDITOR_IMAGE="$IMAGE:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"

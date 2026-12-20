@@ -60,8 +60,13 @@ from GitHub Pages, npm and the Apps Script deployment. Restrict its staging
 and production environments to `main` and require production reviewers.
 Set the staging build variable `SHEETS_ADDON_ORIGINS` to the verified
 production frame list above. The same image runs in both environments.
-Keep development frame origins out of this list. The optional public Drive
-variables below are also read at build time.
+Keep development frame origins out of this list. Keep the signed image independent of the Google project. For Studio, the
+operator supplies `MB_DRIVE_ORIGIN`, `MB_DRIVE_CLIENT_ID`,
+`MB_DRIVE_PICKER_KEY` and `MB_DRIVE_PROJECT_NUMBER` at container startup.
+Use each environment's reviewed public values and a Picker-only browser key.
+The entrypoint validates the complete set and inserts it into the HTML on
+tmpfs. The browser requires an exact origin match. Leave all four unset for
+a release without Drive. Never pass an OAuth secret or operator credentials.
 
 1. Select `build-staging`. The workflow checks both dependency pins against
    their repositories, smoke-tests the image and signs its GHCR digest.
