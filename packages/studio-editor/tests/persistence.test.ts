@@ -5,6 +5,7 @@ import {
   createAutosaver,
   defaultDocument,
   EditorDatabase,
+  type EditorPreferences,
   parseDocument,
   parseDocumentStrict,
   serializeDocument,
@@ -211,6 +212,72 @@ describe('local persistence', () => {
     await database.put('autosaves', older.id, { document: older, savedAt: '2026-01-01T00:00:00Z' });
     await database.put('autosaves', newer.id, { document: newer, savedAt: '2026-01-02T00:00:00Z' });
     expect((await database.latestAutosave())?.document.title).toBe('newer');
+  });
+});
+describe('stored preferences', () => {
+  // Written with the raw IndexedDB API and literal names, as the app has stored them since the database's version 1,
+  // so a change to EditorDatabase cannot silently move or reshape what browsers already hold.
+  const saved: EditorPreferences = {
+    gridSize: 2.5,
+    showGrid: false,
+    showRulers: true,
+    snapping: false,
+    defaultPrinterId: 'phomemo-m110',
+    defaultRoute: 'bluetooth',
+    theme: 'dark',
+    sheet: {
+      version: 1,
+      layoutId: 'custom',
+      fillOrder: 'column-major',
+      lastCustomGrid: {
+        rows: 4,
+        columns: 3,
+        labelWidthMm: 63.5,
+        labelHeightMm: 38.1,
+        marginLeftMm: 7,
+        marginTopMm: 15,
+        gapXMm: 2.5,
+        gapYMm: 0,
+        fillOrder: 'column-major',
+      },
+    },
+    continuousPrint: {
+      'brother-ql-820nwb': { cutMode: 'after-job', extraFeedBeforeMm: 0, extraFeedAfterMm: 3, chainCopies: true },
+    },
+  };
+  const stores = ['assets', 'autosaves', 'documents', 'jobs', 'preferences', 'recent', 'templates'];
+  const openRaw = () =>
+    new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('makersbrain-studio', 1);
+      request.onupgradeneeded = () => {
+        for (const name of stores) request.result.createObjectStore(name);
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  const raw = async (mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest) => {
+    const db = await openRaw();
+    try {
+      const request = run(db.transaction('preferences', mode).objectStore('preferences'));
+      return await new Promise<unknown>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      db.close();
+    }
+  };
+
+  it('loads preferences that an earlier version of the app saved', async () => {
+    await raw('readwrite', (store) => store.put(structuredClone(saved), 'editor'));
+    expect(await new EditorDatabase().getPreferences()).toEqual(saved);
+    const db = await openRaw();
+    expect({ version: db.version, stores: [...db.objectStoreNames].sort() }).toEqual({ version: 1, stores });
+    db.close();
+  });
+  it('saves preferences in the shape and place that earlier versions read', async () => {
+    await new EditorDatabase().savePreferences(saved);
+    expect(await raw('readonly', (store) => store.get('editor'))).toEqual(saved);
   });
 });
 describe('strict document opening', () => {
