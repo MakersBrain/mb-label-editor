@@ -70,6 +70,7 @@ export { default as BatchPanel } from './lib/components/BatchPanel.svelte';
 export { default as DirectPrintPanel } from './lib/components/DirectPrintPanel.svelte';
 export { default as LocalServicePanel } from './lib/components/LocalServicePanel.svelte';
 export { default as MediaPanel } from './lib/components/MediaPanel.svelte';
+/** @deprecated The editor's Assets page is the Assets chooser; `AssetPanel` is kept until the next major release. */
 export { default as AssetPanel } from './lib/components/AssetPanel.svelte';
 export { default as AssetChooser } from './lib/components/AssetChooser.svelte';
 export type { AssetInsertRequest } from './lib/components/AssetChooser.svelte';

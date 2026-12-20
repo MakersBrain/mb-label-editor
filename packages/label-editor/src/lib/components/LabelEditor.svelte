@@ -22,9 +22,16 @@
   import DataSheet from './DataSheet.svelte';
   import StatusBar from './StatusBar.svelte';
   import { toolForKey } from '../insert.js';
-  import AssetPanel, { type PersonalAssetPanel, type PersonalAssetContext } from './AssetPanel.svelte';
+  import type { PersonalAssetPanel, PersonalAssetContext } from './AssetPanel.svelte';
   import AssetChooser, { type AssetInsertRequest } from './AssetChooser.svelte';
-  import type { AssetKind, AssetSourceRegistry } from '../asset-sources/types.js';
+  import AssetImport from './AssetImport.svelte';
+  import type { AssetKind, AssetSource, AssetSourceRegistry } from '../asset-sources/types.js';
+  import { createAssetSourceRegistry } from '../asset-sources/registry.js';
+  import { createBrowserAssetSource } from '../asset-sources/browser.js';
+  import { createExternalAssetSource } from '../asset-sources/external.js';
+  import { providerSourceKind } from '../external-resources/settings.js';
+  import { createAssetLibrary } from '../asset-library.svelte.js';
+  import { EditorDatabase } from '../persistence/database.js';
   import { applyFontContent, insertGraphic, templateDocument } from '../asset-insert.js';
   import type { LabelDocument } from '../model.js';
   import MediaPanel from './MediaPanel.svelte';
@@ -43,15 +50,23 @@
     sdk?: PrinterSdk;
     materializer?: Pick<DocumentMaterializer, 'materializeRecord'>;
     resourceProvider?: ExternalResourceProvider;
+    /** @deprecated The Assets page is the Assets chooser; offer a personal library as an asset source instead. */
     personalAssets?: PersonalAssetPanel;
+    /** @deprecated The Assets page is the Assets chooser; offer a personal library as an asset source instead. */
     personalPanel?: Snippet<[PersonalAssetContext]>;
     /** @deprecated Pass resourceProvider instead. */
     assetCatalog?: AssetCatalogClient;
     /**
-     * Asset sources for the Assets chooser. With a registry the Assets page shows the chooser across This browser,
-     * My Drive, the MakersBrain library and external sources; without one it keeps the older Assets panel.
+     * Asset sources for the Assets chooser on the Assets page, such as This browser, My Drive, the MakersBrain
+     * library and external sources. Without one the chooser offers This browser and `resourceProvider`.
      */
     assetSources?: AssetSourceRegistry;
+    /** The browser asset library behind This browser; file imports on the Assets page are saved to it. */
+    assetLibrary?: ReturnType<typeof createAssetLibrary>;
+    /** Changing it makes the Assets chooser search again, for example after a source connected. */
+    assetRevision?: number;
+    /** Opens the host's Storage and sync settings from the Assets chooser. */
+    onStorageSettings?: () => void;
     /** The chooser tab the Assets page opens on. */
     initialAssetKind?: AssetKind;
     /** Opens a template chosen in the chooser. Without it the editor replaces its document with the copy. */
@@ -79,10 +94,14 @@
     sdk,
     materializer,
     resourceProvider,
-    personalAssets,
-    personalPanel,
+    // Deprecated: the Assets page is the chooser, so these are ignored.
+    personalAssets: _personalAssets,
+    personalPanel: _personalPanel,
     assetCatalog,
     assetSources,
+    assetLibrary,
+    assetRevision = 0,
+    onStorageSettings,
     initialAssetKind = 'graphic',
     onOpenTemplate,
     printers = [],
@@ -118,9 +137,9 @@
   let assetKind = $state<AssetKind>(untrack(() => initialAssetKind));
   const hasSelectedText = $derived(editor.selectedElements.some((element) => element.type === 'text'));
   /** Graphics land on the label, fonts embed and apply, and templates open as an independent copy. */
-  async function insertFromSource({ item, source, content }: AssetInsertRequest) {
+  async function insertFromSource({ item, source, content, at }: AssetInsertRequest) {
     if (content.kind === 'graphic') {
-      await insertGraphic(editor, content.resource, sdk);
+      await insertGraphic(editor, content.resource, sdk, at);
       return `Inserted ${item.title} from ${source.label}.`;
     }
     if (content.kind === 'font') {
@@ -136,6 +155,31 @@
   }
   let previewMode = $state<'svg' | 'thermal'>('svg');
   const activeResourceProvider = $derived(resourceProvider ?? assetCatalog);
+  /** Without a host library, This browser and file imports share one of the editor's own. */
+  const library = untrack(() => assetLibrary) ?? createAssetLibrary(new EditorDatabase());
+  let fallbackSources: AssetSourceRegistry | undefined;
+  /** Without host sources: This browser and the connection passed as `resourceProvider`. */
+  function defaultSources() {
+    const browser = createBrowserAssetSource({ library, database: new EditorDatabase() });
+    let external: { provider: ExternalResourceProvider; source: AssetSource } | undefined;
+    return createAssetSourceRegistry(() => {
+      const provider = activeResourceProvider;
+      if (!provider) return [browser];
+      if (external?.provider !== provider)
+        external = {
+          provider,
+          source: createExternalAssetSource({
+            provider: () => provider,
+            kind: providerSourceKind(provider),
+            account: provider.connectionId,
+            label: provider.displayName,
+          }),
+        };
+      return [browser, external.source];
+    });
+  }
+  const registry = $derived(assetSources ?? (fallbackSources ??= defaultSources()));
+  let imports = $state(0);
   const selectedPrinter = $derived(printers.find((item) => item.id === printerId));
   const dialogTitles: Record<string, string> = {
     media: 'Media & zones',
@@ -627,25 +671,19 @@
         <Layers {editor} title="" />
       </div>
       <section id="sidebar-panel-assets" class="page" aria-label="Assets" hidden={activeTab !== 'assets'}>
-        {#if assetSources}
-          <AssetChooser
-            registry={assetSources}
-            bind:kind={assetKind}
-            active={activeTab === 'assets' && sidebarOpen}
-            insertLabels={{ font: hasSelectedText ? 'Apply font' : 'Add text' }}
-            onInsert={insertFromSource}
-            onManageTemplates={() => (dialog = 'library')}
-          />
-        {:else}
-          <AssetPanel
-            {editor}
-            {sdk}
-            {personalAssets}
-            {personalPanel}
-            resourceProvider={activeResourceProvider}
-            active={activeTab === 'assets'}
-          />
-        {/if}
+        <AssetChooser
+          {registry}
+          bind:kind={assetKind}
+          active={activeTab === 'assets' && sidebarOpen}
+          revision={assetRevision + imports}
+          insertLabels={{ font: hasSelectedText ? 'Apply font' : 'Add text' }}
+          onInsert={insertFromSource}
+          onManageTemplates={() => (dialog = 'library')}
+          onSettings={onStorageSettings}
+          dragToLabel
+        >
+          {#snippet footer()}<AssetImport {editor} {sdk} {library} onImported={() => imports++} />{/snippet}
+        </AssetChooser>
       </section>
       <section id="sidebar-panel-data" class="page" aria-label="Records" hidden={activeTab !== 'data'}>
         <DataPanel

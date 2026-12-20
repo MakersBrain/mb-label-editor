@@ -1,17 +1,21 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script module lang="ts">
   import type { AssetContent, AssetItem, AssetKind, AssetSource } from '../asset-sources/types.js';
+  import type { Point } from '../model.js';
 
   export interface AssetInsertRequest {
     item: AssetItem;
     source: AssetSource;
     content: AssetContent;
+    /** Where on the label a dragged graphic was dropped, in millimetres. */
+    at?: Point;
   }
 </script>
 
 <script lang="ts">
-  import { onMount, tick, untrack } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import type { AssetSourceRegistry } from '../asset-sources/types.js';
+  import { assetDrag, ASSET_DRAG_TYPE } from '../asset-drag.svelte.js';
   import {
     appendHits,
     assetKindLabels,
@@ -48,6 +52,14 @@
     closeLabel?: string;
     /** Opens the template manager, for saving, starring and folders. */
     onManageTemplates?: () => void;
+    /** Opens the host's Storage and sync settings, such as the catalog server and My Drive. */
+    onSettings?: () => void;
+    /** Changing it searches again with the same terms, for example after the host imported a file. */
+    revision?: number;
+    /** Shown under the results, such as file import. */
+    footer?: Snippet;
+    /** Graphics can be dragged onto the label, which drops them where they land. */
+    dragToLabel?: boolean;
   }
   let {
     registry,
@@ -61,6 +73,10 @@
     onClose,
     closeLabel = 'Close assets',
     onManageTemplates,
+    onSettings,
+    revision: hostRevision = 0,
+    footer,
+    dragToLabel = false,
   }: Props = $props();
 
   const kinds: AssetKind[] = ['graphic', 'font', 'template'];
@@ -112,7 +128,7 @@
 
   $effect(() => {
     // Every input the search depends on; reading them here makes the effect rerun when they change.
-    const request = { kind, query: applied, filter, revision };
+    const request = { kind, query: applied, filter, revision, hostRevision, registry };
     if (!active) return;
     untrack(() => {
       run(request).catch(fail);
@@ -193,14 +209,14 @@
     }
   }
 
-  async function insert(hit: AssetHit | undefined = picked) {
+  async function insert(hit: AssetHit | undefined = picked, at?: Point) {
     if (!hit || busy || !itemActions(hit).insert) return;
     busy = true;
     notice = '';
     status = `Loading ${hit.item.title}…`;
     try {
       const content = await hit.source.load(hit.item);
-      const message = await onInsert({ item: hit.item, source: hit.source, content });
+      const message = await onInsert({ item: hit.item, source: hit.source, content, ...(at ? { at } : {}) });
       status = message || `Inserted ${hit.item.title} from ${hit.source.label}.`;
     } catch (error) {
       status = '';
@@ -219,6 +235,15 @@
       notice = `Could not save ${hit.item.title}: ${error instanceof Error ? error.message : String(error)}`;
     }
   }
+  async function favorite(hit: AssetHit) {
+    try {
+      await hit.source.favorite?.(hit.item);
+      status = hit.item.favorite ? `${hit.item.title} is no longer a favourite.` : `${hit.item.title} is a favourite.`;
+      revision++;
+    } catch (error) {
+      notice = `Could not star ${hit.item.title}: ${error instanceof Error ? error.message : String(error)}`;
+    }
+  }
   async function remove(hit: AssetHit) {
     try {
       await hit.source.remove?.(hit.item);
@@ -228,6 +253,39 @@
     } catch (error) {
       notice = `Could not remove ${hit.item.title}: ${error instanceof Error ? error.message : String(error)}`;
     }
+  }
+
+  /** Loads a preview through its source when the preview needs credentials, such as a catalog token. */
+  function sourcePreview(node: HTMLImageElement, hit: AssetHit) {
+    const controller = new AbortController();
+    let url = '';
+    hit.source.preview?.(hit.item, controller.signal).then(
+      (blob) => {
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        node.src = url;
+      },
+      () => {
+        if (!controller.signal.aborted) node.hidden = true;
+      },
+    );
+    return {
+      destroy() {
+        controller.abort();
+        if (url) URL.revokeObjectURL(url);
+      },
+    };
+  }
+
+  /** Hands the canvas a graphic to place where it is dropped. */
+  function dragStart(event: DragEvent, hit: AssetHit) {
+    event.dataTransfer?.setData(ASSET_DRAG_TYPE, hit.item.title);
+    event.dataTransfer?.setData('text/plain', hit.item.title);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+    assetDrag.current = { label: hit.item.title, place: (at) => insert(hit, at) };
+  }
+  function dragEnd() {
+    assetDrag.current = undefined;
   }
 
   /** Click picks; pressing Enter or Space on the picked card inserts it, and so does a double click. */
@@ -341,6 +399,9 @@
             <option value={option.id}>{option.label}{option.state ? ` (${option.state})` : ''}</option>
           {/each}
         </select>
+        {#if onSettings}
+          <button type="button" class="settings" onclick={onSettings}>Storage and sync</button>
+        {/if}
       </div>
       {#if kind === 'template' && onManageTemplates}
         <div class="intro">
@@ -361,7 +422,10 @@
           </div>
         {/if}
         {#each failed as failure (failure.source.id + ':' + failure.source.account)}
-          <p class="failure" role="alert">Could not search {failure.source.label}: {failure.message}</p>
+          <p class="failure" role="alert">
+            <span>Could not search {failure.source.label}: {failure.message}</span>
+            <button type="button" onclick={() => revision++}>Retry</button>
+          </p>
         {/each}
         {#if notice}<p class="failure" role="alert">{notice}</p>{/if}
         {#if hits.length}
@@ -384,9 +448,15 @@
                   data-key={hit.item.key}
                   onclick={(event) => cardClick(event, hit)}
                   ondblclick={() => insert(hit).catch(fail)}
+                  draggable={dragToLabel && kind === 'graphic' ? 'true' : undefined}
+                  ondragstart={dragToLabel && kind === 'graphic' ? (event) => dragStart(event, hit) : undefined}
+                  ondragend={dragToLabel && kind === 'graphic' ? dragEnd : undefined}
                 >
                   <span class="art" aria-hidden="true">
-                    {#if hit.item.previewUrl}<img
+                    {#if hit.item.previewUrl && hit.source.preview}<img
+                        use:sourcePreview={hit}
+                        alt=""
+                      />{:else if hit.item.previewUrl}<img
                         src={hit.item.previewUrl}
                         alt=""
                         loading="lazy"
@@ -432,6 +502,11 @@
             {#if pickedActions.saveOffline}<button type="button" onclick={() => saveOffline(picked)}
                 >Save offline</button
               >{/if}
+            {#if pickedActions.favorite}<button
+                type="button"
+                aria-pressed={!!picked.item.favorite}
+                onclick={() => favorite(picked)}>{picked.item.favorite ? 'Favourite' : 'Add to favourites'}</button
+              >{/if}
             {#if pickedActions.remove}<button type="button" onclick={() => remove(picked)}>Remove</button>{/if}
             {#if pickedActions.insert}<button type="button" class="primary" disabled={busy} onclick={() => insert()}
                 >{insertLabel}</button
@@ -440,6 +515,7 @@
         </div>
       {/if}
       {#if status}<p class="status" role="status">{status}</p>{/if}
+      {#if footer}{@render footer()}{/if}
     </div>
   </div>
 </div>
@@ -585,6 +661,13 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
+  }
+  p.failure:has(button) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
   .failure {
     margin: 0;
