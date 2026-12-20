@@ -78,7 +78,7 @@ test('standalone PWA submits and polls one cloud label without persisting its to
   expect(submissions).toHaveLength(1);
   expect(submissions[0].key).toBeTruthy();
   const body = JSON.parse(submissions[0].body);
-  expect(body.source).toBe('mb-label-editor');
+  expect(body.source).toBe('mb-studio');
   expect(body.request.document.version).toBe(4);
   expect(body.request.model).toBe('m110');
   expect(body.request).not.toHaveProperty('payloadLimit');

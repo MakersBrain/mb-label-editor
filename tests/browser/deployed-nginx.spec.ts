@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 const deployedOrigin = process.env.PLAYWRIGHT_BASE_URL;
 const assetToken = process.env.ASSET_CATALOG_ACCEPTANCE_TOKEN;
 
-test.describe('deployed label-editor nginx boundary', () => {
+test.describe('deployed studio nginx boundary', () => {
   test.skip(!deployedOrigin, 'Set PLAYWRIGHT_BASE_URL to exercise the deployed nginx image.');
   test.skip(!assetToken, 'Set ASSET_CATALOG_ACCEPTANCE_TOKEN to exercise authenticated proxying.');
 

@@ -59,7 +59,7 @@
   }
 </script>
 
-<div class="review-view mb-label-editor" role="presentation" onkeydown={escape}>
+<div class="review-view mb-studio" role="presentation" onkeydown={escape}>
   <header class="review-bar">
     <div class="brand">{@render brand()}</div>
     <h1 tabindex="-1" bind:this={heading}>Review <span class="doc">{title}</span></h1>

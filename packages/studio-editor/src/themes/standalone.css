@@ -17,7 +17,7 @@
  * [data-theme='dark'] repeats the dark values so the toggle wins the other
  * way. The two dark blocks are kept identical by tests/tokens.test.ts.
  */
-.mb-label-editor {
+.mb-studio {
   color-scheme: light;
   --mble-background: #f7f3ee;
   --mble-surface: #ffffff;
@@ -57,7 +57,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .mb-label-editor {
+  :root:not([data-theme='light']) .mb-studio {
     color-scheme: dark;
     --mble-background: #130f0d;
     --mble-surface: #1e1915;
@@ -91,7 +91,7 @@
   }
 }
 
-:root[data-theme='dark'] .mb-label-editor {
+:root[data-theme='dark'] .mb-studio {
   color-scheme: dark;
   --mble-background: #130f0d;
   --mble-surface: #1e1915;
@@ -132,11 +132,11 @@
    patterns.css instead, so the two themes never both define these.
    ========================================================================== */
 
-.mb-label-editor .mb-panel {
+.mb-studio .mb-panel {
   padding-top: 1rem;
   border-top: 1px solid var(--mble-border);
 }
-.mb-label-editor .mb-panel-head {
+.mb-studio .mb-panel-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -144,7 +144,7 @@
   gap: 0.5rem 1rem;
   margin-bottom: 0.75rem;
 }
-.mb-label-editor .mb-panel-title {
+.mb-studio .mb-panel-title {
   margin: 0;
   font-family: var(--mble-font-display);
   font-size: var(--mble-text-h4);
@@ -153,12 +153,12 @@
   letter-spacing: -0.015em;
   color: var(--mble-text);
 }
-.mb-label-editor .mb-panel-subtitle {
+.mb-studio .mb-panel-subtitle {
   margin: 0.15rem 0 0;
   font-size: var(--mble-text-small);
   color: var(--mble-text-muted);
 }
-.mb-label-editor .mb-panel-note {
+.mb-studio .mb-panel-note {
   margin-top: 0.75rem;
   font-size: var(--mble-text-small);
   line-height: 1.55;
@@ -166,25 +166,25 @@
   max-width: 62ch;
 }
 
-.mb-label-editor .mb-datalist {
+.mb-studio .mb-datalist {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 0.5rem 1rem;
   margin: 0;
   font-size: var(--mble-text-small);
 }
-.mb-label-editor .mb-datalist dt {
+.mb-studio .mb-datalist dt {
   margin: 0;
   color: var(--mble-text-muted);
 }
-.mb-label-editor .mb-datalist dd {
+.mb-studio .mb-datalist dd {
   margin: 0;
   text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--mble-text);
 }
 
-.mb-label-editor .mb-badge {
+.mb-studio .mb-badge {
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
@@ -195,39 +195,39 @@
   line-height: 1.6;
   white-space: nowrap;
 }
-.mb-label-editor .mb-badge .mb-dot {
+.mb-studio .mb-badge .mb-dot {
   width: 0.4em;
   height: 0.4em;
   border-radius: 50%;
   background: currentColor;
   flex: none;
 }
-.mb-label-editor .mb-badge.good {
+.mb-studio .mb-badge.good {
   background: var(--mble-success-tint);
   color: var(--mble-success);
 }
-.mb-label-editor .mb-badge.warn {
+.mb-studio .mb-badge.warn {
   background: var(--mble-warning-tint);
   color: var(--mble-warning);
 }
-.mb-label-editor .mb-badge.bad {
+.mb-studio .mb-badge.bad {
   background: var(--mble-danger-tint);
   color: var(--mble-danger);
 }
-.mb-label-editor .mb-badge.info {
+.mb-studio .mb-badge.info {
   background: var(--mble-guide-tint);
   color: var(--mble-guide);
 }
-.mb-label-editor .mb-badge.busy {
+.mb-studio .mb-badge.busy {
   background: var(--mble-primary-tint);
   color: var(--mble-primary);
 }
-.mb-label-editor .mb-badge.neutral {
+.mb-studio .mb-badge.neutral {
   background: var(--mble-surface-sunken);
   color: var(--mble-text-muted);
 }
 
-.mb-label-editor .mb-notice {
+.mb-studio .mb-notice {
   border-left: 3px solid var(--mble-guide);
   background: var(--mble-guide-tint);
   border-radius: var(--mble-radius-md);
@@ -235,48 +235,48 @@
   font-size: var(--mble-text-small);
   color: var(--mble-text);
 }
-.mb-label-editor .mb-notice.good {
+.mb-studio .mb-notice.good {
   border-left-color: var(--mble-success);
   background: var(--mble-success-tint);
 }
-.mb-label-editor .mb-notice.warn {
+.mb-studio .mb-notice.warn {
   border-left-color: var(--mble-warning);
   background: var(--mble-warning-tint);
 }
-.mb-label-editor .mb-notice.bad {
+.mb-studio .mb-notice.bad {
   border-left-color: var(--mble-danger);
   background: var(--mble-danger-tint);
 }
 
-.mb-label-editor .mb-table-wrap {
+.mb-studio .mb-table-wrap {
   overflow-x: auto;
   border-top: 1px solid var(--mble-border);
 }
 
-.mb-label-editor .mb-empty {
+.mb-studio .mb-empty {
   padding: 1.5rem 1rem;
   text-align: center;
   font-size: var(--mble-text-small);
   color: var(--mble-text-muted);
 }
-.mb-label-editor .mb-empty-title {
+.mb-studio .mb-empty-title {
   display: block;
   margin-bottom: 0.25rem;
   font-weight: 600;
   color: var(--mble-text);
 }
 
-.mb-label-editor .mb-tabs {
+.mb-studio .mb-tabs {
   display: flex;
   min-width: 0;
   gap: 1rem;
   overflow-x: auto;
   scrollbar-width: none;
 }
-.mb-label-editor .mb-tabs::-webkit-scrollbar {
+.mb-studio .mb-tabs::-webkit-scrollbar {
   display: none;
 }
-.mb-label-editor .mb-tab {
+.mb-studio .mb-tab {
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
@@ -287,10 +287,10 @@
   text-decoration: none;
   white-space: nowrap;
 }
-.mb-label-editor .mb-tab:hover {
+.mb-studio .mb-tab:hover {
   color: var(--mble-text);
 }
-.mb-label-editor .mb-tab[aria-current] {
+.mb-studio .mb-tab[aria-current] {
   color: var(--mble-text);
   font-weight: 600;
   border-bottom-color: var(--mble-primary);

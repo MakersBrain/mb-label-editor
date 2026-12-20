@@ -37,7 +37,7 @@
     initialTab="data"
     saveState={tr('Sheets copy · Autosave off', 'Copie Sheets · Sans sauvegarde automatique')}
   >
-    {#snippet brand()}<BrandLockup product={tr('Label Editor', 'Éditeur d’étiquettes')} />{/snippet}
+    {#snippet brand()}<BrandLockup product={'Studio'} />{/snippet}
     {#snippet sidebar()}
       <p>
         {tr('Return to review to print or export the batch.', 'Revenez à l’aperçu pour imprimer ou exporter le lot.')}

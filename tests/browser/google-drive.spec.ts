@@ -216,7 +216,7 @@ test('open v3, import a logo, create a canonical v4 copy, reopen and update with
   await expect(page.locator('.save-state')).toHaveText('Saved');
   const storage = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve) => {
-      const req = indexedDB.open('makersbrain-label-editor');
+      const req = indexedDB.open('makersbrain-studio');
       req.onsuccess = () => resolve(req.result);
     });
     const data = await Promise.all(

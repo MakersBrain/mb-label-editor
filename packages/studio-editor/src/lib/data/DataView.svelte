@@ -43,7 +43,7 @@
     options: DataReadOptions;
     data: DataTable;
   }
-  const key = 'mb-label-editor:data-source-v1';
+  const key = 'mb-studio:data-source-v1';
   function recentSettings(): Settings | undefined {
     try {
       const obj = JSON.parse(localStorage.getItem(key) ?? 'null');
@@ -264,7 +264,7 @@
   }
 </script>
 
-<main class="mb-label-editor data-view" aria-label="Data">
+<main class="mb-studio data-view" aria-label="Data">
   <header>
     <div class="trail">
       <strong>Data</strong>

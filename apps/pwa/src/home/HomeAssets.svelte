@@ -21,7 +21,7 @@
   let { brand, registry, kind = $bindable(), onInsert, onClose, onSettings, revision = 0 }: Props = $props();
 </script>
 
-<div class="home-assets mb-label-editor">
+<div class="home-assets mb-studio">
   <header class="home-bar">
     <div class="brand">{@render brand()}</div>
     <h1>Assets</h1>

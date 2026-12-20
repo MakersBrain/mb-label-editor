@@ -210,7 +210,7 @@
     printer: 'Printer',
   };
   /** A new key: the old one stored "layers" when that tab also showed the properties. */
-  const sidebarTabKey = 'mb-label-editor:inspector-page';
+  const sidebarTabKey = 'mb-studio:inspector-page';
   const isInspectorTab = (tab: SidebarTab): tab is InspectorTab => (inspectorTabs as string[]).includes(tab);
   /** The chosen page survives reloads; storage may be unavailable in private windows. */
   let activeTab: SidebarTab = $state(
@@ -283,7 +283,7 @@
     if (name === 'assets' || name === 'data') openPage(name);
     else dialog = name;
   }
-  const sidebarWidthKey = 'mb-label-editor:sidebar-width';
+  const sidebarWidthKey = 'mb-studio:sidebar-width';
   const defaultSidebarWidth = 304;
   const minSidebarWidth = 240;
   /** Width in pixels; wider panels let the asset grid grow more columns and keep font rows from wrapping. */
@@ -586,7 +586,7 @@
 </script>
 
 <svelte:window onkeydown={keys} onresize={reclampSidebar} />
-<div class="editor mb-label-editor" bind:this={root}>
+<div class="editor mb-studio" bind:this={root}>
   {#snippet menus()}
     {@render menuStart?.()}
     <EditorMenus {editor} {sidebarOpen} onOpen={openPanel} onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />

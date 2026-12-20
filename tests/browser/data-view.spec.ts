@@ -96,7 +96,7 @@ test('phone JSON selection preserves distinct rows while sorting and remembers o
   await page.getByLabel('Remember source on this device').check();
   await button(page, 'Use 11 rows').click();
   await expect(button(page, 'Review 11 labels')).toBeVisible();
-  const saved = await page.evaluate(() => localStorage.getItem('mb-label-editor:data-source-v1'));
+  const saved = await page.evaluate(() => localStorage.getItem('mb-studio:data-source-v1'));
   expect(saved).toContain('Item 2');
   expect(saved).not.toContain('test-private-ref');
   page.once('dialog', (d) => d.accept());
@@ -163,7 +163,7 @@ test('a saved layout reopens without records and a saved batch retains its quant
   await expect(page.getByLabel('Product, row 1')).toHaveValue('Small mug');
   const docs = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve) => {
-      const request = indexedDB.open('makersbrain-label-editor');
+      const request = indexedDB.open('makersbrain-studio');
       request.onsuccess = () => resolve(request.result);
     });
     const records = await new Promise<

@@ -27,7 +27,7 @@ test('open, edit, save, and reload the installed shell offline', async ({ page, 
   );
   await page.addInitScript(() => Object.defineProperty(window, 'showSaveFilePicker', { value: undefined }));
   await page.goto('/');
-  await expect(page).toHaveTitle('MakersBrain Label Editor');
+  await expect(page).toHaveTitle('MakersBrain Studio');
   const input = page.locator('input[type=file][accept*=".mbs.json"]');
   await expect(input, `browser errors: ${problems.join(' | ')}`).toBeAttached({ timeout: 5000 });
   await input.setInputFiles({ name: 'fixture.mbs.json', mimeType: 'application/json', buffer: fixture });
@@ -43,7 +43,7 @@ test('open, edit, save, and reload the installed shell offline', async ({ page, 
   await expect(page.locator('footer')).toContainText('Online');
   await context.setOffline(true);
   await page.reload();
-  await expect(page).toHaveTitle('MakersBrain Label Editor');
+  await expect(page).toHaveTitle('MakersBrain Studio');
   await expect(page.locator('footer')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Text', exact: true })).toBeVisible();
 });
@@ -714,9 +714,9 @@ test('assigned elements align and snap in zone root coordinates', async ({ page 
 
 test('MB UI branding and semantic light/dark themes apply without inversion', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('[title="MakersBrain Label Editor"]')).toBeVisible();
+  await expect(page.locator('[title="MakersBrain Studio"]')).toBeVisible();
   const colors = await page.evaluate(() => {
-    const editor = document.querySelector<HTMLElement>('.mb-label-editor');
+    const editor = document.querySelector<HTMLElement>('.mb-studio');
     if (!editor) throw new Error('editor theme root is missing');
     document.documentElement.dataset.theme = 'light';
     const light = getComputedStyle(editor).backgroundColor;
@@ -1166,7 +1166,7 @@ test('touch gestures, rulers, local SVG import, and autosave recovery work', asy
   const autosaves = await page.evaluate(
     async () =>
       await new Promise<number>((resolve, reject) => {
-        const request = indexedDB.open('makersbrain-label-editor');
+        const request = indexedDB.open('makersbrain-studio');
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const count = request.result.transaction('autosaves').objectStore('autosaves').count();
@@ -1843,7 +1843,7 @@ test('a dialog the app mounts outside the editor still carries its styling', asy
     const label = dialog.querySelector('label') as HTMLElement;
     const button = dialog.querySelector('button') as HTMLElement;
     return {
-      scoped: dialog.classList.contains('mb-label-editor'),
+      scoped: dialog.classList.contains('mb-studio'),
       label: getComputedStyle(label).fontSize,
       button: getComputedStyle(button).fontSize,
       body: getComputedStyle(document.body).fontSize,
@@ -2735,7 +2735,7 @@ for (const [pending, reopen] of [
           page.evaluate(
             () =>
               new Promise<string[]>((resolve, reject) => {
-                const request = indexedDB.open('makersbrain-label-editor', 1);
+                const request = indexedDB.open('makersbrain-studio', 1);
                 request.onerror = () => reject(request.error);
                 request.onsuccess = () => {
                   const db = request.result;

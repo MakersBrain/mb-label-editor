@@ -530,7 +530,7 @@
 <div class="feedback" aria-live="polite">
   {#if invalid}<p class="mb-notice bad">
       {edited
-        ? tr('Fix invalid quantities in the label editor.', 'Corrigez les quantités invalides dans l’éditeur.')
+        ? tr('Fix invalid quantities in Studio.', 'Corrigez les quantités invalides dans Studio.')
         : tr(
             'Invalid rows are excluded from the total. Correct them in Sheets and import again.',
             'Les lignes invalides sont exclues du total. Corrigez la feuille dans Sheets et relancez l’import.',
@@ -550,7 +550,7 @@
       onclick={() => edit()}
       disabled={busy || exporting || !printLayout || loading || drivePending || (!mapped && !!invalid)}
     >
-      {tr('Edit in Label Editor', 'Modifier dans l’éditeur')}
+      {tr('Edit in Studio', 'Modifier dans Studio')}
     </button>
     {#if edited}
       <button

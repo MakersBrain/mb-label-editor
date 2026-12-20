@@ -21,7 +21,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         if (value === 'none') delete document.documentElement.dataset.theme;
         else document.documentElement.dataset.theme = value;
       }, choice);
-      await expect(page.locator('.mb-label-editor').first()).toHaveCSS('background-color', ground[expected]);
+      await expect(page.locator('.mb-studio').first()).toHaveCSS('background-color', ground[expected]);
       await expect(page.locator('body')).toHaveCSS('background-color', ground[expected]);
     });
   }

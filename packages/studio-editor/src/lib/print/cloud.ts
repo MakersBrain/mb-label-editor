@@ -136,7 +136,7 @@ export class CloudPrintRoute implements PrintRoute {
     const idempotencyKey = globalThis.crypto?.randomUUID?.() ?? uuid();
     const submission: CloudPrintSubmission = {
       printerId: printer.id,
-      source: 'mb-label-editor',
+      source: 'mb-studio',
       request: {
         // The cloud service forwards to agents of unknown age: v4 prints everywhere, in black.
         documents: request.documents.map((document) => downgradeSdkDocument(toSdkDocument(document))),
@@ -181,7 +181,7 @@ export class CloudPrintRoute implements PrintRoute {
     const idempotencyKey = globalThis.crypto?.randomUUID?.() ?? uuid();
     const submission: CloudPrintSubmission = {
       printerId: printer.id,
-      source: 'mb-label-editor',
+      source: 'mb-studio',
       request: {
         document: downgradeSdkDocument(toSdkDocument(request.document)),
         model: printer.model,

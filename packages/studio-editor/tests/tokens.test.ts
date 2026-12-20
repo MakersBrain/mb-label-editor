@@ -63,7 +63,7 @@ describe('design tokens', () => {
     expect(missingAdapter).toEqual([]);
   });
   it('repeats the same dark values for the system preference and the explicit choice', () => {
-    expect(systemDarkBlock).toContain(":root:not([data-theme='light']) .mb-label-editor");
+    expect(systemDarkBlock).toContain(":root:not([data-theme='light']) .mb-studio");
     expect(declarations(chosenDarkBlock)).toEqual(declarations(systemDarkBlock));
     expect(declarations(chosenDarkBlock).length).toBeGreaterThan(20);
   });

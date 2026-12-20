@@ -4,7 +4,7 @@ import type { SheetPreferencesV1 } from '../sheets/types.js';
 import type { ContinuousPrintOptions } from '../print/types.js';
 import { portableOrigins, portableResource } from '../editor-metadata.js';
 
-const DB_NAME = 'makersbrain-label-editor';
+const DB_NAME = 'makersbrain-studio';
 const DB_VERSION = 1;
 export type StoreName = 'documents' | 'autosaves' | 'templates' | 'assets' | 'recent' | 'preferences' | 'jobs';
 export interface PersistedJob {

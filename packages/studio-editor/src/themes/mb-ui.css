@@ -7,7 +7,7 @@
 /* Pattern classes (panels, tabs, notices, badges, tables) come from mb-ui here and from a snapshot in standalone.css. */
 @import '@makersbrain/ui/patterns.css';
 
-.mb-label-editor {
+.mb-studio {
   --mble-background: var(--background);
   --mble-surface: var(--card);
   --mble-surface-muted: var(--secondary);

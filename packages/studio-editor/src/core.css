@@ -31,49 +31,49 @@
   --mble-dur-fast: 0.12s;
 }
 
-.mb-label-editor,
-.mb-label-editor button,
-.mb-label-editor input,
-.mb-label-editor textarea,
-.mb-label-editor select {
+.mb-studio,
+.mb-studio button,
+.mb-studio input,
+.mb-studio textarea,
+.mb-studio select {
   font-family: var(--mble-font-ui);
   font-size: var(--mble-text-body);
 }
 
-.mb-label-editor {
+.mb-studio {
   color: var(--mble-text);
   background: var(--mble-background);
 }
 
-.mb-label-editor button,
-.mb-label-editor input,
-.mb-label-editor textarea,
-.mb-label-editor select {
+.mb-studio button,
+.mb-studio input,
+.mb-studio textarea,
+.mb-studio select {
   color: var(--mble-text);
 }
 
 /* Labels stay quiet; their controls carry the contrast. */
-.mb-label-editor label {
+.mb-studio label {
   min-width: 0;
   color: var(--mble-text-muted);
 }
 
-.mb-label-editor fieldset {
+.mb-studio fieldset {
   min-width: 0;
   border: 1px solid var(--mble-border);
   border-radius: var(--mble-radius-sm);
   padding: 0.5rem;
 }
 
-.mb-label-editor legend {
+.mb-studio legend {
   padding: 0 0.25rem;
   color: var(--mble-text-muted);
   font-size: var(--mble-text-micro);
 }
 
-.mb-label-editor input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
-.mb-label-editor textarea,
-.mb-label-editor select {
+.mb-studio input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+.mb-studio textarea,
+.mb-studio select {
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
@@ -83,21 +83,21 @@
   padding: 0.25rem 0.4rem;
 }
 
-.mb-label-editor input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):hover,
-.mb-label-editor textarea:hover,
-.mb-label-editor select:hover {
+.mb-studio input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):hover,
+.mb-studio textarea:hover,
+.mb-studio select:hover {
   border-color: var(--mble-border-strong);
 }
 
-.mb-label-editor button:disabled,
-.mb-label-editor input:disabled,
-.mb-label-editor textarea:disabled,
-.mb-label-editor select:disabled {
+.mb-studio button:disabled,
+.mb-studio input:disabled,
+.mb-studio textarea:disabled,
+.mb-studio select:disabled {
   opacity: 0.4;
 }
 
 /* Quiet by default: outline only on hover, so dense panels read as content. */
-.mb-label-editor button {
+.mb-studio button {
   border: 1px solid transparent;
   border-radius: var(--mble-radius-sm);
   background: transparent;
@@ -106,44 +106,44 @@
   cursor: pointer;
 }
 
-.mb-label-editor button:hover:not(:disabled):not(.element) {
+.mb-studio button:hover:not(:disabled):not(.element) {
   background: var(--mble-surface-sunken);
   border-color: var(--mble-border);
 }
 
-.mb-label-editor button:active:not(:disabled):not(.element) {
+.mb-studio button:active:not(:disabled):not(.element) {
   border-color: var(--mble-border-strong);
 }
 
-.mb-label-editor button:disabled {
+.mb-studio button:disabled {
   cursor: default;
 }
 
 /* The one filled button per surface. */
-.mb-label-editor button.primary:not(:disabled) {
+.mb-studio button.primary:not(:disabled) {
   border-color: var(--mble-primary);
   background: var(--mble-primary);
   color: var(--mble-primary-text);
 }
-.mb-label-editor button.primary:hover:not(:disabled) {
+.mb-studio button.primary:hover:not(:disabled) {
   border-color: var(--mble-primary-hover);
   background: var(--mble-primary-hover);
 }
 
 /* Destructive actions share one look wherever they appear. */
-.mb-label-editor button.danger:not(:disabled) {
+.mb-studio button.danger:not(:disabled) {
   border-color: var(--mble-danger);
   background: var(--mble-danger);
   color: var(--mble-primary-text);
 }
 
-.mb-label-editor :focus-visible,
-.mb-label-editor.dialog :focus-visible {
+.mb-studio :focus-visible,
+.mb-studio.dialog :focus-visible {
   outline: 2px solid var(--mble-focus);
   outline-offset: 1px;
 }
 
-.mb-label-editor summary {
+.mb-studio summary {
   cursor: pointer;
 }
 
@@ -151,31 +151,31 @@
  * Tabs use the mb-ui pattern; the editor's tabs are buttons with
  * aria-selected rather than links with aria-current, so bridge both.
  */
-.mb-label-editor button.mb-tab {
+.mb-studio button.mb-tab {
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
   background: transparent;
   cursor: pointer;
 }
-.mb-label-editor button.mb-tab:hover:not(:disabled) {
+.mb-studio button.mb-tab:hover:not(:disabled) {
   border-color: transparent;
   background: transparent;
   color: var(--mble-text);
 }
-.mb-label-editor .mb-tab[aria-selected='true'] {
+.mb-studio .mb-tab[aria-selected='true'] {
   color: var(--mble-text);
   font-weight: 600;
   border-bottom-color: var(--mble-primary);
 }
 
 /* Panel titles in the editor stay compact: the sidebar is dense and the display face is reserved for dialogs. */
-.mb-label-editor .mb-panel-title {
+.mb-studio .mb-panel-title {
   font-size: var(--mble-text-body);
 }
 
 /* Section headings inside panels: small, muted, no shouting. */
-.mb-label-editor h2 {
+.mb-studio h2 {
   margin: 0 0 0.5rem;
   color: var(--mble-text-muted);
   font-size: var(--mble-text-small);
@@ -186,20 +186,20 @@
 
 /* Touch targets: every control reaches 44px on coarse pointers. Label elements on the canvas keep their true size. */
 @media (pointer: coarse) {
-  .mb-label-editor button:not(.element):not(.star):not(.handle),
-  .mb-label-editor input:not([type='checkbox']):not([type='radio']):not([type='file']),
-  .mb-label-editor select,
-  .mb-label-editor textarea,
-  .mb-label-editor summary,
-  .mb-label-editor [role='tab'] {
+  .mb-studio button:not(.element):not(.star):not(.handle),
+  .mb-studio input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  .mb-studio select,
+  .mb-studio textarea,
+  .mb-studio summary,
+  .mb-studio [role='tab'] {
     min-height: 2.75rem;
   }
-  .mb-label-editor button:not(.element):not(.star):not(.handle),
-  .mb-label-editor summary {
+  .mb-studio button:not(.element):not(.star):not(.handle),
+  .mb-studio summary {
     min-width: 2.75rem;
   }
-  .mb-label-editor input[type='checkbox'],
-  .mb-label-editor input[type='radio'] {
+  .mb-studio input[type='checkbox'],
+  .mb-studio input[type='radio'] {
     width: 1.5rem;
     height: 1.5rem;
   }
@@ -207,20 +207,20 @@
 
 /* Without hover there is no hover state: affordances that only appear on hover stay visible. */
 @media (hover: none) {
-  .mb-label-editor button:not(:disabled):not(.element) {
+  .mb-studio button:not(:disabled):not(.element) {
     border-color: var(--mble-border);
   }
 }
 
 /* Quiet explanatory text under a control or a list. */
-.mb-label-editor .hint {
+.mb-studio .hint {
   margin: 0.4rem 0 0;
   color: var(--mble-text-muted);
   font-size: var(--mble-text-small);
 }
 
 /* Text for assistive technology only. */
-.mb-label-editor .visually-hidden {
+.mb-studio .visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -237,9 +237,9 @@
  * people who asked their OS for less motion. The one sanctioned !important.
  */
 @media (prefers-reduced-motion: reduce) {
-  .mb-label-editor *,
-  .mb-label-editor *::before,
-  .mb-label-editor *::after {
+  .mb-studio *,
+  .mb-studio *::before,
+  .mb-studio *::after {
     /* stylelint-disable-next-line declaration-no-important */
     transition-duration: 0.01ms !important;
     /* stylelint-disable-next-line declaration-no-important */

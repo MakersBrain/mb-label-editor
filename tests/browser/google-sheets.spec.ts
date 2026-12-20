@@ -368,13 +368,13 @@ test('choose rows from the received Sheets snapshot and keep the mapped counts w
   await review.getByLabel('Select row 2', { exact: true }).uncheck();
   await review.getByRole('button', { name: 'Use 1 row' }).click();
   await expect(review.getByRole('heading', { name: '2 labels' })).toBeVisible();
-  await review.getByRole('button', { name: 'Edit in Label Editor' }).click();
+  await review.getByRole('button', { name: 'Edit in Studio' }).click();
   await expect(review.getByLabel('qr, row 1')).toHaveValue('0008');
   await expect(review.getByLabel('Copies, row 1')).toHaveValue('2');
   await expect(review.getByLabel('qr, row 2')).toHaveCount(0);
 });
 
-test('edit a Sheets print selection in the label editor and recheck the local batch without storing records', async ({
+test('edit a Sheets print selection in Studio and recheck the local batch without storing records', async ({
   page,
   context,
   baseURL,
@@ -386,7 +386,7 @@ test('edit a Sheets print selection in the label editor and recheck the local ba
   const pending = context.waitForEvent('page');
   await frame.getByText('Prepare labels').click();
   const review = await pending;
-  const edit = review.getByRole('button', { name: 'Edit in Label Editor' });
+  const edit = review.getByRole('button', { name: 'Edit in Studio' });
   const exportPdf = review.getByRole('button', { name: 'Export PDF' });
   await expect(exportPdf).toBeEnabled();
   const before = await storedLayouts(review);
@@ -439,7 +439,7 @@ test('edit a Sheets print selection in the label editor and recheck the local ba
 });
 
 async function editLabelMedia(review: Page) {
-  await review.getByRole('button', { name: 'Edit in Label Editor' }).click();
+  await review.getByRole('button', { name: 'Edit in Studio' }).click();
   await review.getByLabel('Editor menus').getByText('Label', { exact: true }).click();
   await review.getByRole('button', { name: 'Media & zones…' }).click();
   return review.getByRole('dialog', { name: 'Media & zones' });
@@ -1126,7 +1126,7 @@ test('sandboxed dialog hands off nine rows once and the WASM preview stays priva
 async function storedLayouts(editor: Page) {
   return editor.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve) => {
-      const request = indexedDB.open('makersbrain-label-editor');
+      const request = indexedDB.open('makersbrain-studio');
       request.onsuccess = () => resolve(request.result);
     });
     const records = await Promise.all(
@@ -1446,7 +1446,7 @@ test('an import leaves an open editor and its autosave unchanged', async ({ page
   await expect(ordinary.locator('.save-state')).toHaveText('Saved', { timeout: 10000 });
   const autosaves = () =>
     ordinary.evaluate(async () => {
-      const request = indexedDB.open('makersbrain-label-editor');
+      const request = indexedDB.open('makersbrain-studio');
       return new Promise<unknown[]>((resolve) => {
         request.onsuccess = () => {
           const read = request.result.transaction('autosaves').objectStore('autosaves').getAll();

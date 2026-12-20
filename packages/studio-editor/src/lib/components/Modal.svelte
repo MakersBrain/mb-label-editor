@@ -59,7 +59,7 @@
 {#if open}
   <button type="button" class="scrim" tabindex="-1" aria-label={`Dismiss ${title}`} onclick={onClose}></button>
   <div
-    class={`dialog mb-label-editor ${size}`}
+    class={`dialog mb-studio ${size}`}
     role="dialog"
     aria-modal="true"
     aria-label={title}

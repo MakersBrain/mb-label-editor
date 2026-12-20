@@ -150,7 +150,7 @@
     new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 </script>
 
-<div class="studio-home mb-label-editor">
+<div class="studio-home mb-studio">
   <header class="home-bar">
     <div class="brand">{@render brand()}</div>
     <span class="here" aria-current="page">Home</span>

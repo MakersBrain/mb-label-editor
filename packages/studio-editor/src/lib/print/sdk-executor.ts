@@ -26,7 +26,7 @@ export type SdkExecutePlan = (
 ) => Promise<ProtocolExecutionResult>;
 
 /** Source commit reported for plans the editor assembled itself rather than received from the SDK. */
-export const EDITOR_PLAN_SOURCE = 'mb-label-editor';
+export const EDITOR_PLAN_SOURCE = 'mb-studio';
 
 /** Serializes an editor plan back into the SDK wire format the Rust executor parses. */
 export function toSdkPlanJson(plan: ProtocolPlan): string {

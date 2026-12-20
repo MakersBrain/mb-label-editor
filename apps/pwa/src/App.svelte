@@ -865,7 +865,7 @@
       onSettings={() => (dialog = 'storage')}
       revision={assetRevision}
     >
-      {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
+      {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
     </HomeAssets>
   {:else if !browsing && home && !temporary}
     <StudioHome
@@ -896,12 +896,12 @@
       onTemplates={assetSources ? () => openHomeAssets('template') : undefined}
       loadStock={async () => loadStockGroups(await ensureSdk(), printers, printerId)}
     >
-      {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
+      {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
     </StudioHome>
   {:else if !browsing}
     <div class="design" class:working={!!temporary} hidden={!!reviewing}>
       {#if temporary}
-        <nav class="batch-nav mb-label-editor" aria-label="Label workflow">
+        <nav class="batch-nav mb-studio" aria-label="Label workflow">
           <span>Session only · Autosave off</span>
           <button onclick={endData}>Return to original</button>
         </nav>
@@ -924,7 +924,7 @@
           initialTab={temporary ? 'data' : startTab}
           onChooseData={chooseData}
         >
-          {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
+          {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
           {#snippet menuStart()}<Menu label="File">
               {#if temporary}
                 <button onclick={() => saveCopy(false)}>Save template</button>
@@ -1118,7 +1118,7 @@
         onSelect={(tab) => (reviewing = tab)}
         onBack={leaveReview}
       >
-        {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
+        {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
         {#snippet workspace()}{@render workspaceSwitch()}{/snippet}
         {#snippet print()}{@render batchOutput()}{/snippet}
         {#snippet sheet()}{@render sheetOutput()}{/snippet}
