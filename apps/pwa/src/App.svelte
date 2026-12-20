@@ -425,7 +425,7 @@
     theme = preferences.theme;
     defaultRoute = preferences.defaultRoute ?? defaultRoute;
     sheet = preferences.sheet?.version === 1 ? preferences.sheet : undefined;
-    continuousPrintByPrinter = continuousPrintPreferences(preferences.continuousPrint, preferences.defaultPrinterId);
+    continuousPrintByPrinter = continuousPrintPreferences(preferences.continuousPrint);
     continuousPrintPrinterId = '';
     syncContinuousPrintPrinter(printerId);
     applyTheme();
@@ -556,11 +556,7 @@
     if (printerId) continuousPrintByPrinter = { ...continuousPrintByPrinter, [printerId]: { ...value } };
     persistPreferences();
   }
-  function continuousPrintPreferences(
-    value: unknown,
-    legacyPrinterId?: string,
-  ): Record<string, ContinuousPrintOptions> {
-    if (isContinuousPrintOptions(value)) return legacyPrinterId ? { [legacyPrinterId]: value } : {};
+  function continuousPrintPreferences(value: unknown): Record<string, ContinuousPrintOptions> {
     if (!value || typeof value !== 'object') return {};
     return Object.fromEntries(
       Object.entries(value)

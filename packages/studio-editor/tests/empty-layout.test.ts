@@ -37,7 +37,6 @@ it('drops deleted art, unused fonts, extension caches and row values only from t
   document.template = data;
   document.extensions = {
     'vendor:source': { rows: data.records },
-    'makersbrain:legacy-v3': { dotsPerMm: 8, extra: 'private-source' },
     'makersbrain.render:dither': { algorithm: 'threshold', threshold: 119, extra: 'private-source' },
   };
   document.fonts = [font('unused-font')];
@@ -66,7 +65,6 @@ it('drops deleted art, unused fonts, extension caches and row values only from t
   expect(serializeDocument(source)).toBe(before);
   expect(layout.id).not.toBe(source.id);
   expect(layout.extensions).toEqual({
-    'makersbrain:legacy-v3': { dotsPerMm: 8 },
     'makersbrain.render:dither': { algorithm: 'threshold', threshold: 119 },
   });
   const reopened = parseDocument(encoded);

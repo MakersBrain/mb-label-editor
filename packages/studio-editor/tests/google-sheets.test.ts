@@ -8,8 +8,6 @@ import { reviewInventory, reviewMapped } from '../../../apps/pwa/src/google-shee
 import { reviewDraft, startDraft } from '../../../apps/pwa/src/google-sheets/editing.js';
 import { preparePreviews } from '../../../apps/pwa/src/google-sheets/preview.js';
 import { bundledFace, withThermalFallback } from '../src/lib/bundled-fonts.js';
-import { parseDocumentStrict } from '../src/lib/files.js';
-import { toSdkDocument } from '../src/lib/sdk-document.js';
 import { defaultDocument, type TextElement } from '../src/lib/model.js';
 
 const script = readFileSync(resolve(import.meta.dirname, '../../../integrations/google-sheets/Code.gs'), 'utf8');
@@ -293,52 +291,6 @@ describe('ceramics review', () => {
     const empty = review({ name: '', sku: '', salesPrice: '', quantityOnHand: 0 });
     expect(empty.items[0].errors).toHaveLength(0);
     expect(empty.error).toContain('Aucune étiquette');
-  });
-
-  it('keeps the v3 sans weights, anchors and sizes through record materialization for the thermal SDK', async () => {
-    const raw = {
-      version: 3,
-      elements: [{ type: 'text', id: 'ref', font: 'sans', bold: true, align: 'right' }, { type: 'text' }],
-    };
-    const canonical = toSdkDocument(defaultDocument());
-    canonical.extensions = { 'makersbrain:legacy-v3': { dotsPerMm: 8 } };
-    canonical.elements = ['ref', 'legacy-1'].map((id, i) => ({
-      id,
-      type: 'text',
-      text: i ? 'L26' : '0007',
-      transform: { x: 1000, y: 17000, width: 15000, height: 1900, rotationMillidegrees: 0 },
-      zOrder: i,
-      fontSize: i ? 1500 : 2250,
-      horizontalAlign: 'left',
-      verticalAlign: 'top',
-      overflow: 'no-wrap',
-    }));
-    const template = await parseDocumentStrict(JSON.stringify(raw), {
-      importV3Canonical: async () => canonical,
-      validateCanonical: async () => ({ valid: true, errors: [] }),
-    });
-    expect(template.elements[0]).toMatchObject({
-      fontFamily: 'DejaVu Sans',
-      fontWeight: 700,
-      horizontalAlign: 'right',
-    });
-    expect(template.elements[1]).toMatchObject({ fontWeight: 400, horizontalAlign: 'center', verticalAlign: 'middle' });
-    const row = structuredClone(template);
-    for (const el of row.elements)
-      if (el.type === 'text') Object.assign(el, { fontFamily: 'sans-serif', fontWeight: 400 });
-    row.resources = [400, 700].map((weight) => ({
-      id: 'sans-' + weight,
-      name: 'DejaVu Sans',
-      mimeType: 'font/ttf',
-      sha256: bundledFace('DejaVu Sans', weight)!.sha256,
-      data: '',
-    }));
-    const [prepared] = await withThermalFallback([row], template);
-    const output = toSdkDocument(prepared);
-    expect(output.elements[0]).toMatchObject({ fontResource: 'sans-700', fontSize: 2250, transform: { width: 14500 } });
-    expect(output.elements[1]).toMatchObject({ fontResource: 'sans-400', horizontalAlign: 'center' });
-    expect(output.extensions['makersbrain.render:dither']).toMatchObject({ algorithm: 'threshold' });
-    expect(row.elements[0].transform.width).toBe(15);
   });
 
   it('uses the same face for all values of an accented field and preserves other text and embedded faces', async () => {

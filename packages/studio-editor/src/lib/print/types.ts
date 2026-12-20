@@ -283,7 +283,6 @@ export interface LaPosteSlot {
 export interface PrinterSdk extends Partial<DocumentMeasurer> {
   /** Validates an unmodified canonical value so schema-unknown fields cannot be lost by an adapter. */
   validateCanonical(value: unknown): Promise<{ valid: boolean; errors: string[] }>;
-  importV3Canonical?(value: unknown): Promise<unknown>;
   validate(document: LabelDocument): Promise<{ valid: boolean; errors: string[] }>;
   render(document: LabelDocument, options?: { exactThermal?: boolean; record?: number }): Promise<RasterPreview>;
   exportPng(document: LabelDocument, options?: { record?: number }): Promise<Uint8Array>;

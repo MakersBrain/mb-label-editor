@@ -104,17 +104,9 @@ export function emptyLayout(document: LabelDocument): LabelDocument {
     if (element.type === 'text') for (const id of textFontIds(document, element)) used.add(id);
   }
   // The SDK regenerates editor state and per-image settings from the elements.
-  // Only these global rendering hints need to survive from imported extensions.
+  // Only the global dither hint needs to survive from imported extensions.
   const { extensions, template } = document;
-  const legacy = extensions?.['makersbrain:legacy-v3'] as { dotsPerMm?: unknown } | undefined;
-  const dotsPerMm = legacy?.dotsPerMm;
   const dither = ditherSetting(extensions?.['makersbrain.render:dither']);
-  const rendering = {
-    ...(typeof dotsPerMm === 'number' &&
-      Number.isFinite(dotsPerMm) &&
-      dotsPerMm > 0 && { 'makersbrain:legacy-v3': { dotsPerMm } }),
-    ...(dither && { 'makersbrain.render:dither': dither }),
-  };
   return {
     ...pick(document, 'version', 'title', 'media', 'coordinateSystem', 'createdAt', 'modifiedAt'),
     id: uuid(),
@@ -126,6 +118,6 @@ export function emptyLayout(document: LabelDocument): LabelDocument {
       .filter(({ id }) => used.has(id))
       .map((font) => pick(font, 'id', 'name', 'mimeType', 'sha256', 'data', 'family', 'weight', 'style')),
     ...(template && { template: emptyTemplate(template) }),
-    ...(Object.keys(rendering).length && { extensions: rendering }),
+    ...(dither && { extensions: { 'makersbrain.render:dither': dither } }),
   };
 }

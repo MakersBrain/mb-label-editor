@@ -223,16 +223,6 @@ describe('strict document opening', () => {
     await expect(parseDocumentStrict(JSON.stringify(raw), { validateCanonical })).rejects.toThrow(/unknown field/);
     expect(validateCanonical).toHaveBeenCalledWith(raw);
   });
-  it('routes v3 through the SDK importer before validation', async () => {
-    const canonical = toSdkDocument(defaultDocument());
-    const importV3Canonical = vi.fn(async () => canonical);
-    const validateCanonical = vi.fn(async () => ({ valid: true, errors: [] }));
-    await expect(parseDocumentStrict('{"version":3}', { validateCanonical, importV3Canonical })).resolves.toMatchObject(
-      { version: 4 },
-    );
-    expect(importV3Canonical).toHaveBeenCalled();
-    expect(validateCanonical).toHaveBeenCalledWith(canonical);
-  });
 });
 describe('persistence lifecycle', () => {
   it('returns keys and values from requests queued in one active transaction', async () => {

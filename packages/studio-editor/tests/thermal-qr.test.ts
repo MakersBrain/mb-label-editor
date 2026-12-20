@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultDocument, type QrElement } from '../src/lib/model.js';
 import { fromSdkDocument, toSdkDocument, toThermalDocument } from '../src/lib/sdk-document.js';
-import { parseDocumentStrict } from '../src/lib/files.js';
 
 function label(settings: Partial<QrElement> = {}) {
   const document = defaultDocument();
@@ -50,12 +49,8 @@ describe('QR print size', () => {
     expect(restored.elements[0]).toMatchObject({ type: 'qr', value: '{{qr}}' });
   });
 
-  it('honors an explicit margin and correction level when importing legacy labels', async () => {
-    const source = { version: 3, elements: [{ id: 'q', type: 'qr', margin: 1, errorCorrection: 'H' }] };
-    const doc = await parseDocumentStrict(JSON.stringify(source), {
-      importV3Canonical: async () => toSdkDocument(label()),
-      validateCanonical: async () => ({ valid: true, errors: [] }),
-    });
+  it('keeps an explicit quiet zone and correction level through a save and prints them', () => {
+    const doc = fromSdkDocument(toSdkDocument(label({ fitToBox: true, quietZone: 1, errorCorrection: 'H' })));
     expect(doc.elements[0]).toMatchObject({ fitToBox: true, quietZone: 1, errorCorrection: 'H' });
     expect(atob(toThermalDocument(doc).resources[0].dataBase64)).toContain('M4 4');
   });

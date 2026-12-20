@@ -417,11 +417,11 @@ the Drive mapping after the sidebar reopened, and skipped a zero-copy row.
 The editor reopened the v3 file by ID and rendered two 240 × 160 previews.
 Both QR codes decoded to the same values as the CLI previews.
 
-For v3 labels, the Sheets print path uses DejaVu Sans regular and bold
-for generic sans text, respects embedded fonts and keeps the original
-text size even when the element is shorter than its font. The renderer
-uses the legacy inset and alignment defaults. The printer SDK and
-`mb-cli-printer` can still differ by a few dots in glyph positioning.
+Studio no longer opens v3 labels; the example labels are saved as SDK
+document v5. The Sheets print path embeds DejaVu Sans regular or bold
+for text in a generic face that the printer's built-in font cannot show,
+and respects embedded fonts. The printer SDK and `mb-cli-printer` can
+still differ by a few dots in glyph positioning.
 The standard printer setting reserves four blank modules around QR codes.
 
 | Version 4 test | Result in Google Sheets |

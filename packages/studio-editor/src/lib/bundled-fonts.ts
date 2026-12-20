@@ -86,50 +86,14 @@ export async function loadBundledFont(item: BundledFont): Promise<FontResource> 
   return { ...imported, name: bundledFontName(item) };
 }
 
-/** A v3 label uses a 4-dot horizontal inset and a middle text anchor.
- * The SDK measures an embedded font from its baseline and clips it to its box. */
-function legacyText(element: TextElement, dotsPerMm: number): TextElement {
-  const box = element.transform;
-  const size = element.fontSize;
-  const pad = Math.min(4 / dotsPerMm, box.width / 2);
-  const y =
-    element.verticalAlign === 'middle'
-      ? box.height / 2
-      : element.verticalAlign === 'bottom'
-        ? box.height - 2 / dotsPerMm - size * 0.6
-        : 2 / dotsPerMm + size * 0.6;
-  // DejaVu Sans hhea ascent and descent, in units per em. FreeType rounds both up.
-  const em = size * dotsPerMm;
-  const baseline =
-    element.fontFamily === 'DejaVu Sans'
-      ? (Math.ceil((em * 1901) / 2048) - Math.ceil((em * 483) / 2048)) / (2 * dotsPerMm)
-      : size * 0.35;
-  const inset = element.horizontalAlign === 'center' ? 0 : pad;
-  return {
-    ...element,
-    verticalAlign: 'top',
-    transform: {
-      ...box,
-      x: box.x + (element.horizontalAlign === 'left' ? inset : 0),
-      width: box.width - inset,
-      y: box.y + y + baseline - size,
-      // The SDK rounds the box centre to a whole dot. An even height avoids a second half-dot shift.
-      height: (2 * Math.ceil((em * 1.25) / 2)) / dotsPerMm,
-    },
-  };
-}
-
 /** Bind faces on print copies, using the original styles that SDK materialization discards. */
 export async function withThermalFallback(rows: LabelDocument[], template = rows[0]): Promise<LabelDocument[]> {
   if (!rows.length) return rows;
-  const legacy = template.extensions?.['makersbrain:legacy-v3'] as { dotsPerMm?: number } | undefined;
-  const dotsPerMm = legacy?.dotsPerMm;
-  const v3 = typeof dotsPerMm === 'number' && Number.isFinite(dotsPerMm) && dotsPerMm > 0;
   const styles = new Map(template.elements.filter((e) => e.type === 'text').map((e) => [e.id, e]));
   const missing = (family: string, weight: number) =>
     !template.fonts.some((font) => font.family === family && font.weight === weight);
-  // Text the printer's built-in face can show: ASCII, except on a v3 label, whose metrics differ.
-  const builtIn = (text: string) => !v3 && !/[^\p{ASCII}]/u.test(text);
+  // Text the printer's built-in face can show: ASCII.
+  const builtIn = (text: string) => !/[^\p{ASCII}]/u.test(text);
   // A run with a face of its own that the label does not embed, keyed so that every row's run in
   // that face gets the same one, as every row of an element does.
   const runKey = (id: string, run: TextRun) =>
@@ -152,12 +116,6 @@ export async function withThermalFallback(rows: LabelDocument[], template = rows
   if (!ids.size && !runKeys.size) return rows;
   const fonts = new Map<string, Resource>();
   const prepared: LabelDocument[] = [];
-  // The SDK's automatic Bayer pattern breaks thin stems at 203 dpi.
-  const threshold = { algorithm: 'threshold' as const, threshold: 128 };
-  const useThreshold =
-    v3 &&
-    !template.extensions?.['makersbrain.render:dither'] &&
-    !template.elements.some((e) => e.type === 'image' && e.dither);
   for (const doc of rows) {
     const resources = [...doc.resources];
     /** The bundled face nearest to a family and weight, embedded once per row. */
@@ -177,7 +135,7 @@ export async function withThermalFallback(rows: LabelDocument[], template = rows
       const own = element.type === 'text' && !element.fontResourceId && ids.has(element.id);
       const runs = element.type === 'text' && element.runs?.some((run) => runKeys.has(runKey(element.id, run) ?? ''));
       if (element.type !== 'text' || (!own && !runs)) {
-        elements.push(useThreshold && element.type === 'image' ? { ...element, dither: threshold } : element);
+        elements.push(element);
         continue;
       }
       let text: TextElement = element;
@@ -197,12 +155,9 @@ export async function withThermalFallback(rows: LabelDocument[], template = rows
       }
       const style = styles.get(element.id) ?? element;
       text = { ...text, ...(await bind(style.fontFamily, style.fontWeight)) };
-      elements.push(
-        v3 ? legacyText(text, dotsPerMm) : { ...text, fontSize: Math.min(text.fontSize, text.transform.height) },
-      );
+      elements.push({ ...text, fontSize: Math.min(text.fontSize, text.transform.height) });
     }
-    const extensions = useThreshold ? { ...doc.extensions, 'makersbrain.render:dither': threshold } : doc.extensions;
-    prepared.push({ ...doc, resources, elements, extensions });
+    prepared.push({ ...doc, resources, elements });
   }
   return prepared;
 }

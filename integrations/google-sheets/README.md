@@ -169,8 +169,8 @@ order can vary. Enter SKUs as text or use a number format that displays the zero
    fichiers sélectionnés. Choisissez le fichier JSON dans votre compte.
    Si Drive est désactivé, si l’accès est refusé ou si la connexion expire,
    utilisez **Ouvrir un fichier** avec [example-label.json](example-label.json)
-   ou choisissez un modèle dans la bibliothèque. Utilisez une étiquette JSON
-   v3 ou v4 au format souhaité. Vérifiez les dimensions dans l’aperçu.
+   ou choisissez un modèle dans la bibliothèque. Utilisez une étiquette
+   MakersBrain Studio (document v5) au format souhaité. Vérifiez les dimensions dans l’aperçu.
 4. Dans **Quantité à utiliser**, sélectionnez `Quantity On Hand` pour voir
    20 étiquettes sur neuf produits ou `Qté d'étiquettes` pour en voir 15 sur
    huit produits avec les données de démonstration. Vérifiez le prix et la
