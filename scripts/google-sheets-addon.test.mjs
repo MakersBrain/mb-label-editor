@@ -17,7 +17,7 @@ function fixture(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const calls = [];
   const messages = [];
-  const project = { title: 'MakersBrain Labels (dev)', scriptId: 'example' };
+  const project = { title: 'MakersBrain Studio (dev)', scriptId: 'example' };
   const remote = { files: [{ type: 'JSON', name: 'appsscript', source: '{}' }], versions: [] };
   const request = async (url, options) => {
     assert.equal(options.redirect, 'error');
@@ -121,9 +121,9 @@ test('provisions once, detects drift, and confirms immutable version bytes even 
   project.parentId = 'book';
   await assert.rejects(run('--apply'), /standalone/);
   delete project.parentId;
-  project.title = 'MakersBrain Labels';
+  project.title = 'MakersBrain Studio';
   await assert.rejects(run('--apply'), /standalone/);
-  project.title = 'MakersBrain Labels (dev)';
+  project.title = 'MakersBrain Studio (dev)';
   remote.files.push({ name: 'Other', type: 'SERVER_JS', source: 'manual changes' });
   await assert.rejects(run('--apply'), /Refusing/);
   await assert.rejects(run('--check'), /differs/);
@@ -334,7 +334,7 @@ test('standalone menu maps unique headers per tab and captures only confirmed fi
   ]);
   // Settings must open even with no sheet data or active spreadsheet.
   context.showSettings();
-  assert.equal(title, 'MakersBrain Labels · Settings');
+  assert.equal(title, 'MakersBrain Studio · Settings');
   assert.deepEqual(settings, { preference: 'auto', googleLanguage: 'en', origin, defaultOrigin: origin });
   app.getActiveSpreadsheet = () => ({
     getId: () => bookId,
@@ -415,7 +415,7 @@ test('standalone menu maps unique headers per tab and captures only confirmed fi
   assert.equal(transfer, undefined);
   assert.equal(tab.language, 'fr');
   context.showSettings();
-  assert.equal(title, 'MakersBrain Labels · Paramètres');
+  assert.equal(title, 'MakersBrain Studio · Paramètres');
   assert.deepEqual(settings, { preference: 'fr', googleLanguage: 'en', origin: custom, defaultOrigin: origin });
   assert.equal(context.saveSettings({ origin }), true);
   assert.equal(properties.has('labels.editorOrigin.v1'), false);

@@ -73,7 +73,7 @@ export async function refreshOperatorToken(request, adc, scopes = '') {
 }
 
 async function releaseVersion(api, url, target, readHash) {
-  const description = 'MakersBrain Labels sha256 ' + target;
+  const description = 'MakersBrain Studio sha256 ' + target;
   let page;
   let version;
   do {
@@ -136,7 +136,7 @@ export async function addon(
 
   const files = addonBundle(env);
   const target = digest(files);
-  const title = env === 'prod' ? 'MakersBrain Labels' : `MakersBrain Labels (${env})`;
+  const title = env === 'prod' ? 'MakersBrain Studio' : `MakersBrain Studio (${env})`;
   log(`${title} · ${origins[env]} · SHA256 ${target}`);
   if (v.build) {
     mkdirSync(out, { recursive: true });

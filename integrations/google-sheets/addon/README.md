@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# MakersBrain Labels for Google Sheets
+# MakersBrain Studio for Google Sheets
 
 This [Sheets Editor add-on](https://developers.google.com/workspace/add-ons/concepts/types)
 runs from **Extensions** in desktop Sheets. A Marketplace installation follows
@@ -9,7 +9,7 @@ The [bound pilot](../README.md) and Gestion retain their own menus and permissio
 
 ## Choose your language
 
-Open **Extensions → MakersBrain Labels → Settings**. In the dialog,
+Open **Extensions → MakersBrain Studio → Settings**. In the dialog,
 **Language / Langue**
 offers **Automatic (Google)**, **English** and **Français**. Automatic follows
 your Google language and uses English for languages other than French.
@@ -18,7 +18,7 @@ discard them. Menus in other spreadsheets update on the next add-on action.
 Reopen any existing column sidebar or preview to use the new language.
 Column names, label text and QR data stay unchanged.
 
-Dans **Extensions → MakersBrain Labels → Paramètres**,
+Dans **Extensions → MakersBrain Studio → Paramètres**,
 choisissez **Automatique (Google)**, **English** ou **Français** dans
 **Language / Langue**. Cliquez sur **Enregistrer** pour appliquer vos choix
 à tous vos classeurs ou sur **Annuler** pour les abandonner. Dans les
@@ -35,7 +35,7 @@ Both routes use the same origin checks and message format.
 
 ## Choose a label and map its columns
 
-1. Put unique headers in row 1 and open **Extensions → MakersBrain Labels →
+1. Put unique headers in row 1 and open **Extensions → MakersBrain Studio →
    Configure columns**. Choose a saved template or click **Choose template**.
    Check the editor destination shown in the sidebar.
 2. In the editor, choose a Drive file, a local JSON file or a browser library
@@ -179,7 +179,7 @@ The add-on never calls an AI service or writes to spreadsheet cells.
 
 ### Utilisation en français
 
-Ouvrez **Extensions → MakersBrain Labels → Configurer les colonnes**.
+Ouvrez **Extensions → MakersBrain Studio → Configurer les colonnes**.
 Cliquez sur **Choisir un modèle**, ouvrez une étiquette depuis Drive, un
 fichier ou la bibliothèque du navigateur, puis cliquez sur **Utiliser ce
 modèle**. Vérifiez les titres proposés pour chaque champ. Choisissez **Une
@@ -215,7 +215,7 @@ avant d’imprimer le lot.
 
 ## Choose your own editor
 
-In **Extensions → MakersBrain Labels → Settings**, enter a trusted HTTPS
+In **Extensions → MakersBrain Studio → Settings**, enter a trusted HTTPS
 editor origin in **Editor destination** and choose **Save**. A
 nonstandard port is
 allowed, for example `https://labels.example.org:8443`. Paths, credentials,
@@ -257,9 +257,9 @@ Keep the verified digest with the commit and Apps Script version.
 
 | Target | Standalone project title | Default editor destination |
 | --- | --- | --- |
-| dev | MakersBrain Labels (dev) | `https://studio.dev1.makersbrain.net` |
-| staging | MakersBrain Labels (staging) | `https://studio.staging.makersbrain.net` |
-| prod | MakersBrain Labels | `https://studio.makersbrain.app` |
+| dev | MakersBrain Studio (dev) | `https://studio.dev1.makersbrain.net` |
+| staging | MakersBrain Studio (staging) | `https://studio.staging.makersbrain.net` |
+| prod | MakersBrain Studio | `https://studio.makersbrain.app` |
 
 Confirm that the target editor is hosted and approved for the intended
 accounts. Building a bundle does not verify a route or change Google.

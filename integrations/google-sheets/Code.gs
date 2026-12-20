@@ -61,7 +61,7 @@ function showPreview_(scope, intent = 'preview', mapping, addonOrigin, language 
   });
   ui.showModalDialog(
     dialog.evaluate().setWidth(500).setHeight(465),
-    en ? 'MakersBrain Labels' : 'Étiquettes MakersBrain',
+    'MakersBrain Studio',
   );
 }
 

@@ -406,7 +406,7 @@
 </div>
 <fieldset class="mb-card" aria-label={tr('Preview settings', 'Réglages de l’aperçu')} disabled={busy || exporting}>
   <div class="mb-panel-head">
-    <h2 class="mb-panel-title">{addon ? 'MakersBrain Labels' : tr('Ceramics', 'Céramique')}</h2>
+    <h2 class="mb-panel-title">{addon ? 'MakersBrain Studio' : tr('Ceramics', 'Céramique')}</h2>
     {#if template}
       <span>{mediaSize(template)} · {template.media.dpi} dpi</span>
     {/if}
