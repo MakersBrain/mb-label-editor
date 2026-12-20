@@ -276,6 +276,9 @@ describe('stored preferences', () => {
     db.close();
   });
   it('saves preferences in the shape and place that earlier versions read', async () => {
+    // The previous test left the same value under 'editor'; start without it so only savePreferences can write it.
+    await raw('readwrite', (store) => store.delete('editor'));
+    expect(await raw('readonly', (store) => store.get('editor'))).toBeUndefined();
     await new EditorDatabase().savePreferences(saved);
     expect(await raw('readonly', (store) => store.get('editor'))).toEqual(saved);
   });
