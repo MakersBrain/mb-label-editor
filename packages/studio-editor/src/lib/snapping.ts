@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Bounds, LabelDocument, LabelElement, Point, Zone } from './model.js';
-import { isEffectivelyVisible } from './model.js';
+import type { Bounds, LabelDocument, LabelElement, Point, Zone } from '../model/model.js';
+import { isEffectivelyVisible } from '../model/model.js';
 import { elementRootBounds } from './zones.js';
 
 export type SnapMode = 'all' | 'grid' | 'elements' | 'none';

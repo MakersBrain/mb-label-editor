@@ -7,7 +7,7 @@
   import { JobJournal } from '../jobs.js';
   import type { LocalApiConnection, LocalApiPrintRoute } from '../print/local-api.js';
   import type { EditorDatabase } from '../persistence/database.js';
-  import type { LabelDocument } from '../model.js';
+  import type { LabelDocument } from '../../model/model.js';
   import type { DocumentMaterializer } from '../materialization.js';
   import { prepareDocumentForOutput } from '../output-preparation.js';
   import type {

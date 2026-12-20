@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { DocumentMaterializer } from '../materialization.js';
-import type { LabelDocument } from '../model.js';
+import type { LabelDocument } from '../../model/model.js';
 import { resolveRecord } from '../template/derived.js';
 import { reviewQuantities } from './quantities.js';
 

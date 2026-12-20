@@ -2,7 +2,7 @@
 <script lang="ts">
   import Panel from './Panel.svelte';
   import { onMount } from 'svelte';
-  import { defaultDocument, type LabelDocument } from '../model.js';
+  import { defaultDocument, type LabelDocument } from '../../model/model.js';
   import { emptyLayout } from '../template/layout.js';
   import type { EditorStore } from '../store.svelte.js';
   import { EditorDatabase, type RecentItem } from '../persistence/database.js';

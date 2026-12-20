@@ -10,7 +10,7 @@
   import type { AssetCatalogClient } from '../asset-catalog/client.js';
   import type { ExternalResourceProvider } from '../external-resources/types.js';
   import { addElement, deletePathNode, movePathNodes, removeElements } from '../commands.js';
-  import { isEffectivelyLocked } from '../model.js';
+  import { isEffectivelyLocked } from '../../model/model.js';
   import { selectionBounds } from '../zones.js';
   import { copyElements, pasteElements } from '../clipboard.js';
   import Canvas from './Canvas.svelte';
@@ -34,7 +34,7 @@
   import { EditorDatabase } from '../persistence/database.js';
   import { assetDrag, ASSET_DRAG_TYPE } from '../asset-drag.svelte.js';
   import { applyFontContent, insertGraphic, templateDocument } from '../asset-insert.js';
-  import type { LabelDocument } from '../model.js';
+  import type { LabelDocument } from '../../model/model.js';
   import MediaPanel from './MediaPanel.svelte';
   import LibraryPanel from './LibraryPanel.svelte';
   import GuidesPanel from './GuidesPanel.svelte';

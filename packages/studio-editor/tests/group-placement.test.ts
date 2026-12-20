@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { moveToGroup, removeElements, ungroup } from '../src/lib/commands.js';
-import { defaultDocument, type LabelElement } from '../src/lib/model.js';
+import { defaultDocument, type LabelElement } from '../src/model/model.js';
 import { elementRootBounds } from '../src/lib/zones.js';
 
 function fixture() {

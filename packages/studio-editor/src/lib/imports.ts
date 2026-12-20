@@ -9,7 +9,7 @@ import {
   type PathCommand,
   type QrElement,
   type Resource,
-} from './model.js';
+} from '../model/model.js';
 import type { PrinterSdk } from './print/types.js';
 const base64 = (bytes: Uint8Array) => {
   let binary = '';

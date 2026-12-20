@@ -9,7 +9,7 @@ import {
   type LabelElement,
   type Point,
   type TextElement,
-} from './model.js';
+} from '../model/model.js';
 import type { CharacterChange } from './text-runs.js';
 import { clampZoom, type ViewportSize } from './view.js';
 import type { InsertType } from './insert.js';

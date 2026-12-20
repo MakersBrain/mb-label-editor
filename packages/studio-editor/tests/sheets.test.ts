@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { defaultDocument } from '../src/lib/model.js';
+import { defaultDocument } from '../src/model/model.js';
 import { sheetLayoutPreset, sheetLayoutPresets } from '../src/lib/sheets/catalogue.js';
 import { materializeSheetJob } from '../src/lib/sheets/job.js';
 import { millimetresToMicrometres, presetToDefinition, sheetPlanInput } from '../src/lib/sheets/normalize.js';

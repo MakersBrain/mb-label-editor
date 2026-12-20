@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Bounds, PathCommand, Point } from './model.js';
-import type { LabelElement } from './model.js';
+import type { Bounds, PathCommand, Point } from '../model/model.js';
+import type { LabelElement } from '../model/model.js';
 
 export type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 // Preserve the Canvas scale constant used by pointer calculations and rendering.

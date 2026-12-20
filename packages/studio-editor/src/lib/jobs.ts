@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { uuid, type LabelDocument } from './model.js';
+import { uuid, type LabelDocument } from '../model/model.js';
 import { EditorDatabase, type PersistedJob } from './persistence/database.js';
 import type { PrintProgress, PrintResult } from './print/types.js';
 export class JobJournal {

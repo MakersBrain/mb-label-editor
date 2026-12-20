@@ -6,7 +6,7 @@ import { CloudPrintJobController, CloudPrintRoute, isCloudJobDetails } from '../
 import type { PrinterDefinition } from '../src/lib/print/types.js';
 import { EditorDatabase } from '../src/lib/persistence/database.js';
 import { JobJournal } from '../src/lib/jobs.js';
-import { defaultDocument } from '../src/lib/model.js';
+import { defaultDocument } from '../src/model/model.js';
 
 const printer: CloudPrinter = {
   id: '4b066d0c-1f58-4149-a802-018714a606dd',

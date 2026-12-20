@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Bounds, ElementBase, Id, LabelDocument, LabelElement, PathCommand, Point, Transform } from './model.js';
-import { documentsEqual, indexDocument, invalidateDocumentIndex, isEffectivelyLocked, uuid } from './model.js';
+import type {
+  Bounds,
+  ElementBase,
+  Id,
+  LabelDocument,
+  LabelElement,
+  PathCommand,
+  Point,
+  Transform,
+} from '../model/model.js';
+import { documentsEqual, indexDocument, invalidateDocumentIndex, isEffectivelyLocked, uuid } from '../model/model.js';
 import { elementRootBounds, elementRootOffset } from './zones.js';
 import {
   breakPathAt,

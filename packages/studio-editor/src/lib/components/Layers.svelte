@@ -3,7 +3,12 @@
   import Panel from './Panel.svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import type { EditorStore } from '../store.svelte.js';
-  import { isEffectivelyLocked, isEffectivelyVisible, type LabelDocument, type LabelElement } from '../model.js';
+  import {
+    isEffectivelyLocked,
+    isEffectivelyVisible,
+    type LabelDocument,
+    type LabelElement,
+  } from '../../model/model.js';
   import {
     createGroup,
     duplicateElements,

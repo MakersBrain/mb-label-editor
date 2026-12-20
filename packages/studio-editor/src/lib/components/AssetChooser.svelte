@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script module lang="ts">
   import type { AssetContent, AssetItem, AssetKind, AssetSource } from '../asset-sources/types.js';
-  import type { Point } from '../model.js';
+  import type { Point } from '../../model/model.js';
 
   /** How a raster graphic is prepared for the thermal printer. */
   export type ImageProfile = 'photo' | 'logo' | 'line-art';

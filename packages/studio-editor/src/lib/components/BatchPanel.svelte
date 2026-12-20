@@ -6,7 +6,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { downloadBytes } from '../browser-files.js';
   import type { DocumentMaterializer, ZoneBatchPlacement } from '../materialization.js';
-  import type { LabelDocument } from '../model.js';
+  import type { LabelDocument } from '../../model/model.js';
   import { executeBatch } from '../print/batch.js';
   import { materializeBatchPages, type BatchPage } from '../print/batch-documents.js';
   import { reviewQuantities } from '../print/quantities.js';

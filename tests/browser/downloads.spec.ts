@@ -9,7 +9,7 @@ test('document fallback preserves serialized UTF-8 bytes and filename', async ({
   await page.goto('/');
   const download = page.waitForEvent('download');
   const expected = await page.evaluate(async (root) => {
-    const { defaultDocument } = await import(`${root}packages/studio-editor/src/lib/model.ts`);
+    const { defaultDocument } = await import(`${root}packages/studio-editor/src/model/model.ts`);
     const { saveDocument, serializeDocument } = await import(`${root}packages/studio-editor/src/lib/files.ts`);
     const document = defaultDocument();
     document.title = 'Étiquettes';

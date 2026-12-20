@@ -12,7 +12,7 @@ import {
 } from './continuous-media.js';
 import { resolveRecord } from './template/derived.js';
 import type { DocumentMaterializer } from './materialization.js';
-import type { LabelDocument } from './model.js';
+import type { LabelDocument } from '../model/model.js';
 
 export interface OutputPreparationServices {
   materializer?: Pick<DocumentMaterializer, 'materializeRecord'>;

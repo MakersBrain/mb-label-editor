@@ -7,7 +7,7 @@
    * never adds its own markup, and copied characters keep their styles. The selection is published on the editor so the Inspector can style it.
    */
   import { onDestroy, onMount, untrack } from 'svelte';
-  import type { TextElement, TextRun } from '../model.js';
+  import type { TextElement, TextRun } from '../../model/model.js';
   import type { EditorStore } from '../store.svelte.js';
   import { fontStack } from '../fonts.js';
   import { textRuns } from '../editor-metadata.js';

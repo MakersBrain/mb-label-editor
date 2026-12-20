@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script module lang="ts">
   import type { Snippet } from 'svelte';
-  import type { Point, Resource } from '../model.js';
+  import type { Point, Resource } from '../../model/model.js';
   import type { CatalogueAsset } from '../catalogue.js';
 
   export interface PersonalAssetContext {

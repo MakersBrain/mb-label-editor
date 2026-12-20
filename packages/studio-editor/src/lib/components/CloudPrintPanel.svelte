@@ -4,7 +4,7 @@
   import { onMount } from 'svelte';
   import type { CloudPrintClient, CloudPrintJob, CloudPrinter } from '../cloud-print/client.js';
   import type { CloudPrintRoute } from '../print/cloud.js';
-  import type { LabelDocument } from '../model.js';
+  import type { LabelDocument } from '../../model/model.js';
   import type { PrinterDefinition } from '../print/types.js';
 
   interface Props {

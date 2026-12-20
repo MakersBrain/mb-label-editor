@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import type { DocumentMaterializer } from '../src/lib/materialization.js';
-import { defaultDocument, type LabelDocument } from '../src/lib/model.js';
+import { defaultDocument, type LabelDocument } from '../src/model/model.js';
 import { materializeBatchPages } from '../src/lib/print/batch-documents.js';
 import { exportBatchPdf } from '../src/lib/print/batch-pdf.js';
 import { executeBatch } from '../src/lib/print/batch.js';

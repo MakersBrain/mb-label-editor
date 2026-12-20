@@ -2,7 +2,7 @@
 import { addFont, patchElement } from './commands.js';
 import type { ExternalFont, ExternalResourceProvider } from './external-resources/types.js';
 import { importFont } from './imports.js';
-import type { FontResource } from './model.js';
+import type { FontResource } from '../model/model.js';
 import type { EditorStore } from './store.svelte.js';
 
 export type FontGeneric = 'sans-serif' | 'serif' | 'monospace' | 'cursive';

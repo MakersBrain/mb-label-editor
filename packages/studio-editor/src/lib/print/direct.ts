@@ -12,7 +12,7 @@ import {
   type ProtocolExecutionTransport,
   type ProtocolPlan,
 } from './types.js';
-import type { LabelDocument } from '../model.js';
+import type { LabelDocument } from '../../model/model.js';
 import type { JobJournal } from '../jobs.js';
 import { assertDocumentReadyForOutput } from '../continuous-media.js';
 import { toSdkDocument } from '../sdk-document.js';

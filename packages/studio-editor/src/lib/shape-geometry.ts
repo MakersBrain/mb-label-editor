@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { ShapeElement } from './model.js';
+import type { ShapeElement } from '../model/model.js';
 
 export function shapeVertices(
   element: Pick<ShapeElement, 'type' | 'sides' | 'innerRadius' | 'rounded' | 'randomAmount' | 'randomSeed'>,

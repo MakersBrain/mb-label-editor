@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultDocument, type LabelElement } from '../src/lib/model.js';
+import { defaultDocument, type LabelElement } from '../src/model/model.js';
 import { exportSvg } from '../src/lib/svg-export.js';
 import { machineReadableWarnings } from '../src/lib/machine-readable.js';
 

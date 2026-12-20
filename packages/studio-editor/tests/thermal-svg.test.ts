@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, it } from 'vitest';
-import { defaultDocument } from '../src/lib/model.js';
+import { defaultDocument } from '../src/model/model.js';
 import { fromSdkDocument, toSdkDocument } from '../src/lib/sdk-document.js';
 
 it('lowers editable star shapes to hashed SVG resources and restores them', () => {

@@ -4,7 +4,7 @@
   import type { EditorStore } from '../store.svelte.js';
   import { patchElement, replaceElement } from '../commands.js';
   import { executeSelectionRequest } from '../selection-operations.js';
-  import { DEFAULT_QR_QUIET_ZONE, type FontResource, type LabelElement, type TextElement } from '../model.js';
+  import { DEFAULT_QR_QUIET_ZONE, type FontResource, type LabelElement, type TextElement } from '../../model/model.js';
   import {
     MIXED,
     boxStylePatch,

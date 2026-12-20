@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-export * from './lib/model.js';
+export * from './model/model.js';
 export * from './lib/commands.js';
 export * from './lib/boolean-operations.js';
 export * from './lib/path-operations.js';

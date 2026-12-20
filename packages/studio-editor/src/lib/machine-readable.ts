@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { DEFAULT_QR_QUIET_ZONE, type BarcodeElement, type QrElement } from './model.js';
+import { DEFAULT_QR_QUIET_ZONE, type BarcodeElement, type QrElement } from '../model/model.js';
 import { encodeBarcode, encodeQr } from './encoders.js';
 import { sdkColour } from './sdk-colour.js';
 

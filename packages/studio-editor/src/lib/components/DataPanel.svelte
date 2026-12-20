@@ -7,7 +7,7 @@
   import { parseCsv } from '../template/csv.js';
   import { evaluateTemplate } from '../template/evaluate.js';
   import { EditorDatabase } from '../persistence/database.js';
-  import type { TemplateData } from '../model.js';
+  import type { TemplateData } from '../../model/model.js';
   import DataSheet from './DataSheet.svelte';
   import { SAMPLE_CSV, documentFields } from '../template/placeholders.js';
   import { allFieldNames, currentResolvedRecord } from '../template/derived.js';
@@ -101,7 +101,10 @@
     if (template) editor.execute(updateDocument({ template: { ...template, currentRecord: index } }));
   }
   function map(
-    element: import('../model.js').TextElement | import('../model.js').BarcodeElement | import('../model.js').QrElement,
+    element:
+      | import('../../model/model.js').TextElement
+      | import('../../model/model.js').BarcodeElement
+      | import('../../model/model.js').QrElement,
     field: string,
     transform = '',
   ) {

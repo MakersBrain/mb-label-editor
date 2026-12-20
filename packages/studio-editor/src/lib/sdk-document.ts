@@ -11,7 +11,7 @@ import {
   type TextRun,
   isEffectivelyLocked,
   isEffectivelyVisible,
-} from './model.js';
+} from '../model/model.js';
 import { allFieldNames } from './template/derived.js';
 import {
   encodeEditorMetadata,

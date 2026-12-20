@@ -4,7 +4,7 @@ import { bundledFontName, bundledFonts, loadBundledFont, type BundledFont } from
 import type { CatalogueAsset } from '../catalogue.js';
 import { sha256 } from '../files.js';
 import { importFont } from '../imports.js';
-import { uuid, type FontResource, type LabelDocument, type Resource } from '../model.js';
+import { uuid, type FontResource, type LabelDocument, type Resource } from '../../model/model.js';
 import type { EditorDatabase } from '../persistence/database.js';
 import type { createAssetLibrary } from '../asset-library.svelte.js';
 import { matchesQuery, pageItems, withOrigin } from './registry.js';

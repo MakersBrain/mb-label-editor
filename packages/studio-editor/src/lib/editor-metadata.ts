@@ -15,7 +15,7 @@ import {
   type TextRun,
   type Resource,
   type ResourceOrigin,
-} from './model.js';
+} from '../model/model.js';
 import { allFieldNames, resolvedRecords } from './template/derived.js';
 import { printsAsSvg } from './thermal-svg.js';
 

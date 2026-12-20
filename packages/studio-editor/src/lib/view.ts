@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Bounds, Point } from './model.js';
+import type { Bounds, Point } from '../model/model.js';
 
 /** CSS pixels per millimetre at 100% zoom (96 dpi). */
 export const PX_PER_MM = 3.7795275591;

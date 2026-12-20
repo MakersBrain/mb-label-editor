@@ -8,7 +8,7 @@ import {
   type PathCommand,
   type Point,
   type ShapeElement,
-} from './model.js';
+} from '../model/model.js';
 
 export type BooleanOperation = 'union' | 'subtract' | 'intersect';
 type BooleanShape = ShapeElement | Extract<LabelElement, { type: 'path' }>;

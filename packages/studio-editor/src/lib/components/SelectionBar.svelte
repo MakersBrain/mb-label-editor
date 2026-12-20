@@ -8,7 +8,7 @@
     reorderElement,
     type Alignment,
   } from '../commands.js';
-  import type { Bounds, Point } from '../model.js';
+  import type { Bounds, Point } from '../../model/model.js';
   import type { EditorStore } from '../store.svelte.js';
   import Icon from './Icon.svelte';
 

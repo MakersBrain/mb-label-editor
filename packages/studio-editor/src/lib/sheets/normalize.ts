@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { LabelDocument } from '../model.js';
+import type { LabelDocument } from '../../model/model.js';
 import type { SheetDefinition, SheetLayoutPreset, SheetPlanInput } from './types.js';
 
 const PAPER_UM = {

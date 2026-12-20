@@ -9,7 +9,7 @@ import {
   type Command,
 } from './commands.js';
 import { booleanElements } from './boolean-operations.js';
-import type { Bounds, Point } from './model.js';
+import type { Bounds, Point } from '../model/model.js';
 import type { EditorStore } from './store.svelte.js';
 
 export type SelectionTransformRequest =

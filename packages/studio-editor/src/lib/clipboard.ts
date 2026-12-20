@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { uuid, type LabelElement } from './model.js';
+import { uuid, type LabelElement } from '../model/model.js';
 let clipboard: LabelElement[] = [];
 export function copyElements(elements: LabelElement[], ids: Iterable<string>) {
   const selected = new Set(ids);

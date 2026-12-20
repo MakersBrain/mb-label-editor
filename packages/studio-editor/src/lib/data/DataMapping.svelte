@@ -5,7 +5,7 @@
   import { materializeRecord } from '../template/materialize.js';
   import { reviewQuantities } from '../print/quantities.js';
   import { exportSvg } from '../svg-export.js';
-  import type { LabelDocument } from '../model.js';
+  import type { LabelDocument } from '../../model/model.js';
   import type { DataTable } from './source.js';
   import {
     prepareDraft,

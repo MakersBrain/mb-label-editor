@@ -4,7 +4,7 @@ import { addFont, patchElement } from './commands.js';
 import { fromSdkDocument } from './sdk-document.js';
 import { createAssetPlacement } from './asset-placement.js';
 import { insertElement, insertPlacement } from './insert.js';
-import { uuid, type FontResource, type LabelDocument, type Point, type Resource } from './model.js';
+import { uuid, type FontResource, type LabelDocument, type Point, type Resource } from '../model/model.js';
 import type { EditorStore } from './store.svelte.js';
 import type { PrinterSdk } from './print/types.js';
 import { visibleLabelArea } from './view.js';

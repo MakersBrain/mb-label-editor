@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { uuid, type LabelDocument, type TemplateData } from '../model.js';
+import { uuid, type LabelDocument, type TemplateData } from '../../model/model.js';
 import { emptyLayout } from '../template/layout.js';
 import { documentInputs } from '../template/placeholders.js';
 import { DERIVED_NAME } from '../template/derived.js';

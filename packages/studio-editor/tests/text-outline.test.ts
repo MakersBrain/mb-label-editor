@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { FontResource, TextElement } from '../src/lib/model.js';
+import type { FontResource, TextElement } from '../src/model/model.js';
 
 const base64 = readFileSync('assets/fonts/inter-400.ttf').toString('base64');
 const font: FontResource = {

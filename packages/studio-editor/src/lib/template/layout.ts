@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { ditherSetting, gradientSetting, patternSetting, textFontIds } from '../editor-metadata.js';
-import { uuid, type Id, type LabelDocument, type LabelElement, type PathElement, type TemplateData } from '../model.js';
+import {
+  uuid,
+  type Id,
+  type LabelDocument,
+  type LabelElement,
+  type PathElement,
+  type TemplateData,
+} from '../../model/model.js';
 
 function pick<T extends object, K extends keyof T>(source: T, ...keys: K[]): Pick<T, K> {
   const result = {} as Pick<T, K>;

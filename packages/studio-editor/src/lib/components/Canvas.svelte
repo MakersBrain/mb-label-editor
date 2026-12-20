@@ -37,8 +37,8 @@
     Resource,
     TextElement,
     TextRun,
-  } from '../model.js';
-  import { elementAncestry, isEffectivelyLocked, isEffectivelyVisible } from '../model.js';
+  } from '../../model/model.js';
+  import { elementAncestry, isEffectivelyLocked, isEffectivelyVisible } from '../../model/model.js';
   import { shapePathData, shapeVertices } from '../shape-geometry.js';
   import { rebasePathCommands } from '../path-operations.js';
   import type { InsertType } from '../insert.js';
@@ -454,7 +454,7 @@
   function pathD(element: Extract<LabelElement, { type: 'path' }>): string {
     return element.commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');
   }
-  function pathDCommands(commands: import('../model.js').PathCommand[]): string {
+  function pathDCommands(commands: import('../../model/model.js').PathCommand[]): string {
     return commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');
   }
   function textPathFor(element: LabelElement): Extract<LabelElement, { type: 'path' }> | undefined {

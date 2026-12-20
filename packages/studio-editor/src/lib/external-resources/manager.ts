@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { uuid } from '../model.js';
+import { uuid } from '../../model/model.js';
 import type {
   ExternalResourceConnection,
   ExternalResourceProvider,

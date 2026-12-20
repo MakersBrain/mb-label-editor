@@ -8,7 +8,7 @@ import {
   type LabelElement,
   type Point,
   type Zone,
-} from './model.js';
+} from '../model/model.js';
 import { materializeRecord } from './template/materialize.js';
 export const elementZone = (element: LabelElement) =>
   String(element.constraints?.find((item) => item.kind === 'zone')?.value ?? '');

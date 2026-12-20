@@ -29,7 +29,7 @@ import {
   drawnPlacement,
   type ResizeHandle,
 } from './canvas-geometry.js';
-import type { Bounds, LabelDocument, LabelElement, PathCommand, Point } from './model.js';
+import type { Bounds, LabelDocument, LabelElement, PathCommand, Point } from '../model/model.js';
 import type { EditorStore } from './store.svelte.js';
 
 export type CanvasPointer = Pick<

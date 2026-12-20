@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { downloadBytes } from './browser-files.js';
-import type { LabelDocument } from './model.js';
+import type { LabelDocument } from '../model/model.js';
 import { fromSdkDocument, toSdkDocument } from './sdk-document.js';
 import { ContinuousMediaError, continuousSettings, isResolvedLabelDocument } from './continuous-media.js';
 

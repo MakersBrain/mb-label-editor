@@ -5,13 +5,13 @@ import {
   type LabelDocument,
   type LabelElement,
   type Resource,
-} from './model.js';
+} from '../model/model.js';
 import { encodeBarcode, encodeQr } from './encoders.js';
 import { elementRootBounds } from './zones.js';
 import { shapePathData, shapeVertices } from './shape-geometry.js';
 import { pathSubpaths } from './canvas-geometry.js';
 import { elementRuns, resolveRun, runLines } from './text-runs.js';
-import type { TextElement, TextRun } from './model.js';
+import type { TextElement, TextRun } from '../model/model.js';
 
 /** Builds a self-contained, physical-size SVG from an editor document. */
 export function exportSvg(document: LabelDocument, options: { templateSource?: LabelDocument } = {}): Uint8Array {
@@ -271,7 +271,7 @@ function pathData(
   return pathDataCommands(element.commands, x, y, width, height);
 }
 function pathDataCommands(
-  commands: import('./model.js').PathCommand[],
+  commands: import('../model/model.js').PathCommand[],
   x: number,
   y: number,
   width: number,

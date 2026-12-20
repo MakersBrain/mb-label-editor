@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { PrinterDefinition } from './print/types.js';
-import { cloneDocument, type Bounds, type ContinuousMediaSettingsV1, type LabelDocument, type Media } from './model.js';
+import {
+  cloneDocument,
+  type Bounds,
+  type ContinuousMediaSettingsV1,
+  type LabelDocument,
+  type Media,
+} from '../model/model.js';
 
 export const RESOLVED_LABEL_DOCUMENT: unique symbol = Symbol('makersbrain.resolved-label-document');
 export const CONTINUOUS_LAYOUT_VERSION = 'continuous-layout-v1';

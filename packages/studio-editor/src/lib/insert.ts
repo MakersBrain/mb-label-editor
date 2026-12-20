@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { addElement } from './commands.js';
-import { uuid, type Bounds, type LabelElement, type PathCommand, type PathElement, type Point } from './model.js';
+import {
+  uuid,
+  type Bounds,
+  type LabelElement,
+  type PathCommand,
+  type PathElement,
+  type Point,
+} from '../model/model.js';
 import type { EditorStore } from './store.svelte.js';
 import { visibleLabelArea } from './view.js';
 import { box3dPathCommands, spiralPathCommands } from './canvas-geometry.js';

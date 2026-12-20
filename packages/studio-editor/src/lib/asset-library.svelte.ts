@@ -2,7 +2,7 @@
 import { SvelteDate, SvelteSet } from 'svelte/reactivity';
 import type { EditorDatabase } from './persistence/database.js';
 import type { CatalogueAsset } from './catalogue.js';
-import type { Resource } from './model.js';
+import type { Resource } from '../model/model.js';
 import type { ExternalAsset, ExternalFont } from './external-resources/types.js';
 
 /** Browser-library state and its existing persistence keys. */

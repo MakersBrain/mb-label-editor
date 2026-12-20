@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import type { TemplateData } from '../model.js';
+  import type { TemplateData } from '../../model/model.js';
   import type { BatchPage } from '../print/batch-documents.js';
   import type { QuantityReview } from '../print/quantities.js';
   import type { PrinterSdk } from '../print/types.js';
