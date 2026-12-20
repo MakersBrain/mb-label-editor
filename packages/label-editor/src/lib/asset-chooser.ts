@@ -3,7 +3,7 @@
  * The Assets chooser's logic, kept apart from its markup: which sources a search asks, which it skips,
  * how pages from several sources merge, and which actions an item offers.
  */
-import { searchSources, sourceId } from './asset-sources/registry.js';
+import { searchSources, sourceId, type SourcesSearchResult } from './asset-sources/registry.js';
 import type { AssetItem, AssetKind, AssetSource, AssetSourceKind, AssetSourceRegistry } from './asset-sources/types.js';
 
 export type SourceFilter = 'all' | AssetSourceKind;
@@ -72,6 +72,10 @@ export interface AssetSearchResult {
   /** Disconnected sources the search did not ask. */
   skipped: AssetSource[];
   failed: SourceFailure[];
+  /** Sources left out by `exclude`, such as ones found unreachable earlier in the session. */
+  excluded: AssetSource[];
+  /** Sources still searching; only progress reports have any. */
+  pending: AssetSource[];
   /** Cursor for each source with more pages, by `sourceId`. */
   next: Record<string, string>;
   /** Sum of the totals the sources reported, when every asked source reported one. */
@@ -86,6 +90,12 @@ export interface AssetSearchRequest {
   /** For the next page: only sources with a cursor are asked again. */
   cursors?: Record<string, string>;
   signal?: AbortSignal;
+  /** Milliseconds a source may take before it counts as failed, so a hanging catalog cannot hold results. */
+  timeout?: number;
+  /** Sources not to ask, reported as `excluded`. */
+  exclude?: (source: AssetSource) => boolean;
+  /** Called as each source answers, so fast sources are listed without waiting for slow ones. */
+  onProgress?: (partial: AssetSearchResult) => void;
 }
 
 export const isAbort = (error: unknown) =>
@@ -93,47 +103,128 @@ export const isAbort = (error: unknown) =>
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** Rejects with the signal's reason once it aborts, for sources that ignore their signal. */
+function whenAborted(signal: AbortSignal) {
+  return new Promise<never>((_, reject) => {
+    if (signal.aborted) reject(signal.reason);
+    else signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  });
+}
+
 /**
- * Asks every connected candidate source at once through `searchSources`. A failing source is reported and the
- * others still answer. An aborted search rejects with the abort reason, so a newer search never sees stale hits.
+ * Asks every connected candidate source at once through `searchSources`. A failing or timed-out source is
+ * reported and the others still answer, each as soon as it can. An aborted search rejects with the abort
+ * reason, so a newer search never sees stale hits.
  */
 export async function searchAssetSources(
   registry: AssetSourceRegistry,
   request: AssetSearchRequest,
 ): Promise<AssetSearchResult> {
-  const { kind, query = '', filter = 'all', pageSize = 24, cursors, signal } = request;
-  const outcome = await searchSources(registry, {
-    kind,
-    query: query.trim() || undefined,
-    pageSize,
-    signal,
-    cursors,
-    include: (source) =>
-      (filter === 'all' || source.kind === filter) && (!cursors || cursors[sourceId(source)] !== undefined),
-  });
-  const hits: AssetHit[] = [];
-  const seen = new Set<string>();
-  const next: Record<string, string> = {};
-  let total: number | undefined = 0;
-  for (const { source, page } of outcome.results) {
-    if (page.next !== undefined) next[sourceId(source)] = page.next;
-    total = total !== undefined && page.total !== undefined ? total + page.total : undefined;
-    for (const item of page.items) {
-      if (item.kind !== kind || seen.has(item.key)) continue;
-      seen.add(item.key);
-      hits.push({ item, source });
-    }
+  const { kind, query = '', filter = 'all', pageSize = 24, cursors, signal, timeout, exclude, onProgress } = request;
+  const candidates = candidateSources(registry, kind, filter).filter(
+    (source) => !cursors || cursors[sourceId(source)] !== undefined,
+  );
+  const excluded = candidates.filter((source) => exclude?.(source));
+  const asked = candidates.filter((source) => !exclude?.(source));
+  const outcomes: (SourcesSearchResult | undefined)[] = asked.map(() => undefined);
+
+  function merge(): AssetSearchResult {
+    const hits: AssetHit[] = [];
+    const seen = new Set<string>();
+    const next: Record<string, string> = {};
+    const skipped: AssetSource[] = [];
+    const failed: SourceFailure[] = [];
+    const pending: AssetSource[] = [];
+    let total: number | undefined = 0;
+    outcomes.forEach((outcome, index) => {
+      if (!outcome) {
+        pending.push(asked[index]);
+        total = undefined;
+        return;
+      }
+      skipped.push(...outcome.skippedSources);
+      for (const failure of outcome.failed)
+        if (!isAbort(failure.error)) failed.push({ source: failure.source, message: errorMessage(failure.error) });
+      for (const { source, page } of outcome.results) {
+        if (page.next !== undefined) next[sourceId(source)] = page.next;
+        total = total !== undefined && page.total !== undefined ? total + page.total : undefined;
+        for (const item of page.items) {
+          if (item.kind !== kind || seen.has(item.key)) continue;
+          seen.add(item.key);
+          hits.push({ item, source });
+        }
+      }
+    });
+    return {
+      hits,
+      skipped,
+      failed,
+      excluded,
+      pending,
+      next,
+      ...(total !== undefined && !cursors ? { total } : {}),
+    };
   }
-  const failed = outcome.failed
-    .filter((failure) => !isAbort(failure.error))
-    .map((failure) => ({ source: failure.source, message: errorMessage(failure.error) }));
-  return {
-    hits,
-    skipped: outcome.skippedSources,
-    failed,
-    next,
-    ...(total !== undefined && !cursors ? { total } : {}),
-  };
+
+  await Promise.all(
+    asked.map(async (source, index) => {
+      const own = new AbortController();
+      const cancel = () => own.abort(signal?.reason);
+      signal?.addEventListener('abort', cancel, { once: true });
+      if (signal?.aborted) cancel();
+      let late = false;
+      const timer =
+        timeout === undefined
+          ? undefined
+          : setTimeout(() => {
+              late = true;
+              own.abort(new DOMException(`${source.label} did not answer in time.`, 'TimeoutError'));
+            }, timeout);
+      const single: AssetSourceRegistry = { sources: () => [source], get: () => source };
+      const answer = searchSources(single, {
+        kind,
+        query: query.trim() || undefined,
+        pageSize,
+        signal: own.signal,
+        cursors,
+      });
+      answer.catch(() => {});
+      try {
+        outcomes[index] = await Promise.race([answer, whenAborted(own.signal)]);
+      } catch (error) {
+        if (signal?.aborted) return;
+        if (!late) throw error;
+        outcomes[index] = {
+          results: [],
+          skipped: [],
+          skippedSources: [],
+          failed: [{ source, label: source.label, error: new Error('It did not answer in time.') }],
+        };
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', cancel);
+      }
+      if (!signal?.aborted) onProgress?.(merge());
+    }),
+  );
+  if (signal?.aborted) throw signal.reason ?? new DOMException('The search was replaced.', 'AbortError');
+  return merge();
+}
+
+/**
+ * Sources that failed in this session, with the reason. The chooser stops asking them until the user retries
+ * or the browser comes back online, so an unreachable catalog is not queried on every keystroke.
+ */
+const unreachable = new Map<AssetSource, string>();
+export function markUnreachable(source: AssetSource, message: string) {
+  unreachable.set(source, message);
+}
+export const isUnreachable = (source: AssetSource) => unreachable.has(source);
+export const unreachableReason = (source: AssetSource) => unreachable.get(source);
+/** Asks the given sources again, or all of them. */
+export function forgetUnreachable(sources?: readonly AssetSource[]) {
+  if (!sources) unreachable.clear();
+  else for (const source of sources) unreachable.delete(source);
 }
 
 /** Appends a further page, dropping items already listed. */

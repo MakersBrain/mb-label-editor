@@ -32,6 +32,7 @@
   import { providerSourceKind } from '../external-resources/settings.js';
   import { createAssetLibrary } from '../asset-library.svelte.js';
   import { EditorDatabase } from '../persistence/database.js';
+  import { assetDrag, ASSET_DRAG_TYPE } from '../asset-drag.svelte.js';
   import { applyFontContent, insertGraphic, templateDocument } from '../asset-insert.js';
   import type { LabelDocument } from '../model.js';
   import MediaPanel from './MediaPanel.svelte';
@@ -50,9 +51,12 @@
     sdk?: PrinterSdk;
     materializer?: Pick<DocumentMaterializer, 'materializeRecord'>;
     resourceProvider?: ExternalResourceProvider;
-    /** @deprecated The Assets page is the Assets chooser; offer a personal library as an asset source instead. */
+    /**
+     * @deprecated Offer a personal library as an asset source instead. Until the next major release, the
+     * Assets page still renders `personalPanel` under the chooser, headed by `personalAssets.label`.
+     */
     personalAssets?: PersonalAssetPanel;
-    /** @deprecated The Assets page is the Assets chooser; offer a personal library as an asset source instead. */
+    /** @deprecated See `personalAssets`. */
     personalPanel?: Snippet<[PersonalAssetContext]>;
     /** @deprecated Pass resourceProvider instead. */
     assetCatalog?: AssetCatalogClient;
@@ -94,9 +98,8 @@
     sdk,
     materializer,
     resourceProvider,
-    // Deprecated: the Assets page is the chooser, so these are ignored.
-    personalAssets: _personalAssets,
-    personalPanel: _personalPanel,
+    personalAssets,
+    personalPanel,
     assetCatalog,
     assetSources,
     assetLibrary,
@@ -137,9 +140,9 @@
   let assetKind = $state<AssetKind>(untrack(() => initialAssetKind));
   const hasSelectedText = $derived(editor.selectedElements.some((element) => element.type === 'text'));
   /** Graphics land on the label, fonts embed and apply, and templates open as an independent copy. */
-  async function insertFromSource({ item, source, content, at }: AssetInsertRequest) {
+  async function insertFromSource({ item, source, content, at, profile }: AssetInsertRequest) {
     if (content.kind === 'graphic') {
-      await insertGraphic(editor, content.resource, sdk, at);
+      await insertGraphic(editor, content.resource, sdk, at, profile);
       return `Inserted ${item.title} from ${source.label}.`;
     }
     if (content.kind === 'font') {
@@ -173,6 +176,7 @@
             kind: providerSourceKind(provider),
             account: provider.connectionId,
             label: provider.displayName,
+            favorites: library,
           }),
         };
       return [browser, external.source];
@@ -560,6 +564,25 @@
       });
     }
   }
+  /** What a deprecated `personalPanel` receives: This browser's saved resources and a way to keep a copy. */
+  const personalContext = $derived<PersonalAssetContext>({
+    active: activeTab === 'assets' && sidebarOpen,
+    saved: library.savedResources,
+    keep: async (item) => {
+      await library.importCollection([item]);
+      imports++;
+    },
+    useBrowser: () => {},
+    drag: (event, label, place) => {
+      event.dataTransfer?.setData(ASSET_DRAG_TYPE, label);
+      event.dataTransfer?.setData('text/plain', label);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+      assetDrag.current = { label, place };
+    },
+    endDrag: () => {
+      assetDrag.current = undefined;
+    },
+  });
 </script>
 
 <svelte:window onkeydown={keys} onresize={reclampSidebar} />
@@ -681,8 +704,17 @@
           onManageTemplates={() => (dialog = 'library')}
           onSettings={onStorageSettings}
           dragToLabel
+          renderingChoice
         >
-          {#snippet footer()}<AssetImport {editor} {sdk} {library} onImported={() => imports++} />{/snippet}
+          {#snippet footer()}
+            <AssetImport {editor} {sdk} {library} onImported={() => imports++} />
+            {#if personalAssets && personalPanel}
+              <section class="personal-assets" aria-label={personalAssets.label}>
+                <h3>{personalAssets.label}</h3>
+                {@render personalPanel(personalContext)}
+              </section>
+            {/if}
+          {/snippet}
         </AssetChooser>
       </section>
       <section id="sidebar-panel-data" class="page" aria-label="Records" hidden={activeTab !== 'data'}>
@@ -988,6 +1020,16 @@
     min-height: 2.4rem;
     padding: 0.25rem 0.5rem;
     border-bottom: 1px solid var(--mble-border);
+  }
+  .personal-assets {
+    display: grid;
+    gap: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--mble-border);
+  }
+  .personal-assets h3 {
+    margin: 0;
+    font-size: var(--mble-text-small);
   }
   .page-head h2 {
     margin: 0;

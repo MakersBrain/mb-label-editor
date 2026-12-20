@@ -3,12 +3,23 @@
   import type { AssetContent, AssetItem, AssetKind, AssetSource } from '../asset-sources/types.js';
   import type { Point } from '../model.js';
 
+  /** How a raster graphic is prepared for the thermal printer. */
+  export type ImageProfile = 'photo' | 'logo' | 'line-art';
+
   export interface AssetInsertRequest {
     item: AssetItem;
     source: AssetSource;
     content: AssetContent;
     /** Where on the label a dragged graphic was dropped, in millimetres. */
     at?: Point;
+    /** The rendering chosen for a graphic; photos default to smooth tones, everything else to a crisp logo. */
+    profile?: ImageProfile;
+  }
+
+  /** Photos (by Drive category, file type or name) render as photos; other graphics as logos. */
+  export function defaultImageProfile(item: AssetItem): ImageProfile {
+    const text = `${item.detail ?? ''} ${item.title}`.toLowerCase();
+    return /\bphotos?\b|image\/jpe?g|\.jpe?g\b|\.webp\b/.test(text) ? 'photo' : 'logo';
   }
 </script>
 
@@ -20,14 +31,19 @@
     appendHits,
     assetKindLabels,
     createSearchRunner,
+    forgetUnreachable,
     isAbort,
+    isUnreachable,
     itemActions,
+    markUnreachable,
+    unreachableReason,
     resultSummary,
     searchAssetSources,
     searchPlaceholders,
     skippedNote,
     sourceFilterOptions,
     type AssetHit,
+    type AssetSearchResult,
     type SourceFailure,
     type SourceFilter,
   } from '../asset-chooser.js';
@@ -60,6 +76,10 @@
     footer?: Snippet;
     /** Graphics can be dragged onto the label, which drops them where they land. */
     dragToLabel?: boolean;
+    /** Offers the photo, logo and line art rendering for graphics. */
+    renderingChoice?: boolean;
+    /** Milliseconds a source may take before it counts as unreachable. */
+    sourceTimeout?: number;
   }
   let {
     registry,
@@ -77,6 +97,8 @@
     revision: hostRevision = 0,
     footer,
     dragToLabel = false,
+    renderingChoice = false,
+    sourceTimeout = 8000,
   }: Props = $props();
 
   const kinds: AssetKind[] = ['graphic', 'font', 'template'];
@@ -87,7 +109,12 @@
   let applied = $state('');
   let hits = $state.raw<AssetHit[]>([]);
   let skipped = $state.raw<AssetSource[]>([]);
-  let failed = $state.raw<SourceFailure[]>([]);
+  /** Sources this search could not reach, including ones that failed earlier in the session. */
+  let unreachable = $state.raw<AssetSource[]>([]);
+  let pending = $state.raw<AssetSource[]>([]);
+  let onlyFavorites = $state(false);
+  let profile = $state<ImageProfile>('logo');
+  let profileFor = '';
   let next = $state.raw<Record<string, string>>({});
   let total = $state<number | undefined>();
   let loading = $state(false);
@@ -104,9 +131,11 @@
   let grid: HTMLDivElement | undefined = $state();
   const runner = createSearchRunner();
   const loader = createSearchRunner();
+  const inserter = createSearchRunner();
   let debounce: ReturnType<typeof setTimeout> | undefined;
 
-  const picked = $derived(hits.find((hit) => hit.item.key === pickedKey));
+  const shown = $derived(onlyFavorites ? hits.filter((hit) => hit.item.favorite) : hits);
+  const picked = $derived(shown.find((hit) => hit.item.key === pickedKey));
   const pickedActions = $derived(picked ? itemActions(picked) : undefined);
   const connectable = $derived(skipped.filter((source) => source.connect));
   const hasMore = $derived(Object.keys(next).length > 0);
@@ -135,23 +164,42 @@
     });
   });
 
+  /** Failed sources are remembered for the session; the list names every candidate this search did not reach. */
+  function noteFailures(result: { failed: SourceFailure[]; excluded: AssetSource[] }) {
+    for (const failure of result.failed) markUnreachable(failure.source, failure.message);
+    return [...new Set([...result.excluded, ...result.failed.map((failure) => failure.source)])];
+  }
+  function show(result: AssetSearchResult) {
+    hits = result.hits;
+    skipped = result.skipped;
+    unreachable = noteFailures(result);
+    pending = result.pending;
+    next = result.next;
+    total = result.total;
+  }
   async function run(request: { kind: AssetKind; query: string; filter: SourceFilter }) {
     const signal = runner.start();
     loader.cancel();
     loading = true;
     loadingMore = false;
     try {
-      const result = await searchAssetSources(registry, { ...request, pageSize, signal });
-      hits = result.hits;
-      skipped = result.skipped;
-      failed = result.failed;
-      next = result.next;
-      total = result.total;
+      const result = await searchAssetSources(registry, {
+        ...request,
+        pageSize,
+        signal,
+        timeout: sourceTimeout,
+        exclude: isUnreachable,
+        onProgress: (partial) => {
+          if (!signal.aborted) show(partial);
+        },
+      });
+      show(result);
       if (!result.hits.some((hit) => hit.item.key === pickedKey)) pickedKey = '';
     } catch (error) {
       if (isAbort(error)) return;
       hits = [];
-      failed = [];
+      unreachable = [];
+      pending = [];
       notice = error instanceof Error ? error.message : String(error);
     } finally {
       if (!signal.aborted) {
@@ -172,10 +220,13 @@
         pageSize,
         cursors: next,
         signal,
+        timeout: sourceTimeout,
+        exclude: isUnreachable,
       });
       hits = appendHits(hits, result.hits);
       next = result.next;
-      failed = [...failed, ...result.failed];
+      for (const failure of result.failed) markUnreachable(failure.source, failure.message);
+      unreachable = [...new Set([...unreachable, ...result.failed.map((failure) => failure.source)])];
       await tick();
       grid?.querySelector<HTMLElement>('.card:last-child button')?.focus({ preventScroll: true });
     } catch (error) {
@@ -185,6 +236,24 @@
     }
   }
 
+  /** Arrow keys, Home and End move between the kind tabs and open the one reached. */
+  function tabKeys(event: KeyboardEvent) {
+    const index = kinds.indexOf(kind);
+    const to =
+      event.key === 'ArrowRight'
+        ? (index + 1) % kinds.length
+        : event.key === 'ArrowLeft'
+          ? (index + kinds.length - 1) % kinds.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? kinds.length - 1
+              : -1;
+    if (to < 0) return;
+    event.preventDefault();
+    chooseKind(kinds[to]);
+    (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
+  }
   function chooseKind(value: AssetKind) {
     if (value === kind) return;
     kind = value;
@@ -198,6 +267,12 @@
     notice = '';
   }
 
+  /** Asks the unreachable sources again. */
+  function retry(sources: readonly AssetSource[] = unreachable) {
+    forgetUnreachable(sources);
+    unreachable = [];
+    revision++;
+  }
   async function connect(source: AssetSource) {
     notice = '';
     try {
@@ -214,17 +289,37 @@
     busy = true;
     notice = '';
     status = `Loading ${hit.item.title}…`;
+    // Closing the chooser cancels the load, and a load that finishes after that is dropped.
+    const signal = inserter.start();
     try {
-      const content = await hit.source.load(hit.item);
-      const message = await onInsert({ item: hit.item, source: hit.source, content, ...(at ? { at } : {}) });
+      const content = await hit.source.load(hit.item, signal);
+      if (signal.aborted) return;
+      const chosen = hit.item.key === profileFor ? profile : defaultImageProfile(hit.item);
+      const message = await onInsert({
+        item: hit.item,
+        source: hit.source,
+        content,
+        ...(at ? { at } : {}),
+        ...(content.kind === 'graphic' ? { profile: chosen } : {}),
+      });
       status = message || `Inserted ${hit.item.title} from ${hit.source.label}.`;
     } catch (error) {
+      if (signal.aborted) return;
       status = '';
       notice = `Could not insert ${hit.item.title}: ${error instanceof Error ? error.message : String(error)}`;
     } finally {
       busy = false;
     }
   }
+  /** The rendering follows the picked item until the user changes it. */
+  $effect(() => {
+    const item = picked?.item;
+    if (!item || item.key === profileFor) return;
+    untrack(() => {
+      profileFor = item.key;
+      profile = defaultImageProfile(item);
+    });
+  });
 
   async function saveOffline(hit: AssetHit) {
     try {
@@ -245,6 +340,7 @@
     }
   }
   async function remove(hit: AssetHit) {
+    if (!confirm(`Remove ${hit.item.title} from ${hit.source.label}? This cannot be undone.`)) return;
     try {
       await hit.source.remove?.(hit.item);
       status = `${hit.item.title} removed from ${hit.source.label}.`;
@@ -349,16 +445,30 @@
     clearTimeout(debounce);
     runner.cancel();
     loader.cancel();
+    inserter.cancel();
   });
+  /** Back online: every source gets another chance. */
+  function backOnline() {
+    forgetUnreachable();
+    unreachable = [];
+    if (active) revision++;
+  }
 </script>
 
+<svelte:window ononline={backOnline} />
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="asset-chooser" onkeydown={keys}>
   <div class="chooser-head">
-    <div class="kinds" role="group" aria-label="Asset kind">
+    <div class="kinds" role="tablist" aria-label="Asset kind" tabindex="-1" onkeydown={tabKeys}>
       {#each kinds as value (value)}
-        <button type="button" aria-pressed={kind === value} onclick={() => chooseKind(value)}
-          >{assetKindLabels[value]}</button
+        <button
+          type="button"
+          role="tab"
+          id={`${uid}-tab-${value}`}
+          aria-selected={kind === value}
+          aria-controls={`${uid}-panel`}
+          tabindex={kind === value ? 0 : -1}
+          onclick={() => chooseKind(value)}>{assetKindLabels[value]}</button
         >
       {/each}
     </div>
@@ -377,7 +487,7 @@
         >
       {/each}
     </nav>
-    <div class="view">
+    <div class="view" role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-tab-${kind}`}>
       <div class="controls">
         <input
           bind:this={search}
@@ -399,6 +509,15 @@
             <option value={option.id}>{option.label}{option.state ? ` (${option.state})` : ''}</option>
           {/each}
         </select>
+        <button
+          type="button"
+          class="favorites"
+          aria-pressed={onlyFavorites}
+          onclick={() => {
+            onlyFavorites = !onlyFavorites;
+            pickedKey = '';
+          }}>Favourites only</button
+        >
         {#if onSettings}
           <button type="button" class="settings" onclick={onSettings}>Storage and sync</button>
         {/if}
@@ -411,8 +530,14 @@
       {/if}
       <div class="results" aria-busy={loading}>
         <p class="summary" role="status" id={`${uid}-summary`}>
-          {#if loading && !hits.length}Searching…{:else}{resultSummary(hits.length, applied, filter, total)}
-            {skippedNote(skipped)}{/if}
+          {#if loading && !hits.length}Searching…{:else}{resultSummary(
+              shown.length,
+              applied,
+              filter,
+              onlyFavorites ? undefined : total,
+            )}
+            {skippedNote(skipped)}{#if pending.length}
+              Still searching {pending.map((source) => source.label).join(', ')}.{/if}{/if}
         </p>
         {#if connectable.length}
           <div class="connect">
@@ -421,14 +546,21 @@
             {/each}
           </div>
         {/if}
-        {#each failed as failure (failure.source.id + ':' + failure.source.account)}
-          <p class="failure" role="alert">
-            <span>Could not search {failure.source.label}: {failure.message}</span>
-            <button type="button" onclick={() => revision++}>Retry</button>
+        {#if unreachable.length}
+          <p class="unreachable" role="status">
+            <span
+              >Not reachable: {unreachable
+                .map((source) => {
+                  const reason = unreachableReason(source);
+                  return reason ? `${source.label} (${reason})` : source.label;
+                })
+                .join(', ')}.</span
+            >
+            <button type="button" onclick={() => retry()}>Retry</button>
           </p>
-        {/each}
+        {/if}
         {#if notice}<p class="failure" role="alert">{notice}</p>{/if}
-        {#if hits.length}
+        {#if shown.length}
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <div
             class="grid"
@@ -439,7 +571,7 @@
             bind:this={grid}
             onkeydown={gridKeys}
           >
-            {#each hits as hit (hit.item.key)}
+            {#each shown as hit (hit.item.key)}
               <div class="card" role="listitem" class:picked={hit.item.key === pickedKey}>
                 <button
                   type="button"
@@ -475,13 +607,17 @@
           </div>
         {:else if !loading}
           <div class="empty">
-            <strong>{applied ? 'No matches' : 'Nothing here yet'}</strong>
+            <strong
+              >{onlyFavorites && hits.length ? 'No favourites' : applied ? 'No matches' : 'Nothing here yet'}</strong
+            >
             <span
-              >{skipped.length && !hits.length
-                ? 'Connect a source to browse it.'
-                : applied
-                  ? 'Try another name or source.'
-                  : 'Import a file or browse another source.'}</span
+              >{onlyFavorites && hits.length
+                ? 'Star an item to keep it here.'
+                : skipped.length && !hits.length
+                  ? 'Connect a source to browse it.'
+                  : applied
+                    ? 'Try another name or source.'
+                    : 'Import a file or browse another source.'}</span
             >
           </div>
         {/if}
@@ -499,6 +635,13 @@
             ><small class="key" title="Source, account and item ID">{picked.item.key}</small></span
           >
           <span class="actions">
+            {#if renderingChoice && kind === 'graphic' && pickedActions.insert}<label class="rendering"
+                >Image rendering<select bind:value={profile}
+                  ><option value="photo">Photo · smooth tones</option><option value="logo"
+                    >Logo · crisp ordered dots</option
+                  ><option value="line-art">Line art · solid black/white</option></select
+                ></label
+              >{/if}
             {#if pickedActions.saveOffline}<button type="button" onclick={() => saveOffline(picked)}
                 >Save offline</button
               >{/if}
@@ -551,7 +694,7 @@
     font-weight: 600;
     cursor: pointer;
   }
-  .kinds button[aria-pressed='true'] {
+  .kinds button[aria-selected='true'] {
     background: var(--mble-surface);
     color: var(--mble-text);
     box-shadow: var(--mble-shadow-sm);
@@ -662,12 +805,21 @@
     flex-wrap: wrap;
     gap: 0.35rem;
   }
-  p.failure:has(button) {
+  .unreachable {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
+    margin: 0;
+    color: var(--mble-text-muted);
+    font-size: var(--mble-text-small);
+  }
+  .rendering {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: var(--mble-text-small);
   }
   .failure {
     margin: 0;

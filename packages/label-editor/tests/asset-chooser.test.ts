@@ -17,7 +17,11 @@ import {
   skippedNote,
   sourceFilterOptions,
   templateDocument,
+  forgetUnreachable,
+  isUnreachable,
+  markUnreachable,
   type AssetKind,
+  type AssetSource,
   type MemoryAssetEntry,
 } from '../src/index.js';
 
@@ -143,6 +147,33 @@ describe('asset chooser search', () => {
     const fresh = searchAssetSources(registry, { kind: 'graphic', signal: runner.start() });
     await expect(stale).rejects.toMatchObject({ name: 'AbortError' });
     expect((await fresh).hits).toHaveLength(1);
+  });
+
+  it('lists fast sources first, times out a hanging one and leaves out excluded ones', async () => {
+    const { browser, library, broken } = fixture();
+    const hanging: AssetSource = { ...library, search: () => new Promise(() => {}) };
+    const registry = createAssetRegistry([browser, hanging, broken]);
+    const progress: string[][] = [];
+    const result = await searchAssetSources(registry, {
+      kind: 'graphic',
+      timeout: 30,
+      exclude: (source) => source === broken,
+      onProgress: (partial) => progress.push(partial.hits.map((hit) => hit.item.title)),
+    });
+    expect(progress[0]).toEqual(['Local logo']);
+    expect(result.hits.map((hit) => hit.item.title)).toEqual(['Local logo']);
+    expect(result.failed).toEqual([{ source: hanging, message: 'It did not answer in time.' }]);
+    expect(result.excluded).toEqual([broken]);
+    expect(result.pending).toEqual([]);
+  });
+
+  it('remembers unreachable sources until they are retried', () => {
+    const { broken, browser } = fixture();
+    markUnreachable(broken, 'Down');
+    expect(isUnreachable(broken)).toBe(true);
+    expect(isUnreachable(browser)).toBe(false);
+    forgetUnreachable([broken]);
+    expect(isUnreachable(broken)).toBe(false);
   });
 
   it('offers only the actions a source declares and supports', async () => {
