@@ -29,6 +29,15 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 - New labels on Home and Media & zones without a printer can look up label
   stock by printer. Choosing one sets the size, shape and resolution and
   selects that printer.
+- Added the Assets chooser (`AssetChooser`) for graphics, fonts and templates
+  across This browser, My Drive, the MakersBrain library, external sources and,
+  when one exists, Team assets. It searches only connected sources, names the
+  skipped ones with a Connect button, reports a failing source without hiding
+  the others, pages each source separately and offers only the actions a
+  source declares. `LabelEditor` shows it on the Assets page when the host
+  passes `assetSources`, and keeps the older Assets panel otherwise. Studio
+  Home opens it as a page from Assets and from the Template card. The app has
+  no production asset sources yet, so it still shows the older panel.
 
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.
