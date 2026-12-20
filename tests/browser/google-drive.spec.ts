@@ -160,7 +160,7 @@ test('offline editor does not initiate Google requests and a denied grant leaves
   expect(mock.requests).toEqual([]);
 });
 
-test('open v3, import a logo, create a canonical v4 copy, reopen and update without leaking tokens', async ({
+test('open the example, import a logo, create a canonical v5 copy, reopen and update without leaking tokens', async ({
   page,
 }) => {
   const mock = await start(page);
@@ -176,7 +176,7 @@ test('open v3, import a logo, create a canonical v4 copy, reopen and update with
   expect(mock.writes).toEqual(['POST']);
   expect(mock.requests.some((request) => request.includes('Workshop template - copie.mbs.json'))).toBe(true);
   const data = JSON.parse(mock.data);
-  expect(data.version).toBe(4);
+  expect(data.version).toBe(5);
   expect(data.resources[0].mediaType).toBe('image/svg+xml');
   expect(atob(data.resources[0].dataBase64)).toBe(mock.logo);
   expect(data.elements.at(-1)).toMatchObject({ type: 'svg', resource: data.resources[0].id });
@@ -216,7 +216,7 @@ test('open v3, import a logo, create a canonical v4 copy, reopen and update with
   await expect(page.locator('.save-state')).toHaveText('Saved');
   const storage = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve) => {
-      const req = indexedDB.open('makersbrain-label-editor');
+      const req = indexedDB.open('makersbrain-studio');
       req.onsuccess = () => resolve(req.result);
     });
     const data = await Promise.all(

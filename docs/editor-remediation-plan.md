@@ -2,7 +2,7 @@
 
 ## 1. Goal
 
-Bring the label editor to a state where:
+Bring the Studio editor to a state where:
 
 - every Svelte component is written in Svelte 5 runes mode and legacy syntax
   cannot be reintroduced;
@@ -133,7 +133,7 @@ These land first, in one commit, so that every later commit is checked.
 
 ### 3.1 Compiler-level runes enforcement
 
-Add `packages/label-editor/svelte.config.js` and
+Add `packages/studio-editor/svelte.config.js` and
 `apps/pwa/svelte.config.js`:
 
 ```js
@@ -167,7 +167,7 @@ linger.
 
 Add `scripts/check-runes.mjs`, wired as `npm run check:runes` and added to
 `ci.yml` and `deploy-pages.yml` next to `check:workflows`. It scans every
-`.svelte` file under `packages/label-editor/src` and `apps/pwa/src` and fails
+`.svelte` file under `packages/studio-editor/src` and `apps/pwa/src` and fails
 on:
 
 - `export let ` outside a `<script context="module">` or `<script module>`;
@@ -522,7 +522,7 @@ on wide screens or a dialog on narrow ones.
 Shift+Arrow resizes, Ctrl+Shift+Arrow rotates by 1 degree, `[` and `]`
 rotate by 15. `role="application"` on the canvas stays only once this
 contract exists. Focus-visible ring on every interactive element via
-`.mb-label-editor :focus-visible`. `aria-live` on row and layer counts.
+`.mb-studio :focus-visible`. `aria-live` on row and layer counts.
 
 Gate for Phase 3: browser tests for fit-to-view on open, cascade insert,
 layer naming, keyboard resize, and focus trap in Modal.

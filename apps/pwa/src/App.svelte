@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { onMount } from 'svelte';
   import { BrandLockup } from '@makersbrain/ui/svelte';
   import {
@@ -9,11 +9,12 @@
     emptyLayout,
     reviewQuantities,
     type DataDraft,
+    type LabelDocument,
     CloudPrintClient,
     CloudPrintPanel,
     CloudPrintRoute,
     DirectPrintPanel,
-    ExternalResourceConnectionManager,
+    loadExternalResourceSettings,
     ExternalResourceConnectionsPanel,
     JobRecoveryPanel,
     JobJournal,
@@ -21,7 +22,6 @@
     LaPostePanel,
     LocalServicePanel,
     SheetPanel,
-    assetCatalogProviderFactory,
     createEditorStore,
     defaultDocument,
     downloadBytes,
@@ -53,47 +53,39 @@
     type SheetFillOrder,
     type SheetLayoutPreset,
     type SheetPreferencesV1,
-  } from '@makersbrain/label-editor';
+    loadStockGroups,
+    applyFontContent,
+    insertGraphic,
+    templateDocument,
+    type AssetInsertRequest,
+    type AssetKind,
+    type AssetSourceRegistry,
+    createAssetLibrary,
+    createAssetSourceRegistry,
+    createBrowserAssetSource,
+    externalAssetSources,
+  } from '@makersbrain/studio-editor';
   import { createDocumentFileService } from './document-files.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
   import { configuredDrive } from './google-drive/index.js';
   import { takeDriveLaunch } from './google-drive/launch.js';
+  import StudioHome, { type NewDesign } from './home/StudioHome.svelte';
+  import HomeAssets from './home/HomeAssets.svelte';
+  import ReviewView, { type ReviewTab } from './review/ReviewView.svelte';
   import { createDriveSession } from './google-drive/session.svelte.js';
   import DriveAssets from './google-drive/DriveAssets.svelte';
   import DriveSettings from './google-drive/DriveSettings.svelte';
+  import { createDriveAssetSource } from './google-drive/asset-source.js';
+  import StorageSync from './storage/StorageSync.svelte';
   import { libraryText } from './locale.js';
   import { createDocumentSession } from './document-session.svelte.js';
   import { createPreferencePersistence } from './preference-persistence.svelte.js';
   import { loadPrinterSdk, sdkBuildLabel } from './sdk.js';
-  const resourceConnectionsKey = 'mb-external-resource-connections-v1';
-  const selectedResourceKey = 'mb-external-resource-selected-v1';
-  const legacyAssetUrl =
-    localStorage.getItem('mb-asset-catalog-url') ?? import.meta.env.VITE_ASSET_CATALOG_URL ?? 'http://127.0.0.1:8766';
-  const initialResourceConnections =
-    readResourceConnections() ??
-    (legacyAssetUrl
-      ? [
-          {
-            version: 1 as const,
-            id: 'default-asset-catalog',
-            name: 'MakersBrain assets',
-            providerKind: 'mbprint-asset-catalog',
-            endpoint: legacyAssetUrl,
-            enabled: true,
-          },
-        ]
-      : []);
-  const resourceManager = new ExternalResourceConnectionManager(
-    [assetCatalogProviderFactory],
-    initialResourceConnections,
-    localStorage.getItem(selectedResourceKey) ?? '',
-  );
-  const legacyAssetToken = localStorage.getItem('mb-asset-catalog-token') ?? '';
-  if (legacyAssetToken && resourceManager.selectedId())
-    resourceManager.setSessionToken(resourceManager.selectedId(), legacyAssetToken);
-  localStorage.removeItem('mb-asset-catalog-token');
-  localStorage.removeItem('mb-asset-catalog-url');
-  localStorage.setItem(resourceConnectionsKey, JSON.stringify(resourceManager.connections()));
+  /** Catalog server URL and token; "Storage and sync" can reach them through resourceSettings.catalogServer(). */
+  const resourceSettings = loadExternalResourceSettings(localStorage, {
+    defaultCatalogUrl: import.meta.env.VITE_ASSET_CATALOG_URL ?? 'http://127.0.0.1:8766',
+  });
+  const resourceManager = resourceSettings.manager;
   const original = createEditorStore(defaultDocument());
   let temporary = $state.raw<typeof original>();
   const editor = $derived(temporary ?? original);
@@ -105,16 +97,35 @@
       ? reviewQuantities(editor.document.template?.records ?? [], quantityField).total
       : (editor.document.template?.records.length ?? 0),
   );
+  /** Data always returns to Design, also when it is chosen from Review. */
   function chooseData() {
+    reviewing = '';
     dataStarted = true;
     browsing = true;
   }
+  /** Review is a page over the hidden editor, which keeps its selection, zoom and inspector page. */
+  let reviewing = $state<ReviewTab | ''>('');
+  async function leaveReview() {
+    reviewing = '';
+    await tick();
+    (document.querySelector('[data-workspace="review"]') as HTMLElement | null)?.focus();
+  }
+  /** Leaving the data view remounts the editor, so focus goes back to the switch that opened it. */
+  async function returnToDesign() {
+    browsing = false;
+    await tick();
+    [...document.querySelectorAll<HTMLElement>('[data-workspace="data"]')]
+      .find((button) => button.checkVisibility?.() ?? true)
+      ?.focus();
+  }
   function useData(draft: DataDraft) {
+    // Applying data from Home lands in the editor, so Return to original shows the label, not Home.
+    leaveHome();
     // The original store continues to own the autosave and the linked Drive file.
     const working = createEditorStore(draft.document);
     working.setView({ ...editor.view, zoomMode: 'fit' });
     temporary = working;
-    browsing = false;
+    void returnToDesign();
     status = 'Editing a temporary copy. Your original label is still open.';
   }
   function endData() {
@@ -147,33 +158,14 @@
   }
   const database = new EditorDatabase();
   let status = $state('Ready');
-  let newFileOpen = $state(false);
-  let newFileTab = $state<'print' | 'label'>('print');
-  let newLabelWidth = $state(103);
-  let newLabelHeight = $state(164);
-  let newLabelDpi = $state(300);
-  let newLabelShape = $state<'rectangle' | 'round' | 'continuous'>('rectangle');
-  let newLabelBleed = $state(0);
-  let newLabelSafe = $state(0);
-  let newLabelCut = $state(false);
-  let newLabelMarks = $state(false);
-  const newFileFormats = {
-    print: [
-      ['A4 Portrait', 210, 297],
-      ['A4 Landscape', 297, 210],
-      ['US Letter', 215.9, 279.4],
-      ['A3', 297, 420],
-      ['A5', 148, 210],
-      ['Business Card', 89, 51],
-    ],
-    label: [
-      ['Small Label', 50, 30],
-      ['Square Label', 60, 60],
-      ['Round Label', 60, 60],
-      ['Shipping Label', 100, 150],
-      ['Continuous Label', 100, 100],
-    ],
-  } as const;
+  const blankFormats = [
+    ['A4 Portrait', 210, 297],
+    ['A4 Landscape', 297, 210],
+    ['US Letter', 215.9, 279.4],
+    ['A3', 297, 420],
+    ['A5', 148, 210],
+    ['Business Card', 89, 51],
+  ] as const;
   let sdk = $state.raw<Awaited<ReturnType<typeof loadPrinterSdk>> | undefined>();
   let printers = $state.raw<PrinterDefinition[]>([]);
   let printerId = $state('');
@@ -241,6 +233,129 @@
   const drive = service && createDriveSession(service, persistence);
   let launch = $state.raw(takeDriveLaunch());
   let launchError = $state('');
+  /**
+   * Studio Home is the landing page. A reload returns to the editor when the user left it there, and a
+   * Drive launch goes straight to the file.
+   */
+  const viewKey = 'mb-studio:view';
+  let home = $state(
+    (() => {
+      if (untrack(() => launch)) return false;
+      try {
+        return globalThis.localStorage?.getItem(viewKey) !== 'editor';
+      } catch {
+        return true;
+      }
+    })(),
+  );
+  /** The inspector page the editor opens on when Home hands over, such as Assets. */
+  let startTab = $state<'assets' | undefined>();
+  /**
+   * Asset sources for the Assets chooser: This browser (the IndexedDB library, shipped artwork and fonts, and
+   * saved designs), My Drive (listed but skipped until the user connects it), the MakersBrain library and the
+   * other external connections. Test mode can swap in stand-in sources to exercise the chooser.
+   */
+  const assetLibrary = createAssetLibrary(database);
+  const browserSource = createBrowserAssetSource({ library: assetLibrary, database });
+  const driveSource =
+    drive?.library &&
+    createDriveAssetSource({
+      drive,
+      library: drive.library,
+      open: async (file) => (await persistence.files.open(file)).document,
+    });
+  void assetLibrary.restore().catch(() => {});
+  const remoteSources = () => externalAssetSources(resourceManager, { online: () => online, favorites: assetLibrary });
+  let externalSources = $state.raw(remoteSources());
+  /** Bumped when a source's state changes, so an open chooser searches again. */
+  let assetRevision = $state(0);
+  /** Connections or the catalog server changed: rebuild the external sources. */
+  function refreshExternalSources() {
+    externalSources = remoteSources();
+    assetRevision++;
+  }
+  const productionSources = createAssetSourceRegistry(() => [
+    browserSource,
+    ...(driveSource ? [driveSource] : []),
+    ...externalSources,
+  ]);
+  const fakeSources = import.meta.env.MODE === 'test' && localStorage.getItem('mb-studio:test-asset-sources') === '1';
+  let assetSources = $state.raw<AssetSourceRegistry | undefined>(fakeSources ? undefined : productionSources);
+  let sourceStateRead = false;
+  $effect(() => {
+    // Connecting, choosing a library or going online changes what the chooser can search.
+    void [drive?.connected, drive?.library?.current, drive?.library?.account, online];
+    if (sourceStateRead) untrack(() => assetRevision++);
+    sourceStateRead = true;
+  });
+  if (fakeSources)
+    import('./testing/fake-asset-sources.js').then(
+      ({ createFakeAssetRegistry }) => (assetSources = createFakeAssetRegistry()),
+      (error: unknown) => (status = message(error)),
+    );
+  /** Home shows the chooser as a page of its own, on the tab its button or card asked for. */
+  let homeAssets = $state(false);
+  let homeAssetKind = $state<AssetKind>('graphic');
+  /** The Home button that opened the chooser, which gets focus back when it closes. */
+  let homeAssetsOpener: AssetKind = 'graphic';
+  function openHomeAssets(kind: AssetKind) {
+    homeAssetKind = kind;
+    homeAssetsOpener = kind;
+    homeAssets = true;
+  }
+  async function closeHomeAssets() {
+    homeAssets = false;
+    await tick();
+    document.querySelector<HTMLElement>(`.studio-home [data-home-return="${homeAssetsOpener}"]`)?.focus();
+  }
+  /** From Home, a graphic or font starts a blank design with it, and a template opens as a copy. */
+  async function insertFromHome({ item, source, content, profile }: AssetInsertRequest) {
+    if (content.kind === 'template') {
+      editor.replace(templateDocument(content.document, item.title));
+      homeAssets = false;
+      leaveHome();
+      status = `Opened ${item.title} as a new design.`;
+      return status;
+    }
+    createDesign({ title: 'Design', width: 148, height: 105 });
+    homeAssets = false;
+    if (content.kind === 'graphic') await insertGraphic(editor, content.resource, sdk, undefined, profile);
+    else applyFontContent(editor, content);
+    status = `Started a design with ${item.title} from ${source.label}.`;
+    return status;
+  }
+  let recent = $state.raw<LabelDocument[]>([]);
+  $effect(() => {
+    const view = home ? 'home' : 'editor';
+    try {
+      globalThis.localStorage?.setItem(viewKey, view);
+    } catch {
+      /* storage unavailable */
+    }
+  });
+  $effect(() => {
+    if (!home) return;
+    void database
+      .listDocuments()
+      .then((documents) => (recent = documents.slice(0, 6)))
+      .catch(() => (recent = []));
+  });
+  function leaveHome(tab?: 'assets') {
+    startTab = tab;
+    home = false;
+  }
+  /** The editor reads the start tab once on mount; later remounts keep the saved inspector page. */
+  $effect(() => {
+    if (!home && startTab) queueMicrotask(() => (startTab = undefined));
+  });
+  async function openRecent(document: LabelDocument) {
+    editor.replace(structuredClone(document));
+    leaveHome();
+    status = `Opened ${document.title} from this browser.`;
+    await database
+      .saveRecent({ id: document.id, kind: 'document', openedAt: new Date().toISOString() })
+      .catch(() => {});
+  }
   async function openDriveLaunch() {
     if (!drive || !launch || launch === 'invalid' || drive.busy) return;
     launchError = '';
@@ -284,6 +399,21 @@
     };
   });
   let dialog = $state('');
+  /** What the My Drive section of Storage and sync shares with This browser. */
+  const driveContext = $derived<PersonalAssetContext>({
+    active: dialog === 'storage',
+    saved: assetLibrary.savedResources,
+    keep: async (item) => {
+      await assetLibrary.importCollection([item]);
+    },
+    useBrowser: () => closeDialog(),
+    drag: () => {},
+    endDrag: () => {},
+  });
+  function closeDialog() {
+    if (dialog === 'storage') assetRevision++;
+    dialog = '';
+  }
   function applyPreferences(preferences: EditorPreferences) {
     editor.setView({
       gridSize: preferences.gridSize,
@@ -295,7 +425,7 @@
     theme = preferences.theme;
     defaultRoute = preferences.defaultRoute ?? defaultRoute;
     sheet = preferences.sheet?.version === 1 ? preferences.sheet : undefined;
-    continuousPrintByPrinter = continuousPrintPreferences(preferences.continuousPrint, preferences.defaultPrinterId);
+    continuousPrintByPrinter = continuousPrintPreferences(preferences.continuousPrint);
     continuousPrintPrinterId = '';
     syncContinuousPrintPrinter(printerId);
     applyTheme();
@@ -331,35 +461,32 @@
   async function open(event?: Event) {
     await session.open((event?.currentTarget as HTMLInputElement)?.files?.[0]);
   }
+  /** New opens Home, which offers blank designs, labels, templates and data. */
   function newDocument() {
-    if (selectedPrinterDefinition) {
-      newLabelDpi = selectedPrinterDefinition.dpi;
-      if (newLabelShape === 'continuous' && !selectedPrinterDefinition.continuousMedia?.supported)
-        newLabelShape = 'rectangle';
-    }
-    newFileOpen = true;
+    home = true;
   }
-  function chooseNewFile(title: string, width: number, height: number) {
+  function createDesign({ title, width, height, label }: NewDesign) {
     const document = defaultDocument();
     document.title = title;
-    const inset = Math.max(0, Math.min(newLabelSafe, Math.min(width, height) / 2));
-    const label = newFileTab === 'label';
+    const inset = Math.max(0, Math.min(label?.safe ?? 0, Math.min(width, height) / 2));
     document.media = {
       ...document.media,
       width,
       height,
       orientation: width < height ? 'portrait' : 'landscape',
       printableBounds: { x: 0, y: 0, width, height },
-      dpi: label ? newLabelDpi : document.media.dpi,
-      shape: label ? newLabelShape : 'rectangle',
-      bleedMm: label ? Math.max(0, newLabelBleed) : 0,
+      dpi: label ? label.dpi : document.media.dpi,
+      shape: label ? label.shape : 'rectangle',
+      bleedMm: label ? Math.max(0, label.bleed) : 0,
       safeArea: { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2 },
-      showCutLine: label && newLabelCut,
-      registrationMarks: label && newLabelMarks,
+      showCutLine: !!label?.cut,
+      registrationMarks: !!label?.marks,
     };
     editor.replace(document);
-    newFileOpen = false;
-    status = `Created ${title}.`;
+    leaveHome();
+    const stockPrinter = label?.printerId && printers.find((item) => item.id === label.printerId);
+    if (stockPrinter && stockPrinter.id !== printerId) selectPrinter(stockPrinter.id);
+    status = stockPrinter ? `Created ${title} for ${stockPrinter.displayName}.` : `Created ${title}.`;
   }
   async function save() {
     await session.save();
@@ -402,7 +529,7 @@
     );
   }
   function continuousSettingsError(
-    document: import('@makersbrain/label-editor').LabelDocument,
+    document: import('@makersbrain/studio-editor').LabelDocument,
     printer: PrinterDefinition | undefined,
   ) {
     try {
@@ -429,11 +556,7 @@
     if (printerId) continuousPrintByPrinter = { ...continuousPrintByPrinter, [printerId]: { ...value } };
     persistPreferences();
   }
-  function continuousPrintPreferences(
-    value: unknown,
-    legacyPrinterId?: string,
-  ): Record<string, ContinuousPrintOptions> {
-    if (isContinuousPrintOptions(value)) return legacyPrinterId ? { [legacyPrinterId]: value } : {};
+  function continuousPrintPreferences(value: unknown): Record<string, ContinuousPrintOptions> {
     if (!value || typeof value !== 'object') return {};
     return Object.fromEntries(
       Object.entries(value)
@@ -525,14 +648,11 @@
     status = 'Local service token stored only in this browser.';
   }
   function storeResourceConnections(connections: ExternalResourceConnection[]) {
-    localStorage.setItem(resourceConnectionsKey, JSON.stringify(connections));
+    resourceSettings.save(connections);
+    refreshExternalSources();
   }
   function selectResourceConnection(id: string) {
-    resourceManager.select(id);
-    const selected = resourceManager.selectedId();
-    resourceProvider = resourceManager.selected();
-    if (selected) localStorage.setItem(selectedResourceKey, selected);
-    else localStorage.removeItem(selectedResourceKey);
+    resourceProvider = resourceSettings.select(id);
     status = resourceProvider
       ? `Using external resources from ${resourceProvider.displayName}.`
       : 'External resources are disabled.';
@@ -611,7 +731,7 @@
       status = `Selected cloud printer ${value.displayName}${value.online ? '' : ' (offline; current labels will queue)'}.`;
     } else localStorage.removeItem('mb-cloud-print-printer');
   }
-  async function retryRecovered(job: import('@makersbrain/label-editor').PersistedJob) {
+  async function retryRecovered(job: import('@makersbrain/studio-editor').PersistedJob) {
     if (job.route === 'cloud-api') {
       if (!cloudRoute) {
         dialog = 'cloud-connect';
@@ -650,16 +770,71 @@
     sheet = { version: 1, layoutId, fillOrder, ...(custom ? { lastCustomGrid: custom } : {}) };
     persistPreferences();
   }
-  function readResourceConnections(): ExternalResourceConnection[] | undefined {
-    try {
-      const value = JSON.parse(localStorage.getItem(resourceConnectionsKey) ?? 'null');
-      return Array.isArray(value) ? value : undefined;
-    } catch {
-      return undefined;
-    }
-  }
   const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 </script>
+
+{#snippet batchOutput()}
+  {#if temporary}<p class="pending">
+      Review the batch before printing. Printer recovery may retain submitted labels.
+    </p>{/if}
+  {#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
+      Cloud batch printing requires the selected printer to be online. Queue only one current label while it is offline.
+    </p>{/if}{#if sdk}<BatchPanel
+      title=""
+      document={editor.document}
+      {quantityField}
+      onQuantityChange={changeCount}
+      {sdk}
+      materializer={sdk}
+      route={selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? undefined : selectedRoute}
+      printer={printers.find((item) => item.id === printerId)}
+      continuous={continuousPrint}
+    />{:else}<p class="pending">Select a printer model to load the printer SDK first.</p>{/if}
+{/snippet}
+{#snippet sheetOutput()}
+  {#if sdk}<SheetPanel
+      document={editor.document}
+      exporter={sdk}
+      materializer={sdk}
+      measurer={sdk}
+      initialPreferences={sheet}
+      onLayout={rememberSheet}
+      onStatus={(value) => (status = value)}
+    />{:else}<p class="pending">Loading sheet export support…</p>{/if}
+{/snippet}
+{#snippet laposteOutput()}
+  {#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
+      Cloud La Poste printing requires the selected printer to be online. Queue only one current label while it is
+      offline.
+    </p>{/if}{#if sdk}<LaPostePanel
+      title=""
+      {sdk}
+      route={selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? undefined : selectedRoute}
+      printRequest={printers.find((item) => item.id === printerId)
+        ? { printer: printers.find((item) => item.id === printerId)!, copies: 1 }
+        : undefined}
+    />{:else}<p class="pending">Select a printer model to load the printer SDK first.</p>{/if}
+{/snippet}
+
+{#snippet workspaceSwitch()}
+  <!-- Design, Data and Review keep the same document and rows; Data and Review return to Design. -->
+  <div class="workspace-switch" role="group" aria-label="Workspace">
+    <button type="button" aria-current={reviewing ? undefined : 'page'} onclick={() => reviewing && leaveReview()}
+      >Design</button
+    >
+    <button type="button" data-workspace="data" disabled={!temporary && !session.ready} onclick={chooseData}
+      >Data</button
+    >
+    <button
+      type="button"
+      data-workspace="review"
+      class:primary={!!temporary && !reviewing}
+      aria-current={reviewing ? 'page' : undefined}
+      onclick={() => (reviewing ||= 'print')}
+      >{reviewCount ? `Review ${reviewCount} ${reviewCount === 1 ? 'label' : 'labels'}` : 'Review'}</button
+    >
+  </div>
+{/snippet}
 
 <svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
 <div class="app">
@@ -672,20 +847,57 @@
         openDrive={drive?.openData}
         pickTemplate={drive?.pickTemplate}
         openTemplate={async (file) => (await persistence.files.open(file)).document}
-        onCancel={() => (browsing = false)}
+        onCancel={returnToDesign}
         onApply={useData}
       />
     </div>
   {/if}
-  {#if !browsing}
-    <div class="design" class:working={!!temporary}>
+  {#if !browsing && home && !temporary && homeAssets && assetSources}
+    <HomeAssets
+      registry={assetSources}
+      bind:kind={homeAssetKind}
+      onInsert={insertFromHome}
+      onClose={closeHomeAssets}
+      onSettings={() => (dialog = 'storage')}
+      revision={assetRevision}
+    >
+      {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
+    </HomeAssets>
+  {:else if !browsing && home && !temporary}
+    <StudioHome
+      formats={blankFormats}
+      labelDefaults={{
+        dpi: selectedPrinterDefinition?.dpi ?? 300,
+        continuous: selectedPrinterDefinition?.continuousMedia?.supported ?? true,
+      }}
+      current={editor.document.elements.length
+        ? { title: editor.document.title, elements: editor.document.elements.length }
+        : undefined}
+      {recent}
+      dataReady={session.ready}
+      onCreate={createDesign}
+      onResume={() => leaveHome()}
+      onOpenRecent={openRecent}
+      onOpenFile={async (file) => {
+        if (await session.open(file)) leaveHome();
+      }}
+      onOpenDrive={drive?.connected
+        ? async () => {
+            if (await drive.open()) leaveHome();
+          }
+        : undefined}
+      onData={chooseData}
+      onStorage={() => (dialog = 'storage')}
+      onAssets={() => (assetSources ? openHomeAssets('graphic') : leaveHome('assets'))}
+      onTemplates={assetSources ? () => openHomeAssets('template') : undefined}
+      loadStock={async () => loadStockGroups(await ensureSdk(), printers, printerId)}
+    >
+      {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
+    </StudioHome>
+  {:else if !browsing}
+    <div class="design" class:working={!!temporary} hidden={!!reviewing}>
       {#if temporary}
-        <nav class="batch-nav mb-label-editor" aria-label="Label workflow">
-          <button onclick={chooseData}>Data</button>
-          <strong aria-current="page">Design</strong>
-          <button class="primary" onclick={() => (dialog = 'batch')}
-            >Review {reviewCount} {reviewCount === 1 ? 'label' : 'labels'}</button
-          >
+        <nav class="batch-nav mb-studio" aria-label="Label workflow">
           <span>Session only · Autosave off</span>
           <button onclick={endData}>Return to original</button>
         </nav>
@@ -696,26 +908,19 @@
           {sdk}
           materializer={sdk}
           {resourceProvider}
-          personalAssets={drive?.library && !temporary
-            ? {
-                label: libraryText('My Drive', 'Mon Drive'),
-                saveLabel: libraryText('Save to My Drive', 'Enregistrer dans Mon Drive'),
-              }
-            : undefined}
+          {assetSources}
+          {assetLibrary}
+          {assetRevision}
+          onStorageSettings={() => (dialog = 'storage')}
           {printers}
           {printerId}
           onPrinter={selectPrinter}
           saveState={temporary ? 'Working copy' : saveState}
           persistData={!temporary}
-          initialTab={temporary ? 'data' : undefined}
+          initialTab={temporary ? 'data' : startTab}
           onChooseData={chooseData}
         >
-          {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
-          {#snippet personalPanel(context: PersonalAssetContext)}
-            {#if drive?.library}
-              <DriveAssets {drive} library={drive.library} {editor} {context} />
-            {/if}
-          {/snippet}
+          {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
           {#snippet menuStart()}<Menu label="File">
               {#if temporary}
                 <button onclick={() => saveCopy(false)}>Save template</button>
@@ -723,7 +928,7 @@
                 <button onclick={exportJson} disabled={!!outputSettingsError}>Export JSON with records</button>
                 <button onclick={endData}>Return to original</button>
               {:else}
-                <button onclick={newDocument} title="Create a new blank label">New</button>
+                <button onclick={newDocument} title="Start a new design from Home">New</button>
                 <hr />
                 <button onclick={() => open()}>Open picker</button>
                 <label class="file"
@@ -833,10 +1038,10 @@
                 /></label
               >
               <hr />
+              <button onclick={() => (dialog = 'storage')}>Storage and sync…</button>
               <button onclick={() => (dialog = 'external-resources')}>External resources…</button>
               {#if updateAvailable}<button onclick={() => location.reload()}>Update application</button>{/if}
             </Menu>
-            {#if !temporary}<button class="open-data" disabled={!session.ready} onclick={chooseData}>Data</button>{/if}
           {/snippet}
           {#snippet menuEnd()}<Menu label="Print">
               <button
@@ -845,20 +1050,22 @@
                 title={outputSettingsError || undefined}
                 >{primaryPrintLabel} current label via {selectedRoute.label}</button
               >
-              <button onclick={() => (dialog = 'batch')}>Batch printing…</button>
-              <button onclick={() => (dialog = 'sheet')}>Label sheet…</button>
-              <button onclick={() => (dialog = 'laposte')}>La Poste sheets…</button>
+              <button onclick={() => (reviewing = 'print')}>Batch printing…</button>
+              <button onclick={() => (reviewing = 'sheet')}>Label sheet…</button>
+              <button onclick={() => (reviewing = 'laposte')}>La Poste sheets…</button>
               <hr />
               <button onclick={() => (dialog = 'service')}>Local service…</button>
               <button onclick={() => (dialog = cloudRoute ? 'cloud' : 'cloud-connect')}>Cloud printers…</button>
               {#if cloudRoute}<button onclick={endCloudSession}>End cloud session</button>{/if}
               <button onclick={() => (dialog = 'jobs')}>Recover print jobs…</button>
             </Menu>{/snippet}
+          {#snippet workspace()}{@render workspaceSwitch()}{/snippet}
           {#snippet actions()}
             <select
               value={selectedRoute.id}
               onchange={(event) => chooseRoute(event.currentTarget.value)}
               aria-label="Print route"
+              class="route-select"
               ><option value="local-api">Local service</option>{#if directRoute}<option value={directRoute.id}
                   >Direct browser</option
                 >{/if}{#if cloudRoute}<option value="cloud-api">Cloud</option>{/if}</select
@@ -868,6 +1075,7 @@
               onchange={(event) => selectPrinter(event.currentTarget.value)}
               onfocus={() => void ensureSdk()}
               aria-label="Printer model"
+              class="model-select"
               ><option value="">Printer model</option>{#each printers as printer (printer.id)}<option value={printer.id}
                   >{printer.displayName}</option
                 >{/each}</select
@@ -899,6 +1107,41 @@
         </LabelEditor>
       {/key}
     </div>
+    {#if reviewing}
+      <ReviewView
+        title={editor.document.title}
+        active={reviewing}
+        onSelect={(tab) => (reviewing = tab)}
+        onBack={leaveReview}
+      >
+        {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
+        {#snippet workspace()}{@render workspaceSwitch()}{/snippet}
+        {#snippet print()}{@render batchOutput()}{/snippet}
+        {#snippet sheet()}{@render sheetOutput()}{/snippet}
+        {#snippet laposte()}{@render laposteOutput()}{/snippet}
+        {#snippet output()}
+          <div class="export-output">
+            <p>Download this design. PNG and PDF use the selected printer's resolution.</p>
+            <div class="export-actions">
+              <button
+                onclick={() => exportFile('png')}
+                disabled={!!outputSettingsError}
+                title={outputSettingsError || undefined}>Export PNG</button
+              >
+              <button
+                onclick={() => exportFile('pdf')}
+                disabled={!!outputSettingsError}
+                title={outputSettingsError || undefined}>Export PDF</button
+              >
+              <button onclick={exportSvgFile}>Export SVG</button>
+              <button onclick={exportJson} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
+                >{temporary ? 'Export JSON with records' : 'Export JSON'}</button
+              >
+            </div>
+          </div>
+        {/snippet}
+      </ReviewView>
+    {/if}
   {/if}
   <footer aria-live="polite">
     <span class:offline={!online}>{online ? 'Online' : 'Offline — local editing and export remain available'}</span> · {status}{#if progress}
@@ -969,52 +1212,6 @@
       </section>
     </Modal>
   {/if}
-  <Modal open={newFileOpen} title="Create a new document" size="lg" onClose={() => (newFileOpen = false)}
-    ><div class="new-file-picker">
-      <nav class="new-file-tabs" aria-label="Document type">
-        <button class:active={newFileTab === 'print'} onclick={() => (newFileTab = 'print')}>Print</button><button
-          class:active={newFileTab === 'label'}
-          onclick={() => (newFileTab = 'label')}>Label</button
-        >
-      </nav>
-      {#if newFileTab === 'print'}<div class="new-file-grid">
-          {#each newFileFormats.print as format (format[0])}<button
-              class="new-file-card"
-              onclick={() => chooseNewFile(format[0], format[1], format[2])}
-              ><span class="format-icon"><span></span></span><strong>{format[0]}</strong><small
-                >{format[1]} × {format[2]} mm</small
-              ></button
-            >{/each}
-        </div>
-      {:else}<form
-          class="new-label-form"
-          onsubmit={(event) => {
-            event.preventDefault();
-            chooseNewFile('Label', newLabelWidth, newLabelHeight);
-          }}
-        >
-          <p class="form-help">Set the stock size and print behavior for the new label.</p>
-          <div class="new-label-fields">
-            <label>Width (mm)<input type="number" min="1" step="0.1" bind:value={newLabelWidth} /></label><label
-              >Height (mm)<input type="number" min="1" step="0.1" bind:value={newLabelHeight} /></label
-            ><label>DPI<input type="number" min="1" step="1" bind:value={newLabelDpi} /></label><label
-              >Shape<select bind:value={newLabelShape}
-                ><option value="rectangle">Rectangle</option><option value="round">Round</option><option
-                  value="continuous">Continuous</option
-                ></select
-              ></label
-            ><label>Bleed (mm)<input type="number" min="0" step="0.1" bind:value={newLabelBleed} /></label><label
-              >Safe inset (mm)<input type="number" min="0" step="0.1" bind:value={newLabelSafe} /></label
-            >
-          </div>
-          <label class="new-label-check"><input type="checkbox" bind:checked={newLabelCut} /> Show cut line</label
-          ><label class="new-label-check"
-            ><input type="checkbox" bind:checked={newLabelMarks} /> Registration marks</label
-          >
-          <button class="new-label-create" type="submit">Create label</button>
-        </form>{/if}
-    </div></Modal
-  >
   <Modal open={dialog === 'service'} title="Local service" onClose={() => (dialog = '')}
     ><LocalServicePanel
       title=""
@@ -1025,6 +1222,35 @@
       paired={!!apiToken}
       active={dialog === 'service'}
     /></Modal
+  >
+  <Modal open={dialog === 'storage'} title="Storage and sync" size="lg" onClose={closeDialog}
+    ><StorageSync
+      settings={resourceSettings}
+      onChange={refreshExternalSources}
+      onExternalSources={() => (dialog = 'external-resources')}
+    >
+      {#snippet driveSection()}
+        {#if drive?.library}
+          <!-- Behind Home, Data or Review the design is hidden, so nothing here may insert into it. -->
+          <DriveAssets
+            {drive}
+            library={drive.library}
+            {editor}
+            context={driveContext}
+            canInsert={!browsing && !reviewing && !(home && !temporary)}
+          />
+          {#if settingsService}
+            <button disabled={drive.busy || !session.ready} onclick={() => (dialog = 'drive-settings')}
+              >{libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}</button
+            >
+          {/if}
+        {:else}
+          <p class="pending">
+            {libraryText('Google Drive is disabled in this editor.', 'Google Drive est désactivé dans cet éditeur.')}
+          </p>
+        {/if}
+      {/snippet}
+    </StorageSync></Modal
   >
   <Modal open={dialog === 'external-resources'} title="External resources" size="lg" onClose={() => (dialog = '')}
     ><ExternalResourceConnectionsPanel
@@ -1059,49 +1285,6 @@
   <Modal open={dialog === 'jobs'} title="Recover print jobs" onClose={() => (dialog = '')}
     ><JobRecoveryPanel title="" {database} onRetry={retryRecovered} /></Modal
   >
-  <Modal open={dialog === 'batch'} title="Batch printing" size="lg" onClose={() => (dialog = '')}
-    >{#if temporary}<p class="pending">
-        Review the batch before printing. Printer recovery may retain submitted labels.
-      </p>{/if}
-    {#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
-        Cloud batch printing requires the selected printer to be online. Queue only one current label while it is
-        offline.
-      </p>{/if}{#if sdk}<BatchPanel
-        title=""
-        document={editor.document}
-        {quantityField}
-        onQuantityChange={changeCount}
-        {sdk}
-        materializer={sdk}
-        route={selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? undefined : selectedRoute}
-        printer={printers.find((item) => item.id === printerId)}
-        continuous={continuousPrint}
-      />{:else}<p class="pending">Select a printer model to load the printer SDK first.</p>{/if}</Modal
-  >
-  <Modal open={dialog === 'sheet'} title="Label sheet" size="lg" onClose={() => (dialog = '')}
-    >{#if sdk}<SheetPanel
-        document={editor.document}
-        exporter={sdk}
-        materializer={sdk}
-        measurer={sdk}
-        initialPreferences={sheet}
-        onLayout={rememberSheet}
-        onStatus={(value) => (status = value)}
-      />{:else}<p class="pending">Loading sheet export support…</p>{/if}</Modal
-  >
-  <Modal open={dialog === 'laposte'} title="La Poste sheets" size="lg" onClose={() => (dialog = '')}
-    >{#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
-        Cloud La Poste printing requires the selected printer to be online. Queue only one current label while it is
-        offline.
-      </p>{/if}{#if sdk}<LaPostePanel
-        title=""
-        {sdk}
-        route={selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? undefined : selectedRoute}
-        printRequest={printers.find((item) => item.id === printerId)
-          ? { printer: printers.find((item) => item.id === printerId)!, copies: 1 }
-          : undefined}
-      />{:else}<p class="pending">Select a printer model to load the printer SDK first.</p>{/if}</Modal
-  >
 </div>
 
 <style>
@@ -1110,9 +1293,25 @@
     min-width: 0;
     min-height: 0;
   }
+  .design[hidden] {
+    display: none;
+  }
   .design.working {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
+  }
+  .export-output {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .export-output p {
+    margin: 0;
+    color: var(--mble-text-muted);
+  }
+  .export-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
   .batch-nav {
     display: flex;
@@ -1126,100 +1325,37 @@
     margin-left: auto;
     color: var(--mble-text-muted);
   }
-  .open-data {
-    color: var(--mb-text-muted);
+  /* Between 64rem and 90rem the bar keeps one row: the product name gives way and the printer selects narrow. */
+  @media (max-width: 90rem) {
+    .design :global(.mb-lockup-product) {
+      display: none;
+    }
+    .route-select,
+    .model-select {
+      max-width: 8.5rem;
+    }
   }
-  .new-file-picker {
-    padding: 0.9rem;
-  }
-  .new-file-tabs {
-    display: flex;
-    gap: 0.25rem;
-    border-bottom: 1px solid var(--mb-border);
-    margin-bottom: 1rem;
-  }
-  .new-file-tabs button {
-    padding: 0.55rem 1rem;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--mb-text-muted);
-  }
-  .new-file-tabs button.active {
-    border-bottom-color: var(--mb-accent);
-    color: var(--mb-text);
-  }
-  .new-file-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-    gap: 0.8rem;
-  }
-  .new-file-card {
-    display: grid;
-    justify-items: center;
-    gap: 0.3rem;
-    padding: 0.8rem 0.5rem;
-    border: 1px solid var(--mb-border);
-    background: var(--mb-surface);
-    color: var(--mb-text);
-  }
-  .new-file-card:hover,
-  .new-file-card:focus-visible {
-    border-color: var(--mb-accent);
-    background: var(--mb-surface-sunken);
-  }
-  .new-file-card small {
-    color: var(--mb-text-muted);
-  }
-  .format-icon {
-    width: 4rem;
-    height: 5rem;
-    display: block;
-    border: 2px solid var(--mb-border-strong);
-    background: linear-gradient(
-      var(--mb-border) 0 18%,
-      transparent 18% 24%,
-      var(--mb-border-strong) 24% 28%,
-      transparent 28% 34%,
-      var(--mb-border-strong) 34% 38%,
-      transparent 38% 44%,
-      var(--mb-border-strong) 44% 48%,
-      transparent 48%
-    );
-    box-shadow: 0.25rem 0.25rem 0 color-mix(in srgb, var(--mb-border) 60%, transparent);
-  }
-  .new-label-form {
-    display: grid;
-    gap: 0.8rem;
-  }
-  .form-help {
-    margin: 0;
-    color: var(--mb-text-muted);
-  }
-  .new-label-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.65rem;
-  }
-  .new-label-fields label {
-    display: grid;
-    gap: 0.25rem;
-    color: var(--mb-text-muted);
-    font-size: 0.8rem;
-  }
-  .new-label-fields input,
-  .new-label-fields select {
-    width: 100%;
-    box-sizing: border-box;
-  }
-  .new-label-check {
+  .workspace-switch {
     display: inline-flex;
-    gap: 0.4rem;
-    align-items: center;
-    color: var(--mb-text-muted);
+    padding: 2px;
+    gap: 2px;
+    border: 1px solid var(--mble-border);
+    border-radius: var(--mble-radius-md);
+    background: var(--mble-surface-sunken);
   }
-  .new-label-create {
-    justify-self: end;
+  .workspace-switch button {
+    border-color: transparent;
+    background: transparent;
+  }
+  .workspace-switch button[aria-current='page'] {
+    background: var(--mble-surface);
+    border-color: var(--mble-border);
+    font-weight: 600;
+  }
+  .workspace-switch button.primary {
+    background: var(--mble-primary);
+    border-color: var(--mble-primary);
+    color: var(--mble-primary-text);
   }
   .app {
     height: 100dvh;

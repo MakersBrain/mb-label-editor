@@ -1,0 +1,252 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Structural editor styles. Supply standalone.css or another token adapter. */
+/*
+ * Breakpoint scale. Every width media query in the editor and the PWA uses one
+ * of these values (scripts/check-breakpoints.mjs enforces it):
+ *   40rem (640px)  phone: single column, bottom sheet, full-screen dialogs
+ *   48rem (768px)  tablet: stacked shell, drawer side panel
+ *   64rem (1024px) desktop: side-by-side shell, compact selection bar below
+ *   90rem (1440px) wide: pinned inspector rail
+ */
+/*
+ * Theme-independent scales. Type sizes are the four the editor uses; the
+ * z-index scale names every cross-component layer, with 0, 1 and 2 reserved
+ * for ordering siblings inside an isolated context. Declared on :root so a
+ * dialog scrim mounted outside the editor element resolves them too.
+ */
+:root {
+  --mble-text-micro: 0.6875rem;
+  --mble-text-small: 0.75rem;
+  --mble-text-body: 0.8125rem;
+  --mble-text-h4: 1rem;
+  --mble-text-handle: 0.875rem;
+  --mble-text-tool-glyph: 1.35rem;
+  --mble-text-view-title: clamp(1.35rem, 3vw, 1.85rem);
+  --mble-z-canvas-chrome: 10;
+  --mble-z-panel-sticky: 20;
+  --mble-z-drawer: 30;
+  --mble-z-menu: 60;
+  --mble-z-scrim: 80;
+  --mble-z-dialog: 81;
+  --mble-dur-fast: 0.12s;
+}
+
+.mb-studio,
+.mb-studio button,
+.mb-studio input,
+.mb-studio textarea,
+.mb-studio select {
+  font-family: var(--mble-font-ui);
+  font-size: var(--mble-text-body);
+}
+
+.mb-studio {
+  color: var(--mble-text);
+  background: var(--mble-background);
+}
+
+.mb-studio button,
+.mb-studio input,
+.mb-studio textarea,
+.mb-studio select {
+  color: var(--mble-text);
+}
+
+/* Labels stay quiet; their controls carry the contrast. */
+.mb-studio label {
+  min-width: 0;
+  color: var(--mble-text-muted);
+}
+
+.mb-studio fieldset {
+  min-width: 0;
+  border: 1px solid var(--mble-border);
+  border-radius: var(--mble-radius-sm);
+  padding: 0.5rem;
+}
+
+.mb-studio legend {
+  padding: 0 0.25rem;
+  color: var(--mble-text-muted);
+  font-size: var(--mble-text-micro);
+}
+
+.mb-studio input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+.mb-studio textarea,
+.mb-studio select {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--mble-border);
+  border-radius: var(--mble-radius-sm);
+  background: var(--mble-surface);
+  padding: 0.25rem 0.4rem;
+}
+
+.mb-studio input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):hover,
+.mb-studio textarea:hover,
+.mb-studio select:hover {
+  border-color: var(--mble-border-strong);
+}
+
+.mb-studio button:disabled,
+.mb-studio input:disabled,
+.mb-studio textarea:disabled,
+.mb-studio select:disabled {
+  opacity: 0.4;
+}
+
+/* Quiet by default: outline only on hover, so dense panels read as content. */
+.mb-studio button {
+  border: 1px solid transparent;
+  border-radius: var(--mble-radius-sm);
+  background: transparent;
+  padding: 0.25rem 0.5rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.mb-studio button:hover:not(:disabled):not(.element) {
+  background: var(--mble-surface-sunken);
+  border-color: var(--mble-border);
+}
+
+.mb-studio button:active:not(:disabled):not(.element) {
+  border-color: var(--mble-border-strong);
+}
+
+.mb-studio button:disabled {
+  cursor: default;
+}
+
+/* The one filled button per surface. */
+.mb-studio button.primary:not(:disabled) {
+  border-color: var(--mble-primary);
+  background: var(--mble-primary);
+  color: var(--mble-primary-text);
+}
+.mb-studio button.primary:hover:not(:disabled) {
+  border-color: var(--mble-primary-hover);
+  background: var(--mble-primary-hover);
+}
+
+/* Destructive actions share one look wherever they appear. */
+.mb-studio button.danger:not(:disabled) {
+  border-color: var(--mble-danger);
+  background: var(--mble-danger);
+  color: var(--mble-primary-text);
+}
+
+.mb-studio :focus-visible,
+.mb-studio.dialog :focus-visible {
+  outline: 2px solid var(--mble-focus);
+  outline-offset: 1px;
+}
+
+.mb-studio summary {
+  cursor: pointer;
+}
+
+/*
+ * Tabs use the mb-ui pattern; the editor's tabs are buttons with
+ * aria-selected rather than links with aria-current, so bridge both.
+ */
+.mb-studio button.mb-tab {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.mb-studio button.mb-tab:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--mble-text);
+}
+.mb-studio .mb-tab[aria-selected='true'] {
+  color: var(--mble-text);
+  font-weight: 600;
+  border-bottom-color: var(--mble-primary);
+}
+
+/* Panel titles in the editor stay compact: the sidebar is dense and the display face is reserved for dialogs. */
+.mb-studio .mb-panel-title {
+  font-size: var(--mble-text-body);
+}
+
+/* Section headings inside panels: small, muted, no shouting. */
+.mb-studio h2 {
+  margin: 0 0 0.5rem;
+  color: var(--mble-text-muted);
+  font-size: var(--mble-text-small);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Touch targets: every control reaches 44px on coarse pointers. Label elements on the canvas keep their true size. */
+@media (pointer: coarse) {
+  .mb-studio button:not(.element):not(.star):not(.handle),
+  .mb-studio input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  .mb-studio select,
+  .mb-studio textarea,
+  .mb-studio summary,
+  .mb-studio [role='tab'] {
+    min-height: 2.75rem;
+  }
+  .mb-studio button:not(.element):not(.star):not(.handle),
+  .mb-studio summary {
+    min-width: 2.75rem;
+  }
+  .mb-studio input[type='checkbox'],
+  .mb-studio input[type='radio'] {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+/* Without hover there is no hover state: affordances that only appear on hover stay visible. */
+@media (hover: none) {
+  .mb-studio button:not(:disabled):not(.element) {
+    border-color: var(--mble-border);
+  }
+}
+
+/* Quiet explanatory text under a control or a list. */
+.mb-studio .hint {
+  margin: 0.4rem 0 0;
+  color: var(--mble-text-muted);
+  font-size: var(--mble-text-small);
+}
+
+/* Text for assistive technology only. */
+.mb-studio .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+ * Motion: the editor only fades and slides chrome, and none of it may move for
+ * people who asked their OS for less motion. The one sanctioned !important.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .mb-studio *,
+  .mb-studio *::before,
+  .mb-studio *::after {
+    /* stylelint-disable-next-line declaration-no-important */
+    transition-duration: 0.01ms !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    animation-duration: 0.01ms !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    animation-iteration-count: 1 !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    scroll-behavior: auto !important;
+  }
+}

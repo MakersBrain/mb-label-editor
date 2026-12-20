@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": { "types": ["vite/client", "node"] },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts", "../../packages/label-editor/src/qrcode.d.ts"]
+  "include": ["src/**/*.ts", "src/**/*.svelte", "vite.config.ts", "../../packages/studio-editor/src/qrcode.d.ts"]
 }

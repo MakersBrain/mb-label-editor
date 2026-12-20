@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# MakersBrain Labels listing draft
+# MakersBrain Studio listing draft
 
 Review both language versions before submission. The editor
 destination depends on the release environment and the user's preference.
@@ -9,7 +9,7 @@ destination depends on the release environment and the user's preference.
 
 ### Name
 
-MakersBrain Labels
+MakersBrain Studio
 
 ### Short description
 
@@ -19,7 +19,7 @@ and print on a Phomemo M110 or M110S.
 ### Detailed description
 
 Keep your existing column names. In Google Sheets, open Extensions,
-then MakersBrain Labels and Configure columns. Choose a label template,
+then MakersBrain Studio and Configure columns. Choose a label template,
 check the suggested column matches and save. Use one label per row
 or choose a column for the number of copies. Printing requested quantities
 requires a count column.
@@ -51,7 +51,7 @@ editor is required. Each transfer supports up to 100 rows, 256 KiB and
 
 ### Nom
 
-MakersBrain Labels
+MakersBrain Studio
 
 ### Description courte
 
@@ -61,7 +61,7 @@ vérifiez les quantités et imprimez sur une Phomemo M110 ou M110S.
 ### Description détaillée
 
 Gardez les noms de colonnes de votre atelier. Ouvrez le menu Extensions,
-puis MakersBrain Labels et Configurer les colonnes. Choisissez un modèle,
+puis MakersBrain Studio et Configurer les colonnes. Choisissez un modèle,
 vérifiez les colonnes proposées et enregistrez. Imprimez une étiquette par
 ligne ou choisissez une colonne de quantités. L’impression des quantités
 demandées nécessite une colonne de quantités.

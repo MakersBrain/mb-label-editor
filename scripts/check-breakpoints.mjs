@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Every width media query, in CSS or in a `MediaQuery(...)` call, must use the
-// breakpoint scale documented at the top of packages/label-editor/src/core.css.
+// breakpoint scale documented at the top of packages/studio-editor/src/core.css.
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const root = new URL('../', import.meta.url).pathname;
 const scale = new Set(['40rem', '48rem', '64rem', '90rem']);
-const sources = ['packages/label-editor/src', 'apps/pwa/src'];
+const sources = ['packages/studio-editor/src', 'apps/pwa/src'];
 const errors = [];
 
 async function* walk(directory) {

@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = join(root, 'apps/pwa/dist');
-const prefix = '/mb-label-editor/';
+const prefix = '/mb-studio/';
 const types = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -111,7 +111,7 @@ try {
   const page = await context.newPage();
   const url = `http://127.0.0.1:${address.port}${prefix}`;
   await page.goto(url);
-  if ((await page.title()) !== 'MakersBrain Label Editor') throw new Error('non-root PWA failed to load');
+  if ((await page.title()) !== 'MakersBrain Studio') throw new Error('non-root PWA failed to load');
 
   const manifest = await page.locator('link[rel=manifest]').getAttribute('href');
   const manifestResponse = await context.request.get(new URL(manifest ?? '', url).href);
@@ -191,7 +191,7 @@ try {
   ) {
     throw new Error(`private or Access response entered Cache API: ${cacheEvidence.urls.join(', ')}`);
   }
-  if (!cacheEvidence.root?.includes('<title>MakersBrain Label Editor</title>')) {
+  if (!cacheEvidence.root?.includes('<title>MakersBrain Studio</title>')) {
     throw new Error('Access redirect replaced the cached application shell');
   }
   if (
@@ -231,8 +231,7 @@ try {
   await importCsv();
   await context.setOffline(true);
   await page.reload();
-  if ((await page.title()) !== 'MakersBrain Label Editor')
-    throw new Error('installed non-root PWA failed offline reload');
+  if ((await page.title()) !== 'MakersBrain Studio') throw new Error('installed non-root PWA failed offline reload');
   await importCsv();
   await context.close();
   console.log('non-root PWA, API/pairing/SSE cache boundaries, Access redirect, and offline acceptance passed');

@@ -12,10 +12,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: mb-label-editor } }
+    defaults: { run: { working-directory: mb-studio } }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: { path: mb-label-editor }
+        with: { path: mb-studio }
       - id: sdk
         # The editor builds against a merged SDK commit, never a moving branch,
         # so a change that spans both repositories lands in the SDK first.

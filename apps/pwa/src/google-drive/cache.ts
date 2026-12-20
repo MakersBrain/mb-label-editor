@@ -29,6 +29,11 @@ async function transaction<T>(mode: IDBTransactionMode, work: (store: IDBObjectS
   }
 }
 
+/**
+ * Offline copies of Drive library files. Entries are scoped to one account and one library and keyed by the
+ * file's id and version, so another library or a newer Drive revision never reuses them; the size limit applies
+ * per account.
+ */
 export function driveCache(account: string, library: string) {
   const key = (file: StorageFile) => [account, library, file.id, file.version].join(':');
   return {
@@ -41,6 +46,9 @@ export function driveCache(account: string, library: string) {
         }
         return entry?.file;
       }),
+    /** True when this version of the file is cached; unlike `read`, it does not count as a use. */
+    has: (item: StorageFile) =>
+      transaction('readonly', async (store) => (await result(store.getKey(key(item)))) !== undefined),
     write: (item: StorageFile, file: File, signal: AbortSignal) =>
       transaction('readwrite', async (store) => {
         const entries: Entry[] = await result(store.index('account').getAll(account));

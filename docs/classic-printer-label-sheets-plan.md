@@ -162,7 +162,7 @@ document and support record layout, but they are not persisted paper layouts.
 Preserve these boundaries:
 
 ```text
-mb-label-editor
+mb-studio
   UI, local preferences, preset selection, CSV materialization, preview state
 
 mb-printer-wasm
@@ -481,8 +481,8 @@ warnings rather than adding broad `allow` attributes.
 Add a checked-in catalogue in the editor package, for example:
 
 ```text
-packages/label-editor/assets/sheet-layouts.json
-packages/label-editor/src/lib/sheets/catalogue.ts
+packages/studio-editor/assets/sheet-layouts.json
+packages/studio-editor/src/lib/sheets/catalogue.ts
 ```
 
 Each entry contains:
@@ -921,7 +921,7 @@ semantics in native Rust, Node WASM, and headless Chromium.
 1. Merge the verified `mb-printer-sdk` change to the SDK repository’s `main`.
 2. Record the merged SDK commit and regenerate its release/build evidence as
    required by that repository.
-3. In `mb-label-editor`, run `npm run sdk:pin -- <sha>` with that merged commit.
+3. In `mb-studio`, run `npm run sdk:pin -- <sha>` with that merged commit.
 4. Verify the editor CI checkout builds the generated WASM package from the new
    pin before starting UI integration.
 5. Add the equivalent merged-commit SDK pin to `mb-printer-cli`, update its CI
@@ -983,18 +983,18 @@ mb-printer-sdk/
   crates/mb-printer-wasm/wasm-node-equivalence.cjs
   fixtures/sheet/*
 
-mb-label-editor/
+mb-studio/
   .github/sdk-ref
-  packages/label-editor/assets/sheet-layouts.json
-  packages/label-editor/src/index.ts
-  packages/label-editor/src/lib/print/types.ts
-  packages/label-editor/src/lib/sheets/catalogue.ts
-  packages/label-editor/src/lib/sheets/job.ts
-  packages/label-editor/src/lib/sheets/normalize.ts
-  packages/label-editor/src/lib/sheets/types.ts
-  packages/label-editor/src/lib/components/SheetPanel.svelte
-  packages/label-editor/src/lib/persistence/database.ts
-  packages/label-editor/tests/sheet*.test.ts
+  packages/studio-editor/assets/sheet-layouts.json
+  packages/studio-editor/src/index.ts
+  packages/studio-editor/src/lib/print/types.ts
+  packages/studio-editor/src/lib/sheets/catalogue.ts
+  packages/studio-editor/src/lib/sheets/job.ts
+  packages/studio-editor/src/lib/sheets/normalize.ts
+  packages/studio-editor/src/lib/sheets/types.ts
+  packages/studio-editor/src/lib/components/SheetPanel.svelte
+  packages/studio-editor/src/lib/persistence/database.ts
+  packages/studio-editor/tests/sheet*.test.ts
   apps/pwa/src/App.svelte
   apps/pwa/src/sdk.ts
   tests/browser/editor.spec.ts

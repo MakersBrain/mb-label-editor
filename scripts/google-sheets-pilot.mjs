@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const directory = join(homedir(), '.config', 'makersbrain', 'label-editor-pilot');
+const directory = join(homedir(), '.config', 'makersbrain', 'studio-pilot');
 const scopes = ['drive.file', 'script.projects'].map((scope) => 'https://www.googleapis.com/auth/' + scope).join(',');
 const usage = `npm run sheets:pilot -- --login /path/to/desktop-client.json
 npm run sheets:pilot -- [--origin https://labels.example.org] [--apply | --check]

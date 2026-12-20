@@ -23,7 +23,6 @@ if ('serviceWorker' in navigator) {
       () =>
         void navigator.serviceWorker
           .getRegistrations()
-          .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister())))
-          .then(() => caches.delete('mb-label-editor-v2')),
+          .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister()))),
     );
 }

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-@import '@makersbrain/label-editor/core.css';
-@import '@makersbrain/label-editor/themes/mb-ui.css';
+@import '@makersbrain/studio-editor/core.css';
+@import '@makersbrain/studio-editor/themes/mb-ui.css';
 
 html,
 body,

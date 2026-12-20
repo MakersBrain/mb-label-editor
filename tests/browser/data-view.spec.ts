@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
+import { openPanel } from './panels.js';
 
 function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true });
@@ -18,8 +19,8 @@ async function pdf(page: Page) {
 }
 async function open(page: Page) {
   await page.goto('/');
-  if ((page.viewportSize()?.width ?? 1280) < 640) await page.getByLabel('Menu', { exact: true }).click();
-  await button(page, 'Data').click();
+  // The workspace switch stays in the document bar on phones too.
+  await page.getByRole('group', { name: 'Workspace' }).getByRole('button', { name: 'Data', exact: true }).click();
 }
 test('filter 2,400 products, select across results, edit counts and export a label per page without overwriting the original', async ({
   page,
@@ -58,7 +59,12 @@ test('filter 2,400 products, select across results, edit counts and export a lab
     expect((sheet.getWidth() * 25.4) / 72).toBeCloseTo(50, 0);
     expect((sheet.getHeight() * 25.4) / 72).toBeCloseTo(30, 0);
   }
+  // Export disables its button while it runs, which can drop focus out of Review on slow machines.
+  await expect(button(page, 'Export batch PDF')).toBeEnabled();
+  await button(page, 'Export batch PDF').focus();
   await page.keyboard.press('Escape');
+  // Review and the editor each draw the workspace switch; wait until Review has closed.
+  await expect(page.getByRole('button', { name: 'Data', exact: true })).toHaveCount(1);
   await button(page, 'Data').click();
   await expect(page.getByLabel('Select row 18', { exact: true })).toBeChecked();
   await expect(page.getByLabel('Select row 211', { exact: true })).not.toBeChecked();
@@ -66,7 +72,7 @@ test('filter 2,400 products, select across results, edit counts and export a lab
   await expect(page.getByLabel('Product, row 1')).toHaveValue('Mug, large');
   await page.waitForTimeout(1700);
   await page.reload();
-  await page.getByRole('tab', { name: 'Data' }).click();
+  await openPanel(page, 'Records');
   await expect(page.getByLabel('Product, row 1')).toHaveCount(0);
   await expect(page.getByText('Load sample CSV')).toBeVisible();
   expect(errors).toEqual([]);
@@ -95,12 +101,11 @@ test('phone JSON selection preserves distinct rows while sorting and remembers o
   await page.getByLabel('Remember source on this device').check();
   await button(page, 'Use 11 rows').click();
   await expect(button(page, 'Review 11 labels')).toBeVisible();
-  const saved = await page.evaluate(() => localStorage.getItem('mb-label-editor:data-source-v1'));
+  const saved = await page.evaluate(() => localStorage.getItem('mb-studio:data-source-v1'));
   expect(saved).toContain('Item 2');
   expect(saved).not.toContain('test-private-ref');
   page.once('dialog', (d) => d.accept());
   await page.getByRole('navigation', { name: 'Label workflow' }).getByText('Return to original').click();
-  await page.getByLabel('Menu', { exact: true }).click();
   await button(page, 'Data').click();
   await button(page, 'Forget').click();
   await expect(page.getByText('Saved on this device')).toHaveCount(0);
@@ -163,7 +168,7 @@ test('a saved layout reopens without records and a saved batch retains its quant
   await expect(page.getByLabel('Product, row 1')).toHaveValue('Small mug');
   const docs = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve) => {
-      const request = indexedDB.open('makersbrain-label-editor');
+      const request = indexedDB.open('makersbrain-studio');
       request.onsuccess = () => resolve(request.result);
     });
     const records = await new Promise<

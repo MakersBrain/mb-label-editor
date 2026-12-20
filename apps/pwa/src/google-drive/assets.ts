@@ -17,7 +17,8 @@ import {
   type LabelElement,
   type Point,
   type Resource,
-} from '@makersbrain/label-editor';
+  type ResourceOrigin,
+} from '@makersbrain/studio-editor';
 import { DriveError } from './google.js';
 import { invalid, type StorageFile } from './storage.js';
 import { libraryText as tr } from '../locale.js';
@@ -38,6 +39,8 @@ export type Asset = {
   height?: number;
   link?: { title: string; url: string };
   font?: { family: string; weight: number; style: 'normal' | 'italic' };
+  /** The Drive file's asset key, recorded on the inserted resource. */
+  origin?: ResourceOrigin;
 };
 export function kindOf(file: Pick<StorageFile, 'name' | 'mimeType' | 'appProperties'>): Category | undefined {
   if (typeof file.mimeType !== 'string' || file.mimeType.startsWith('application/vnd.google-apps.')) return;
@@ -249,7 +252,8 @@ export async function placeAsset(
   };
   let element: LabelElement | undefined;
   let command;
-  if (asset.font) command = addFont(await importFont(asset.file, asset.font));
+  const origin = asset.origin ? { origin: asset.origin } : {};
+  if (asset.font) command = addFont({ ...(await importFont(asset.file, asset.font)), ...origin });
   else {
     if (asset.link) {
       const value = asset.link.url;
@@ -272,7 +276,10 @@ export async function placeAsset(
         element = { ...qr, type: 'qr', value, errorCorrection: 'M', quietZone: 4, fitToBox: true };
       }
     } else {
-      resource = (await importAsset(asset.file, undefined, media.dpi, { preserveSvg: true })).resource;
+      resource = {
+        ...(await importAsset(asset.file, undefined, media.dpi, { preserveSvg: true })).resource,
+        ...origin,
+      };
       const svg = resource.mimeType === 'image/svg+xml';
       const props = { ...base(svg ? 'svg' : 'image', asset.width! / asset.height!), resourceId: resource.id };
       element = svg

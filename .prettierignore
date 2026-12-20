@@ -9,10 +9,10 @@ test-results
 playwright-report
 package-lock.json
 apps/pwa/public
-packages/label-editor/assets
-packages/label-editor/openapi
+packages/studio-editor/assets
+packages/studio-editor/openapi
 tests/fixtures
-packages/label-editor/tests/fixtures
+packages/studio-editor/tests/fixtures
 .claude
 .rumdl_cache
 

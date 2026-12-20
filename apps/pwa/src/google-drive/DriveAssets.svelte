@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
-  import { type EditorStore, type PersonalAssetContext, sha256 } from '@makersbrain/label-editor';
+  import { type EditorStore, type PersonalAssetContext, sha256 } from '@makersbrain/studio-editor';
   import { libraryText as tr } from '../locale.js';
   import { driveMessage, DriveError, DriveExpired } from './index.js';
   import { invalid, driveUrl, type StorageFile } from './storage.js';
@@ -17,7 +17,15 @@
     library,
     context,
     editor,
-  }: { drive: DriveSession; library: PersonalLibrary; context: PersonalAssetContext; editor: EditorStore } = $props();
+    canInsert = true,
+  }: {
+    drive: DriveSession;
+    library: PersonalLibrary;
+    context: PersonalAssetContext;
+    editor: EditorStore;
+    /** False while the design is hidden, for example behind Home: nothing may change it unseen. */
+    canInsert?: boolean;
+  } = $props();
   let controller = $state.raw<AbortController>();
   let status = $state('');
   let error = $state(false);
@@ -303,7 +311,9 @@
             )}</small
           >
           <div class="row">
-            <button onclick={() => importPicked(file, false)}>{tr('Use once', 'Utiliser une fois')}</button>
+            {#if canInsert}<button onclick={() => importPicked(file, false)}
+                >{tr('Use once', 'Utiliser une fois')}</button
+              >{/if}
             <button onclick={() => importPicked(file, true)}>{tr('Save a copy to Assets', 'Copier dans Assets')}</button
             >
             <button onclick={() => (external = external.filter((item) => item.id !== file.id))}
@@ -366,7 +376,7 @@
         </div>
       {/if}
       {#key library.signal}
-        <DriveBrowser {library} {context} {editor} {drive} {run} {report} />
+        <DriveBrowser {library} {context} {editor} {drive} {run} {report} {canInsert} />
       {/key}
       <button
         onclick={() =>

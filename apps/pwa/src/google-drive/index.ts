@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { DataSource } from '@makersbrain/label-editor';
+import type { DataSource } from '@makersbrain/studio-editor';
 import { tr } from '../locale.js';
 import { driveConfig, runtimeDriveConfig, type DriveConfig } from './config.js';
 import type { DriveLaunch } from './launch.js';

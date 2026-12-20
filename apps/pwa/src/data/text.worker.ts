@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { DataReadOptions } from '@makersbrain/label-editor';
+import type { DataReadOptions } from '@makersbrain/studio-editor';
 import { fileWorker } from './file-worker.js';
 import { checkShape, maxCellLength, maxCells, maxColumns, maxRows, normalizeTable, tableBuilder } from './table.js';
 

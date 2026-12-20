@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
-  import { type EditorPreferences } from '@makersbrain/label-editor';
+  import { type EditorPreferences } from '@makersbrain/studio-editor';
   import { libraryText as tr } from '../locale.js';
   import { driveMessage, DriveExpired, type GoogleDriveService } from './index.js';
   import { requireConfirmation } from './folders.js';

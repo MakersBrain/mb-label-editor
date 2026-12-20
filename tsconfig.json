@@ -4,7 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "baseUrl": ".",
-    "paths": { "@makersbrain/label-editor": ["packages/label-editor/src/index.ts"] },
+    "paths": { "@makersbrain/studio-editor": ["packages/studio-editor/src/index.ts"] },
     "strict": true,
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true,

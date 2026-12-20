@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { openPanel } from './panels.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -8,8 +9,8 @@ test('document fallback preserves serialized UTF-8 bytes and filename', async ({
   await page.goto('/');
   const download = page.waitForEvent('download');
   const expected = await page.evaluate(async (root) => {
-    const { defaultDocument } = await import(`${root}packages/label-editor/src/lib/model.ts`);
-    const { saveDocument, serializeDocument } = await import(`${root}packages/label-editor/src/lib/files.ts`);
+    const { defaultDocument } = await import(`${root}packages/studio-editor/src/lib/model.ts`);
+    const { saveDocument, serializeDocument } = await import(`${root}packages/studio-editor/src/lib/files.ts`);
     const document = defaultDocument();
     document.title = 'Étiquettes';
     Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: undefined });
@@ -23,7 +24,7 @@ test('document fallback preserves serialized UTF-8 bytes and filename', async ({
 
 test('private collection download preserves JSON formatting and non-ASCII names', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   const panel = page.locator('#sidebar-panel-assets');
   await panel.getByText('Import files', { exact: true }).click();
   const asset = {
@@ -64,7 +65,7 @@ test('La Poste download preserves the SDK PDF bytes and filename', async ({ page
   await page.goto('/');
   await page.evaluate(async (root) => {
     const { mount } = await import('/node_modules/.vite/deps/svelte.js');
-    const { default: Panel } = await import(`${root}packages/label-editor/src/lib/components/LaPostePanel.svelte`);
+    const { default: Panel } = await import(`${root}packages/studio-editor/src/lib/components/LaPostePanel.svelte`);
     const target = document.createElement('div');
     target.id = 'postage-test';
     document.body.prepend(target);

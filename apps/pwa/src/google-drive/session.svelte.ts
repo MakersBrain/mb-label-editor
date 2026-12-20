@@ -11,7 +11,7 @@ import {
   type DataSource,
   type EditorStore,
   type LabelDocument,
-} from '@makersbrain/label-editor';
+} from '@makersbrain/studio-editor';
 import { maxDataFileBytes, openDataFile } from '../data/files.js';
 import type { DocumentSessionDependencies } from '../document-session.svelte.js';
 import { maxTemplateBytes } from '../google-sheets/preview.js';
@@ -141,9 +141,7 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
       if (!file) return;
       const data = await service.open(file, maxTemplateBytes, signal);
       const opened = await files.open(data).catch(() => {
-        throw new DriveError(
-          tr('Choose a valid v3 or v4 JSON label.', 'Choisissez une étiquette JSON v3 ou v4 valide.'),
-        );
+        throw new DriveError(tr('Choose a valid Studio label.', 'Choisissez une étiquette Studio valide.'));
       });
       return emptyLayout(opened.document);
     });
@@ -183,7 +181,7 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
         throw new DriveError(
           launch
             ? libraryText('Invalid Studio document.', 'Document Studio invalide.')
-            : 'Étiquette invalide. Choisissez un fichier JSON v3 ou v4.',
+            : 'Étiquette invalide. Choisissez un fichier Studio (.mbs.json).',
         );
       });
       if (libraryFile) await checkEmbedded(opened.document);

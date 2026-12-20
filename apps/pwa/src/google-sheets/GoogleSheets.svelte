@@ -68,7 +68,7 @@
 {/if}
 <main lang={language} hidden={!!editing}>
   <header>
-    <BrandLockup product={tr('Label Editor', 'Éditeur d’étiquettes')} />
+    <BrandLockup product={'Studio'} />
     {#if !sheetsPicker}<span class="mb-badge busy"
         >{snapshot && !snapshot.type.endsWith('.preview')
           ? tr('Print review', 'Aperçu avant impression')

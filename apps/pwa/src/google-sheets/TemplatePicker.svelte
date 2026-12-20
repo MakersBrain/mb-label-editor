@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { EditorDatabase, type LabelDocument } from '@makersbrain/label-editor';
+  import { EditorDatabase, type LabelDocument } from '@makersbrain/studio-editor';
   import { configuredDrive, driveMessage, DriveError } from '../google-drive/index.js';
   import { tr } from '../locale.js';
   import { describeLayout, readLayout } from './templates.js';

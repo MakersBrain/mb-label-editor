@@ -68,7 +68,7 @@ try {
   }
 
   // A trailing padding byte changes the file hash but leaves the glyphs intact.
-  const font = readFileSync('packages/label-editor/assets/fonts/inter-400.ttf');
+  const font = readFileSync('packages/studio-editor/assets/fonts/inter-400.ttf');
   const file = (name, buffer) => ({ name, mimeType: 'font/ttf', buffer });
   await el('files').setInputFiles([
     file('known.ttf', font),

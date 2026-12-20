@@ -33,7 +33,7 @@ continues to use the default `runtime` target.
 1. Follow the [add-on origin checks](integrations/google-sheets/addon/README.md#approve-the-add-on-separately-in-the-editor)
    for the production script. Verify the sidebar and dialog separately. Put
    the exact origins on one comma-separated line in the private file
-   `~/.config/makersbrain/label-editor-addon/studio.makersbrain.app.origins`.
+   `~/.config/makersbrain/studio-addon/studio.makersbrain.app.origins`.
 2. Check out the reviewed commits of the editor, printer SDK and UI in
    sibling directories. From the editor checkout run the build below.
    The build uses committed sources, including the Docker and nginx recipes.
@@ -55,7 +55,7 @@ continues to use the default `runtime` target.
 
 ### Independent GitHub release
 
-The manual **Release public label editor** workflow on `main` is separate
+The manual **Release public Studio** workflow on `main` is separate
 from GitHub Pages, npm and the Apps Script deployment. Restrict its staging
 and production environments to `main` and require production reviewers.
 Set the staging build variable `SHEETS_ADDON_ORIGINS` to the verified
@@ -89,6 +89,10 @@ supply the catalog bearer token for the session. Use
 without either catalog.
 
 ## Open with MakersBrain Studio in Drive
+
+Before inviting external users, follow the
+[Google OAuth verification plan](docs/studio-google-oauth-verification.md)
+to check the public pages, project-wide consent and review status.
 
 1. Enable [Google Drive access](#optional-google-drive-access) for this editor build.
    In the same Google Cloud project, configure the

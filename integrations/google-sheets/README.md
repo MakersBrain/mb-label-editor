@@ -3,10 +3,10 @@
 # Inventory labels from Google Sheets
 
 For an account-wide menu, use the
-[MakersBrain Labels Editor add-on](addon/README.md). Its release tooling
+[MakersBrain Studio add-on](addon/README.md). Its release tooling
 and column mapping are independent of these workbook installations.
 
-The standalone preview pilot opens a frozen copy of selected inventory fields in the label editor.
+The standalone preview pilot opens a frozen copy of selected inventory fields in Studio.
 It renders the labels and checks each job against the M110 model offline.
 It has no Connect or Print action. Keep the production workbook on its existing
 workflow until the checks below pass in a private copy.
@@ -55,7 +55,7 @@ nix develop --no-write-lock-file "path:$HOME/projects-caddy/nix-dev-shells/maker
 ```
 
 The deployment command uses [gcloud user credentials](https://docs.cloud.google.com/sdk/gcloud/reference/auth/application-default/login)
-in a dedicated `~/.config/makersbrain/label-editor-pilot/gcloud` directory.
+in a dedicated `~/.config/makersbrain/studio-pilot/gcloud` directory.
 The deployment scopes are `drive.file` for the
 [spreadsheet](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/create)
 and `script.projects` for script management. The latter can modify other
@@ -83,7 +83,7 @@ replaces the full project. The command checks workbook ownership and sharing,
 the script’s parent and the last verified content before updating. A change
 made between that check and the write could still be lost.
 
-The local `~/.config/makersbrain/label-editor-pilot/pilot.json` contains the
+The local `~/.config/makersbrain/studio-pilot/pilot.json` contains the
 pinned editor origin, Google IDs and last verified hash. Keep it with the
 pilot. If a creation response is lost, the command stops before repeating it.
 Inspect Drive and **Extensions > Apps Script**. Record any confirmed new ID in
@@ -133,7 +133,7 @@ creates a separate pilot.
    Confirm the tab is running the new build before testing.
 
 For the MakersBrain development stack, put the verified origins on one line
-in `${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/label-editor-pilot/<editor-host>.origins`.
+in `${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/studio-pilot/<editor-host>.origins`.
 Use the full editor hostname for `<editor-host>`, without a scheme or path.
 The workspace launcher supplies the build argument on each rebuild.
 To update only the editor in an already running dev1 stack, run this from
@@ -141,7 +141,7 @@ the editor repository.
 
 ```sh
 nix develop --no-write-lock-file "path:$HOME/projects-caddy/nix-dev-shells/makersbrain" -c \
-  ../scripts/infisical-label-stack.sh --workspace dev1 -- up --build --no-deps -d label-editor
+  ../scripts/infisical-studio-stack.sh --workspace dev1 -- up --build --no-deps -d studio
 ```
 
 Dismiss any expired dialog, then start a new preview from Sheets. Reloading
@@ -169,8 +169,8 @@ order can vary. Enter SKUs as text or use a number format that displays the zero
    fichiers sélectionnés. Choisissez le fichier JSON dans votre compte.
    Si Drive est désactivé, si l’accès est refusé ou si la connexion expire,
    utilisez **Ouvrir un fichier** avec [example-label.json](example-label.json)
-   ou choisissez un modèle dans la bibliothèque. Utilisez une étiquette JSON
-   v3 ou v4 au format souhaité. Vérifiez les dimensions dans l’aperçu.
+   ou choisissez un modèle dans la bibliothèque. Utilisez une étiquette
+   MakersBrain Studio (document v5) au format souhaité. Vérifiez les dimensions dans l’aperçu.
 4. Dans **Quantité à utiliser**, sélectionnez `Quantity On Hand` pour voir
    20 étiquettes sur neuf produits ou `Qté d'étiquettes` pour en voir 15 sur
    huit produits avec les données de démonstration. Vérifiez le prix et la

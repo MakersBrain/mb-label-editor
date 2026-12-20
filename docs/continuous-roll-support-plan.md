@@ -195,7 +195,7 @@ Update `src/lib/sdk-document.ts` and add strict round-trip compatibility tests.
 
 ## 5. Resolution service
 
-Create `packages/label-editor/src/lib/continuous-media.ts` with this public API:
+Create `packages/studio-editor/src/lib/continuous-media.ts` with this public API:
 
 ```ts
 export const RESOLVED_LABEL_DOCUMENT: unique symbol;

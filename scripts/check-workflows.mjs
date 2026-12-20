@@ -30,7 +30,7 @@ if (!/^[0-9a-f]{40}$/.test(uiPin)) errors.push('.github/ui-ref must pin an mb-ui
 const service = await readFile(new URL('service-release.yml', directory), 'utf8');
 for (const required of [
   "ref: '${{ steps.sdk.outputs.ui }}'",
-  'bash mb-label-editor/scripts/smoke-public-editor.sh',
+  'bash mb-studio/scripts/smoke-public-editor.sh',
   'environment: production',
   'cosign verify',
   '-a environment=staging',

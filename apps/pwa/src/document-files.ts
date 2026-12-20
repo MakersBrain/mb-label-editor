@@ -4,7 +4,7 @@ import {
   saveDocument,
   type CanonicalDocumentValidator,
   type LabelDocument,
-} from '@makersbrain/label-editor';
+} from '@makersbrain/studio-editor';
 
 export type DocumentFileHandle = NonNullable<Awaited<ReturnType<typeof saveDocument>>>;
 

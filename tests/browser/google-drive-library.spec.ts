@@ -2,17 +2,34 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { libraryDrive } from './library-drive.js';
+import { openPanel } from './panels.js';
 
 test.skip(!!process.env.PLAYWRIGHT_BASE_URL, 'Use the local Drive mock.');
 const logo = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><rect width="8" height="5"/></svg>';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const chooser = (page: Page) => page.locator('#sidebar-panel-assets .asset-chooser');
+const storage = (page: Page) => page.getByRole('dialog', { name: 'Storage and sync' });
+/** Storage and sync holds the Drive library setup; the Assets chooser opens it. */
+async function openStorage(page: Page) {
+  if (page.viewportSize()!.width < 600 && !(await chooser(page).isVisible())) await button(page, 'Panels').click();
+  await openPanel(page, 'Assets');
+  await chooser(page).getByRole('button', { name: 'Storage and sync' }).click();
+  await expect(storage(page)).toBeVisible();
+}
+const closeStorage = (page: Page) => button(page, 'Close Storage and sync').click();
 async function start(page: Page) {
   page.on('dialog', (dialog) => dialog.accept());
   await page.goto('/');
-  if (page.viewportSize()!.width < 600) await button(page, 'Panels').click();
-  await page.getByRole('tab', { name: 'Assets' }).click();
-  await button(page, 'My Drive').click();
+  await openStorage(page);
   await button(page, 'Set up My Drive').click();
+}
+/** Inserts a My Drive item through the Assets chooser. */
+async function insertFromDrive(page: Page, name: string) {
+  await chooser(page).getByLabel('Asset source', { exact: true }).selectOption('drive');
+  await chooser(page)
+    .getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')}, `) })
+    .click();
+  await chooser(page).getByRole('group', { name: 'Chosen asset' }).getByRole('button', { name: 'Insert' }).click();
 }
 async function propose(page: Page, mode: 'assets' | 'root' | 'create') {
   await page.getByLabel('Folder layout').selectOption(mode);
@@ -52,12 +69,13 @@ test('creates only under the selected parent and rediscovers renamed artwork on 
     const device = await other.newPage();
     await start(device);
     await expect(device.getByText('Moved workshop/Assets')).toBeVisible();
-    await button(device, 'logo.svg').click();
-    await button(device, 'Insert').click();
+    await closeStorage(device);
+    // The connected library is searched by the Assets chooser.
+    await insertFromDrive(device, 'logo.svg');
     await expect(device.locator('.element.svg')).toHaveCount(1);
     await device.keyboard.press('Control+z');
     await expect(device.locator('.element.svg')).toHaveCount(0);
-    await button(device, 'Insert').click();
+    await chooser(device).getByRole('group', { name: 'Chosen asset' }).getByRole('button', { name: 'Insert' }).click();
     await expect(device.locator('.element.svg')).toHaveCount(1);
     await expect(device.locator('.save-state')).toHaveText('Local · Saved');
     await device.evaluate(() => navigator.serviceWorker.ready);
@@ -100,7 +118,7 @@ test('direct assets destination, cancellation, change before upload and no fallb
   await stage(page);
   store.files.get('other')!.capabilities!.canAddChildren = false;
   await page.getByRole('button', { name: /Upload to Drive/ }).click();
-  await expect(page.getByRole('alert')).toContainText('writable');
+  await expect(storage(page).getByRole('alert')).toContainText('writable');
   expect(store.writes).toHaveLength(3);
 });
 
@@ -116,7 +134,7 @@ test('uses a chosen existing Assets child and inserts an editable link without u
   await accept(page);
   expect(store.writes).toEqual(['PATCH folder', 'PATCH child']);
   await stage(page, logo.replace('<rect', '<rect onclick="alert(1)"'));
-  await expect(page.getByRole('alert')).toContainText('invalid');
+  await expect(storage(page).getByRole('alert')).toContainText('invalid');
   await button(page, 'New link').click();
   const panel = page.getByRole('region', { name: 'Personal Drive library' });
   await panel.getByLabel('Title').fill('Shop');
@@ -166,6 +184,7 @@ test('creates Labels and Templates on first use under the selected root', async 
   await propose(page, 'root');
   await accept(page);
   expect(store.writes).toEqual(['PATCH folder', 'POST folder']);
+  await closeStorage(page);
   await page.getByText('File', { exact: true }).click();
   await button(page, 'Enregistrer dans Drive').click();
   await expect(page.locator('footer')).toContainText('Enregistré dans Drive');
@@ -193,7 +212,7 @@ test('rejects a changed destination before marking it and clears the UI on expir
   await propose(page, 'assets');
   store.files.get('folder')!.shared = true;
   await button(page, 'Confirm destination').click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(storage(page).getByRole('alert')).toBeVisible();
   expect(store.writes).toEqual([]);
   store.forbidden = true;
   await button(page, 'Choose folder').click();
@@ -224,7 +243,7 @@ test('a batch keeps a font embedded in the label and only saves a local logo on 
   await start(page);
   await propose(page, 'create');
   await accept(page);
-  const font = await readFile(new URL('../../packages/label-editor/assets/fonts/inter-400.ttf', import.meta.url));
+  const font = await readFile(new URL('../../packages/studio-editor/assets/fonts/inter-400.ttf', import.meta.url));
   await page.getByLabel('Upload from device').setInputFiles([
     { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(logo) },
     { name: 'workshop.ttf', mimeType: 'font/ttf', buffer: font },
@@ -240,6 +259,7 @@ test('a batch keeps a font embedded in the label and only saves a local logo on 
   await button(page, 'logo.svg').click();
   await button(page, 'Keep a local copy').click();
   await expect(page.getByText('Saved in this browser')).toBeVisible();
+  await closeStorage(page);
   await page.getByText('File', { exact: true }).click();
   await button(page, 'Enregistrer dans Drive').click();
   await expect(page.locator('footer')).toContainText('Enregistré dans Drive');
@@ -247,9 +267,12 @@ test('a batch keeps a font embedded in the label and only saves a local logo on 
   expect(saved).toContain('Workshop');
   expect(saved).toContain(font.toString('base64'));
   expect(saved).not.toContain('account-one');
+  await openStorage(page);
   await button(page, 'Disconnect Drive').click();
-  await button(page, 'This browser').click();
-  await expect(page.getByText('logo.svg', { exact: true }).first()).toBeVisible();
+  await closeStorage(page);
+  // The local copy stays in This browser after Drive disconnects.
+  await chooser(page).getByLabel('Asset source', { exact: true }).selectOption('browser');
+  await expect(chooser(page).getByRole('button', { name: /^logo\.svg, This browser/ })).toBeVisible();
 });
 
 test('retrying a partial setup reuses the already created root', async ({ page }) => {
@@ -258,7 +281,7 @@ test('retrying a partial setup reuses the already created root', async ({ page }
   await propose(page, 'create');
   store.failParent = 'item-1';
   await button(page, 'Confirm destination').click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(storage(page).getByRole('alert')).toBeVisible();
   expect(store.writes).toEqual(['POST folder']);
   await expect(page.getByText('MakersBrain/Assets/', { exact: true })).toBeVisible();
   store.failParent = '';

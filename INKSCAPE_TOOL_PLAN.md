@@ -5,7 +5,7 @@ Date: 2026-09-09
 
 ## Direction
 
-Bring the label editor closer to Inkscape in drawing, selection, node editing,
+Bring the Studio editor closer to Inkscape in drawing, selection, node editing,
 and contextual tool controls while preserving precise millimetre geometry and
 selected-printer thermal output. The screenshots are the visual reference for
 the settings bars, not a claim that the current implementation supports them.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { untrack } from 'svelte';
-import type { EditorDatabase, EditorPreferences } from '@makersbrain/label-editor';
+import type { EditorDatabase, EditorPreferences } from '@makersbrain/studio-editor';
 import { debounced } from './persistence-timer.js';
 
 export function createPreferencePersistence(options: {

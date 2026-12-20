@@ -10,8 +10,8 @@ areas. **Studio Home, Design and Assets** are now in the prototype and
 await review. See [Review status](#review-status).
 
 Read the [Studio roadmap](mb-studio-plan.md) for product scope and milestones.
-Work in `mb-label-editor` through the redesign. The public rename to `mb-studio`
-comes later. The user wants a general-purpose, Canva-style creation experience.
+The code uses the Studio name. The GitHub repository becomes `mb-studio`;
+local checkouts may keep the old directory name until then. The user wants a general-purpose, Canva-style creation experience.
 Labels are the first supported workflow. Keep label-specific capabilities
 available within that workflow.
 
@@ -130,12 +130,12 @@ existing sources, is the first implementation milestone** in the roadmap.
    Keep local assets usable offline. Connect Drive on explicit request
    and skip searches against disconnected sources.
 
-Start S1 by tracing one local logo through [AssetPanel](../packages/label-editor/src/lib/components/AssetPanel.svelte)
-and [asset placement](../packages/label-editor/src/lib/asset-placement.ts),
+Start S1 by tracing one local logo through [AssetPanel](../packages/studio-editor/src/lib/components/AssetPanel.svelte)
+and [asset placement](../packages/studio-editor/src/lib/asset-placement.ts),
 then one Drive logo through [DriveBrowser](../apps/pwa/src/google-drive/DriveBrowser.svelte)
 and [placeAsset](../apps/pwa/src/google-drive/assets.ts). Reuse the
-[provider contract](../packages/label-editor/src/lib/external-resources/types.ts)
-and [library state](../packages/label-editor/src/lib/asset-library.svelte.ts).
+[provider contract](../packages/studio-editor/src/lib/external-resources/types.ts)
+and [library state](../packages/studio-editor/src/lib/asset-library.svelte.ts).
 Test both logos in the same chooser with a synthetic account, including
 identical item IDs from different sources. Disconnect Drive and verify
 local insertion still works. S1 requires no S3 setup.
@@ -172,14 +172,32 @@ Decided on 19 December 2026:
   separately. Roadmap step 1 in the production editor is assigned to
   another contributor. Leave both alone here.
 
-Still open:
+Open questions, with proposals from 20 December 2026. The first awaits the
+user's decision; the second and third are accepted and implemented:
 
 1. Should Review for a design without data open Export directly, or a
    general preview first? Export still produces the thermal PNG, SVG and PDF.
+   **Proposal: open Export directly, as the prototype does.** Show the
+   page preview inside Export, so a separate preview step adds nothing.
+   A label without data keeps the printer preview, because Print needs it.
 2. Should **Save offline** copy a Drive item into This browser as a new
    item, or stay a cached copy of the Drive item as it is now?
+   **Accepted and implemented: keep the cached copy.** The key stays
+   `drive:account:itemId`, so the item is not duplicated and Drive stays the
+   source of truth. A newer Drive revision replaces the copy when Drive is
+   connected. Designs already embed the artwork they use, so they open
+   offline either way. Keep cached copies when Drive disconnects. Remove
+   them when the user removes the account. Add **Copy to This browser**
+   later only if someone needs an independent copy.
 3. Retire the older full Library once the chooser can search the whole
    font catalog? It still serves `#mbs-assets` and the full font list.
+   **Accepted and implemented: yes, and do not port it.** Before removing it from the
+   prototype, the chooser needs three things. It must search the full font
+   catalog in place, instead of opening the Library. It must list
+   `mbs-assets` under MakersBrain library. Server settings must move to
+   **Storage and sync**. Production then gets only the chooser, in stage 4
+   of the [UI port plan](mb-studio-ui-port-plan.md). All three are done,
+   and stage 4 is complete.
 
 ## Reproduce and verify
 

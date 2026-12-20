@@ -5,7 +5,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 host=studio.makersbrain.app
-approval="${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/label-editor-addon/$host.origins"
+approval="${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/studio-addon/$host.origins"
 if [[ -n "${SHEETS_ADDON_ORIGINS:-}" ]]; then
     origins=$SHEETS_ADDON_ORIGINS
 elif [[ -s "$approval" ]]; then
@@ -29,20 +29,22 @@ fi
 
 context=$(mktemp -d)
 trap 'rm -rf -- "$context"' EXIT
-for repo in mb-label-editor mb-printer-sdk mb-ui; do
+for repo in mb-studio mb-printer-sdk mb-ui; do
     source_dir="$root/../$repo"
+    # This checkout may still carry its pre-rename directory name locally.
+    [[ "$repo" == mb-studio ]] && source_dir=$root
     revision=$(git -C "$source_dir" rev-parse HEAD)
     printf '%s %s\n' "$repo" "$revision"
     mkdir "$context/$repo"
     git -C "$source_dir" archive "$revision" | tar -xf - -C "$context/$repo"
     case "$repo" in
-        mb-label-editor) editor_revision=$revision ;;
+        mb-studio) editor_revision=$revision ;;
         mb-printer-sdk) sdk_revision=$revision ;;
     esac
 done
 
-image=${EDITOR_IMAGE:-mb-label-editor-public:${editor_revision:0:8}}
-docker build --target public-editor --file "$context/mb-label-editor/Dockerfile" \
+image=${EDITOR_IMAGE:-mb-studio-public:${editor_revision:0:8}}
+docker build --target public-editor --file "$context/mb-studio/Dockerfile" \
     --build-arg "MB_BUILD_TAG=${editor_revision:0:8}" \
     --build-arg "MB_SDK_GIT_COMMIT=$sdk_revision" \
     --build-arg VITE_ASSET_CATALOG_URL= \

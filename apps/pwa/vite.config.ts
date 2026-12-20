@@ -23,7 +23,7 @@ const gitShortHash = (cwd: string): string | undefined => {
   }
 };
 /** Give every production bundle a fresh shell cache, even when rebuilding the same commit. */
-const cacheKey = `mb-label-editor-${Date.now().toString(36)}`;
+const cacheKey = `mb-studio-${Date.now().toString(36)}`;
 export default defineConfig({
   base: './',
   // Avoid a dev-server reload (and lost unsaved work) when the first import
@@ -73,7 +73,7 @@ export default defineConfig({
     fs: {
       allow: [
         searchForWorkspaceRoot('.'),
-        new URL('../../packages/label-editor', import.meta.url).pathname,
+        new URL('../../packages/studio-editor', import.meta.url).pathname,
         new URL(`${siblingDepth}mb-printer-sdk`, import.meta.url).pathname,
         new URL(`${siblingDepth}mb-ui`, import.meta.url).pathname,
       ],

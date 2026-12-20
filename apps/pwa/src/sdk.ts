@@ -28,7 +28,7 @@ import {
   type SheetDiagnostic,
   type SheetExporter,
   type ZoneBatchOptions,
-} from '@makersbrain/label-editor';
+} from '@makersbrain/studio-editor';
 
 interface NormalizedPage {
   page: number;
@@ -151,9 +151,6 @@ function adaptSdk(diagnostics?: (event: SheetDiagnostic) => void): BrowserSdk {
     async validateCanonical(value) {
       const errors = JSON.parse(wasm.validateDocument(JSON.stringify(value))) as string[];
       return { valid: !errors.length, errors };
-    },
-    async importV3Canonical(value) {
-      return JSON.parse(wasm.importV3(JSON.stringify(value))) as unknown;
     },
     async validate(document) {
       const errors = JSON.parse(wasm.validateDocument(JSON.stringify(toSdkDocument(document)))) as string[];

@@ -2,7 +2,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { BrandLockup } from '@makersbrain/ui/svelte';
-  import { LabelEditor, createEditorStore } from '@makersbrain/label-editor';
+  import { LabelEditor, createEditorStore } from '@makersbrain/studio-editor';
   import { tr } from '../locale.js';
   import { loadPrinterSdk, type BrowserSdk } from '../sdk.js';
   import type { SheetDraft } from './editing.js';
@@ -37,7 +37,7 @@
     initialTab="data"
     saveState={tr('Sheets copy · Autosave off', 'Copie Sheets · Sans sauvegarde automatique')}
   >
-    {#snippet brand()}<BrandLockup product={tr('Label Editor', 'Éditeur d’étiquettes')} />{/snippet}
+    {#snippet brand()}<BrandLockup product={'Studio'} />{/snippet}
     {#snippet sidebar()}
       <p>
         {tr('Return to review to print or export the batch.', 'Revenez à l’aperçu pour imprimer ou exporter le lot.')}

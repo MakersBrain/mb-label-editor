@@ -42,7 +42,7 @@ try {
     if (url === 'https://cdn.jsdelivr.net/fontsource/fonts/sample-family@latest/latin-400-normal.woff2') {
       downloads++;
       return route.fulfill({
-        body: readFileSync('packages/label-editor/assets/fonts/inter-400.ttf'),
+        body: readFileSync('packages/studio-editor/assets/fonts/inter-400.ttf'),
         contentType: 'font/ttf',
       });
     }

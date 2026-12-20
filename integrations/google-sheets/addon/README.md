@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# MakersBrain Labels for Google Sheets
+# MakersBrain Studio for Google Sheets
 
 This [Sheets Editor add-on](https://developers.google.com/workspace/add-ons/concepts/types)
 runs from **Extensions** in desktop Sheets. A Marketplace installation follows
@@ -9,7 +9,7 @@ The [bound pilot](../README.md) and Gestion retain their own menus and permissio
 
 ## Choose your language
 
-Open **Extensions → MakersBrain Labels → Settings**. In the dialog,
+Open **Extensions → MakersBrain Studio → Settings**. In the dialog,
 **Language / Langue**
 offers **Automatic (Google)**, **English** and **Français**. Automatic follows
 your Google language and uses English for languages other than French.
@@ -18,7 +18,7 @@ discard them. Menus in other spreadsheets update on the next add-on action.
 Reopen any existing column sidebar or preview to use the new language.
 Column names, label text and QR data stay unchanged.
 
-Dans **Extensions → MakersBrain Labels → Paramètres**,
+Dans **Extensions → MakersBrain Studio → Paramètres**,
 choisissez **Automatique (Google)**, **English** ou **Français** dans
 **Language / Langue**. Cliquez sur **Enregistrer** pour appliquer vos choix
 à tous vos classeurs ou sur **Annuler** pour les abandonner. Dans les
@@ -35,7 +35,7 @@ Both routes use the same origin checks and message format.
 
 ## Choose a label and map its columns
 
-1. Put unique headers in row 1 and open **Extensions → MakersBrain Labels →
+1. Put unique headers in row 1 and open **Extensions → MakersBrain Studio →
    Configure columns**. Choose a saved template or click **Choose template**.
    Check the editor destination shown in the sidebar.
 2. In the editor, choose a Drive file, a local JSON file or a browser library
@@ -85,7 +85,7 @@ selection. Confirm the subset to recalculate the batch. **Restore original
 batch** restores the received snapshot. To include other spreadsheet rows,
 start again from Sheets or open **Data → Open Google Sheets** in the editor.
 
-Choose **Edit in Label Editor** from either preview or print review. The
+Choose **Edit in Studio** from either preview or print review. The
 editor opens a copy of the label with the **Data** tab selected. Edit the
 design on the canvas or change a cell. Each imported row appears once.
 The **Copies** column controls the number of labels for that row. If that
@@ -101,7 +101,7 @@ while editing. Closing the review discards the working copy.
 
 Choose **Export PDF** to download `labels.pdf` without connecting a printer.
 The browser creates one page at the label's actual size for each copy, up to
-1,000 pages. To resize the batch, choose **Edit in Label Editor → Label →
+1,000 pages. To resize the batch, choose **Edit in Studio → Label →
 Media & zones** and then **Review changes**. Direct printing requires media
 and resolution supported by the selected printer. PDF export remains available
 when the label exceeds the printer's limits.
@@ -179,7 +179,7 @@ The add-on never calls an AI service or writes to spreadsheet cells.
 
 ### Utilisation en français
 
-Ouvrez **Extensions → MakersBrain Labels → Configurer les colonnes**.
+Ouvrez **Extensions → MakersBrain Studio → Configurer les colonnes**.
 Cliquez sur **Choisir un modèle**, ouvrez une étiquette depuis Drive, un
 fichier ou la bibliothèque du navigateur, puis cliquez sur **Utiliser ce
 modèle**. Vérifiez les titres proposés pour chaque champ. Choisissez **Une
@@ -215,7 +215,7 @@ avant d’imprimer le lot.
 
 ## Choose your own editor
 
-In **Extensions → MakersBrain Labels → Settings**, enter a trusted HTTPS
+In **Extensions → MakersBrain Studio → Settings**, enter a trusted HTTPS
 editor origin in **Editor destination** and choose **Save**. A
 nonstandard port is
 allowed, for example `https://labels.example.org:8443`. Paths, credentials,
@@ -236,7 +236,7 @@ add-on frame origin. The bound pilot and Gestion keep their existing settings.
 
 ## Build and test offline
 
-Run from the root of `mb-label-editor`. The add-on build uses Node built-ins.
+Run from the root of this repository. The add-on build uses Node built-ins.
 The CI job tests and packages all three environments without Google credentials.
 
 ```sh
@@ -257,9 +257,9 @@ Keep the verified digest with the commit and Apps Script version.
 
 | Target | Standalone project title | Default editor destination |
 | --- | --- | --- |
-| dev | MakersBrain Labels (dev) | `https://studio.dev1.makersbrain.net` |
-| staging | MakersBrain Labels (staging) | `https://studio.staging.makersbrain.net` |
-| prod | MakersBrain Labels | `https://studio.makersbrain.app` |
+| dev | MakersBrain Studio (dev) | `https://studio.dev1.makersbrain.net` |
+| staging | MakersBrain Studio (staging) | `https://studio.staging.makersbrain.net` |
+| prod | MakersBrain Studio | `https://studio.makersbrain.app` |
 
 Confirm that the target editor is hosted and approved for the intended
 accounts. Building a bundle does not verify a route or change Google.
@@ -284,7 +284,7 @@ run_labels dev --check
 
 The command creates a standalone project with no parent, uploads its files
 and reads them back. It never writes a spreadsheet. Keep the environment
-directory under `${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/label-editor-addon/`
+directory under `${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/studio-addon/`
 private. It holds `project.json` with the script ID and last verified digest,
 and a separate `gcloud/` directory for the operator.
 
@@ -314,7 +314,7 @@ For the MakersBrain dev1 stack, save the verified comma-separated list on
 one line in the following private file.
 
 ```text
-${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/label-editor-addon/studio.dev1.makersbrain.net.origins
+${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/studio-addon/studio.dev1.makersbrain.net.origins
 ```
 
 Rebuild the editor with the workspace's usual Drive settings. Keep the
@@ -322,8 +322,8 @@ optional Drive browser configuration separate from the deployment account.
 
 ```sh
 nix develop --no-write-lock-file "$profile" -c \
-  ../scripts/infisical-label-stack.sh --workspace dev1 -- \
-  up --build --no-deps -d label-editor
+  ../scripts/infisical-studio-stack.sh --workspace dev1 -- \
+  up --build --no-deps -d studio
 ```
 
 Repeat the preview and check a one-label job with consent. A new frame
@@ -417,11 +417,11 @@ the Drive mapping after the sidebar reopened, and skipped a zero-copy row.
 The editor reopened the v3 file by ID and rendered two 240 × 160 previews.
 Both QR codes decoded to the same values as the CLI previews.
 
-For v3 labels, the Sheets print path uses DejaVu Sans regular and bold
-for generic sans text, respects embedded fonts and keeps the original
-text size even when the element is shorter than its font. The renderer
-uses the legacy inset and alignment defaults. The printer SDK and
-`mb-cli-printer` can still differ by a few dots in glyph positioning.
+Studio no longer opens v3 labels; the example labels are saved as SDK
+document v5. The Sheets print path embeds DejaVu Sans regular or bold
+for text in a generic face that the printer's built-in font cannot show,
+and respects embedded fonts. The printer SDK and `mb-cli-printer` can
+still differ by a few dots in glyph positioning.
 The standard printer setting reserves four blank modules around QR codes.
 
 | Version 4 test | Result in Google Sheets |

@@ -17,7 +17,7 @@
     type LabelDocument,
     type DataTable,
     type RasterPreview,
-  } from '@makersbrain/label-editor';
+  } from '@makersbrain/studio-editor';
   import { loadPrinterSdk } from '../sdk.js';
   import { configuredDrive, driveMessage } from '../google-drive/index.js';
   import type { Snapshot, InventoryRow } from './handoff.js';
@@ -288,8 +288,8 @@
     } catch {
       if (request === generation)
         libraryMessage = tr(
-          'Invalid template. Choose a v3 or v4 JSON file.',
-          'Modèle invalide. Choisissez un fichier JSON v3 ou v4.',
+          'Invalid template. Choose a Studio file (.mbs.json).',
+          'Modèle invalide. Choisissez un fichier Studio (.mbs.json).',
         );
     } finally {
       if (request === generation) loading = false;
@@ -406,7 +406,7 @@
 </div>
 <fieldset class="mb-card" aria-label={tr('Preview settings', 'Réglages de l’aperçu')} disabled={busy || exporting}>
   <div class="mb-panel-head">
-    <h2 class="mb-panel-title">{addon ? 'MakersBrain Labels' : tr('Ceramics', 'Céramique')}</h2>
+    <h2 class="mb-panel-title">{addon ? 'MakersBrain Studio' : tr('Ceramics', 'Céramique')}</h2>
     {#if template}
       <span>{mediaSize(template)} · {template.media.dpi} dpi</span>
     {/if}
@@ -519,8 +519,8 @@
     {#if !template}
       <p class="mb-panel-subtitle">
         {tr(
-          'Choose a template from the library or open a v3 or v4 JSON label file.',
-          'Choisissez un modèle dans la bibliothèque ou ouvrez une étiquette au format JSON v3 ou v4.',
+          'Choose a template from the library or open a Studio label file.',
+          'Choisissez un modèle dans la bibliothèque ou ouvrez une étiquette Studio.',
         )}
       </p>
     {/if}
@@ -530,7 +530,7 @@
 <div class="feedback" aria-live="polite">
   {#if invalid}<p class="mb-notice bad">
       {edited
-        ? tr('Fix invalid quantities in the label editor.', 'Corrigez les quantités invalides dans l’éditeur.')
+        ? tr('Fix invalid quantities in Studio.', 'Corrigez les quantités invalides dans Studio.')
         : tr(
             'Invalid rows are excluded from the total. Correct them in Sheets and import again.',
             'Les lignes invalides sont exclues du total. Corrigez la feuille dans Sheets et relancez l’import.',
@@ -550,7 +550,7 @@
       onclick={() => edit()}
       disabled={busy || exporting || !printLayout || loading || drivePending || (!mapped && !!invalid)}
     >
-      {tr('Edit in Label Editor', 'Modifier dans l’éditeur')}
+      {tr('Edit in Studio', 'Modifier dans Studio')}
     </button>
     {#if edited}
       <button

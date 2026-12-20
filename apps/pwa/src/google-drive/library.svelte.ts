@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { sha256 } from '@makersbrain/label-editor';
+import { assetKey, sha256 } from '@makersbrain/studio-editor';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { libraryText as tr } from '../locale.js';
 import type { GoogleDriveService } from './index.js';
@@ -216,7 +216,8 @@ export function personalLibrary(service: GoogleDriveService, api: Storage) {
         .catch(() => {});
     signal.throwIfAborted();
     const kind = items.find((item) => item.id === file.id)?.kind;
-    return kind ? { ...validated, kind } : validated;
+    const origin = user ? { origin: { key: assetKey('drive', user.permissionId, file.id), source: 'drive' } } : {};
+    return kind ? { ...validated, ...origin, kind } : { ...validated, ...origin };
   }
   async function folderFor(role: Category | 'assets', signal: AbortSignal) {
     if (!current || !user || partial || !navigator.onLine) throw invalid();
@@ -311,6 +312,13 @@ export function personalLibrary(service: GoogleDriveService, api: Storage) {
     setFavorites,
     restoreFavorites,
     pickAssets: (cancel: AbortSignal) => api.pickAssets(combined(cancel)),
+    /** Whether this version of a file has an offline copy in this library's cache. */
+    cached: (file: StorageFile) =>
+      current
+        ? cache()
+            .has(file)
+            .catch(() => false)
+        : Promise.resolve(false),
     clearCache: () => {
       cacheGeneration++;
       return cache().clear();

@@ -160,7 +160,7 @@ function openColumns_(needsQuantity) {
     needsQuantity,
     language: refreshMenu_().language,
   });
-  SpreadsheetApp.getUi().showSidebar(sidebar.evaluate().setTitle('MakersBrain Labels'));
+  SpreadsheetApp.getUi().showSidebar(sidebar.evaluate().setTitle('MakersBrain Studio'));
 }
 
 function showSettings() {
@@ -174,7 +174,7 @@ function showSettings() {
   });
   SpreadsheetApp.getUi().showModalDialog(
     dialog.evaluate().setWidth(480).setHeight(395),
-    language === 'en' ? 'MakersBrain Labels · Settings' : 'MakersBrain Labels · Paramètres',
+    language === 'en' ? 'MakersBrain Studio · Settings' : 'MakersBrain Studio · Paramètres',
   );
 }
 

@@ -5,7 +5,7 @@ import {
   sha256,
   type EditorPreferences,
   type SheetPreferencesV1,
-} from '@makersbrain/label-editor';
+} from '@makersbrain/studio-editor';
 import { libraryText as tr } from '../locale.js';
 import { DriveError } from './google.js';
 import type { GoogleDriveService } from './index.js';

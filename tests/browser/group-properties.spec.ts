@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { drawShape } from './draw-shape.js';
 import { expect, test } from '@playwright/test';
+import { openPanel } from './panels.js';
 
 test('group properties move and resize its children', async ({ page }) => {
   await page.goto('/');
@@ -10,13 +11,14 @@ test('group properties move and resize its children', async ({ page }) => {
   await drawShape(page, 'Rectangle');
   await page.getByLabel('X (mm)').fill('20');
   await page.getByLabel('X (mm)').press('Tab');
+  await openPanel(page, 'Layers');
   await page
-    .locator('aside section')
-    .first()
+    .locator('#sidebar-panel-layers')
     .locator('button.name')
     .last()
     .click({ modifiers: ['Shift'] });
   await page.getByRole('toolbar', { name: 'Selection' }).getByRole('button', { name: 'Group', exact: true }).click();
+  await openPanel(page, 'Properties');
   await expect(page.getByText('2 child elements', { exact: true })).toBeVisible();
   const children = page.locator('.element.rectangle');
   const geometry = () =>

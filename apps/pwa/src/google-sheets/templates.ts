@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { documentInputs, emptyLayout, openDocument, type LabelDocument } from '@makersbrain/label-editor';
+import { documentInputs, emptyLayout, openDocument, type LabelDocument } from '@makersbrain/studio-editor';
 import { tr } from '../locale.js';
 import { loadPrinterSdk } from '../sdk.js';
 import { validTemplate, type TemplateRef } from './handoff.js';
@@ -11,7 +11,7 @@ export async function readLayout(file: File) {
   try {
     return emptyLayout((await openDocument(file, await loadPrinterSdk())).document);
   } catch {
-    throw new Error(tr('Choose a valid v3 or v4 JSON label.', 'Choisissez une étiquette JSON v3 ou v4 valide.'));
+    throw new Error(tr('Choose a valid Studio label.', 'Choisissez une étiquette Studio valide.'));
   }
 }
 

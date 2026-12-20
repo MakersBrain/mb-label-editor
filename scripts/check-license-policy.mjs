@@ -10,12 +10,12 @@ if (
 )
   throw new Error('LICENSE must contain the complete AGPL v3 text');
 const manifests = new Map();
-for (const path of ['package.json', 'packages/label-editor/package.json', 'apps/pwa/package.json']) {
+for (const path of ['package.json', 'packages/studio-editor/package.json', 'apps/pwa/package.json']) {
   const manifest = JSON.parse(await readFile(new URL(path, root), 'utf8'));
   if (manifest.license !== 'AGPL-3.0-or-later') throw new Error(`${path}: license must be AGPL-3.0-or-later`);
   manifests.set(path, manifest);
 }
-const library = manifests.get('packages/label-editor/package.json');
+const library = manifests.get('packages/studio-editor/package.json');
 const pwa = manifests.get('apps/pwa/package.json');
 if (library.dependencies?.['@makersbrain/ui'] || library.peerDependencies?.['@makersbrain/ui'])
   throw new Error('reusable editor package must remain independent of @makersbrain/ui');
@@ -23,7 +23,7 @@ if (!pwa.dependencies?.['@makersbrain/ui']) throw new Error('first-party PWA mus
 const notices = await readFile(new URL('THIRD_PARTY_NOTICES.md', root), 'utf8');
 for (const item of ['@makersbrain/ui', 'AGPL-3.0-only', 'Bitter', 'IBM Plex Sans', 'SIL Open Font License 1.1'])
   if (!notices.includes(item)) throw new Error(`THIRD_PARTY_NOTICES.md is missing ${item}`);
-const assets = JSON.parse(await readFile(new URL('packages/label-editor/assets/public-catalogue.json', root), 'utf8'));
+const assets = JSON.parse(await readFile(new URL('packages/studio-editor/assets/public-catalogue.json', root), 'utf8'));
 for (const asset of assets) {
   if (
     asset.visibility === 'public' &&

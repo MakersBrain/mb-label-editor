@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Data view for the label editor
+# Data view for Studio
 
 **Implementation status.** The editor has a full Data view and a Review
 dialog. The sidebar keeps the Data tab and names its editable panel Records.
@@ -242,5 +242,5 @@ final count and return to edit a selection without losing their layout.
 [bridge]: ../apps/pwa/src/google-sheets/handoff.ts
 [draft]: ../apps/pwa/src/google-sheets/editing.ts
 [session]: ../apps/pwa/src/document-session.svelte.ts
-[batch]: ../packages/label-editor/src/lib/print/batch.ts
-[pdf]: ../packages/label-editor/src/lib/print/batch-pdf.ts
+[batch]: ../packages/studio-editor/src/lib/print/batch.ts
+[pdf]: ../packages/studio-editor/src/lib/print/batch-pdf.ts

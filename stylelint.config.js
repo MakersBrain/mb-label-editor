@@ -22,7 +22,7 @@ export default {
   overrides: [
     { files: ['**/*.svelte'], customSyntax: 'postcss-html' },
     {
-      files: ['packages/label-editor/src/**/*.{css,svelte}'],
+      files: ['packages/studio-editor/src/**/*.{css,svelte}'],
       rules: {
         'declaration-property-value-allowed-list': {
           'z-index': ['/^[012]$/', '/^(calc\\()?var\\(--mble-z-[a-z-]+\\)/'],
@@ -31,7 +31,7 @@ export default {
       },
     },
     {
-      files: ['packages/label-editor/src/themes/standalone.css'],
+      files: ['packages/studio-editor/src/themes/standalone.css'],
       rules: { 'color-no-hex': null, 'function-disallowed-list': null },
     },
   ],
