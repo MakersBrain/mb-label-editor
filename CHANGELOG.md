@@ -26,6 +26,9 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 - Drag from the top or left ruler to add a guide, Shift+R shows or hides the
   rulers, and M (or View > Measurements) shows the selection's distance to each
   trim edge. Measurements never print.
+- New labels on Home and Media & zones without a printer can look up label
+  stock by printer. Choosing one sets the size, shape and resolution and
+  selects that printer.
 
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.

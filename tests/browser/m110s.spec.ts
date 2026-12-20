@@ -18,7 +18,7 @@ test('a saved continuous design can switch to separate labels without changing d
   await page.getByRole('button', { name: 'Media & zones…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Media & zones' });
   const stock = dialog.getByLabel('Media for this printer');
-  await stock.selectOption('40x60');
+  await stock.selectOption('40x60:rectangle');
   await dialog.getByLabel('Shape').selectOption('continuous');
   await expect(stock).toHaveValue('');
   await dialog.getByRole('button', { name: 'Close Media & zones' }).click();

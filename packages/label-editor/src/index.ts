@@ -43,6 +43,7 @@ export * from './lib/template/evaluate.js';
 export * from './lib/template/materialize.js';
 export * from './lib/shortcuts.js';
 export * from './lib/print/types.js';
+export * from './lib/print/stock.js';
 export * from './lib/print/sdk-executor.js';
 export * from './lib/print/direct.js';
 export { printLock } from './lib/print/print-lock.js';

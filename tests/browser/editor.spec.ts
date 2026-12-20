@@ -1686,7 +1686,7 @@ test('the safe area follows the label edges through new label creation and stock
   await home.getByRole('button', { name: 'Create label' }).click();
   const dialog = page.getByRole('dialog');
   await openDialog(page, 'Label', 'Media & zones…');
-  await dialog.getByLabel('Media for this printer').selectOption('40x30');
+  await dialog.getByLabel('Media for this printer').selectOption('40x30:rectangle');
   await dialog.getByRole('button', { name: 'Close Media & zones' }).click();
   const label = page.locator('.media');
   const guide = page.getByLabel('Safe area', { exact: true });
@@ -1698,7 +1698,7 @@ test('the safe area follows the label edges through new label creation and stock
 
   await openDialog(page, 'Label', 'Media & zones…');
   await dialog.getByLabel('Safe inset (mm)').fill('2');
-  await dialog.getByLabel('Media for this printer').selectOption('40x60');
+  await dialog.getByLabel('Media for this printer').selectOption('40x60:rectangle');
   await dialog.getByRole('button', { name: 'Close Media & zones' }).click();
   await expect(async () => {
     const paper = (await label.boundingBox())!;
@@ -1717,12 +1717,12 @@ test('a rectangular label only matches continuous stock after changing the shape
   await openDialog(page, 'Label', 'Media & zones…');
   const dialog = page.getByRole('dialog', { name: 'Media & zones' });
   const stock = dialog.getByLabel('Media for this printer');
-  await stock.selectOption('62x29');
+  await stock.selectOption('62x29:rectangle');
   await dialog.getByLabel('Height (mm)').fill('40');
   await dialog.getByLabel('Height (mm)').press('Tab');
   await expect(stock).toHaveValue('');
   await dialog.getByLabel('Shape').selectOption('continuous');
-  await expect(stock).toHaveValue('62');
+  await expect(stock).toHaveValue('62:continuous');
 });
 
 test('printer-reported continuous stock sets roll width without discarding authored length', async ({ page }) => {

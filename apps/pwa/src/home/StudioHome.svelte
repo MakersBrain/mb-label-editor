@@ -7,6 +7,8 @@
     safe: number;
     cut: boolean;
     marks: boolean;
+    /** Set when the size came from a printer's stock list; the host selects that printer. */
+    printerId?: string;
   }
   export interface NewDesign {
     title: string;
@@ -19,7 +21,7 @@
 
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
-  import type { LabelDocument } from '@makersbrain/label-editor';
+  import { findStock, stockKey, stockSize, type LabelDocument, type StockGroup } from '@makersbrain/label-editor';
 
   interface Props {
     brand: Snippet;
@@ -39,6 +41,8 @@
     onOpenDrive?: () => void;
     onData: () => void;
     onAssets: () => void;
+    /** Each printer's label stock, the selected printer first; loaded when the Label card opens. */
+    loadStock?: () => Promise<StockGroup[]>;
   }
   let {
     brand,
@@ -54,6 +58,7 @@
     onOpenDrive,
     onData,
     onAssets,
+    loadStock,
   }: Props = $props();
 
   /** Label and Template expand in place; Blank design and data start straight away. */
@@ -74,9 +79,36 @@
   let heading: HTMLHeadingElement | undefined = $state();
   /** Home replaces the editor, so focus starts on its heading instead of falling to the page. */
   onMount(() => heading?.focus());
+  let stock: StockGroup[] = $state.raw([]);
+  let stockChoice = $state('');
+  /** The printer whose stock set the size; cleared when the size is edited by hand. */
+  let stockPrinter = $state('');
   function toggle(section: typeof expanded) {
     expanded = expanded === section ? '' : section;
-    if (expanded === 'label') dpi = labelDefaults.dpi;
+    if (expanded === 'label') {
+      dpi = labelDefaults.dpi;
+      // Reloaded on each opening, so the selected printer's stock stays first.
+      if (loadStock)
+        loadStock()
+          .then((groups) => (stock = groups))
+          .catch(() => (stock = []));
+    }
+  }
+  function chooseStock(key: string) {
+    stockChoice = key;
+    const found = findStock(stock, key);
+    stockPrinter = found?.printer.id ?? '';
+    if (!found) return;
+    const { printer, preset } = found;
+    const continuous = preset.shape === 'continuous';
+    label.width = preset.widthMm;
+    if (preset.heightMm) label.height = preset.heightMm;
+    label.shape = continuous && !(printer.continuousMedia?.supported ?? true) ? 'rectangle' : preset.shape;
+    dpi = printer.dpi;
+  }
+  function editedByHand() {
+    stockChoice = '';
+    stockPrinter = '';
   }
   const canPick = 'showOpenFilePicker' in globalThis;
   function pickFile(event: Event) {
@@ -87,7 +119,8 @@
   }
   function createLabel(event: SubmitEvent) {
     event.preventDefault();
-    const shape = label.shape === 'continuous' && !labelDefaults.continuous ? 'rectangle' : label.shape;
+    const shape =
+      label.shape === 'continuous' && !labelDefaults.continuous && !stockPrinter ? 'rectangle' : label.shape;
     onCreate({
       title: 'Label',
       width: label.width,
@@ -99,6 +132,7 @@
         safe: label.safe,
         cut: label.cut,
         marks: label.marks,
+        ...(stockPrinter ? { printerId: stockPrinter } : {}),
       },
     });
   }
@@ -152,19 +186,49 @@
       </section>
       <section class="start-card" aria-labelledby="start-label">
         <h2 id="start-label">Label</h2>
-        <p>Pick label stock and size. Choose the printer when you review.</p>
+        <p>Look up label stock by printer, or enter its size.</p>
         <button type="button" class="card-action" aria-expanded={expanded === 'label'} onclick={() => toggle('label')}
           >Set label stock</button
         >
         {#if expanded === 'label'}
           <form class="inline-form label-form" onsubmit={createLabel}>
-            <label>Width (mm)<input type="number" min="1" step="0.1" required bind:value={label.width} /></label>
-            <label>Height (mm)<input type="number" min="1" step="0.1" required bind:value={label.height} /></label>
+            {#if stock.length}<label class="wide"
+                >Label stock<select value={stockChoice} onchange={(event) => chooseStock(event.currentTarget.value)}
+                  ><option value="">Custom size</option>{#each stock as group (group.printer.id)}<optgroup
+                      label={group.printer.displayName}
+                      >{#each group.presets as item (item.id)}<option value={stockKey(group.printer, item)}
+                          >{item.name} · {stockSize(item)}</option
+                        >{/each}</optgroup
+                    >{/each}</select
+                ></label
+              >{/if}
+            <label
+              >Width (mm)<input
+                type="number"
+                min="1"
+                step="0.1"
+                required
+                bind:value={label.width}
+                oninput={editedByHand}
+              /></label
+            >
+            <label
+              >Height (mm)<input
+                type="number"
+                min="1"
+                step="0.1"
+                required
+                bind:value={label.height}
+                oninput={editedByHand}
+              /></label
+            >
             <label>DPI<input type="number" min="1" step="1" required bind:value={dpi} /></label>
             <label
               >Shape<select bind:value={label.shape}
                 ><option value="rectangle">Rectangle</option><option value="round">Round</option
-                >{#if labelDefaults.continuous}<option value="continuous">Continuous</option>{/if}</select
+                >{#if labelDefaults.continuous || label.shape === 'continuous'}<option value="continuous"
+                    >Continuous</option
+                  >{/if}</select
               ></label
             >
             <label>Bleed (mm)<input type="number" min="0" step="0.1" bind:value={label.bleed} /></label>
@@ -366,7 +430,8 @@
     align-items: center;
     gap: 0.4rem;
   }
-  .inline-form .hint {
+  .inline-form .hint,
+  .inline-form label.wide {
     grid-column: 1 / -1;
   }
   .recent {

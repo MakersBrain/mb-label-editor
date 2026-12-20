@@ -103,3 +103,53 @@ test('the label stock starts at the printer resolution and keeps the chosen blee
   await page.getByRole('button', { name: 'Media & zones…' }).click();
   await expect(page.getByRole('dialog', { name: 'Media & zones' }).getByLabel('Bleed (mm)')).toHaveValue('1.5');
 });
+
+test('label stock is looked up by printer and selects that printer', async ({ page }) => {
+  await page.goto('/');
+  await home(page).getByRole('button', { name: 'Set label stock' }).click();
+  const stock = home(page).getByLabel('Label stock');
+  await expect(stock.locator('optgroup')).not.toHaveCount(0);
+  await stock.selectOption('m110s/40x60:rectangle');
+  await expect(home(page).getByLabel('Width (mm)')).toHaveValue('40');
+  await expect(home(page).getByLabel('Height (mm)')).toHaveValue('60');
+  // Editing the size by hand leaves the stock list.
+  await home(page).getByLabel('Height (mm)').fill('61');
+  await expect(stock).toHaveValue('');
+  await stock.selectOption('m110s/40x60:rectangle');
+  await home(page).getByRole('button', { name: 'Create label' }).click();
+  await expect(page.locator('.statusbar .label-info')).toContainText('40 × 60 mm');
+  await expect(page.getByLabel('Printer model')).toHaveValue('m110s');
+});
+
+test('resizing without a printer looks up any printer stock and selects its printer', async ({ page }) => {
+  await page.goto('/');
+  await home(page).getByRole('group', { name: 'Blank design size' }).getByRole('button', { name: /A5/ }).click();
+  await expect(page.getByLabel('Printer model')).toHaveValue('');
+  await page.getByLabel('Printer model').focus();
+  await editorMenus(page).getByText('Label', { exact: true }).click();
+  await page.getByRole('button', { name: 'Media & zones…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Media & zones' });
+  await dialog.getByLabel('Label stock').selectOption('m110s/40x30:rectangle');
+  await expect(page.getByLabel('Printer model')).toHaveValue('m110s');
+  await expect(dialog.getByLabel('Media for this printer')).toHaveValue('40x30:rectangle');
+  await expect(page.locator('.statusbar .label-info')).toContainText('40 × 30 mm');
+});
+
+test('stock lists only what each printer prints and keeps exact sizes', async ({ page }) => {
+  await page.goto('/');
+  await home(page).getByRole('button', { name: 'Set label stock' }).click();
+  const stock = home(page).getByLabel('Label stock');
+  // Phomemo lists 30x15 as a roll and as die-cut labels; it has no continuous mode, so only the labels remain.
+  await expect(stock.locator('option[value="a30/30x15:rectangle"]')).toHaveCount(1);
+  await expect(stock.locator('option[value="a30/30x15:continuous"]')).toHaveCount(0);
+  await expect(stock.locator('option[value="ql-1110nwb/62:continuous"]')).toHaveCount(1);
+  await home(page).getByRole('button', { name: 'Set label stock' }).click();
+  await home(page).getByRole('group', { name: 'Blank design size' }).getByRole('button', { name: /A5/ }).click();
+  await editorMenus(page).getByText('Label', { exact: true }).click();
+  await page.getByRole('button', { name: 'Media & zones…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Media & zones' });
+  // A 12 mm round label stays 12 mm tall although free sizes on this printer start at 25.4 mm.
+  await dialog.getByLabel('Label stock').selectOption('ql-1110nwb/d12:round');
+  await expect(dialog.getByLabel('Media for this printer')).toHaveValue('d12:round');
+  await expect(page.locator('.statusbar .label-info')).toContainText('12 × 12 mm');
+});

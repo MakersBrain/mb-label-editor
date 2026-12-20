@@ -54,6 +54,7 @@
     type SheetFillOrder,
     type SheetLayoutPreset,
     type SheetPreferencesV1,
+    loadStockGroups,
   } from '@makersbrain/label-editor';
   import { createDocumentFileService } from './document-files.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
@@ -406,7 +407,9 @@
     };
     editor.replace(document);
     leaveHome();
-    status = `Created ${title}.`;
+    const stockPrinter = label?.printerId && printers.find((item) => item.id === label.printerId);
+    if (stockPrinter && stockPrinter.id !== printerId) selectPrinter(stockPrinter.id);
+    status = stockPrinter ? `Created ${title} for ${stockPrinter.displayName}.` : `Created ${title}.`;
   }
   async function save() {
     await session.save();
@@ -812,6 +815,7 @@
         : undefined}
       onData={chooseData}
       onAssets={() => leaveHome('assets')}
+      loadStock={async () => loadStockGroups(await ensureSdk(), printers, printerId)}
     >
       {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
     </StudioHome>

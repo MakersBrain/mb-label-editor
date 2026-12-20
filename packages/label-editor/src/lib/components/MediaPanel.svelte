@@ -14,6 +14,15 @@
   import { prepareDocumentForOutput } from '../output-preparation.js';
   import type { DocumentMaterializer } from '../materialization.js';
   import { uuid, type Media } from '../model.js';
+  import {
+    findStock,
+    loadStockGroups,
+    presetKey,
+    printablePresets,
+    stockKey,
+    stockSize,
+    type StockGroup,
+  } from '../print/stock.js';
 
   import { untrack } from 'svelte';
   interface Props {
@@ -53,14 +62,46 @@
       });
     }
   });
+  /** Without a printer, every printer's stock is offered; choosing one also selects its printer. */
+  let allStock: StockGroup[] = $state.raw([]);
+  $effect(() => {
+    const currentSdk = sdk;
+    const list = printers;
+    if (!currentSdk || printerId || !list.length) return;
+    let live = true;
+    loadStockGroups(currentSdk, list)
+      .then((groups) => {
+        if (live) allStock = groups;
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  });
+  function anyStock(key: string) {
+    const found = findStock(allStock, key);
+    if (!found) return;
+    const { printer, preset } = found;
+    // This printer's stock is already known, so the printer change skips loadStock and its size clamp.
+    loadedFor = printer.id;
+    stock = allStock.find((group) => group.printer.id === printer.id)?.presets ?? [];
+    media({
+      width: preset.widthMm,
+      height: preset.heightMm || editor.document.media.height,
+      shape: preset.shape,
+      dpi: printer.dpi,
+    });
+    onPrinter(printer.id);
+  }
   const selectedStock = $derived(
     stock.find(
       (item) =>
         item.shape === editor.document.media.shape &&
         Math.abs(item.widthMm - editor.document.media.width) < 0.01 &&
         (item.shape === 'continuous' || Math.abs(item.heightMm - editor.document.media.height) < 0.01),
-    )?.id ?? '',
+    ),
   );
+  const selectedStockKey = $derived(selectedStock ? presetKey(selectedStock) : '');
   const rollSettings = $derived(continuousSettings(editor.document));
   const safeArea = $derived(editor.document.media.safeArea ?? editor.document.media.printableBounds);
   const safeInset = $derived(Math.max(0, Math.min(safeArea.x, safeArea.y)));
@@ -158,8 +199,8 @@
     const value = presets[+index];
     if (value) media({ width: value[1], height: value[2], dpi: value[3], shape: value[4] });
   }
-  function stockPreset(id: string) {
-    const item = stock.find((entry) => entry.id === id);
+  function stockPreset(key: string) {
+    const item = stock.find((entry) => presetKey(entry) === key);
     if (item)
       media({
         width: item.widthMm,
@@ -181,8 +222,17 @@
   }
   async function loadStock(id: string) {
     const printer = printers.find((item) => item.id === id);
-    stock = printer && sdk?.mediaPresets ? await sdk.mediaPresets(printer) : [];
-    if (printer)
+    stock = printer && sdk?.mediaPresets ? printablePresets(printer, await sdk.mediaPresets(printer)) : [];
+    const { width, height, shape } = editor.document.media;
+    // A size that is one of this printer's own stock stays exact; the limits below are for free sizes.
+    const known = stock.some(
+      (item) =>
+        item.shape === shape &&
+        Math.abs(item.widthMm - width) < 0.01 &&
+        (!item.heightMm || Math.abs(item.heightMm - height) < 0.01),
+    );
+    if (printer && known) media({ dpi: printer.dpi });
+    else if (printer)
       media({
         width: Math.min(printer.media.maxWidth, Math.max(printer.media.minWidth, editor.document.media.width)),
         height:
@@ -234,14 +284,25 @@
     >
     {#if stock.length}<label
         >Media for this printer<select
-          value={selectedStock}
+          value={selectedStockKey}
           onchange={(event) => stockPreset(event.currentTarget.value)}
-          ><option value="">Custom size</option>{#each stock as item (item.id)}<option value={item.id}
-              >{item.name} · {item.widthMm} × {item.heightMm || 'continuous'} mm</option
+          ><option value="">Custom size</option>{#each stock as item (presetKey(item))}<option value={presetKey(item)}
+              >{item.name} · {stockSize(item)}</option
             >{/each}</select
         ></label
       >
-      <p class="hint">Selecting stock sets the exact label size and media type used for preview and printing.</p>{/if}
+      <p class="hint">Selecting stock sets the exact label size and media type used for preview and printing.</p>
+    {:else if !printerId && allStock.length}<label
+        >Label stock<select value="" onchange={(event) => anyStock(event.currentTarget.value)}
+          ><option value="">Look up a size</option>{#each allStock as group (group.printer.id)}<optgroup
+              label={group.printer.displayName}
+              >{#each group.presets as item (item.id)}<option value={stockKey(group.printer, item)}
+                  >{item.name} · {stockSize(item)}</option
+                >{/each}</optgroup
+            >{/each}</select
+        ></label
+      >
+      <p class="hint">Choosing stock sets the label size and selects its printer.</p>{/if}
   </section>{/if}
 <Panel {title}>
   <label
