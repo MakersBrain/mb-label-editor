@@ -67,6 +67,13 @@ and 3 can then go in either order. Stage 4 waits for roadmap step 1.
   stage 5 turns it into a page. The rendering toggle moved into the status
   bar. From 64rem to 90rem the bar keeps one row by hiding the
   product name and narrowing the printer selects.
+- Stage 4 waits for roadmap step 1, as planned.
+- Stage 5 is done. `apps/pwa/src/review/ReviewView.svelte` replaces the
+  Batch printing, Label sheet and La Poste dialogs with one Review page and
+  adds an Export tab. The Print menu opens the matching tab. Review opens on
+  Print labels for every design until the Review proposal in the handoff is
+  decided. Printer choice and calibration stay in the document bar and the
+  Printer page.
 
 ## Before each stage
 

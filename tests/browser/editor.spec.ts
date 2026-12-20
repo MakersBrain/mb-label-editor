@@ -215,8 +215,9 @@ test('continuous CSV records resolve to variable lengths and gate batch cutting'
     buffer: Buffer.from(`name\nShort\n${'A very long shipping description '.repeat(4)}\n`),
   });
   await expect(data.getByText('2 records · 1 column')).toBeVisible();
-  await openDialog(page, 'Print', 'Batch printing…');
-  const batch = page.getByRole('dialog', { name: 'Batch printing' });
+  await page.getByLabel('Editor menus').getByText('Print', { exact: true }).click();
+  await page.getByRole('button', { name: 'Batch printing…' }).click();
+  const batch = page.getByRole('tabpanel', { name: 'Print labels' });
   const cutting = batch.getByLabel('Batch cutting');
   await expect(cutting).toBeVisible();
   expect(await cutting.locator('option').allTextContents()).toEqual(['After each label', 'Do not cut']);
@@ -1333,7 +1334,7 @@ test('classic sheet preview and PDF export use the compiled Rust planner', async
   await page.getByLabel('Printer model').focus();
   await page.locator('.menubar').getByText('Print', { exact: true }).click();
   await page.getByRole('button', { name: 'Label sheet…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Label sheet' });
+  const dialog = page.getByRole('tabpanel', { name: 'Label sheet' });
   await dialog.getByRole('combobox', { name: 'Label sheet' }).selectOption({ label: 'Custom grid…' });
   await expect(dialog.getByLabel('First unused label')).toBeVisible();
   await expect(dialog.getByText(/1 page · 24 labels per full sheet/)).toBeVisible();
@@ -2675,8 +2676,11 @@ test('the workspace switch moves between Design, Data and Review and keeps the d
   const workspace = page.getByRole('group', { name: 'Workspace' });
   await expect(workspace.getByRole('button', { name: 'Design' })).toHaveAttribute('aria-current', 'page');
   await workspace.getByRole('button', { name: 'Review', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Batch printing' })).toBeVisible();
+  await expect(page.getByRole('tabpanel', { name: 'Print labels' })).toBeVisible();
+  await expect(workspace.getByRole('button', { name: 'Review', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Escape');
+  await expect(workspace.getByRole('button', { name: 'Design' })).toHaveAttribute('aria-current', 'page');
+  await expect(workspace.getByRole('button', { name: 'Review', exact: true })).toBeFocused();
   await workspace.getByRole('button', { name: 'Data', exact: true }).click();
   await expect(page.getByRole('main', { name: 'Data' })).toBeVisible();
   await page.getByRole('button', { name: 'Back to Design' }).click();
@@ -2689,4 +2693,39 @@ test('the workspace switch moves between Design, Data and Review and keeps the d
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(workspace).toBeVisible();
   await expect(page.getByLabel('Editor menus')).toBeHidden();
+});
+
+test('Review is a page with every output and returns to the same selection', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Printer model').selectOption('m110s');
+  await drawShape(page, 'Rectangle');
+  await expect(page.locator('.element.rectangle.selected')).toHaveCount(1);
+  const workspace = page.getByRole('group', { name: 'Workspace' });
+  await workspace.getByRole('button', { name: 'Review', exact: true }).click();
+  const output = page.getByRole('tablist', { name: 'Output' });
+  await expect(output.getByRole('tab')).toHaveText(['Print labels', 'Label sheet', 'La Poste sheets', 'Export']);
+  // The hidden editor ignores its shortcuts while Review is open.
+  await page.keyboard.press('Delete');
+  await output.getByRole('tab', { name: 'Export' }).click();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('tabpanel', { name: 'Export' }).getByRole('button', { name: 'Export SVG' }).click();
+  expect((await pending).suggestedFilename()).toMatch(/\.svg$/);
+  await output.getByRole('tab', { name: 'Export' }).press('ArrowLeft');
+  await expect(output.getByRole('tab', { name: 'La Poste sheets' })).toBeFocused();
+  // A panel keeps its settings when another tab is chosen.
+  await output.getByRole('tab', { name: 'Print labels' }).click();
+  const copies = page.getByRole('tabpanel', { name: 'Print labels' }).getByLabel('Copies per record');
+  await copies.fill('3');
+  await output.getByRole('tab', { name: 'Export' }).click();
+  await output.getByRole('tab', { name: 'Print labels' }).click();
+  await expect(copies).toHaveValue('3');
+  // Data from Review returns to Design with focus on the switch.
+  await workspace.getByRole('button', { name: 'Data', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Design' }).click();
+  await expect(page.getByRole('tablist', { name: 'Output' })).toHaveCount(0);
+  await expect(workspace.getByRole('button', { name: 'Data', exact: true })).toBeFocused();
+  await workspace.getByRole('button', { name: 'Review', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Design' }).click();
+  await expect(page.locator('.element.rectangle.selected')).toHaveCount(1);
+  await expect(workspace.getByRole('button', { name: 'Review', exact: true })).toBeFocused();
 });

@@ -292,7 +292,10 @@
       degrees: (((only.transform.rotation + delta) % 360) + 360) % 360,
     });
   }
+  let root: HTMLDivElement | undefined = $state();
   function keys(event: KeyboardEvent) {
+    // A host may hide the editor behind another page, such as Review; its shortcuts must not act unseen.
+    if (root?.checkVisibility?.() === false) return;
     const target = event.target as HTMLElement;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return;
     const modifier = event.ctrlKey || event.metaKey;
@@ -475,7 +478,7 @@
 </script>
 
 <svelte:window onkeydown={keys} onresize={reclampSidebar} />
-<div class="editor mb-label-editor">
+<div class="editor mb-label-editor" bind:this={root}>
   {#snippet menus()}
     {@render menuStart?.()}
     <EditorMenus {editor} {sidebarOpen} onOpen={openPanel} onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />

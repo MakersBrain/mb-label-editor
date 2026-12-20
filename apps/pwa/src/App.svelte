@@ -60,6 +60,7 @@
   import { configuredDrive } from './google-drive/index.js';
   import { takeDriveLaunch } from './google-drive/launch.js';
   import StudioHome, { type NewDesign } from './home/StudioHome.svelte';
+  import ReviewView, { type ReviewTab } from './review/ReviewView.svelte';
   import { createDriveSession } from './google-drive/session.svelte.js';
   import DriveAssets from './google-drive/DriveAssets.svelte';
   import DriveSettings from './google-drive/DriveSettings.svelte';
@@ -107,15 +108,26 @@
       ? reviewQuantities(editor.document.template?.records ?? [], quantityField).total
       : (editor.document.template?.records.length ?? 0),
   );
+  /** Data always returns to Design, also when it is chosen from Review. */
   function chooseData() {
+    reviewing = '';
     dataStarted = true;
     browsing = true;
+  }
+  /** Review is a page over the hidden editor, which keeps its selection, zoom and inspector page. */
+  let reviewing = $state<ReviewTab | ''>('');
+  async function leaveReview() {
+    reviewing = '';
+    await tick();
+    (document.querySelector('[data-workspace="review"]') as HTMLElement | null)?.focus();
   }
   /** Leaving the data view remounts the editor, so focus goes back to the switch that opened it. */
   async function returnToDesign() {
     browsing = false;
     await tick();
-    (document.querySelector('[data-workspace="data"]') as HTMLElement | null)?.focus();
+    [...document.querySelectorAll<HTMLElement>('[data-workspace="data"]')]
+      .find((button) => button.checkVisibility?.() ?? true)
+      ?.focus();
   }
   function useData(draft: DataDraft) {
     // Applying data from Home lands in the editor, so Return to original shows the label, not Home.
@@ -696,6 +708,69 @@
   const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 </script>
 
+{#snippet batchOutput()}
+  {#if temporary}<p class="pending">
+      Review the batch before printing. Printer recovery may retain submitted labels.
+    </p>{/if}
+  {#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
+      Cloud batch printing requires the selected printer to be online. Queue only one current label while it is offline.
+    </p>{/if}{#if sdk}<BatchPanel
+      title=""
+      document={editor.document}
+      {quantityField}
+      onQuantityChange={changeCount}
+      {sdk}
+      materializer={sdk}
+      route={selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? undefined : selectedRoute}
+      printer={printers.find((item) => item.id === printerId)}
+      continuous={continuousPrint}
+    />{:else}<p class="pending">Select a printer model to load the printer SDK first.</p>{/if}
+{/snippet}
+{#snippet sheetOutput()}
+  {#if sdk}<SheetPanel
+      document={editor.document}
+      exporter={sdk}
+      materializer={sdk}
+      measurer={sdk}
+      initialPreferences={sheet}
+      onLayout={rememberSheet}
+      onStatus={(value) => (status = value)}
+    />{:else}<p class="pending">Loading sheet export support…</p>{/if}
+{/snippet}
+{#snippet laposteOutput()}
+  {#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
+      Cloud La Poste printing requires the selected printer to be online. Queue only one current label while it is
+      offline.
+    </p>{/if}{#if sdk}<LaPostePanel
+      title=""
+      {sdk}
+      route={selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? undefined : selectedRoute}
+      printRequest={printers.find((item) => item.id === printerId)
+        ? { printer: printers.find((item) => item.id === printerId)!, copies: 1 }
+        : undefined}
+    />{:else}<p class="pending">Select a printer model to load the printer SDK first.</p>{/if}
+{/snippet}
+
+{#snippet workspaceSwitch()}
+  <!-- Design, Data and Review keep the same document and rows; Data and Review return to Design. -->
+  <div class="workspace-switch" role="group" aria-label="Workspace">
+    <button type="button" aria-current={reviewing ? undefined : 'page'} onclick={() => reviewing && leaveReview()}
+      >Design</button
+    >
+    <button type="button" data-workspace="data" disabled={!temporary && !session.ready} onclick={chooseData}
+      >Data</button
+    >
+    <button
+      type="button"
+      data-workspace="review"
+      class:primary={!!temporary && !reviewing}
+      aria-current={reviewing ? 'page' : undefined}
+      onclick={() => (reviewing ||= 'print')}
+      >{reviewCount ? `Review ${reviewCount} ${reviewCount === 1 ? 'label' : 'labels'}` : 'Review'}</button
+    >
+  </div>
+{/snippet}
+
 <svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
 <div class="app">
   {#if dataStarted}
@@ -741,7 +816,7 @@
       {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
     </StudioHome>
   {:else if !browsing}
-    <div class="design" class:working={!!temporary}>
+    <div class="design" class:working={!!temporary} hidden={!!reviewing}>
       {#if temporary}
         <nav class="batch-nav mb-label-editor" aria-label="Label workflow">
           <span>Session only · Autosave off</span>
@@ -902,31 +977,16 @@
                 title={outputSettingsError || undefined}
                 >{primaryPrintLabel} current label via {selectedRoute.label}</button
               >
-              <button onclick={() => (dialog = 'batch')}>Batch printing…</button>
-              <button onclick={() => (dialog = 'sheet')}>Label sheet…</button>
-              <button onclick={() => (dialog = 'laposte')}>La Poste sheets…</button>
+              <button onclick={() => (reviewing = 'print')}>Batch printing…</button>
+              <button onclick={() => (reviewing = 'sheet')}>Label sheet…</button>
+              <button onclick={() => (reviewing = 'laposte')}>La Poste sheets…</button>
               <hr />
               <button onclick={() => (dialog = 'service')}>Local service…</button>
               <button onclick={() => (dialog = cloudRoute ? 'cloud' : 'cloud-connect')}>Cloud printers…</button>
               {#if cloudRoute}<button onclick={endCloudSession}>End cloud session</button>{/if}
               <button onclick={() => (dialog = 'jobs')}>Recover print jobs…</button>
             </Menu>{/snippet}
-          {#snippet workspace()}
-            <!-- Design, Data and Review keep the same document and rows; Data and Review return here. -->
-            <div class="workspace-switch" role="group" aria-label="Workspace">
-              <button type="button" aria-current="page" onclick={() => (dialog = '')}>Design</button>
-              <button type="button" data-workspace="data" disabled={!temporary && !session.ready} onclick={chooseData}
-                >Data</button
-              >
-              <button
-                type="button"
-                class:primary={!!temporary}
-                aria-haspopup="dialog"
-                onclick={() => (dialog = 'batch')}
-                >{reviewCount ? `Review ${reviewCount} ${reviewCount === 1 ? 'label' : 'labels'}` : 'Review'}</button
-              >
-            </div>
-          {/snippet}
+          {#snippet workspace()}{@render workspaceSwitch()}{/snippet}
           {#snippet actions()}
             <select
               value={selectedRoute.id}
@@ -974,6 +1034,41 @@
         </LabelEditor>
       {/key}
     </div>
+    {#if reviewing}
+      <ReviewView
+        title={editor.document.title}
+        active={reviewing}
+        onSelect={(tab) => (reviewing = tab)}
+        onBack={leaveReview}
+      >
+        {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
+        {#snippet workspace()}{@render workspaceSwitch()}{/snippet}
+        {#snippet print()}{@render batchOutput()}{/snippet}
+        {#snippet sheet()}{@render sheetOutput()}{/snippet}
+        {#snippet laposte()}{@render laposteOutput()}{/snippet}
+        {#snippet output()}
+          <div class="export-output">
+            <p>Download this design. PNG and PDF use the selected printer's resolution.</p>
+            <div class="export-actions">
+              <button
+                onclick={() => exportFile('png')}
+                disabled={!!outputSettingsError}
+                title={outputSettingsError || undefined}>Export PNG</button
+              >
+              <button
+                onclick={() => exportFile('pdf')}
+                disabled={!!outputSettingsError}
+                title={outputSettingsError || undefined}>Export PDF</button
+              >
+              <button onclick={exportSvgFile}>Export SVG</button>
+              <button onclick={exportJson} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
+                >{temporary ? 'Export JSON with records' : 'Export JSON'}</button
+              >
+            </div>
+          </div>
+        {/snippet}
+      </ReviewView>
+    {/if}
   {/if}
   <footer aria-live="polite">
     <span class:offline={!online}>{online ? 'Online' : 'Offline — local editing and export remain available'}</span> · {status}{#if progress}
@@ -1088,49 +1183,6 @@
   <Modal open={dialog === 'jobs'} title="Recover print jobs" onClose={() => (dialog = '')}
     ><JobRecoveryPanel title="" {database} onRetry={retryRecovered} /></Modal
   >
-  <Modal open={dialog === 'batch'} title="Batch printing" size="lg" onClose={() => (dialog = '')}
-    >{#if temporary}<p class="pending">
-        Review the batch before printing. Printer recovery may retain submitted labels.
-      </p>{/if}
-    {#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
-        Cloud batch printing requires the selected printer to be online. Queue only one current label while it is
-        offline.
-      </p>{/if}{#if sdk}<BatchPanel
-        title=""
-        document={editor.document}
-        {quantityField}
-        onQuantityChange={changeCount}
-        {sdk}
-        materializer={sdk}
-        route={selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? undefined : selectedRoute}
-        printer={printers.find((item) => item.id === printerId)}
-        continuous={continuousPrint}
-      />{:else}<p class="pending">Select a printer model to load the printer SDK first.</p>{/if}</Modal
-  >
-  <Modal open={dialog === 'sheet'} title="Label sheet" size="lg" onClose={() => (dialog = '')}
-    >{#if sdk}<SheetPanel
-        document={editor.document}
-        exporter={sdk}
-        materializer={sdk}
-        measurer={sdk}
-        initialPreferences={sheet}
-        onLayout={rememberSheet}
-        onStatus={(value) => (status = value)}
-      />{:else}<p class="pending">Loading sheet export support…</p>{/if}</Modal
-  >
-  <Modal open={dialog === 'laposte'} title="La Poste sheets" size="lg" onClose={() => (dialog = '')}
-    >{#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
-        Cloud La Poste printing requires the selected printer to be online. Queue only one current label while it is
-        offline.
-      </p>{/if}{#if sdk}<LaPostePanel
-        title=""
-        {sdk}
-        route={selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? undefined : selectedRoute}
-        printRequest={printers.find((item) => item.id === printerId)
-          ? { printer: printers.find((item) => item.id === printerId)!, copies: 1 }
-          : undefined}
-      />{:else}<p class="pending">Select a printer model to load the printer SDK first.</p>{/if}</Modal
-  >
 </div>
 
 <style>
@@ -1139,9 +1191,25 @@
     min-width: 0;
     min-height: 0;
   }
+  .design[hidden] {
+    display: none;
+  }
   .design.working {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
+  }
+  .export-output {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .export-output p {
+    margin: 0;
+    color: var(--mble-text-muted);
+  }
+  .export-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
   .batch-nav {
     display: flex;
