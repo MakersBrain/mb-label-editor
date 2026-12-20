@@ -184,7 +184,7 @@ Instead:
 - restore those settings in `fromSdkDocument()`; and
 - export the currently resolved height in JSON files.
 
-For a template document, the canonical height saved in `.mb-label.json`
+For a template document, the canonical height saved in `.mbs.json`
 represents `template.currentRecord`. The full template and fit-content settings
 remain in editor metadata, so every other record is materialized and resolved
 independently at output time. Saving a fit-content document therefore becomes an
@@ -696,7 +696,7 @@ Do not silently discard cut or feed preferences.
 ### 15.1 Document authoring settings
 
 Store these in `makersbrain.editor:state` so they travel with
-`.mb-label.json`:
+`.mbs.json`:
 
 - length mode;
 - fixed length;

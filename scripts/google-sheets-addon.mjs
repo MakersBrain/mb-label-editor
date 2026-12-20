@@ -10,9 +10,9 @@ const directory = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
 const output = fileURLToPath(new URL('../dist/sheets-addon/', import.meta.url));
 const scope = 'https://www.googleapis.com/auth/script.projects';
 const origins = {
-  dev: 'https://labels.dev1.makersbrain.net',
-  staging: 'https://labels.staging.makersbrain.net',
-  prod: 'https://labels.makersbrain.app',
+  dev: 'https://studio.dev1.makersbrain.net',
+  staging: 'https://studio.staging.makersbrain.net',
+  prod: 'https://studio.makersbrain.app',
 };
 const usage = `npm run sheets:addon -- --env dev|staging|prod [--build | --login CLIENT.json | --create | --apply | --check | --version]
 Default is an offline plan. --build writes a reproducible Apps Script API bundle under dist/sheets-addon.

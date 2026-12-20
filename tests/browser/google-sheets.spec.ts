@@ -109,6 +109,42 @@ test('add-on sidebar maps four unique headers without interpreting sheet text as
   });
 });
 
+test('Atelier Products maps bilingual headings without confusing the price and its date', async ({ page }) => {
+  const folder = resolve(import.meta.dirname, '../../integrations/google-sheets');
+  const sidebar = readFileSync(resolve(folder, 'addon/Columns.html'), 'utf8');
+  const product = JSON.parse(readFileSync(resolve(folder, 'atelier-products.mbs.json'), 'utf8'));
+  const fields = product.fields.map((field: { key: string }) => field.key);
+  const template = { source: 'library', id: 'products', title: product.name, fields };
+  const headers = [
+    'Référence\nReference',
+    'Désignation\nDescription',
+    'Catégorie\nCategory',
+    'Prix unitaire\nUnit price',
+    'Date du prix\nPrice date',
+  ];
+  const render = async () => {
+    const settings = {
+      key: 'tab-id',
+      language: 'en',
+      origin: 'https://labels.example.test',
+      tab: 'Products',
+      headers,
+      fields: {},
+      mappings: [{ template, columns: [], quantity: '', active: true }],
+    };
+    await page.setContent(sidebar.replace('<?= settings ?>', JSON.stringify(settings)));
+  };
+  await render();
+  await expect(page.getByLabel('{{reference}}')).toHaveValue(headers[0]);
+  await expect(page.getByLabel('{{description}}')).toHaveValue(headers[1]);
+  await expect(page.getByLabel('{{unit_price}}')).toHaveValue(headers[3]);
+  await expect(page.locator('#quantity')).toHaveValue('');
+  headers.push('Prix de vente\nSales price');
+  await page.goto('about:blank');
+  await render();
+  await expect(page.getByLabel('{{unit_price}}')).toHaveValue('');
+});
+
 test('saved templates keep independent mappings and a missing count needs an explicit choice', async ({ page }) => {
   const sidebar = readFileSync(
     resolve(import.meta.dirname, '../../integrations/google-sheets/addon/Columns.html'),
@@ -1152,9 +1188,7 @@ test('a Drive layout populates only the isolated review and the library keeps no
   const mock = await mockDrive(context);
   const review = await preview(page, baseURL!);
   expect(mock.scripts).toBe(0);
-  const v4 = JSON.parse(
-    readFileSync(resolve(import.meta.dirname, '../fixtures/product-label-v4.mb-label.json'), 'utf8'),
-  );
+  const v4 = JSON.parse(readFileSync(resolve(import.meta.dirname, '../fixtures/product-label-v4.mbs.json'), 'utf8'));
   v4.extensions['makersbrain.editor:state'] = {
     id: 'remote-template-id',
     template: { fields: ['name'], records: [{ name: 'Private row' }, { name: 'Second row' }], currentRecord: 1 },

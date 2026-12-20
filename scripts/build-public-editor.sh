@@ -4,7 +4,7 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-host=labels.makersbrain.app
+host=studio.makersbrain.app
 approval="${XDG_CONFIG_HOME:-$HOME/.config}/makersbrain/label-editor-addon/$host.origins"
 if [[ -n "${SHEETS_ADDON_ORIGINS:-}" ]]; then
     origins=$SHEETS_ADDON_ORIGINS

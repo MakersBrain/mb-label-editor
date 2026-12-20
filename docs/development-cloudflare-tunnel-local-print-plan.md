@@ -10,7 +10,7 @@ qualification record is maintained in the developer-tunnels environment. This
 document is not evidence that the public route has been deployed or qualified.
 
 Publish the Dockerized label editor at
-`https://labels.dev1.makersbrain.net` through the existing outbound-only
+`https://studio.dev1.makersbrain.net` through the existing outbound-only
 developer workspace tunnel while preserving local printing through
 `http://127.0.0.1:9847`.
 
@@ -65,7 +65,7 @@ Browser
   |
   | HTTPS + Cloudflare Access
   v
-labels.dev1.makersbrain.net
+studio.dev1.makersbrain.net
   |
   | existing dev1 Cloudflare Tunnel
   v
@@ -196,7 +196,7 @@ Before apply:
 3. Run the relevant `mb-infra` Python contract tests.
 4. Generate a saved plan through `scripts/safe-tofu-apply.sh`.
 5. Inspect the plan and require exactly:
-   - one `labels.dev1.makersbrain.net` proxied CNAME;
+   - one `studio.dev1.makersbrain.net` proxied CNAME;
    - one exact tunnel ingress rule for `127.0.0.1:4173`;
    - one Access application and its named-user allow policy;
    - no tunnel replacement, connector-token rotation, wildcard change, or
@@ -272,7 +272,7 @@ In the root `compose.yml`, `.env.example`, and Infisical-backed stack launcher:
 - introduce `LABEL_EDITOR_PUBLIC_ORIGIN`, defaulting to the local editor URL;
 - pass that value as `VITE_ASSET_CATALOG_URL` for the PWA build;
 - for the dev1 tunnel, set it to
-  `https://labels.dev1.makersbrain.net`, causing asset requests and returned
+  `https://studio.dev1.makersbrain.net`, causing asset requests and returned
   root-relative `/v1/...` asset URLs to stay on the editor origin;
 - introduce one explicit `LABEL_EDITOR_ORIGINS` value for the printer daemon
   and default it to the two current loopback origins;
@@ -391,7 +391,7 @@ experimental Request typing in one helper.
 
 - Generate the one-time pairing secret from the local CLI after opening the
   HTTPS editor.
-- Pair from `https://labels.dev1.makersbrain.net` so the stored grant records
+- Pair from `https://studio.dev1.makersbrain.net` so the stored grant records
   that exact origin.
 - Store only the returned grant in that browser profile, using the existing
   local persistence.
@@ -404,11 +404,11 @@ experimental Request typing in one helper.
 ### Printer API tests
 
 Extend the Rust router and real-process tests with
-`https://labels.dev1.makersbrain.net`:
+`https://studio.dev1.makersbrain.net`:
 
 - allowed OPTIONS preflight returns the exact allow-origin and private-network
   headers;
-- an unlisted `https://labels.dev2.makersbrain.net` origin is rejected;
+- an unlisted `https://studio.dev2.makersbrain.net` origin is rejected;
 - a visually similar suffix or prefix hostname is rejected;
 - a valid public-origin grant works from the same origin;
 - that grant fails from the loopback editor origin and another dev workspace;
@@ -463,7 +463,7 @@ With the daemon running and the HTTPS origin configured, send an OPTIONS
 request to `127.0.0.1:9847/v1/status` with:
 
 ```text
-Origin: https://labels.dev1.makersbrain.net
+Origin: https://studio.dev1.makersbrain.net
 Access-Control-Request-Method: GET
 Access-Control-Request-Private-Network: true
 ```
@@ -576,7 +576,7 @@ Application rollback does not require destroying the workspace tunnel:
 3. review a plan that deletes only the labels DNS record, ingress rule, and
    Access application;
 4. apply through `safe-tofu-apply.sh`;
-5. revoke grants issued to `https://labels.dev1.makersbrain.net` if the route
+5. revoke grants issued to `https://studio.dev1.makersbrain.net` if the route
    will not return;
 6. verify the local loopback editor and printer workflow still work;
 7. retain the workspace connector token and all unrelated dev1 routes.
@@ -591,7 +591,7 @@ publish the printer API during incident response.
 Implementation is complete only when all of these are true:
 
 - fresh installation, online navigation, updates, and API traffic for
-  `https://labels.dev1.makersbrain.net` require Cloudflare Access
+  `https://studio.dev1.makersbrain.net` require Cloudflare Access
   authentication; the documented offline-PWA exception is understood;
 - the PWA and asset catalogue work through that single origin;
 - `127.0.0.1:8766` and `127.0.0.1:9847` remain loopback-only;

@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm';
 import { addon, addonBundle } from './google-sheets-addon.mjs';
 import { digest, projects } from './google-sheets-api.mjs';
 
-const origin = 'https://labels.dev1.makersbrain.net';
+const origin = 'https://studio.dev1.makersbrain.net';
 const expected = addonBundle('dev');
 const target = digest(expected);
 const external = ['--script-id', 'example'];

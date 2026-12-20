@@ -33,7 +33,7 @@ continues to use the default `runtime` target.
 1. Follow the [add-on origin checks](integrations/google-sheets/addon/README.md#approve-the-add-on-separately-in-the-editor)
    for the production script. Verify the sidebar and dialog separately. Put
    the exact origins on one comma-separated line in the private file
-   `~/.config/makersbrain/label-editor-addon/labels.makersbrain.app.origins`.
+   `~/.config/makersbrain/label-editor-addon/studio.makersbrain.app.origins`.
 2. Check out the reviewed commits of the editor, printer SDK and UI in
    sibling directories. From the editor checkout run the build below.
    The build uses committed sources, including the Docker and nginx recipes.
@@ -44,7 +44,7 @@ continues to use the default `runtime` target.
      -c bash scripts/build-public-editor.sh
    ```
 
-3. Configure an exact HTTPS route for `labels.makersbrain.app` to port
+3. Configure an exact HTTPS route for `studio.makersbrain.app` to port
    8080 on the private container network, ahead of any tenant wildcard.
    Preserve the opener relationship between Sheets and the editor. Keep the
    previous image available until the new release passes the following checks.
@@ -60,20 +60,25 @@ from GitHub Pages, npm and the Apps Script deployment. Restrict its staging
 and production environments to `main` and require production reviewers.
 Set the staging build variable `SHEETS_ADDON_ORIGINS` to the verified
 production frame list above. The same image runs in both environments.
-Keep development frame origins out of this list. The optional public Drive
-variables below are also read at build time.
+Keep development frame origins out of this list. Keep the signed image independent of the Google project. For Studio, the
+operator supplies `MB_DRIVE_ORIGIN`, `MB_DRIVE_CLIENT_ID`,
+`MB_DRIVE_PICKER_KEY` and `MB_DRIVE_PROJECT_NUMBER` at container startup.
+Use each environment's reviewed public values and a Picker-only browser key.
+The entrypoint validates the complete set and inserts it into the HTML on
+tmpfs. The browser requires an exact origin match. Leave all four unset for
+a release without Drive. Never pass an OAuth secret or operator credentials.
 
 1. Select `build-staging`. The workflow checks both dependency pins against
    their repositories, smoke-tests the image and signs its GHCR digest.
 2. From the infrastructure repository, run
-   `bash scripts/deploy-service.sh staging labels sha256:…` using the digest
+   `bash scripts/deploy-service.sh staging studio sha256:…` using the digest
    from the workflow summary. Verify the staging editor at
-   `https://labels.staging.makersbrain.net`. The production Sheets script
+   `https://studio.staging.makersbrain.net`. The production Sheets script
    continues to open its approved production URL.
 3. Select `promote-production` with that digest. The workflow checks the
    staging signature, live release digest, editor, service worker and API
    isolation before signing the same digest for production. The operator
-   activates it with `bash scripts/deploy-service.sh production labels sha256:…`.
+   activates it with `bash scripts/deploy-service.sh production studio sha256:…`.
    Repeat the workbook checks above. To roll back, activate an earlier
    production-approved digest.
 
@@ -82,6 +87,39 @@ The public image starts with no default asset connection. To opt in, add
 supply the catalog bearer token for the session. Use
 `https://assets.staging.makersbrain.net` for staging. The editor can run
 without either catalog.
+
+## Open with MakersBrain Studio in Drive
+
+1. Enable [Google Drive access](#optional-google-drive-access) for this editor build.
+   In the same Google Cloud project, configure the
+   [Drive UI integration](https://developers.google.com/workspace/drive/api/guides/enable-sdk).
+   Set the app name to **MakersBrain Studio** and use the deployed HTTPS origin
+   followed by `/drive-open` as the **Open URL**, for example
+   `https://studio.makersbrain.app/drive-open`. Keep the automatic consent,
+   Google Workspace import and file creation options off.
+2. Register `mbs.json` as the Studio file extension, without a leading dot.
+   Files contain ordinary `application/json`. Test with a real
+   `atelier-products.mbs.json` file. If Drive only matches the final
+   extension, register `json` as a secondary extension. This can offer
+   Studio for unrelated JSON files. The editor checks the full suffix and
+   validates the document before replacing the current draft.
+3. Configure the `https://www.googleapis.com/auth/drive.install` scope on
+   the consent screen. The **File → Add Studio to Google Drive** command
+   requests this grant separately and discards the token. Regular file
+   opens use `drive.file`. Settings backup uses its own grant.
+4. Serve the app shell at `/drive-open` with the original query intact.
+   Exclude the launch URL from caches, analytics and request logs at the
+   edge and any sign-in proxy. Both included nginx configurations skip
+   access logging and send `Cache-Control: no-store` on this route.
+   The app removes the query from browser history and keeps any
+   [resource key](https://developers.google.com/workspace/drive/api/guides/resource-keys)
+   in memory for requests to that file.
+5. Test installation with an authorized account. Refresh Drive, right-click
+   a disposable Studio file and select **Open with → MakersBrain Studio**.
+   Confirm the account and file. Check that the editor opens without Picker.
+   Save explicitly, reopen, then repeat with read-only access. Verify that
+   cancellation leaves the local draft intact. Test each deployed origin
+   with its own configured Drive app.
 
 ## Optional Google Drive access
 

@@ -22,21 +22,21 @@ test('open, edit, save, and reload the installed shell offline', async ({ page, 
     if (message.type() === 'error') problems.push(message.text());
   });
   const fixture = await readFile(
-    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mb-label.json', import.meta.url),
+    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
   );
   await page.addInitScript(() => Object.defineProperty(window, 'showSaveFilePicker', { value: undefined }));
   await page.goto('/');
   await expect(page).toHaveTitle('MakersBrain Label Editor');
-  const input = page.locator('input[type=file][accept*="mb-label"]');
+  const input = page.locator('input[type=file][accept*=".mbs.json"]');
   await expect(input, `browser errors: ${problems.join(' | ')}`).toBeAttached({ timeout: 5000 });
-  await input.setInputFiles({ name: 'fixture.mb-label.json', mimeType: 'application/json', buffer: fixture });
+  await input.setInputFiles({ name: 'fixture.mbs.json', mimeType: 'application/json', buffer: fixture });
   await expect(page.locator('footer')).toContainText('Opened SDK compatibility');
   await page.getByRole('button', { name: 'Text', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByText('File', { exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  expect((await download).suggestedFilename()).toContain('.mb-label.json');
+  expect((await download).suggestedFilename()).toContain('.mbs.json');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await expect(page.locator('footer')).toContainText('Online');
@@ -68,7 +68,7 @@ test('exports the current label as canonical JSON from the File menu', async ({ 
   await page.getByText('File', { exact: true }).click();
   await page.getByRole('button', { name: 'Export JSON', exact: true }).click();
   const exported = await download;
-  expect(exported.suggestedFilename()).toBe('Untitled label.mb-label.json');
+  expect(exported.suggestedFilename()).toBe('Untitled label.mbs.json');
   const path = await exported.path();
   expect(path).not.toBeNull();
   const json = JSON.parse(await readFile(path!, 'utf8')) as { version: number; media: { unit: string } };
@@ -119,7 +119,7 @@ test('fit-content continuous labels preview and export a finite resolved cut len
   await page.getByRole('dialog', { name: 'Media & zones' }).getByLabel('Shape').selectOption('rectangle');
   await page.getByRole('button', { name: 'Close Media & zones' }).click();
   await page.getByText('File', { exact: true }).click();
-  await page.locator('input[type=file][accept*="mb-label"]').setInputFiles(path!);
+  await page.locator('input[type=file][accept*=".mbs.json"]').setInputFiles(path!);
   await expect(page.locator('.media.continuous .cut-line')).toBeVisible();
   await page.getByRole('listitem').getByRole('button', { name: 'Rectangle', exact: true }).click();
   await expect(page.getByLabel('Y (mm)')).toHaveValue('40');
@@ -1190,15 +1190,12 @@ test('wheel navigation and selection keyboard nudging work on the canvas', async
 
 test('compiled SDK rejects an unknown canonical field before replacing the document', async ({ page }) => {
   const fixture = JSON.parse(
-    await readFile(
-      new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mb-label.json', import.meta.url),
-      'utf8',
-    ),
+    await readFile(new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url), 'utf8'),
   ) as Record<string, unknown>;
   fixture.unknownField = true;
   await page.goto('/');
-  await page.locator('input[type=file][accept*="mb-label"]').setInputFiles({
-    name: 'invalid.mb-label.json',
+  await page.locator('input[type=file][accept*=".mbs.json"]').setInputFiles({
+    name: 'invalid.mbs.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(fixture)),
   });
@@ -1331,14 +1328,14 @@ test('classic sheet preview and PDF export use the compiled Rust planner', async
 
 test('File System Access open picker validates and opens v4', async ({ page }) => {
   const fixture = await readFile(
-    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mb-label.json', import.meta.url),
+    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
     'utf8',
   );
   await page.addInitScript(
     (source) =>
       Object.defineProperty(window, 'showOpenFilePicker', {
         value: async () => [
-          { getFile: async () => new File([source], 'picker.mb-label.json', { type: 'application/json' }) },
+          { getFile: async () => new File([source], 'picker.mbs.json', { type: 'application/json' }) },
         ],
       }),
     fixture,
@@ -1904,7 +1901,7 @@ test('the file pickers use extensions the File System Access API accepts', async
     };
     return {
       open: await call('showOpenFilePicker', { types, multiple: false }),
-      save: await call('showSaveFilePicker', { suggestedName: 'Label.mb-label.json', types }),
+      save: await call('showSaveFilePicker', { suggestedName: 'Label.mbs.json', types }),
     };
   }, labelFileTypes);
   expect(errors.open).not.toBe('TypeError');
@@ -1913,12 +1910,12 @@ test('the file pickers use extensions the File System Access API accepts', async
 
 test('the canvas honours each text overflow mode instead of always wrapping', async ({ page }) => {
   const fixture = await readFile(
-    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mb-label.json', import.meta.url),
+    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
   );
   await page.goto('/');
-  const input = page.locator('input[type=file][accept*="mb-label"]');
+  const input = page.locator('input[type=file][accept*=".mbs.json"]');
   await expect(input).toBeAttached({ timeout: 5000 });
-  await input.setInputFiles({ name: 'fixture.mb-label.json', mimeType: 'application/json', buffer: fixture });
+  await input.setInputFiles({ name: 'fixture.mbs.json', mimeType: 'application/json', buffer: fixture });
   await expect(page.locator('footer')).toContainText('Opened SDK compatibility');
   const element = page.locator('.element.text[data-id="text-1"]');
   await element.click({ force: true });
@@ -1991,13 +1988,13 @@ test('the editing canvas keeps imported font descenders below the line inside th
 
 test('an imported face is bound to the element and painted on the canvas', async ({ page }) => {
   const fixture = await readFile(
-    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mb-label.json', import.meta.url),
+    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
   );
   const face = await readFile(new URL('../../node_modules/@makersbrain/ui/fonts/plex-latin.woff2', import.meta.url));
   await page.goto('/');
-  const input = page.locator('input[type=file][accept*="mb-label"]');
+  const input = page.locator('input[type=file][accept*=".mbs.json"]');
   await expect(input).toBeAttached({ timeout: 5000 });
-  await input.setInputFiles({ name: 'fixture.mb-label.json', mimeType: 'application/json', buffer: fixture });
+  await input.setInputFiles({ name: 'fixture.mbs.json', mimeType: 'application/json', buffer: fixture });
   await expect(page.locator('footer')).toContainText('Opened SDK compatibility');
   await page.getByText('Assets', { exact: true }).first().click();
   // Served the way a catalogue serves it: real font bytes under an opaque media type.
@@ -2022,12 +2019,12 @@ test('an imported face is bound to the element and painted on the canvas', async
 
 test('a bundled face embeds into the label and prints', async ({ page }) => {
   const fixture = await readFile(
-    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mb-label.json', import.meta.url),
+    new URL('../../packages/label-editor/tests/fixtures/sdk-v4-text.mbs.json', import.meta.url),
   );
   await page.goto('/');
-  const input = page.locator('input[type=file][accept*="mb-label"]');
+  const input = page.locator('input[type=file][accept*=".mbs.json"]');
   await expect(input).toBeAttached({ timeout: 5000 });
-  await input.setInputFiles({ name: 'fixture.mb-label.json', mimeType: 'application/json', buffer: fixture });
+  await input.setInputFiles({ name: 'fixture.mbs.json', mimeType: 'application/json', buffer: fixture });
   await expect(page.locator('footer')).toContainText('Opened SDK compatibility');
   await page.getByText('Assets', { exact: true }).first().click();
   await expect(page.locator('.bundled-font')).toHaveCount(26);
@@ -2173,7 +2170,7 @@ test('the header shows an editable document title and the saved state', async ({
   const download = page.waitForEvent('download');
   await page.getByText('File', { exact: true }).click();
   await page.getByRole('button', { name: 'Export JSON', exact: true }).click();
-  expect((await download).suggestedFilename()).toBe('Shelf tags.mb-label.json');
+  expect((await download).suggestedFilename()).toBe('Shelf tags.mbs.json');
   await expect(page.locator('.statusbar .label-info')).toContainText('50 × 30 mm · rectangle · 203 dpi');
 });
 

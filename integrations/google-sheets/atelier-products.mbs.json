@@ -1,0 +1,160 @@
+{
+  "version": 4,
+  "name": "Atelier · Products",
+  "media": {
+    "width": 30000,
+    "height": 20000,
+    "unit": "micrometre",
+    "dpi": 203,
+    "orientation": "portrait",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 30000,
+      "height": 20000
+    },
+    "shape": "rectangle",
+    "continuous": false,
+    "zones": []
+  },
+  "coordinateSystem": {
+    "unit": "micrometre",
+    "origin": "top-left",
+    "rounding": "half-away-from-zero"
+  },
+  "elements": [
+    {
+      "id": "qr",
+      "transform": {
+        "x": 500,
+        "y": 500,
+        "width": 12500,
+        "height": 12500,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 0,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "qr-code",
+      "data": "{{reference}}",
+      "errorCorrection": "M",
+      "quietZone": 2
+    },
+    {
+      "id": "reference",
+      "transform": {
+        "x": 13125,
+        "y": 1625,
+        "width": 16375,
+        "height": 3500,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 1,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "{{reference}}",
+      "fontResource": null,
+      "fontSize": 1750,
+      "horizontalAlign": "center",
+      "verticalAlign": "middle",
+      "overflow": "shrink-to-fit"
+    },
+    {
+      "id": "price",
+      "transform": {
+        "x": 13125,
+        "y": 5250,
+        "width": 16375,
+        "height": 6000,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 2,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "{{unit_price}}",
+      "fontResource": null,
+      "fontSize": 3250,
+      "horizontalAlign": "center",
+      "verticalAlign": "middle",
+      "overflow": "shrink-to-fit"
+    },
+    {
+      "id": "description",
+      "transform": {
+        "x": 625,
+        "y": 13125,
+        "width": 28750,
+        "height": 6250,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 3,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "text",
+      "text": "{{description}}",
+      "fontResource": null,
+      "fontSize": 2000,
+      "horizontalAlign": "center",
+      "verticalAlign": "middle",
+      "overflow": "word-wrap"
+    }
+  ],
+  "resources": [],
+  "fields": [
+    {
+      "key": "reference",
+      "label": "Reference"
+    },
+    {
+      "key": "unit_price",
+      "label": "Unit price"
+    },
+    {
+      "key": "description",
+      "label": "Description"
+    }
+  ],
+  "extensions": {
+    "makersbrain.editor:state": {
+      "elements": {
+        "qr": {
+          "name": "Reference QR",
+          "visible": true,
+          "locked": false,
+          "fitToBox": true
+        },
+        "reference": {
+          "name": "Reference",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "DejaVu Sans",
+          "fontWeight": 400
+        },
+        "price": {
+          "name": "Unit price",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "DejaVu Sans",
+          "fontWeight": 700
+        },
+        "description": {
+          "name": "Description",
+          "visible": true,
+          "locked": false,
+          "fontFamily": "DejaVu Sans",
+          "fontWeight": 400
+        }
+      }
+    }
+  }
+}

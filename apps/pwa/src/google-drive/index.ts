@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { DataSource } from '@makersbrain/label-editor';
 import { tr } from '../locale.js';
-import { driveConfig, type DriveConfig } from './config.js';
+import { driveConfig, runtimeDriveConfig, type DriveConfig } from './config.js';
+import type { DriveLaunch } from './launch.js';
 import {
   authorize,
   DriveError,
   fileScope,
   folderType,
+  installScope,
   select,
   selectFiles,
   settingsScope,
@@ -22,10 +24,11 @@ export interface GoogleDriveService {
   storage?: ReturnType<typeof createStorage>;
   settings?: () => GoogleDriveService;
   onExpired?(listener: () => void): () => void;
-  connect(signal?: AbortSignal): Promise<void>;
+  install?(): Promise<void>;
+  connect(signal?: AbortSignal, launch?: DriveLaunch): Promise<void>;
   disconnect(): void;
   pickFile(kind: Selection, signal?: AbortSignal): Promise<DriveFile | null>;
-  inspectFile(id: string, signal?: AbortSignal): Promise<DriveFile>;
+  inspectFile(id: string, signal?: AbortSignal): Promise<StorageFile>;
   open(file: DriveFile, byteLimit?: number, signal?: AbortSignal): Promise<File>;
   openSpreadsheet(file: DriveFile, signal: AbortSignal): Promise<DataSource>;
   create(parentId: string, name: string, data: Blob): Promise<DriveFile>;
@@ -105,11 +108,14 @@ async function download(response: Response, file: DriveFile, limit: number) {
 }
 
 export function configuredDrive() {
-  const config = driveConfig({
-    VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-    VITE_GOOGLE_PICKER_API_KEY: import.meta.env.VITE_GOOGLE_PICKER_API_KEY,
-    VITE_GOOGLE_CLOUD_PROJECT_NUMBER: import.meta.env.VITE_GOOGLE_CLOUD_PROJECT_NUMBER,
-  });
+  const runtime = document.querySelector<HTMLMetaElement>('meta[name="mb-studio-drive"]');
+  const config = runtime
+    ? runtimeDriveConfig(runtime.content, location.origin)
+    : driveConfig({
+        VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+        VITE_GOOGLE_PICKER_API_KEY: import.meta.env.VITE_GOOGLE_PICKER_API_KEY,
+        VITE_GOOGLE_CLOUD_PROJECT_NUMBER: import.meta.env.VITE_GOOGLE_CLOUD_PROJECT_NUMBER,
+      });
   return config ? createDrive(config) : undefined;
 }
 
@@ -118,6 +124,7 @@ export function createDrive(
   scope: typeof fileScope | typeof settingsScope = fileScope,
 ): GoogleDriveService {
   let session = new AbortController();
+  let resource: { id: string; key: string } | undefined;
   let grant: Awaited<ReturnType<typeof authorize>> | undefined;
   let writing = false;
   let expires: ReturnType<typeof setTimeout> | undefined;
@@ -126,6 +133,7 @@ export function createDrive(
     clearTimeout(expires);
     session.abort();
     session = new AbortController();
+    resource = undefined;
     grant = undefined;
   }
   function expire() {
@@ -181,9 +189,13 @@ export function createDrive(
     }
     return response;
   }
+  // Only attach a resource key to requests for the exact file that Drive opened.
+  function fileHeaders(id: string): Record<string, string> {
+    return resource?.id === id ? { 'X-Goog-Drive-Resource-Keys': id + '/' + resource.key } : {};
+  }
   async function inspect(signal: AbortSignal, id: string) {
     return metadata(
-      await request(signal, files + '/' + checkedId(id) + '?fields=' + fields),
+      await request(signal, files + '/' + checkedId(id) + '?fields=' + fields, 'GET', undefined, fileHeaders(id)),
       id === 'root' ? undefined : id,
     );
   }
@@ -222,12 +234,20 @@ export function createDrive(
       write,
       pick: (signal) => selectFiles(config, access(signal), 'assets', signal),
     }),
-    async connect(cancel) {
+    // Installation is opt-in. Never use its token for file access or replace the current grant.
+    install:
+      scope === fileScope
+        ? async () => {
+            await authorize(config, session.signal, installScope);
+          }
+        : undefined,
+    async connect(cancel, launch) {
       cancel?.throwIfAborted();
       disconnect();
       const signal = operationSignal(cancel);
-      const next = await authorize(config, signal, scope);
+      const next = await authorize(config, signal, scope, launch?.userId);
       signal.throwIfAborted();
+      if (launch?.resourceKey) resource = { id: launch.id, key: launch.resourceKey };
       grant = next;
       if (typeof window !== 'undefined')
         expires = setTimeout(
@@ -259,7 +279,13 @@ export function createDrive(
     async open(file, limit = Infinity, cancel) {
       const signal = operationSignal(cancel);
       if (Number(file.size) > limit) throw tooLarge();
-      const response = await request(signal, files + '/' + checkedId(file.id) + '?alt=media');
+      const response = await request(
+        signal,
+        files + '/' + checkedId(file.id) + '?alt=media',
+        'GET',
+        undefined,
+        fileHeaders(file.id),
+      );
       const data = await download(response, file, limit);
       await checkVersion(signal, file);
       return data;
@@ -309,7 +335,7 @@ export function createDrive(
         if (file.version !== latest.version) throw new DriveConflict(latest);
         // Drive v3 version is a preflight check, not an atomic compare-and-swap.
         const url = '/upload' + files + '/' + checkedId(file.id) + '?uploadType=media&fields=' + fields;
-        return metadata(await request(signal, url, 'PATCH', data), file.id);
+        return metadata(await request(signal, url, 'PATCH', data, fileHeaders(file.id)), file.id);
       });
     },
   };

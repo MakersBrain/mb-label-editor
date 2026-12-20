@@ -719,7 +719,7 @@ Do not store `firstSlot`, copies, selected records, calibration offsets, or
 “printed” state as a preference. The browser cannot identify which printer the
 system dialog will use, so persisting an offset could silently apply one
 printer’s correction to another. Calibration remains a future named,
-printer-specific profile. Do not put sheet preferences in `.mb-label.json` v4
+printer-specific profile. Do not put sheet preferences in `.mbs.json` v4
 extensions in the first release. Existing documents, autosaves, thermal jobs,
 and exported files remain byte/schema compatible.
 

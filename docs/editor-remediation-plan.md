@@ -239,10 +239,10 @@ in the existing `npm run test:browser` job.
 
 ### 3.5 Repository hygiene
 
-Move `label.json` and `label.mb-label.json` to `tests/fixtures/` (they are
+Move `label.json` and `label.mbs.json` to `tests/fixtures/` (they are
 useful as a large-document fixture for the perf test) or delete them. Fold
 `tests/browser/tmp-font.spec.ts` and `tests/browser/tmp-overflow.spec.ts`
-into `editor.spec.ts` or delete them. Add `*.mb-label.json` at the repo root
+into `editor.spec.ts` or delete them. Add `*.mbs.json` at the repo root
 to `.gitignore`.
 
 Gate for Phase 0: CI runs `check:runes`, `lint`, `format:check` and the perf

@@ -22,6 +22,123 @@ const open = 'Ouvrir depuis Drive';
 const save = 'Enregistrer dans Drive';
 const title = (page: Page) => page.getByLabel('Document title');
 
+const launch = (
+  state: unknown = { action: 'open', ids: ['label'], userId: '12345', resourceKeys: { label: 'rk_123' } },
+) => '/drive-open?state=' + encodeURIComponent(JSON.stringify(state));
+const openStudio = (page: Page) => page.getByRole('button', { name: 'Open Studio file' });
+
+test('install is optional, separate from Drive file access and keeps the linked document', async ({ page }) => {
+  const mock = await start(page);
+  await fileAction(page, open);
+  await expect(title(page)).toHaveValue('Workshop template');
+  await page.evaluate(() => Object.assign(window, { allowInstall: true }));
+  await fileAction(page, 'Add Studio to Google Drive');
+  await expect(page.locator('footer')).toContainText('Open with');
+  const grants = await page.evaluate(() => Reflect.get(window, 'driveGrants'));
+  expect(grants.map((grant: { scope: string }) => grant.scope.split('/').pop())).toEqual([
+    'drive.file',
+    'drive.install',
+  ]);
+  await fileAction(page, save);
+  await expect(page.locator('footer')).toContainText('Enregistré dans Drive');
+  expect(mock.writes).toEqual(['PATCH']);
+});
+
+test('Drive opens the selected Studio file once without Picker and saves to that ID only on request', async ({
+  page,
+}) => {
+  const mock = await mockDrive(page.context());
+  const requests: { url: string; key?: string }[] = [];
+  page.on('request', (request) => {
+    if (request.url().startsWith('https://www.googleapis.com/'))
+      requests.push({ url: request.url(), key: request.headers()['x-goog-drive-resource-keys'] });
+  });
+  await page.goto(launch());
+  await expect(openStudio(page)).toBeEnabled();
+  expect(new URL(page.url()).search).toBe('');
+  expect(mock.scripts).toBe(0);
+  await openStudio(page).click();
+  await expect(title(page)).toHaveValue('Workshop template');
+  expect(mock.scripts).toBe(1);
+  expect(mock.writes).toEqual([]);
+  expect(await page.evaluate(() => Reflect.get(window, 'driveGrants'))).toEqual([
+    { scope: 'https://www.googleapis.com/auth/drive.file', hint: '12345' },
+  ]);
+  await title(page).fill('Étiquette');
+  await title(page).press('Enter');
+  await fileAction(page, save);
+  await expect(page.locator('footer')).toContainText('Enregistré dans Drive');
+  expect(mock.writes).toEqual(['PATCH']);
+  expect(requests.length).toBeGreaterThan(3);
+  expect(
+    requests.every(({ url, key }) => new URL(url).pathname.endsWith('/files/label') && key === 'label/rk_123'),
+  ).toBe(true);
+  expect(mock.requests.join(' ')).not.toContain('rk_123');
+  await fileAction(page, 'Enregistrer une copie Drive');
+  await expect.poll(() => mock.writes).toEqual(['PATCH', 'POST']);
+  expect(requests.at(-1)?.key).toBeUndefined();
+  await page.reload();
+  await expect(page.locator('.save-state')).toBeVisible();
+  await expect(openStudio(page)).toHaveCount(0);
+});
+
+test('invalid Drive launches stay local, including multiple selections and malformed resource keys', async ({
+  page,
+}) => {
+  const mock = await mockDrive(page.context());
+  for (const url of [
+    '/drive-open?state=%2B',
+    launch({ action: 'create' }),
+    launch({ action: 'open', ids: ['a', 'b'] }),
+    launch({ action: 'open', ids: ['../a'] }),
+    launch({ action: 'open', ids: ['a'], resourceKeys: { a: 'bad,another/key' } }),
+  ]) {
+    await page.goto(url);
+    await expect(page.getByRole('alert')).toContainText('single .mbs.json');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    expect(new URL(page.url()).pathname).toBe('/');
+  }
+  expect(mock.scripts).toBe(0);
+  expect(mock.requests).toEqual([]);
+});
+
+test('a Drive launch validates the name and contents and warns before editing a read-only file', async ({ page }) => {
+  const mock = await mockDrive(page.context());
+  mock.fileName = 'settings.json';
+  await page.goto(launch({ action: 'open', ids: ['label'] }));
+  await openStudio(page).click();
+  await expect(page.getByRole('alert')).toContainText('Choose a .mbs.json');
+  expect(mock.requests.length).toBe(1);
+  mock.fileName = 'Template.mbs.json';
+  const previous = mock.data;
+  mock.data = '{"random":true}';
+  await openStudio(page).click();
+  await expect(page.getByRole('alert')).toContainText('Invalid Studio document');
+  mock.data = previous;
+  mock.canEdit = false;
+  await openStudio(page).click();
+  await expect(page.locator('footer')).toContainText('Read-only file');
+  await page.getByText('File', { exact: true }).click();
+  await expect(page.getByRole('button', { name: save, exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Enregistrer une copie Drive', exact: true })).toBeEnabled();
+  expect(mock.writes).toEqual([]);
+});
+
+test('cancelling an in-flight Studio launch preserves the recovered document', async ({ page }) => {
+  const mock = await mockDrive(page.context());
+  let release!: () => void;
+  mock.hold = new Promise((resolve) => (release = resolve));
+  await page.goto(launch());
+  await expect(openStudio(page)).toBeEnabled();
+  const before = await title(page).inputValue();
+  await openStudio(page).click();
+  await expect.poll(() => mock.requests.some((url) => url.includes('alt=media'))).toBe(true);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  release();
+  await expect(title(page)).toHaveValue(before);
+  expect(mock.writes).toEqual([]);
+});
+
 test('offline editor does not initiate Google requests and a denied grant leaves local editing available', async ({
   page,
 }) => {
@@ -57,6 +174,7 @@ test('open v3, import a logo, create a canonical v4 copy, reopen and update with
   await fileAction(page, 'Enregistrer une copie Drive');
   await expect(page.locator('footer')).toContainText('Enregistré dans Drive');
   expect(mock.writes).toEqual(['POST']);
+  expect(mock.requests.some((request) => request.includes('Workshop template - copie.mbs.json'))).toBe(true);
   const data = JSON.parse(mock.data);
   expect(data.version).toBe(4);
   expect(data.resources[0].mediaType).toBe('image/svg+xml');
@@ -87,6 +205,7 @@ test('open v3, import a logo, create a canonical v4 copy, reopen and update with
   expect(mock.data).toContain('private-cache');
   await fileAction(page, 'Créer un modèle Drive sans données');
   await expect(page.locator('footer')).toContainText('Modèle sans données enregistré');
+  expect(mock.requests.some((request) => request.includes('Nouvelle étiquette - modèle.mbs.json'))).toBe(true);
   expect(mock.data).not.toContain('private-123');
   expect(mock.data).not.toContain('private-cache');
   expect(JSON.parse(mock.data).extensions['makersbrain.editor:state'].id).not.toBe(copyId);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import fixtureJson from './fixtures/sdk-v4-text.mb-label.json';
+import fixtureJson from './fixtures/sdk-v4-text.mbs.json';
 import { defaultDocument, fromSdkDocument, toSdkDocument, type SdkDocument } from '../src/index.js';
 describe('mb-printer-sdk v4 compatibility', () => {
   it('reads canonical micrometres and writes them without geometry drift', () => {

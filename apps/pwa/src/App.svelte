@@ -32,6 +32,7 @@
     printableBoundsForResizedMedia,
     safeAreaForResizedMedia,
     serializeDocument,
+    studioFileName,
     LocalApiPrintRoute,
     Modal,
     Menu,
@@ -56,6 +57,7 @@
   import { createDocumentFileService } from './document-files.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
   import { configuredDrive } from './google-drive/index.js';
+  import { takeDriveLaunch } from './google-drive/launch.js';
   import { createDriveSession } from './google-drive/session.svelte.js';
   import DriveAssets from './google-drive/DriveAssets.svelte';
   import DriveSettings from './google-drive/DriveSettings.svelte';
@@ -237,6 +239,18 @@
   const session = createDocumentSession(persistence);
   const service = configuredDrive();
   const drive = service && createDriveSession(service, persistence);
+  let launch = $state.raw(takeDriveLaunch());
+  let launchError = $state('');
+  async function openDriveLaunch() {
+    if (!drive || !launch || launch === 'invalid' || drive.busy) return;
+    launchError = '';
+    if (await drive.open(undefined, launch)) launch = undefined;
+    else if (launch) launchError = status;
+  }
+  function cancelDriveLaunch() {
+    if (drive?.busy) drive.disconnect();
+    launch = undefined;
+  }
   const settingsService = service?.settings?.();
   async function restorePortable(next: EditorPreferences) {
     await database.savePreferences(next);
@@ -353,7 +367,7 @@
   async function exportJson() {
     try {
       const prepared = await prepareCurrent(true);
-      const filename = `${editor.document.title}.mb-label.json`;
+      const filename = studioFileName(editor.document.title);
       downloadBytes(new TextEncoder().encode(serializeDocument(prepared.document)), {
         filename,
         mimeType: 'application/json',
@@ -713,7 +727,7 @@
                 <hr />
                 <button onclick={() => open()}>Open picker</button>
                 <label class="file"
-                  >Upload<input type="file" accept=".mb-label.json,application/json" onchange={open} /></label
+                  >Upload<input type="file" accept=".mbs.json,.json,application/json" onchange={open} /></label
                 >
                 <button onclick={save} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
                   >Save</button
@@ -725,8 +739,9 @@
                   <hr />
                   {#if drive.connected}
                     <button disabled={drive.busy} onclick={() => drive.open()}>Ouvrir depuis Drive</button>
-                    <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('save')}
-                      >Enregistrer dans Drive</button
+                    <button
+                      disabled={drive.busy || drive.readOnly || !!outputSettingsError}
+                      onclick={() => drive.save('save')}>Enregistrer dans Drive</button
                     >
                     <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('copy')}
                       >Enregistrer une copie Drive</button
@@ -768,6 +783,11 @@
                         drive.disconnect();
                         status = 'Drive déconnecté.';
                       }}>Déconnecter Drive</button
+                    >
+                  {/if}
+                  {#if service?.install}
+                    <button disabled={drive.busy || !session.ready} onclick={drive.install}
+                      >{libraryText('Add Studio to Google Drive', 'Ajouter Studio à Google Drive')}</button
                     >
                   {/if}
                   {#if settingsService}
@@ -893,6 +913,38 @@
   <Modal open={!!printFailure} title="Print problem" onClose={() => (printFailure = '')}>
     <p class="pending" role="alert">{printFailure}</p>
   </Modal>
+  {#if launch}
+    <Modal open title={libraryText('Open from Google Drive', 'Ouvrir depuis Google Drive')} onClose={cancelDriveLaunch}>
+      <section class="cloud-connect">
+        {#if launch === 'invalid'}
+          <p role="alert">
+            {libraryText(
+              'Select a single .mbs.json file in Drive and try again.',
+              'Sélectionnez un seul fichier .mbs.json dans Drive et réessayez.',
+            )}
+          </p>
+        {:else if !drive}
+          <p role="alert">
+            {libraryText('Google Drive is disabled in this editor.', 'Google Drive est désactivé dans cet éditeur.')}
+          </p>
+        {:else}
+          <p>
+            {libraryText(
+              'Open the selected Studio file in this tab? Changes are saved to Drive only when you choose Save to Drive.',
+              'Ouvrir le fichier Studio sélectionné dans cet onglet ? Utilisez « Enregistrer dans Drive » pour y enregistrer les modifications.',
+            )}
+          </p>
+          {#if launchError}<p role="alert">{launchError}</p>{/if}
+          <button disabled={!session.ready || drive.busy} onclick={openDriveLaunch}>
+            {drive.busy
+              ? libraryText('Opening…', 'Ouverture…')
+              : libraryText('Open Studio file', 'Ouvrir le fichier Studio')}
+          </button>
+        {/if}
+        <button onclick={cancelDriveLaunch}>{libraryText('Cancel', 'Annuler')}</button>
+      </section>
+    </Modal>
+  {/if}
   {#if drive}
     {#if settingsService && dialog === 'drive-settings'}
       <Modal

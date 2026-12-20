@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /// <reference types="vite/client" />
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { driveConfig } from '../../../apps/pwa/src/google-drive/config.js';
+import { driveConfig, runtimeDriveConfig } from '../../../apps/pwa/src/google-drive/config.js';
 import * as google from '../../../apps/pwa/src/google-drive/google.js';
 import { createDrive, DriveExpired } from '../../../apps/pwa/src/google-drive/index.js';
 
@@ -18,6 +18,23 @@ afterEach(() => {
 });
 
 describe('optional Drive browser configuration', () => {
+  it('binds promoted images to the exact runtime Studio origin and fails closed on malformed fields', () => {
+    const staging = 'https://studio.staging.makersbrain.net';
+    const prod = 'https://studio.makersbrain.app';
+    const fields = [
+      staging,
+      env.VITE_GOOGLE_CLIENT_ID,
+      env.VITE_GOOGLE_PICKER_API_KEY,
+      env.VITE_GOOGLE_CLOUD_PROJECT_NUMBER,
+    ].join(' ');
+    expect(runtimeDriveConfig(fields, staging)).toEqual(driveConfig(env));
+    expect(runtimeDriveConfig(fields, prod)).toBeUndefined();
+    expect(runtimeDriveConfig(fields.replace(staging, prod), prod)).toEqual(driveConfig(env));
+    expect(runtimeDriveConfig(fields + ' extra', staging)).toBeUndefined();
+    expect(runtimeDriveConfig(staging, staging)).toBeUndefined();
+    expect(runtimeDriveConfig(fields.replace('123456789012-demo', '90-demo'), staging)).toBeNull();
+  });
+
   it('disables Drive independently and rejects partial, malformed and mismatched builds', () => {
     expect(driveConfig({ VITE_GOOGLE_SHEETS_ORIGINS: 'https://test.invalid' })).toBeUndefined();
     expect(driveConfig(env)?.appId).toBe('123456789012');

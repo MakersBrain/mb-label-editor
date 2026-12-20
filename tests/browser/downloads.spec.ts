@@ -17,7 +17,7 @@ test('document fallback preserves serialized UTF-8 bytes and filename', async ({
     return serializeDocument(document);
   }, `/@fs${root}`);
   const result = await download;
-  expect(result.suggestedFilename()).toBe('Étiquettes.mb-label.json');
+  expect(result.suggestedFilename()).toBe('Étiquettes.mbs.json');
   expect(Buffer.concat(await (await result.createReadStream()).toArray()).toString()).toBe(expected);
 });
 

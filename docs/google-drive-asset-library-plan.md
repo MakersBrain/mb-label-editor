@@ -49,8 +49,8 @@ MakersBrain/
 | Product photo | JPEG or PNG | Insert with the photo print profile. Keep the original in Drive. |
 | Font | Supported font file with family, weight and style | Add a face to the label and expose it in the font menu. |
 | Link | Small versioned JSON file containing a title and URL | Insert editable QR content or text. |
-| Label | Portable `.mb-label.json` | Reopen for editing. A full label can contain records. |
-| Template | Fresh `.mb-label.json` layout without records | Start a new label or map fields in Data or Sheets. |
+| Label | Portable `.mbs.json` | Reopen for editing. A full label can contain records. |
+| Template | Fresh `.mbs.json` layout without records | Start a new label or map fields in Data or Sheets. |
 | Preferences | Optional private settings snapshot in `appDataFolder` | Restore selected preferences on another device. |
 
 Keep assets as ordinary, individually usable files. A user can download a

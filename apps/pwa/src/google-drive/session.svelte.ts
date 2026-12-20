@@ -4,7 +4,9 @@ import {
   addResource,
   emptyLayout,
   importAsset,
+  isStudioFileName,
   serializeDocument,
+  studioFileName,
   uuid,
   type DataSource,
   type EditorStore,
@@ -13,7 +15,8 @@ import {
 import { maxDataFileBytes, openDataFile } from '../data/files.js';
 import type { DocumentSessionDependencies } from '../document-session.svelte.js';
 import { maxTemplateBytes } from '../google-sheets/preview.js';
-import { tr } from '../locale.js';
+import { libraryText, tr } from '../locale.js';
+import type { DriveLaunch } from './launch.js';
 import { spreadsheetType } from './google.js';
 import { personalLibrary, type LibraryFile } from './library.svelte.js';
 import { checkEmbedded, labelLimit } from './assets.js';
@@ -27,7 +30,14 @@ import {
 } from './index.js';
 
 type Dependencies = Pick<DocumentSessionDependencies, 'editor' | 'files' | 'prepare' | 'status'>;
-type Link = { session: number; file: DriveFile; documentId: string; saved: LabelDocument; libraryFile?: boolean };
+type Link = {
+  session: number;
+  file: DriveFile;
+  documentId: string;
+  saved: LabelDocument;
+  libraryFile?: boolean;
+  readOnly?: boolean;
+};
 
 export function createDriveSession(service: GoogleDriveService, { editor, files, prepare, status }: Dependencies) {
   let connected = $state(false);
@@ -58,14 +68,14 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
     link = undefined;
     conflict = undefined;
   }
-  async function run(action: (current: () => boolean) => Promise<void>) {
+  async function run<T>(action: (current: () => boolean) => Promise<T>) {
     if (busy) return;
     const session = editor.documentSession;
     const generation = epoch;
     const current = () => generation === epoch && session === editor.documentSession;
     busy = true;
     try {
-      await action(current);
+      return await action(current);
     } catch (reason) {
       if (!current() || (reason instanceof DOMException && reason.name === 'AbortError')) return;
       if (reason instanceof DriveExpired) disconnect();
@@ -138,16 +148,43 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
       return emptyLayout(opened.document);
     });
   }
-  function open(reload?: DriveFile) {
+  function open(reload?: DriveFile, launch?: DriveLaunch) {
     return run(async (current) => {
       const initial = editor.document;
-      const libraryFile = !!reload && target()?.libraryFile;
-      const file = reload ?? (await service.pickFile('label'));
+      const libraryFile = !!launch || (!!reload && target()?.libraryFile);
+      let file = reload;
+      let readOnly = false;
+      if (launch) {
+        await service.connect(undefined, launch);
+        if (!current()) return;
+        connected = true;
+        const selected = await service.inspectFile(launch.id);
+        if (
+          !isStudioFileName(selected.name) ||
+          !['application/json', 'application/octet-stream', 'text/plain'].includes(selected.mimeType)
+        )
+          throw new DriveError(
+            libraryText('Choose a .mbs.json file in Drive.', 'Choisissez un fichier .mbs.json dans Drive.'),
+          );
+        if (selected.capabilities?.canDownload === false)
+          throw new DriveError(
+            libraryText(
+              'Drive does not allow downloading this file.',
+              'Drive interdit le téléchargement de ce fichier.',
+            ),
+          );
+        readOnly = selected.capabilities?.canEdit !== true;
+        file = selected;
+      } else if (!file) file = (await service.pickFile('label')) ?? undefined;
       if (!file || !current()) return;
       const data = await service.open(file, libraryFile ? labelLimit : undefined);
       if (!current()) return;
       const opened = await files.open(data).catch(() => {
-        throw new DriveError('Étiquette invalide. Choisissez un fichier JSON v3 ou v4.');
+        throw new DriveError(
+          launch
+            ? libraryText('Invalid Studio document.', 'Document Studio invalide.')
+            : 'Étiquette invalide. Choisissez un fichier JSON v3 ou v4.',
+        );
       });
       if (libraryFile) await checkEmbedded(opened.document);
       if (!current()) return;
@@ -162,8 +199,19 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
         documentId: opened.document.id,
         saved: editor.document,
         libraryFile,
+        readOnly,
       };
-      status('Étiquette ouverte depuis Drive.');
+      status(
+        readOnly
+          ? libraryText(
+              'Read-only file. Save a copy to keep changes.',
+              'Fichier en lecture seule. Enregistrez une copie pour conserver les modifications.',
+            )
+          : launch
+            ? libraryText('Opened from Drive.', 'Fichier ouvert depuis Drive.')
+            : 'Étiquette ouverte depuis Drive.',
+      );
+      return true;
     });
   }
   function openLibrary(file: LibraryFile, template: boolean, cancel: AbortSignal) {
@@ -199,6 +247,7 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
     return run(async (current) => {
       const document = editor.document;
       const existing = mode === 'save' ? target() : undefined;
+      if (existing?.readOnly) throw new DriveError(libraryText('Save a copy.', 'Enregistrez une copie.'));
       const destination = !existing && !chooseFolder && library?.current ? library : undefined;
       const signal = destination?.signal;
       if (
@@ -229,7 +278,7 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
         if (!current() || signal?.aborted) return;
       }
       const suffix = mode === 'template' ? ' - modèle' : mode === 'copy' ? ' - copie' : '';
-      const name = document.title + suffix + '.mb-label.json';
+      const name = studioFileName(document.title, suffix);
       const saved = existing
         ? await service.update(existing.file, data)
         : destination
@@ -258,6 +307,22 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
   return {
     library,
     openLibrary,
+    install() {
+      return run(async (current) => {
+        if (!service.install) return;
+        await service.install();
+        if (current())
+          status(
+            libraryText(
+              'Refresh Drive and choose Open with → MakersBrain Studio.',
+              'Actualisez Drive et choisissez Ouvrir avec → MakersBrain Studio.',
+            ),
+          );
+      });
+    },
+    get readOnly() {
+      return !!target()?.readOnly;
+    },
     get linked() {
       return !!target();
     },
@@ -270,6 +335,7 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
     },
     get saveState() {
       const handle = target();
+      if (handle?.readOnly) return libraryText('Drive · Read only', 'Drive · Lecture seule');
       return handle ? (handle.saved === editor.document ? 'Drive enregistré' : 'Drive à enregistrer') : '';
     },
     get conflict() {

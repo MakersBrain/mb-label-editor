@@ -4,7 +4,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 import siblingSchema from '../../../../mb-printer-sdk/schema/mb-label-v4.schema.json';
 import catalogueJson from '../assets/public-catalogue.json';
-import fixtureJson from './fixtures/sdk-v4-text.mb-label.json';
+import fixtureJson from './fixtures/sdk-v4-text.mbs.json';
 import {
   AssetCatalogue,
   defaultDocument,

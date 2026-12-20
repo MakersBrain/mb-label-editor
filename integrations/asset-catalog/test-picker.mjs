@@ -56,7 +56,8 @@ try {
       .click();
   const search = page.locator('[data-library-search]');
   const start = async () => {
-    await page.goto(pathToFileURL(path + '/' + (process.argv[2] || 'single-inspector.html')).href);
+    await page.goto(pathToFileURL(path + '/' + (process.argv[2] || 'single-inspector.html')).href + '#new');
+    await page.reload();
     await page.waitForFunction(() => typeof mbFontPicker !== 'undefined');
     await click('create');
     await click('add-text');
