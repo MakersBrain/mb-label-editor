@@ -61,6 +61,12 @@ and 3 can then go in either order. Stage 4 waits for roadmap step 1.
 - Stage 2 is done. Studio Home in `apps/pwa/src/home/` is the landing page
   and replaces the New dialog. Browser tests start in the editor through a
   saved view preference in `playwright.config.ts`; `home.spec.ts` covers Home.
+- Stage 3 is done. The document bar has the Design, Data and Review switch.
+  Data opens the existing data view, which keeps its rows while hidden and
+  returns with **Back to Design**. Review opens the batch review until
+  stage 5 turns it into a page. The rendering toggle moved into the status
+  bar. From 64rem to 90rem the bar keeps one row by hiding the
+  product name and narrowing the printer selects.
 
 ## Before each stage
 

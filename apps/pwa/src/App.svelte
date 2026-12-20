@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { onMount } from 'svelte';
   import { BrandLockup } from '@makersbrain/ui/svelte';
   import {
@@ -111,6 +111,12 @@
     dataStarted = true;
     browsing = true;
   }
+  /** Leaving the data view remounts the editor, so focus goes back to the switch that opened it. */
+  async function returnToDesign() {
+    browsing = false;
+    await tick();
+    (document.querySelector('[data-workspace="data"]') as HTMLElement | null)?.focus();
+  }
   function useData(draft: DataDraft) {
     // Applying data from Home lands in the editor, so Return to original shows the label, not Home.
     leaveHome();
@@ -118,7 +124,7 @@
     const working = createEditorStore(draft.document);
     working.setView({ ...editor.view, zoomMode: 'fit' });
     temporary = working;
-    browsing = false;
+    void returnToDesign();
     status = 'Editing a temporary copy. Your original label is still open.';
   }
   function endData() {
@@ -701,7 +707,7 @@
         openDrive={drive?.openData}
         pickTemplate={drive?.pickTemplate}
         openTemplate={async (file) => (await persistence.files.open(file)).document}
-        onCancel={() => (browsing = false)}
+        onCancel={returnToDesign}
         onApply={useData}
       />
     </div>
@@ -738,11 +744,6 @@
     <div class="design" class:working={!!temporary}>
       {#if temporary}
         <nav class="batch-nav mb-label-editor" aria-label="Label workflow">
-          <button onclick={chooseData}>Data</button>
-          <strong aria-current="page">Design</strong>
-          <button class="primary" onclick={() => (dialog = 'batch')}
-            >Review {reviewCount} {reviewCount === 1 ? 'label' : 'labels'}</button
-          >
           <span>Session only · Autosave off</span>
           <button onclick={endData}>Return to original</button>
         </nav>
@@ -893,7 +894,6 @@
               <button onclick={() => (dialog = 'external-resources')}>External resources…</button>
               {#if updateAvailable}<button onclick={() => location.reload()}>Update application</button>{/if}
             </Menu>
-            {#if !temporary}<button class="open-data" disabled={!session.ready} onclick={chooseData}>Data</button>{/if}
           {/snippet}
           {#snippet menuEnd()}<Menu label="Print">
               <button
@@ -911,11 +911,28 @@
               {#if cloudRoute}<button onclick={endCloudSession}>End cloud session</button>{/if}
               <button onclick={() => (dialog = 'jobs')}>Recover print jobs…</button>
             </Menu>{/snippet}
+          {#snippet workspace()}
+            <!-- Design, Data and Review keep the same document and rows; Data and Review return here. -->
+            <div class="workspace-switch" role="group" aria-label="Workspace">
+              <button type="button" aria-current="page" onclick={() => (dialog = '')}>Design</button>
+              <button type="button" data-workspace="data" disabled={!temporary && !session.ready} onclick={chooseData}
+                >Data</button
+              >
+              <button
+                type="button"
+                class:primary={!!temporary}
+                aria-haspopup="dialog"
+                onclick={() => (dialog = 'batch')}
+                >{reviewCount ? `Review ${reviewCount} ${reviewCount === 1 ? 'label' : 'labels'}` : 'Review'}</button
+              >
+            </div>
+          {/snippet}
           {#snippet actions()}
             <select
               value={selectedRoute.id}
               onchange={(event) => chooseRoute(event.currentTarget.value)}
               aria-label="Print route"
+              class="route-select"
               ><option value="local-api">Local service</option>{#if directRoute}<option value={directRoute.id}
                   >Direct browser</option
                 >{/if}{#if cloudRoute}<option value="cloud-api">Cloud</option>{/if}</select
@@ -925,6 +942,7 @@
               onchange={(event) => selectPrinter(event.currentTarget.value)}
               onfocus={() => void ensureSdk()}
               aria-label="Printer model"
+              class="model-select"
               ><option value="">Printer model</option>{#each printers as printer (printer.id)}<option value={printer.id}
                   >{printer.displayName}</option
                 >{/each}</select
@@ -1137,8 +1155,37 @@
     margin-left: auto;
     color: var(--mble-text-muted);
   }
-  .open-data {
-    color: var(--mb-text-muted);
+  /* Between 64rem and 90rem the bar keeps one row: the product name gives way and the printer selects narrow. */
+  @media (max-width: 90rem) {
+    .design :global(.mb-lockup-product) {
+      display: none;
+    }
+    .route-select,
+    .model-select {
+      max-width: 8.5rem;
+    }
+  }
+  .workspace-switch {
+    display: inline-flex;
+    padding: 2px;
+    gap: 2px;
+    border: 1px solid var(--mble-border);
+    border-radius: var(--mble-radius-md);
+    background: var(--mble-surface-sunken);
+  }
+  .workspace-switch button {
+    border-color: transparent;
+    background: transparent;
+  }
+  .workspace-switch button[aria-current='page'] {
+    background: var(--mble-surface);
+    border-color: var(--mble-border);
+    font-weight: 600;
+  }
+  .workspace-switch button.primary {
+    background: var(--mble-primary);
+    border-color: var(--mble-primary);
+    color: var(--mble-primary-text);
   }
   .app {
     height: 100dvh;

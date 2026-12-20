@@ -19,8 +19,8 @@ async function pdf(page: Page) {
 }
 async function open(page: Page) {
   await page.goto('/');
-  if ((page.viewportSize()?.width ?? 1280) < 640) await page.getByLabel('Menu', { exact: true }).click();
-  await button(page, 'Data').click();
+  // The workspace switch stays in the document bar on phones too.
+  await page.getByRole('group', { name: 'Workspace' }).getByRole('button', { name: 'Data', exact: true }).click();
 }
 test('filter 2,400 products, select across results, edit counts and export a label per page without overwriting the original', async ({
   page,
@@ -101,7 +101,6 @@ test('phone JSON selection preserves distinct rows while sorting and remembers o
   expect(saved).not.toContain('test-private-ref');
   page.once('dialog', (d) => d.accept());
   await page.getByRole('navigation', { name: 'Label workflow' }).getByText('Return to original').click();
-  await page.getByLabel('Menu', { exact: true }).click();
   await button(page, 'Data').click();
   await button(page, 'Forget').click();
   await expect(page.getByText('Saved on this device')).toHaveCount(0);

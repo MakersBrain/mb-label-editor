@@ -106,7 +106,8 @@ test('choosing a TTF in the scrolled Assets panel keeps the editor in view', asy
   await panel.getByText('Font', { exact: true }).click();
   await (await chooser).setFiles(font);
   await expect(page.getByLabel('Editor menus')).toBeInViewport();
-  await expect(page.locator('.media')).toBeInViewport({ ratio: 1 });
+  // Allow sub-pixel rounding at the label's edges; any real scroll moves it by whole pixels.
+  await expect(page.locator('.media')).toBeInViewport({ ratio: 0.999 });
 
   await openPanel(page, 'Properties');
   await page

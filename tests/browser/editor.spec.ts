@@ -628,7 +628,8 @@ test('selection resize and label alignment controls are available on the canvas'
   await page.keyboard.up('Shift');
   const proportionalWidth = Number(await page.getByLabel('Width').inputValue());
   const proportionalHeight = Number(await page.getByLabel('Height').inputValue());
-  expect(proportionalWidth / proportionalHeight).toBeCloseTo(2, 4);
+  // The fields round to 0.01 mm, so a 6 mm height can move the shown ratio by up to about 0.002.
+  expect(proportionalWidth / proportionalHeight).toBeCloseTo(2, 2);
   handle = await page.locator('.selection-box .resize.se').boundingBox();
   await page.mouse.move(handle!.x + handle!.width / 2, handle!.y + handle!.height / 2);
   await page.mouse.down();
@@ -2667,3 +2668,25 @@ for (const [pending, reopen] of [
     expect(JSON.parse(contents[1][0]).name).toBe(reopen ? 'Original file' : 'Untitled label');
   });
 }
+
+test('the workspace switch moves between Design, Data and Review and keeps the document', async ({ page }) => {
+  await page.goto('/');
+  await drawShape(page, 'Rectangle');
+  const workspace = page.getByRole('group', { name: 'Workspace' });
+  await expect(workspace.getByRole('button', { name: 'Design' })).toHaveAttribute('aria-current', 'page');
+  await workspace.getByRole('button', { name: 'Review', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Batch printing' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await workspace.getByRole('button', { name: 'Data', exact: true }).click();
+  await expect(page.getByRole('main', { name: 'Data' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Design' }).click();
+  await expect(page.locator('.element.rectangle')).toHaveCount(1);
+  await expect(workspace.getByRole('button', { name: 'Data', exact: true })).toBeFocused();
+  // The rendering toggle sits in the status bar, out of the document bar.
+  await expect(page.getByLabel('Status bar').getByRole('group', { name: 'Rendering mode' })).toBeVisible();
+  await expect(page.locator('header.appbar').getByRole('group', { name: 'Rendering mode' })).toHaveCount(0);
+  // Phones give the switch its own row instead of hiding it in the menu.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(workspace).toBeVisible();
+  await expect(page.getByLabel('Editor menus')).toBeHidden();
+});

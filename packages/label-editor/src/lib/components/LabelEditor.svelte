@@ -58,6 +58,8 @@
     menuEnd?: Snippet;
     actions?: Snippet;
     sidebar?: Snippet;
+    /** The host's workspace switch, such as Design, Data and Review, shown beside the document title. */
+    workspace?: Snippet;
   }
   let {
     editor,
@@ -79,6 +81,7 @@
     menuEnd,
     actions,
     sidebar,
+    workspace,
   }: Props = $props();
   /** Below 64rem the selection bar folds its alignment tools away and the tool rail runs along the top. */
   const narrow = new MediaQuery('(max-width: 64rem)');
@@ -482,6 +485,7 @@
   <header class="appbar" class:phone={phone.current}>
     <div class="brand">{@render brand?.()}</div>
     <DocumentTitle {editor} {saveState} />
+    {#if workspace}<div class="workspace-slot">{@render workspace()}</div>{/if}
     {#if phone.current}
       <details class="menu-drawer">
         <summary aria-label="Menu" title="Menu">☰</summary>
@@ -491,18 +495,6 @@
       <nav class="menubar" aria-label="Editor menus">{@render menus()}</nav>
     {/if}
     <div class="appbar-actions">
-      <div class="preview-mode" role="group" aria-label="Rendering mode">
-        <button type="button" class:active={previewMode === 'svg'} onclick={() => (previewMode = 'svg')}
-          >SVG editor</button
-        >
-        <button
-          type="button"
-          class:active={previewMode === 'thermal'}
-          disabled={!sdk}
-          title={sdk ? 'Show the selected printer output' : 'Select a printer to enable thermal preview'}
-          onclick={() => (previewMode = 'thermal')}>Thermal preview</button
-        >
-      </div>
       {@render actions?.()}
     </div>
   </header>
@@ -633,7 +625,24 @@
       >
     {/if}
   </main>
-  <StatusBar {editor} />
+  <StatusBar {editor}
+    ><div class="preview-mode" role="group" aria-label="Rendering mode">
+      <button
+        type="button"
+        class:active={previewMode === 'svg'}
+        aria-pressed={previewMode === 'svg'}
+        onclick={() => (previewMode = 'svg')}>SVG editor</button
+      >
+      <button
+        type="button"
+        class:active={previewMode === 'thermal'}
+        aria-pressed={previewMode === 'thermal'}
+        disabled={!sdk}
+        title={sdk ? 'Show the selected printer output' : 'Select a printer to enable thermal preview'}
+        onclick={() => (previewMode = 'thermal')}>Thermal preview</button
+      >
+    </div></StatusBar
+  >
   <Modal open={dialog === 'media'} title={dialogTitles.media} onClose={() => (dialog = '')}
     ><MediaPanel title="" {editor} {sdk} {materializer} {printers} {printerId} {onPrinter} /></Modal
   >
@@ -665,8 +674,11 @@
     background: var(--mble-background);
     font-family: var(--mble-font-ui);
   }
+  /* The bar wraps only when its items do not fit, so the printer controls never slide under the menus. */
   .appbar {
     display: flex;
+    flex-wrap: wrap;
+    row-gap: 0.3rem;
     gap: 0.6rem;
     align-items: center;
     min-width: 0;
@@ -687,6 +699,10 @@
     align-items: center;
     flex-wrap: nowrap;
     min-width: 0;
+  }
+  .workspace-slot {
+    display: flex;
+    flex: none;
   }
   .appbar-actions {
     display: flex;
@@ -787,6 +803,34 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
+  }
+  /* A view control, not a document action: it sits in the status bar, clear of the label and the canvas chrome. */
+  .preview-mode {
+    display: flex;
+    flex: none;
+    gap: 0.15rem;
+  }
+  /* With a mouse the buttons are as tall as the status text, so the canvas keeps its height; touch needs 44px. */
+  .preview-mode button {
+    min-height: 0;
+    height: auto;
+    padding: 0 0.45rem;
+    border: 0;
+    border-radius: var(--mble-radius-sm);
+    background: transparent;
+    font-size: inherit;
+    line-height: inherit;
+  }
+  .preview-mode button.active {
+    background: var(--mble-surface-sunken);
+    box-shadow: inset 0 0 0 1px var(--mble-border);
+    color: var(--mble-text);
+    font-weight: 600;
+  }
+  @media (pointer: coarse) {
+    .preview-mode button {
+      height: 2.75rem;
+    }
   }
   .sheet-dock {
     display: flex;
@@ -947,8 +991,13 @@
       z-index: calc(var(--mble-z-drawer) + 1);
     }
   }
-  /* Phone: the same panel rises from the bottom as a sheet. */
+  /* Phone: the same panel rises from the bottom as a sheet, and the workspace switch takes its own row. */
   @media (max-width: 40rem) {
+    .workspace-slot {
+      order: 3;
+      flex-basis: 100%;
+      justify-content: center;
+    }
     main.overlay aside {
       top: auto;
       left: 0;

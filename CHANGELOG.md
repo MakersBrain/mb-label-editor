@@ -15,6 +15,10 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   blank design, a label with its stock settings, a template, starting from
   data, the design in progress, recent browser designs and Assets. A reload
   returns to the editor when the user left it there.
+- A Design, Data and Review switch in the document bar replaces the separate
+  Data button and the working copy's own Data and Review buttons. The SVG
+  and thermal rendering toggle moved into the status bar, and the bar wraps
+  its printer controls only when they would not fit.
 
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.

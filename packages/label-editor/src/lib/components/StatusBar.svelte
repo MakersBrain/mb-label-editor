@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
   import { selectionBounds } from '../zones.js';
-  let { editor }: { editor: EditorStore } = $props();
+  /** `children` holds view controls, such as the rendering mode, after the label details. */
+  let { editor, children }: { editor: EditorStore; children?: Snippet } = $props();
   const mm = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
   const media = $derived(editor.document.media);
   const bounds = $derived(editor.selection.size ? selectionBounds(editor.document, editor.selection) : undefined);
@@ -15,6 +17,7 @@
   <span class="label-info" title="Label media"
     >{mm(media.width)} × {media.shape === 'continuous' ? 'auto' : mm(media.height)} mm · {shapeLabel} · {media.dpi} dpi</span
   >
+  {@render children?.()}
   {#if bounds}
     <span class="selection" title="Selection size and position"
       >{editor.selection.size === 1 ? 'Selection' : `${editor.selection.size} selected`}
