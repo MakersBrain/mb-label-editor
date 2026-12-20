@@ -87,6 +87,7 @@ describe('local persistence', () => {
   it('keeps barcode, QR and page colours through a save', () => {
     const doc = defaultDocument('2026-01-01T00:00:00Z');
     doc.media.background = '#f5f0e6';
+    doc.media.paperColor = '#fdf6e3';
     const common = {
       zIndex: 0,
       visible: true,
@@ -109,6 +110,9 @@ describe('local persistence', () => {
     const saved = serializeDocument(doc);
     const sdk = JSON.parse(saved);
     expect(sdk.media.background).toBe('#f5f0e6');
+    // Paper colour is the stock, never ink: only the editor state keeps it.
+    expect(sdk.media).not.toHaveProperty('paperColor');
+    expect(JSON.stringify(sdk.elements)).not.toContain('#fdf6e3');
     expect(sdk.elements.map((element: { color?: string }) => element.color)).toEqual(['#1f2a44', '#003366']);
     expect(parseDocument(saved)).toEqual(doc);
     const old = downgradeSdkDocument(toSdkDocument(doc));

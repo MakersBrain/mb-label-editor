@@ -377,15 +377,28 @@
         onchange={(event) => media({ registrationMarks: event.currentTarget.checked })}
       /> Registration marks</label
     ><label
-      >Page color<input
+      >Paper color<input
+        type="color"
+        value={sdkColour(editor.document.media.paperColor) ?? bareLabel}
+        title="The colour of the label stock: shown on the canvas, never printed"
+        onchange={(event) => media({ paperColor: event.currentTarget.value })}
+      /></label
+    >{#if editor.document.media.paperColor}<button type="button" onclick={() => media({ paperColor: undefined })}
+        >White paper</button
+      >{/if}<label
+      >Background<input
         type="color"
         value={sdkColour(editor.document.media.background) ?? bareLabel}
+        title="Ink printed under everything on the label"
         onchange={(event) => media({ background: event.currentTarget.value })}
       /></label
     >{#if editor.document.media.background}<button type="button" onclick={() => media({ background: undefined })}
-        >No page color</button
+        >No background</button
       >{/if}
   </div>
+  <p class="hint">
+    Paper color previews the label stock and is never printed; background is ink printed under everything.
+  </p>
   <p class="hint">
     Bleed extends artwork past the trim edge; the dashed tinted boundary appears on the canvas when the value is above
     0.

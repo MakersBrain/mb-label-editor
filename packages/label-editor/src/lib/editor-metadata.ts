@@ -26,7 +26,13 @@ export interface EditorMetadata {
   modifiedAt: string;
   template?: LabelDocument['template'];
   continuousSettings?: ContinuousMediaSettingsV1;
-  mediaLayout?: { bleedMm?: number; safeArea?: Bounds; showCutLine?: boolean; registrationMarks?: boolean };
+  mediaLayout?: {
+    bleedMm?: number;
+    safeArea?: Bounds;
+    showCutLine?: boolean;
+    registrationMarks?: boolean;
+    paperColor?: string;
+  };
   fonts: LabelDocument['fonts'];
   resourceNames: Record<string, string>;
   /**
@@ -129,6 +135,7 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
       ...(document.media.registrationMarks !== undefined
         ? { registrationMarks: document.media.registrationMarks }
         : {}),
+      ...(document.media.paperColor ? { paperColor: document.media.paperColor } : {}),
     },
     fonts: document.fonts.map((font) => {
       const origin = portableOrigin(font.origin);
@@ -323,7 +330,14 @@ export function decodeEditorMetadata(value: unknown): Partial<EditorMetadata> {
 }
 function mediaLayoutSettings(value: unknown): EditorMetadata['mediaLayout'] | undefined {
   if (!isRecord(value)) return undefined;
-  const raw = value as { bleedMm?: unknown; safeArea?: unknown; showCutLine?: unknown; registrationMarks?: unknown };
+  const raw = value as {
+    bleedMm?: unknown;
+    safeArea?: unknown;
+    showCutLine?: unknown;
+    registrationMarks?: unknown;
+    paperColor?: unknown;
+  };
+  const paperColor = typeof raw.paperColor === 'string' && raw.paperColor.length <= 64 ? raw.paperColor : undefined;
   const safeArea = raw.safeArea;
   const validSafeArea =
     isRecord(safeArea) &&
@@ -336,7 +350,8 @@ function mediaLayoutSettings(value: unknown): EditorMetadata['mediaLayout'] | un
     !Number.isFinite(raw.bleedMm) &&
     !validSafeArea &&
     typeof raw.showCutLine !== 'boolean' &&
-    typeof raw.registrationMarks !== 'boolean'
+    typeof raw.registrationMarks !== 'boolean' &&
+    !paperColor
   )
     return undefined;
   return {
@@ -344,6 +359,7 @@ function mediaLayoutSettings(value: unknown): EditorMetadata['mediaLayout'] | un
     ...(validSafeArea ? { safeArea: validSafeArea } : {}),
     ...(typeof raw.showCutLine === 'boolean' ? { showCutLine: raw.showCutLine } : {}),
     ...(typeof raw.registrationMarks === 'boolean' ? { registrationMarks: raw.registrationMarks } : {}),
+    ...(paperColor ? { paperColor } : {}),
   };
 }
 export function isRecord(value: unknown): value is Record<string, unknown> {

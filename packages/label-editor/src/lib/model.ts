@@ -50,8 +50,13 @@ export interface Media {
   registrationMarks?: boolean;
   zones?: Zone[];
   continuousSettings?: ContinuousMediaSettingsV1;
-  /** Page colour under every element; absent means the bare label (white). */
+  /** Background fill printed under every element, like a frame fill in Figma or Canva; absent prints nothing. */
   background?: string;
+  /**
+   * Colour of the label stock itself, like InDesign's [Paper] swatch: shown on the canvas so a
+   * design is judged on its real paper, never printed. Absent means white stock.
+   */
+  paperColor?: string;
 }
 
 /**

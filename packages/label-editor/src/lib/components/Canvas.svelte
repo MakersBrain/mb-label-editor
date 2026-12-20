@@ -1284,7 +1284,7 @@
       class:has-bleed={(editor.document.media.bleedMm ?? 0) > 0}
       class="media"
       style={`width:${editor.document.media.width * pxPerMm}px;height:${displayHeight * pxPerMm}px;--grid:${editor.view.gridSize * pxPerMm}px;--bleed-size:${(editor.document.media.bleedMm ?? 0) * pxPerMm}px`}
-      style:background={editor.document.media.background}
+      style:background={editor.document.media.background ?? editor.document.media.paperColor}
     >
       {#if (editor.document.media.bleedMm ?? 0) > 0}<div
           class="bleed-boundary"

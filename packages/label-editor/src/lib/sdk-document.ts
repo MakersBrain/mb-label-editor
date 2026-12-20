@@ -504,6 +504,7 @@ export function fromSdkDocument(value: unknown): LabelDocument {
       ...(complete.mediaLayout?.bleedMm !== undefined ? { bleedMm: complete.mediaLayout.bleedMm } : {}),
       ...(complete.mediaLayout?.safeArea ? { safeArea: complete.mediaLayout.safeArea } : {}),
       ...(complete.mediaLayout?.showCutLine !== undefined ? { showCutLine: complete.mediaLayout.showCutLine } : {}),
+      ...(complete.mediaLayout?.paperColor ? { paperColor: complete.mediaLayout.paperColor } : {}),
       ...(complete.mediaLayout?.registrationMarks !== undefined
         ? { registrationMarks: complete.mediaLayout.registrationMarks }
         : {}),
