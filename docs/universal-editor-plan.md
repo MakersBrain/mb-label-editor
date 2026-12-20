@@ -961,3 +961,8 @@ No success measures are defined for release 1.
   deletes it and phase 2 leaves the SDK's copy out of the split. The WASM
   bindings export 31 functions, not about 40. The E0 stories' line
   references were re-checked and still match.
+- 2026-12-20 — Product owner confirmed the schema follow-ups: new text
+  embeds DejaVu Sans and only converted labels use the bitmap face; a font
+  is never named without its file; every converted document gets a thermal
+  profile; the `makersbrain` extension namespace stays reserved. No schema
+  change was needed.
