@@ -4,8 +4,12 @@ import type { EditorDatabase } from '../../persistence/database.js';
 import type { CatalogueAsset } from '../../sources/catalogue.js';
 import type { Resource } from '../../model/model.js';
 import type { ExternalAsset, ExternalFont } from '../../sources/external-resources/types.js';
+import type { AssetLibrary } from '../../sources/library.js';
 
-/** Browser-library state and its existing persistence keys. */
+/**
+ * Browser-library state and its existing persistence keys. The result satisfies `AssetLibrary`, what the asset
+ * sources use, and keeps its full type for the UI.
+ */
 export function createAssetLibrary(
   database: Pick<EditorDatabase, 'entries' | 'get' | 'put' | 'delete' | 'saveRecent' | 'saveAsset'>,
 ) {
@@ -80,7 +84,7 @@ export function createAssetLibrary(
     privateAssets = [...privateAssets, ...imported];
     return imported;
   }
-  return {
+  const library = {
     get privateAssets() {
       return privateAssets;
     },
@@ -106,4 +110,5 @@ export function createAssetLibrary(
     removeLocal,
     importCollection,
   };
+  return library satisfies AssetLibrary;
 }

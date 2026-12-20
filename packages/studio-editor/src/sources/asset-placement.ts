@@ -7,7 +7,7 @@ import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from './ex
 import type { EditorPort } from '../core/editor-port.js';
 import type { PrinterSdk } from '../engine/sdk-types.js';
 import { bundledFontName as bundledName, embedBundledFont, type BundledFont } from './fonts/bundled-fonts.js';
-import type { createAssetLibrary } from '../ui/assets/asset-library.svelte.js';
+import type { AssetLibrary } from './library.js';
 import { assetKey, type AssetContent } from './types.js';
 import { providerSourceKind } from './external-resources/settings.js';
 import type { ExternalResourceConnectionManager } from './external-resources/manager.js';
@@ -17,7 +17,7 @@ export function createAssetPlacement(options: {
   readonly sdk: PrinterSdk | undefined;
   readonly provider: ExternalResourceProvider | undefined;
   readonly profile: 'photo' | 'logo' | 'line-art';
-  library: Pick<ReturnType<typeof createAssetLibrary>, 'remember' | 'saveResource'>;
+  library: Pick<AssetLibrary, 'remember' | 'saveResource'>;
   status(value: string): void;
   refresh(): Promise<void>;
   /** The connections, so a remote origin names the same source kind as `externalAssetSources`. */

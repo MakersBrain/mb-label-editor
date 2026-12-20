@@ -6,7 +6,7 @@ import { sha256 } from '../formats/files.js';
 import { importFont } from '../formats/imports.js';
 import { uuid, type FontResource, type LabelDocument, type Resource } from '../model/model.js';
 import type { EditorDatabase } from '../persistence/database.js';
-import type { createAssetLibrary } from '../ui/assets/asset-library.svelte.js';
+import type { AssetLibrary } from './library.js';
 import { matchesQuery, pageItems, withOrigin } from './registry.js';
 import {
   assetKey,
@@ -18,11 +18,10 @@ import {
   type AssetSource,
 } from './types.js';
 
-type Library = ReturnType<typeof createAssetLibrary>;
 export interface BrowserAssetSourceOptions {
   /** The IndexedDB library from `createAssetLibrary`. `restore` runs once, before the first search. */
-  library: Pick<Library, 'privateAssets' | 'savedResources' | 'favorites' | 'favorite' | 'removeLocal'> &
-    Partial<Pick<Library, 'restore' | 'removeResource'>>;
+  library: Pick<AssetLibrary, 'privateAssets' | 'savedResources' | 'favorites' | 'favorite' | 'removeLocal'> &
+    Partial<Pick<AssetLibrary, 'restore' | 'removeResource'>>;
   /** Saved designs double as templates, as in Home and the Sheets template picker. */
   database: Pick<EditorDatabase, 'listDocuments'>;
   /** Shipped artwork; defaults to the public catalogue bundled with the editor. */
