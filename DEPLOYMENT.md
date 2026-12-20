@@ -90,6 +90,10 @@ without either catalog.
 
 ## Open with MakersBrain Studio in Drive
 
+Before inviting external users, follow the
+[Google OAuth verification plan](docs/studio-google-oauth-verification.md)
+to check the public pages, project-wide consent and review status.
+
 1. Enable [Google Drive access](#optional-google-drive-access) for this editor build.
    In the same Google Cloud project, configure the
    [Drive UI integration](https://developers.google.com/workspace/drive/api/guides/enable-sdk).
