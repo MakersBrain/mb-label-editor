@@ -2,7 +2,7 @@
 import bundledFonts from '../../assets/fonts/bundled-fonts.json';
 import { addFont } from './commands.js';
 import { importFont } from './imports.js';
-import type { FontResource, LabelDocument, Resource, TextElement } from './model.js';
+import type { FontResource, LabelDocument, Resource, ResourceOrigin, TextElement } from './model.js';
 import type { EditorStore } from './store.svelte.js';
 
 export type BundledFont = (typeof bundledFonts)[number];
@@ -56,15 +56,21 @@ export function bundledFace(family: string, weight = 400): BundledFont | undefin
 }
 
 /** Embeds a shipped face into the document, so a label prints in it without a catalogue or a network. */
-export async function embedBundledFont(editor: EditorStore, item: BundledFont): Promise<FontResource> {
+export async function embedBundledFont(
+  editor: EditorStore,
+  item: BundledFont,
+  origin?: ResourceOrigin,
+): Promise<FontResource> {
   const existing = editor.document.fonts.find((font) => font.sha256 === item.sha256);
   if (existing) return existing;
-  const named = await loadBundledFont(item);
+  const loaded = await loadBundledFont(item);
+  const named = origin ? { ...loaded, origin } : loaded;
   editor.execute(addFont(named));
   return named;
 }
 
-async function loadBundledFont(item: BundledFont): Promise<FontResource> {
+/** Fetches and verifies a shipped face; works offline once the app is cached. */
+export async function loadBundledFont(item: BundledFont): Promise<FontResource> {
   const response = await fetch(bundledFontUrl(item.file));
   if (!response.ok) throw new Error(`${bundledFontName(item)} is unavailable (${response.status}).`);
   const data = new Uint8Array(await response.arrayBuffer());

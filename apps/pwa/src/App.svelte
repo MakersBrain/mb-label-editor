@@ -14,7 +14,7 @@
     CloudPrintPanel,
     CloudPrintRoute,
     DirectPrintPanel,
-    ExternalResourceConnectionManager,
+    loadExternalResourceSettings,
     ExternalResourceConnectionsPanel,
     JobRecoveryPanel,
     JobJournal,
@@ -22,7 +22,6 @@
     LaPostePanel,
     LocalServicePanel,
     SheetPanel,
-    assetCatalogProviderFactory,
     createEditorStore,
     defaultDocument,
     downloadBytes,
@@ -69,35 +68,11 @@
   import { createDocumentSession } from './document-session.svelte.js';
   import { createPreferencePersistence } from './preference-persistence.svelte.js';
   import { loadPrinterSdk, sdkBuildLabel } from './sdk.js';
-  const resourceConnectionsKey = 'mb-external-resource-connections-v1';
-  const selectedResourceKey = 'mb-external-resource-selected-v1';
-  const legacyAssetUrl =
-    localStorage.getItem('mb-asset-catalog-url') ?? import.meta.env.VITE_ASSET_CATALOG_URL ?? 'http://127.0.0.1:8766';
-  const initialResourceConnections =
-    readResourceConnections() ??
-    (legacyAssetUrl
-      ? [
-          {
-            version: 1 as const,
-            id: 'default-asset-catalog',
-            name: 'MakersBrain assets',
-            providerKind: 'mbprint-asset-catalog',
-            endpoint: legacyAssetUrl,
-            enabled: true,
-          },
-        ]
-      : []);
-  const resourceManager = new ExternalResourceConnectionManager(
-    [assetCatalogProviderFactory],
-    initialResourceConnections,
-    localStorage.getItem(selectedResourceKey) ?? '',
-  );
-  const legacyAssetToken = localStorage.getItem('mb-asset-catalog-token') ?? '';
-  if (legacyAssetToken && resourceManager.selectedId())
-    resourceManager.setSessionToken(resourceManager.selectedId(), legacyAssetToken);
-  localStorage.removeItem('mb-asset-catalog-token');
-  localStorage.removeItem('mb-asset-catalog-url');
-  localStorage.setItem(resourceConnectionsKey, JSON.stringify(resourceManager.connections()));
+  /** Catalog server URL and token; "Storage and sync" can reach them through resourceSettings.catalogServer(). */
+  const resourceSettings = loadExternalResourceSettings(localStorage, {
+    defaultCatalogUrl: import.meta.env.VITE_ASSET_CATALOG_URL ?? 'http://127.0.0.1:8766',
+  });
+  const resourceManager = resourceSettings.manager;
   const original = createEditorStore(defaultDocument());
   let temporary = $state.raw<typeof original>();
   const editor = $derived(temporary ?? original);
@@ -575,14 +550,10 @@
     status = 'Local service token stored only in this browser.';
   }
   function storeResourceConnections(connections: ExternalResourceConnection[]) {
-    localStorage.setItem(resourceConnectionsKey, JSON.stringify(connections));
+    resourceSettings.save(connections);
   }
   function selectResourceConnection(id: string) {
-    resourceManager.select(id);
-    const selected = resourceManager.selectedId();
-    resourceProvider = resourceManager.selected();
-    if (selected) localStorage.setItem(selectedResourceKey, selected);
-    else localStorage.removeItem(selectedResourceKey);
+    resourceProvider = resourceSettings.select(id);
     status = resourceProvider
       ? `Using external resources from ${resourceProvider.displayName}.`
       : 'External resources are disabled.';
@@ -699,14 +670,6 @@
   function rememberSheet(layoutId: string, fillOrder: SheetFillOrder, custom?: NonNullable<SheetLayoutPreset['grid']>) {
     sheet = { version: 1, layoutId, fillOrder, ...(custom ? { lastCustomGrid: custom } : {}) };
     persistPreferences();
-  }
-  function readResourceConnections(): ExternalResourceConnection[] | undefined {
-    try {
-      const value = JSON.parse(localStorage.getItem(resourceConnectionsKey) ?? 'null');
-      return Array.isArray(value) ? value : undefined;
-    } catch {
-      return undefined;
-    }
   }
   const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 </script>

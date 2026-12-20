@@ -273,6 +273,7 @@ export function fromSdkDocument(value: unknown): LabelDocument {
     mimeType: resource.mediaType,
     sha256: resource.sha256,
     data: resource.dataBase64,
+    ...(complete.resourceOrigins?.[resource.id] ? { origin: complete.resourceOrigins[resource.id] } : {}),
   }));
   const globalDither = ditherSetting(sdk.extensions?.['makersbrain.render:dither']);
   const imageRendering = renderImages(sdk.extensions?.['makersbrain.render:images']);

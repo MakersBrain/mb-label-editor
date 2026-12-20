@@ -13,6 +13,7 @@ import {
   type ShapeElement,
   type TextElement,
   type Resource,
+  type ResourceOrigin,
 } from './model.js';
 import { allFieldNames, resolvedRecords } from './template/derived.js';
 
@@ -27,6 +28,11 @@ export interface EditorMetadata {
   mediaLayout?: { bleedMm?: number; safeArea?: Bounds; showCutLine?: boolean; registrationMarks?: boolean };
   fonts: LabelDocument['fonts'];
   resourceNames: Record<string, string>;
+  /**
+   * Asset key and source of inserted resources, by resource id. Optional and additive: written only when a
+   * resource records an origin, ignored by older readers, and absent from documents saved before asset sources.
+   */
+  resourceOrigins?: Record<string, ResourceOrigin>;
   elements: Record<
     string,
     {
@@ -85,8 +91,12 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
         ? { registrationMarks: document.media.registrationMarks }
         : {}),
     },
-    fonts: document.fonts,
+    fonts: document.fonts.map((font) => {
+      const origin = portableOrigin(font.origin);
+      return origin === font.origin ? font : { ...font, origin };
+    }),
     resourceNames: Object.fromEntries(allResources.map((resource) => [resource.id, resource.name])),
+    ...originsOf(allResources),
     elements: Object.fromEntries(
       document.elements.map((element) => [
         element.id,
@@ -131,8 +141,43 @@ export function completeEditorMetadata(metadata: Partial<EditorMetadata>): Edito
     mediaLayout: metadata.mediaLayout,
     fonts: metadata.fonts ?? [],
     resourceNames: metadata.resourceNames ?? {},
+    ...(metadata.resourceOrigins ? { resourceOrigins: metadata.resourceOrigins } : {}),
     elements: metadata.elements ?? {},
   };
+}
+/**
+ * The origin as saved in a file: the account part of the key is left empty (`drive::fileId`), so a shared
+ * design never names the Drive account or connection it was assembled from.
+ */
+function portableOrigin(origin: ResourceOrigin | undefined): ResourceOrigin | undefined {
+  const valid = resourceOrigin(origin);
+  if (!valid) return undefined;
+  const first = valid.key.indexOf(':');
+  const second = first < 0 ? -1 : valid.key.indexOf(':', first + 1);
+  if (second < 0 || second === first + 1) return valid.key === origin?.key ? origin : valid;
+  return { key: valid.key.slice(0, first + 1) + valid.key.slice(second), source: valid.source };
+}
+function originsOf(resources: Resource[]): Pick<EditorMetadata, 'resourceOrigins'> {
+  const entries = resources.flatMap((resource) => {
+    const origin = portableOrigin(resource.origin);
+    return origin ? [[resource.id, origin] as const] : [];
+  });
+  return entries.length ? { resourceOrigins: Object.fromEntries(entries) } : {};
+}
+/** A valid origin, or undefined; documents from other writers may carry anything here. */
+export function resourceOrigin(value: unknown): ResourceOrigin | undefined {
+  if (!isRecord(value) || typeof value.key !== 'string' || typeof value.source !== 'string') return undefined;
+  if (!value.key || value.key.length > 2048 || !/^[a-z][a-z0-9-]*$/.test(value.source)) return undefined;
+  return { key: value.key, source: value.source };
+}
+function originRecord(value: unknown): Record<string, ResourceOrigin> {
+  if (!isRecord(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([id, item]) => {
+      const origin = resourceOrigin(item);
+      return origin ? [[id, origin]] : [];
+    }),
+  );
 }
 
 /** Canonical output carries effective group state; private metadata restores intrinsic state. */
@@ -206,6 +251,7 @@ export function decodeEditorMetadata(value: unknown): Partial<EditorMetadata> {
     ...(mediaLayout ? { mediaLayout } : {}),
     ...(Array.isArray(raw.fonts) ? { fonts: fontResources(raw.fonts) } : {}),
     ...(isRecord(raw.resourceNames) ? { resourceNames: stringRecord(raw.resourceNames) } : {}),
+    ...(isRecord(raw.resourceOrigins) ? { resourceOrigins: originRecord(raw.resourceOrigins) } : {}),
     ...(isRecord(raw.elements) ? { elements: elementMetadata(raw.elements) } : {}),
   };
 }
@@ -300,18 +346,23 @@ function stringRecord(value: unknown): Record<string, string> {
 }
 function fontResources(value: unknown): FontResource[] {
   if (!Array.isArray(value)) return [];
-  return value.filter(
-    (font): font is FontResource =>
-      isRecord(font) &&
-      typeof font.id === 'string' &&
-      typeof font.name === 'string' &&
-      typeof font.mimeType === 'string' &&
-      typeof font.sha256 === 'string' &&
-      typeof font.data === 'string' &&
-      typeof font.family === 'string' &&
-      Number.isFinite(font.weight) &&
-      (font.style === 'normal' || font.style === 'italic'),
-  );
+  return value
+    .filter(
+      (font): font is FontResource =>
+        isRecord(font) &&
+        typeof font.id === 'string' &&
+        typeof font.name === 'string' &&
+        typeof font.mimeType === 'string' &&
+        typeof font.sha256 === 'string' &&
+        typeof font.data === 'string' &&
+        typeof font.family === 'string' &&
+        Number.isFinite(font.weight) &&
+        (font.style === 'normal' || font.style === 'italic'),
+    )
+    .map(({ origin, ...font }) => {
+      const valid = resourceOrigin(origin);
+      return valid ? { ...font, origin: valid } : font;
+    });
 }
 function elementMetadata(value: unknown): EditorMetadata['elements'] {
   if (!isRecord(value)) return {};

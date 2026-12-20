@@ -52,12 +52,22 @@ export interface Media {
   continuousSettings?: ContinuousMediaSettingsV1;
 }
 
+/**
+ * Where an inserted resource came from: its asset key (`source:account:itemId`) and the kind of source
+ * (`browser`, `drive`, `library`, `external` or `team`). Informational only; the bytes stay embedded.
+ */
+export interface ResourceOrigin {
+  key: string;
+  source: string;
+}
 export interface Resource {
   id: Id;
   name: string;
   mimeType: string;
   sha256: string;
   data: string;
+  /** Absent for files imported from disk and for documents saved before asset sources existed. */
+  origin?: ResourceOrigin;
 }
 export interface FontResource extends Resource {
   family: string;

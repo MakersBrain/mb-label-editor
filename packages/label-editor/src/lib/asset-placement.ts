@@ -8,6 +8,8 @@ import type { EditorStore } from './store.svelte.js';
 import type { PrinterSdk } from './print/types.js';
 import { bundledFontName as bundledName, embedBundledFont, type BundledFont } from './bundled-fonts.js';
 import type { createAssetLibrary } from './asset-library.svelte.js';
+import { assetKey, type AssetContent } from './asset-sources/types.js';
+import { providerSourceKind } from './external-resources/settings.js';
 
 export function createAssetPlacement(options: {
   editor: EditorStore;
@@ -79,10 +81,14 @@ export function createAssetPlacement(options: {
   }
   async function use(item: CatalogueAsset, at?: Point) {
     if (!item.dataBase64) return;
+    const origin = { key: assetKey('browser', '', 'catalogue/' + item.id), source: 'browser' };
     const data = await verifiedBytes(item);
     const font = item.kind === 'font' ? fontMimeType(data, item.name, item.mediaType) : undefined;
     if (font) {
-      const imported = await importFont(new File([data as BlobPart], item.name, { type: font }), item.font);
+      const imported = {
+        ...(await importFont(new File([data as BlobPart], item.name, { type: font }), item.font)),
+        origin,
+      };
       options.editor.execute(addFont(imported));
       await saveResource(imported);
       await remember(item.id);
@@ -95,14 +101,21 @@ export function createAssetPlacement(options: {
       mimeType: item.mediaType,
       sha256: item.sha256,
       data: item.dataBase64,
+      origin,
     };
     place(resource, 20, 20, at);
     await saveResource(resource);
     await remember(item.id);
     options.status(`Added ${item.name}`);
   }
+  /** The key a remote item gets from the matching asset source, so both paths record the same origin. */
+  function remoteOrigin(provider: ExternalResourceProvider, itemId: string) {
+    const source = providerSourceKind(provider);
+    return { key: assetKey(source, provider.connectionId, itemId), source };
+  }
   async function useRemoteAsset(item: ExternalAsset, at?: Point) {
     if (!options.provider) return;
+    const origin = remoteOrigin(options.provider, 'asset/' + item.id);
     try {
       options.status(`Downloading ${item.title}…`);
       const blob = await options.provider.fetchBlob(item.contentUrl);
@@ -113,13 +126,14 @@ export function createAssetPlacement(options: {
           ? fontMimeType(new Uint8Array(await blob.slice(0, 4).arrayBuffer()), item.title, blob.type)
           : undefined;
       if (font) {
-        const imported = await importFont(new File([blob], item.title, { type: font }));
+        const imported = { ...(await importFont(new File([blob], item.title, { type: font }))), origin };
         options.editor.execute(addFont(imported));
         await saveResource(imported);
       } else {
         const imported = await importAsset(file, options.sdk, options.editor.document.media.dpi, { preserveSvg: true });
-        place(imported.resource, imported.widthMm ?? 20, imported.heightMm ?? 20, at);
-        await saveResource(imported.resource);
+        const resource = { ...imported.resource, origin };
+        place(resource, imported.widthMm ?? 20, imported.heightMm ?? 20, at);
+        await saveResource(resource);
       }
       await remember(`remote:${item.id}`);
       options.status(`Added ${item.title}`);
@@ -142,11 +156,14 @@ export function createAssetPlacement(options: {
       const blob = await options.provider.fetchBlob(face.fileUrl);
       const extension = face.format === 'opentype' ? 'otf' : face.format === 'collection' ? 'ttc' : 'ttf';
       const mimeType = blob.type || (extension === 'ttc' ? 'font/collection' : `font/${extension}`);
-      const imported = await importFont(new File([blob], `${family.family}.${extension}`, { type: mimeType }), {
-        family: face.familyName || family.family,
-        weight: face.weight,
-        style: face.style === 'italic' ? 'italic' : 'normal',
-      });
+      const imported = {
+        ...(await importFont(new File([blob], `${family.family}.${extension}`, { type: mimeType }), {
+          family: face.familyName || family.family,
+          weight: face.weight,
+          style: face.style === 'italic' ? 'italic' : 'normal',
+        })),
+        origin: remoteOrigin(options.provider, 'font/' + item.id),
+      };
       options.editor.execute(addFont(imported));
       await saveResource(imported);
       await remember(`remote-font:${family.id}`);
@@ -163,7 +180,10 @@ export function createAssetPlacement(options: {
         options.status(`${bundledName(item)} is already in this label.`);
         return;
       }
-      const imported = await embedBundledFont(options.editor, item);
+      const imported = await embedBundledFont(options.editor, item, {
+        key: assetKey('browser', '', 'bundled/' + item.id),
+        source: 'browser',
+      });
       await saveResource(imported);
       options.status(`Added ${bundledName(item)}`);
     } catch (error) {
@@ -185,6 +205,20 @@ export function createAssetPlacement(options: {
     options.editor.execute(addFont(imported));
     await saveResource(imported);
   }
-  return { use, useRemoteAsset, useRemoteFont, useBundledFont, asset, font, place };
+  /**
+   * Inserts what an asset source loaded: a graphic is placed, a font is embedded. The resources already carry
+   * their origin. Templates are documents, so the host opens them instead. Nothing is saved to the browser
+   * library here; keeping a copy is the source's own action.
+   */
+  function insert(
+    content: AssetContent,
+    at?: Point,
+    size: { width: number; height: number } = { width: 20, height: 20 },
+  ) {
+    if (content.kind === 'graphic') place(content.resource, size.width, size.height, at);
+    else if (content.kind === 'font') for (const font of content.resources) place(font);
+    else throw new Error('Open templates as documents.');
+  }
+  return { use, useRemoteAsset, useRemoteFont, useBundledFont, asset, font, place, insert };
 }
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));

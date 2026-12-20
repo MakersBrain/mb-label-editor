@@ -36,6 +36,8 @@ export interface AssetItem {
   detail?: string;
   /** True when the item can be inserted without a network connection. */
   offline?: boolean;
+  /** True when the user starred the item; only sources offering `favorite` set it. */
+  favorite?: boolean;
 }
 
 export interface AssetPage {
@@ -77,6 +79,13 @@ export interface AssetSource {
   load(item: AssetItem, signal?: AbortSignal): Promise<AssetContent>;
   saveOffline?(item: AssetItem): Promise<void>;
   remove?(item: AssetItem): Promise<void>;
+  /** Toggles the item's star. Present when the source offers `favorite`. */
+  favorite?(item: AssetItem): Promise<void>;
+  /**
+   * Fetches the preview for sources whose `previewUrl` needs credentials (a catalog path or a Drive file).
+   * When absent, `previewUrl` is a plain or data URL the chooser can show directly.
+   */
+  preview?(item: AssetItem, signal?: AbortSignal): Promise<Blob>;
 }
 
 /** The set of sources a host offers; the chooser searches the connected ones and reports the rest. */
