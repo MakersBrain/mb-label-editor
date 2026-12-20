@@ -326,7 +326,7 @@ status.
 | --- | --- |
 | 1. Prove the handoff | Review workbook access and the deployed script. Test a minimal receiver in a private workbook. Confirm origins, consent, popup behavior and one-time receipt across a sign-in. No printer connection. |
 | 2. Prepare previews | Add the import view under `apps/pwa/src`, with mapping, totals, template selection and SDK rendering. Verify the nine-row fixture and QR values without altering an open editor document. |
-| 3. Implement safe printing | Add the ordered executor, cross-tab lock, recovery records and BLE changes under `packages/studio-editor/src/lib/print` and `apps/pwa/src`. Implement and test the private run API in `mb-printer-cli`. Pass the failure cases below before hardware tests. |
+| 3. Implement safe printing | Add the ordered executor, cross-tab lock, recovery records and BLE changes under `packages/studio-editor/src/output/print` and `apps/pwa/src`. Implement and test the private run API in `mb-printer-cli`. Pass the failure cases below before hardware tests. |
 | 4. Qualify hardware | Start with one test label per route. On Linux use a BLE-enabled `mb-printer` build and BlueZ. Scan the QR, check text, logo, alignment and feed. With operator approval print the reference run and reconcile all 20 copies in order. Record browser, OS, SDK, service, media and device results separately per route. |
 | 5. Roll out | Document workbook trust, installation, service compatibility, pairing, recovery and reprints in the [user guide](user-guide.md) and [device guide](device-guide.md). Pilot in a copy of the workbook. Enable the production menu after acceptance. |
 
