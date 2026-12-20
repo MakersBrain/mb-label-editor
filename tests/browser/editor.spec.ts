@@ -1208,7 +1208,10 @@ test('wheel navigation and selection keyboard nudging work on the canvas', async
 
 test('compiled SDK rejects an unknown canonical field before replacing the document', async ({ page }) => {
   const fixture = JSON.parse(
-    await readFile(new URL('../../packages/studio-editor/tests/fixtures/sdk-v5-text.mbs.json', import.meta.url), 'utf8'),
+    await readFile(
+      new URL('../../packages/studio-editor/tests/fixtures/sdk-v5-text.mbs.json', import.meta.url),
+      'utf8',
+    ),
   ) as Record<string, unknown>;
   fixture.unknownField = true;
   await page.goto('/');

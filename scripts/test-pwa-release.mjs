@@ -231,8 +231,7 @@ try {
   await importCsv();
   await context.setOffline(true);
   await page.reload();
-  if ((await page.title()) !== 'MakersBrain Studio')
-    throw new Error('installed non-root PWA failed offline reload');
+  if ((await page.title()) !== 'MakersBrain Studio') throw new Error('installed non-root PWA failed offline reload');
   await importCsv();
   await context.close();
   console.log('non-root PWA, API/pairing/SSE cache boundaries, Access redirect, and offline acceptance passed');

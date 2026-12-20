@@ -59,10 +59,7 @@ function showPreview_(scope, intent = 'preview', mapping, addonOrigin, language 
       sharedHeaders: [...new Set([...mappedHeaders_(mapping), mapping.quantity].filter(Boolean))],
     }),
   });
-  ui.showModalDialog(
-    dialog.evaluate().setWidth(500).setHeight(465),
-    'MakersBrain Studio',
-  );
+  ui.showModalDialog(dialog.evaluate().setWidth(500).setHeight(465), 'MakersBrain Studio');
 }
 
 function capture_(sheet, scope, ranges, intent = 'preview', mapping, language = 'fr') {

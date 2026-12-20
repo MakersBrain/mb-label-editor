@@ -137,11 +137,7 @@
       "createdAt": "2026-12-20T20:01:17.080Z",
       "modifiedAt": "2026-12-20T20:01:17.080Z",
       "template": {
-        "fields": [
-          "reference",
-          "unit_price",
-          "description"
-        ],
+        "fields": ["reference", "unit_price", "description"],
         "fieldLabels": {
           "reference": "Reference",
           "unit_price": "Unit price",
