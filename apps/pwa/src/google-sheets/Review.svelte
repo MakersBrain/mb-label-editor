@@ -288,8 +288,8 @@
     } catch {
       if (request === generation)
         libraryMessage = tr(
-          'Invalid template. Choose a v3 or v4 JSON file.',
-          'Modèle invalide. Choisissez un fichier JSON v3 ou v4.',
+          'Invalid template. Choose a Studio file (.mbs.json).',
+          'Modèle invalide. Choisissez un fichier Studio (.mbs.json).',
         );
     } finally {
       if (request === generation) loading = false;
@@ -519,8 +519,8 @@
     {#if !template}
       <p class="mb-panel-subtitle">
         {tr(
-          'Choose a template from the library or open a v3 or v4 JSON label file.',
-          'Choisissez un modèle dans la bibliothèque ou ouvrez une étiquette au format JSON v3 ou v4.',
+          'Choose a template from the library or open a Studio label file.',
+          'Choisissez un modèle dans la bibliothèque ou ouvrez une étiquette Studio.',
         )}
       </p>
     {/if}

@@ -299,7 +299,10 @@ async function chooseTemplate(page: Page, baseURL: string, fromDrive = false, la
     await picker
       .locator('input[type=file]')
       .setInputFiles({ ...template, buffer: Buffer.from(JSON.stringify(layout)) });
-  if (!fromDrive) await expect(picker.getByText(`${layout.media.width / 1000} × ${layout.media.height / 1000} mm · 203 dpi`)).toBeVisible();
+  if (!fromDrive)
+    await expect(
+      picker.getByText(`${layout.media.width / 1000} × ${layout.media.height / 1000} mm · 203 dpi`),
+    ).toBeVisible();
   await expect(picker.getByText('qr · color · department')).toBeVisible();
   await picker.getByRole('button', { name: 'Use this template' }).click();
   await expect(frame.getByLabel('{{color}}')).toHaveValue('Couleur');

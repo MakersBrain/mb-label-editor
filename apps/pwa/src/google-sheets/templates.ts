@@ -11,7 +11,7 @@ export async function readLayout(file: File) {
   try {
     return emptyLayout((await openDocument(file, await loadPrinterSdk())).document);
   } catch {
-    throw new Error(tr('Choose a valid v3 or v4 JSON label.', 'Choisissez une étiquette JSON v3 ou v4 valide.'));
+    throw new Error(tr('Choose a valid Studio label.', 'Choisissez une étiquette Studio valide.'));
   }
 }
 
