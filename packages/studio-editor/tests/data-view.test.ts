@@ -4,7 +4,7 @@ import { defaultDocument } from '../src/model/model.js';
 import { emptyQuery, queryTable, type Condition } from '../src/lib/data/query.js';
 import { recordsFor, suggestMapping, prepareDraft, starterBindings } from '../src/lib/data/mapping.js';
 import { materializeRecord } from '../src/core/template/materialize.js';
-import { parseDocument, serializeDocument } from '../src/lib/files.js';
+import { parseDocument, serializeDocument } from '../src/formats/files.js';
 
 const fields = ['SKU', 'Price', 'Date', 'Copies'];
 const table = {

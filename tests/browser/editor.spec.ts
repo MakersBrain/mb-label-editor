@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { drawShape } from './draw-shape.js';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
-import { labelFileTypes } from '../../packages/studio-editor/src/lib/files.js';
+import { labelFileTypes } from '../../packages/studio-editor/src/formats/files.js';
 import { openPanel, panelButton } from './panels.js';
 
 /** Opens a menu-bar dialog, e.g. Label > Assets…. */

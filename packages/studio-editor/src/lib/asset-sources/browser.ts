@@ -2,8 +2,8 @@
 import manifest from '../../../assets/public-catalogue.json';
 import { bundledFontName, bundledFonts, loadBundledFont, type BundledFont } from '../bundled-fonts.js';
 import type { CatalogueAsset } from '../catalogue.js';
-import { sha256 } from '../files.js';
-import { importFont } from '../imports.js';
+import { sha256 } from '../../formats/files.js';
+import { importFont } from '../../formats/imports.js';
 import { uuid, type FontResource, type LabelDocument, type Resource } from '../../model/model.js';
 import type { EditorDatabase } from '../../persistence/database.js';
 import type { createAssetLibrary } from '../asset-library.svelte.js';

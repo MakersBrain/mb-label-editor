@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { tick } from 'svelte';
-  import { downloadBytes } from '../browser-files.js';
+  import { downloadBytes } from '../../formats/browser-files.js';
   import type { EditorStore } from '../store.svelte.js';
   import { updateDocument } from '../../core/commands.js';
   import type { DerivedField, TemplateData } from '../../model/model.js';

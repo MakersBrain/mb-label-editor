@@ -4,7 +4,7 @@
   import { documentInputs } from '../../core/template/placeholders.js';
   import { materializeRecord } from '../../core/template/materialize.js';
   import { reviewQuantities } from '../print/quantities.js';
-  import { exportSvg } from '../svg-export.js';
+  import { exportSvg } from '../../formats/svg-export.js';
   import type { LabelDocument } from '../../model/model.js';
   import type { DataTable } from './source.js';
   import {

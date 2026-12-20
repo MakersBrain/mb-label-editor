@@ -5,9 +5,9 @@
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 const src = new URL('../../packages/studio-editor/src', import.meta.url).href;
-const { serializeDocument, parseDocument } = await import(`${src}/lib/files.ts`);
+const { serializeDocument, parseDocument } = await import(`${src}/formats/files.ts`);
 const { assertV4Document } = await import(`${src}/model/model.ts`);
-const { exportSvg } = await import(`${src}/lib/svg-export.ts`);
+const { exportSvg } = await import(`${src}/formats/svg-export.ts`);
 
 const [dir] = process.argv.slice(2);
 let failures = 0;

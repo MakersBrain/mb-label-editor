@@ -23,7 +23,7 @@
   import { createAssetPlacement } from '../asset-placement.js';
   import { createAssetLibrary } from '../asset-library.svelte.js';
   import { createAssetQueryController } from '../asset-query.svelte.js';
-  import { downloadBytes } from '../browser-files.js';
+  import { downloadBytes } from '../../formats/browser-files.js';
   import { onMount, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
   import type { PrinterSdk } from '../../engine/sdk-types.js';

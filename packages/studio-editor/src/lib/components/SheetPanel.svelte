@@ -3,7 +3,7 @@
   import { resolvedRecords } from '../../core/template/derived.js';
   import { untrack } from 'svelte';
   import type { LabelDocument } from '../../model/model.js';
-  import { downloadBytes, openPdfInNewWindow } from '../browser-files.js';
+  import { downloadBytes, openPdfInNewWindow } from '../../formats/browser-files.js';
   import type { DocumentMaterializer } from '../../engine/materialization.js';
   import type { DocumentMeasurer } from '../continuous-media.js';
   import { prepareDocumentForOutput } from '../output-preparation.js';

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { addFont, patchElement } from '../core/commands.js';
 import type { ExternalFont, ExternalResourceProvider } from './external-resources/types.js';
-import { importFont } from './imports.js';
+import { importFont } from '../formats/imports.js';
 import type { FontResource } from '../model/model.js';
 import type { EditorStore } from './store.svelte.js';
 

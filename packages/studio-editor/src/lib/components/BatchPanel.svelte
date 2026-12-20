@@ -4,7 +4,7 @@
   import QuantityReview from './QuantityReview.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
-  import { downloadBytes } from '../browser-files.js';
+  import { downloadBytes } from '../../formats/browser-files.js';
   import type { DocumentMaterializer, ZoneBatchPlacement } from '../../engine/materialization.js';
   import type { LabelDocument } from '../../model/model.js';
   import { executeBatch } from '../print/batch.js';

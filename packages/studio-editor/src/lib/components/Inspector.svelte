@@ -32,7 +32,7 @@
   } from '../fonts.js';
   import { bundledFace, embedBundledFont } from '../bundled-fonts.js';
   import { outlineTextElement } from '../../core/text/text-outline.js';
-  import { parseSvgPathData } from '../imports.js';
+  import { parseSvgPathData } from '../../formats/imports.js';
   import { machineReadableWarnings } from '../../core/codes/machine-readable.js';
   import { sdkColour } from '../../core/colour.js';
   /** A colour input needs a hex value; text without a colour prints black. */

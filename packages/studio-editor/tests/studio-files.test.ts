@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { isStudioFileName, studioFileName } from '../src/lib/files.js';
+import { isStudioFileName, studioFileName } from '../src/formats/files.js';
 
 describe('MakersBrain Studio filenames', () => {
   it('uses one suffix for new files, templates and copies', () => {

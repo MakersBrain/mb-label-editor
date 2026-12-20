@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { importAsset } from '../imports.js';
+import { importAsset } from '../../formats/imports.js';
 import { defaultDocument, uuid, type LabelDocument } from '../../model/model.js';
 import { DirectPrintRoute } from './direct.js';
 import type { PrinterSdk, PrintRequest, PrintResult, PrintRoute } from '../../engine/sdk-types.js';

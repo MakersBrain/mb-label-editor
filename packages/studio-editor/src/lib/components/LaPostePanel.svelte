@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { downloadBytes } from '../browser-files.js';
+  import { downloadBytes } from '../../formats/browser-files.js';
   import Panel from './Panel.svelte';
   import {
     exportLaPostePdf,

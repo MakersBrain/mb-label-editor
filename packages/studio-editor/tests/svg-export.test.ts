@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultDocument, type LabelElement } from '../src/model/model.js';
-import { exportSvg } from '../src/lib/svg-export.js';
+import { exportSvg } from '../src/formats/svg-export.js';
 import { machineReadableWarnings } from '../src/core/codes/machine-readable.js';
 
 describe('SVG export', () => {
