@@ -8,9 +8,11 @@ import {
   MIXED,
   boxStylePatch,
   faceToggle,
+  insertRuns,
   normalizeRuns,
   rangeStyle,
   replaceRange,
+  sliceRuns,
   styleRange,
   withText,
 } from '../src/lib/text-runs.js';
@@ -127,6 +129,25 @@ describe('text runs', () => {
       { text: 'Hello wide ' },
       { text: 'world', color: 'red' },
     ]);
+  });
+
+  it('copied characters keep their look when pasted into another box', () => {
+    const source = text({ runs: [{ text: 'Hello ' }, { text: 'world', ...boldFace, color: '#c0392b' }] });
+    const copied = sliceRuns(source, 4, 9);
+    expect(copied.map((run) => run.text)).toEqual(['o ', 'wor']);
+    expect(copied[1]).toMatchObject({ ...boldFace, color: '#c0392b', fontSize: 4 });
+    // Into a bigger, italic box: the copied characters stay upright at their size.
+    const target = text({ text: 'Say !', fontSize: 6, fontStyle: 'italic' });
+    const pasted = insertRuns(target, 4, 4, copied);
+    expect(pasted.text).toBe('Say o wor!');
+    expect(pasted.runs).toEqual([
+      { text: 'Say ' },
+      { text: 'o ', fontSize: 4, fontStyle: 'normal' },
+      { text: 'wor', ...boldFace, fontSize: 4, fontStyle: 'normal', color: '#c0392b' },
+      { text: '!' },
+    ]);
+    // Pasted over a selection, back into the box it came from: nothing left to say.
+    expect(insertRuns(source, 0, 11, sliceRuns(source, 0, 11))).toEqual({ text: 'Hello world', runs: source.runs });
   });
 
   it('data merge keeps each value in the style of its placeholder', () => {

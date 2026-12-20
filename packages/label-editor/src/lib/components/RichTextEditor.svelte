@@ -3,22 +3,25 @@
   /**
    * In-place editing of a text element with styled runs. The draft (text plus runs) is the source
    * of truth: typing goes to the browser and is read back by comparing texts, so styles stay on
-   * the characters that kept them; line breaks and paste are handled here so the browser never
-   * adds its own markup. The selection is published on the editor so the Inspector can style it.
+   * the characters that kept them; line breaks, copy and paste are handled here so the browser
+   * never adds its own markup, and copied characters keep their styles. The selection is published on the editor so the Inspector can style it.
    */
   import { onDestroy, onMount, untrack } from 'svelte';
-  import type { TextElement } from '../model.js';
+  import type { TextElement, TextRun } from '../model.js';
   import type { EditorStore } from '../store.svelte.js';
   import { fontStack } from '../fonts.js';
+  import { textRuns } from '../editor-metadata.js';
   import {
     CHARACTER_FIELDS,
     MIXED,
     boxStylePatch,
     elementRuns,
     faceToggle,
+    insertRuns,
     rangeStyle,
     replaceRange,
     resolveRun,
+    sliceRuns,
     styleRange,
     withText,
     type CharacterChange,
@@ -266,11 +269,62 @@
       replace(replaceRange(draft, range.start, range.end, '\n'), range.start + 1);
     } else if (event.inputType === 'insertFromPaste' || event.inputType === 'insertFromDrop') {
       event.preventDefault();
-      // Pasted text arrives plain and takes the style where it lands.
+      // Text from elsewhere arrives plain and takes the style where it lands.
       const text = (event.dataTransfer?.getData('text/plain') ?? '').replace(/\r\n?/g, '\n');
       replace(replaceRange(draft, range.start, range.end, text), range.start + text.length);
     }
   }
+  /**
+   * Copied characters keep their styles between text boxes: the clipboard carries the runs beside
+   * the plain text, in a type of its own and in HTML (which survives where custom types do not).
+   * Other programs see only the text.
+   */
+  const RUNS_TYPE = 'application/x-makersbrain-runs+json';
+  function copy(event: ClipboardEvent, cut: boolean) {
+    const { start, end } = readSelection() ?? selection;
+    if (end <= start || !event.clipboardData) return;
+    event.preventDefault();
+    const text = draft.text.slice(start, end);
+    const payload = JSON.stringify({ text, runs: sliceRuns(draft, start, end) });
+    event.clipboardData.setData('text/plain', text);
+    event.clipboardData.setData(RUNS_TYPE, payload);
+    const html = document.createElement('span');
+    html.dataset.makersbrainRuns = payload;
+    html.textContent = text;
+    event.clipboardData.setData('text/html', html.outerHTML);
+    if (cut) replace(replaceRange(draft, start, end, ''), start);
+  }
+  /** Runs copied from a text box, when the clipboard's plain text is still what was copied. */
+  function copiedRuns(data: DataTransfer): TextRun[] | undefined {
+    const text = data.getData('text/plain').replace(/\r\n?/g, '\n');
+    let payload = data.getData(RUNS_TYPE);
+    if (!payload) {
+      const html = new DOMParser().parseFromString(data.getData('text/html'), 'text/html');
+      payload = html.querySelector<HTMLElement>('[data-makersbrain-runs]')?.dataset.makersbrainRuns ?? '';
+    }
+    try {
+      const value = JSON.parse(payload) as { text?: unknown; runs?: unknown };
+      if (value.text !== text || !Array.isArray(value.runs)) return undefined;
+      const runs = textRuns(value.runs);
+      if (!runs || runs.map((run) => run.text).join('') !== text) return undefined;
+      // A face this label does not have is matched again by family and weight.
+      const fonts = new Set(editor.document.fonts.map((font) => font.id));
+      return runs.map(({ fontResourceId, ...run }) =>
+        fontResourceId && fonts.has(fontResourceId) ? { ...run, fontResourceId } : run,
+      );
+    } catch {
+      return undefined;
+    }
+  }
+  function paste(event: ClipboardEvent) {
+    const runs = event.clipboardData && copiedRuns(event.clipboardData);
+    if (!runs) return; // plain text: handled as an input, taking the style where it lands
+    event.preventDefault();
+    const { start, end } = readSelection() ?? selection;
+    const length = runs.reduce((sum, run) => sum + run.text.length, 0);
+    replace(insertRuns(draft, start, end, runs), start + length);
+  }
+
   function input() {
     if (composing) return;
     const text = contentText();
@@ -332,6 +386,9 @@
   spellcheck="false"
   style={`left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;min-height:${rect.height}px;text-align:${align};line-height:${lineHeight};white-space:${wraps ? 'pre-wrap' : 'pre'};overflow-wrap:${wraps ? 'anywhere' : 'normal'}`}
   onbeforeinput={beforeInput}
+  oncopy={(event) => copy(event, false)}
+  oncut={(event) => copy(event, true)}
+  onpaste={paste}
   oninput={input}
   oncompositionstart={() => (composing = true)}
   oncompositionend={() => {

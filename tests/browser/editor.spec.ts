@@ -2286,6 +2286,38 @@ test('Escape drops what was typed, and the open editor follows a change made in 
   await expect(text.locator('span.text-body')).toHaveText('From the Inspector');
 });
 
+test('copied characters keep their style when pasted, and arrive plain from elsewhere', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  const tools = page.getByRole('navigation', { name: 'Drawing tools' });
+  await tools.getByRole('button', { name: 'Text', exact: true }).click();
+  const text = page.locator('.element.text');
+  await text.dblclick();
+  const area = page.getByLabel('Edit text');
+  await area.fill('Blueberry jam');
+  await area.press('End');
+  for (let index = 0; index < 3; index += 1) await area.press('Shift+ArrowLeft');
+  await area.press('Control+b');
+  // Copy "y jam", then paste it at the start: the bold word stays bold, the rest stays plain.
+  await area.press('End');
+  for (let index = 0; index < 5; index += 1) await area.press('Shift+ArrowLeft');
+  await area.press('Control+c');
+  await area.press('Control+Home');
+  await area.press('Control+v');
+  await area.press('Control+Enter');
+  const spans = text.locator('span.text-body span');
+  await expect(spans).toHaveText(['y ', 'jam', 'Blueberry ', 'jam']);
+  await expect(spans.nth(1)).toHaveCSS('font-weight', '700');
+  await expect(spans.nth(0)).toHaveCSS('font-weight', '400');
+  // Text copied from another program has no runs, and takes the style where it lands.
+  await page.evaluate(() => navigator.clipboard.writeText('Fresh '));
+  await text.dblclick();
+  await area.press('Control+Home');
+  await area.press('Control+v');
+  await area.press('Control+Enter');
+  await expect(spans).toHaveText(['Fresh y ', 'jam', 'Blueberry ', 'jam']);
+});
+
 test('keyboard resizes and rotates the selection', async ({ page }) => {
   await page.goto('/');
   await drawShape(page, 'Rectangle');

@@ -328,6 +328,51 @@ export function withText(
   return replaceRange(element, prefix, previous.length - suffix, next.slice(prefix, next.length - suffix));
 }
 
+/**
+ * The characters `text[start, end)` with every setting spelled out, as copied: pasted into any
+ * box they keep the look they had, whatever that box's own settings.
+ */
+export function sliceRuns(element: TextElement, start: number, end: number): TextRun[] {
+  const result: TextRun[] = [];
+  let offset = 0;
+  for (const run of elementRuns(element)) {
+    const from = Math.max(start, offset);
+    const to = Math.min(end, offset + run.text.length);
+    if (to > from) {
+      const { color, fontResourceId, ...style } = resolveRun(element, run);
+      result.push({
+        text: run.text.slice(from - offset, to - offset),
+        ...style,
+        ...(color !== undefined ? { color } : {}),
+        ...(fontResourceId !== undefined ? { fontResourceId } : {}),
+      });
+    }
+    offset += run.text.length;
+  }
+  return result;
+}
+
+/** Replaces `text[start, end)` with styled runs, as a paste of copied characters does. */
+export function insertRuns(
+  element: TextElement,
+  start: number,
+  end: number,
+  inserted: readonly TextRun[],
+): { text: string; runs: TextRun[] | undefined } {
+  const pasted = inserted.filter((run) => run.text);
+  const text = element.text.slice(0, start) + pasted.map((run) => run.text).join('') + element.text.slice(end);
+  let offset = 0;
+  const before: TextRun[] = [];
+  const after: TextRun[] = [];
+  for (const run of splitAt(elementRuns(element), [start, end])) {
+    if (offset + run.text.length <= start) before.push(run);
+    else if (offset >= end) after.push(run);
+    offset += run.text.length;
+  }
+  const runs = [...before, ...pasted.map((run) => ({ ...run })), ...after];
+  return { text, runs: normalizeRuns({ ...element, text, runs }) };
+}
+
 /** The runs cut into lines at each `\n`; an empty line keeps the style it was typed in. */
 export function runLines(element: TextElement, runs = elementRuns(element)): TextRun[][] {
   const lines: TextRun[][] = [[]];
