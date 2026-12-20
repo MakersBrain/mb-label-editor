@@ -992,3 +992,9 @@ No success measures are defined for release 1.
   `src/data/` and the 48 ui files in `src/ui/`, so `src/lib/` is gone. Only
   import paths changed. The two OpenAPI generators write to the new schema
   paths and now run Prettier, so regenerating leaves the schemas unchanged.
+- 2026-12-21 — E0-04 done: `core` and `sources` take the editor as the
+  `EditorPort` interface (`core/editor-port.ts`) and the browser library as
+  `AssetLibrary` (`sources/library.ts`), so no file outside `ui/` imports
+  `store.svelte.ts` or `asset-library.svelte.ts`. The tool defaults are the
+  `ToolDefaults` interface and `defaultToolDefaults()` in `core/insert.ts`, new
+  root exports, and a pure test inserts a shape through a plain `EditorPort`.
