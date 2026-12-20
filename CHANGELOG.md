@@ -5,6 +5,17 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 ## Unreleased
 
+- Asset sources: This browser, My Drive, the MakersBrain library (`mbs-assets`)
+  and other external connections answer the same search and insert calls,
+  with keys of the form `source:account:itemId`. `searchSources` searches the
+  connected ones in parallel and names skipped and failed sources. Drive
+  connects only on request, and Save offline keeps the cached Drive copy.
+- Inserted graphics and fonts record their asset key and source. `.mbs.json`
+  files keep embedding the artwork and carry the origins in the optional
+  `resourceOrigins` map of `makersbrain.editor:state`; older files open
+  unchanged.
+- Catalog server settings (URL and token) load through
+  `loadExternalResourceSettings`, ready for a Storage and sync screen.
 - New Studio documents and templates use `.mbs.json` for local exports and Drive.
 - Added optional Google Drive **Open with** support for a single Studio document.
 - Replaced the side-panel tabs and the wide-screen pinned column with one

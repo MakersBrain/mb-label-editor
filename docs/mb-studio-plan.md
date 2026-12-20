@@ -31,6 +31,22 @@ account and two sample logos.
       device, and exporting a local copy offline. Check that [Sheets][sheets]
       still opens Review and **Edit labels** preserves the template and rows.
 
+**Progress (20 December 2026).** The sources are in place without UI
+changes. [asset-sources](../packages/label-editor/src/lib/asset-sources/)
+holds the contract, the registry with `searchSources`, and adapters for
+This browser (IndexedDB library, shipped artwork and fonts, saved designs as
+templates) and for each external resource connection: the default catalog
+connection is the MakersBrain library, with graphics and the full font
+catalog searched in place, and other connections are external sources. The
+[Drive adapter](../apps/pwa/src/google-drive/asset-source.ts) stays in the
+PWA; it connects only through `connect()`, and Save offline writes the
+verified file to the Drive cache. Inserted resources record `origin`
+(`{ key, source }`), saved in `.mbs.json` as the optional `resourceOrigins`
+map inside `makersbrain.editor:state`; the artwork stays embedded. Catalog
+URL and token load through `loadExternalResourceSettings`, whose
+`catalogServer()` and `setCatalogServer()` serve Storage and sync. The
+chooser UI (stage 4) remains.
+
 **Ship here.** Users can already share files through Drive. The next step
 is independent of the rename.
 
