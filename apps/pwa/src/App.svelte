@@ -60,6 +60,10 @@
     type AssetInsertRequest,
     type AssetKind,
     type AssetSourceRegistry,
+    createAssetLibrary,
+    createAssetSourceRegistry,
+    createBrowserAssetSource,
+    externalAssetSources,
   } from '@makersbrain/label-editor';
   import { createDocumentFileService } from './document-files.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
@@ -71,6 +75,8 @@
   import { createDriveSession } from './google-drive/session.svelte.js';
   import DriveAssets from './google-drive/DriveAssets.svelte';
   import DriveSettings from './google-drive/DriveSettings.svelte';
+  import { createDriveAssetSource } from './google-drive/asset-source.js';
+  import StorageSync from './storage/StorageSync.svelte';
   import { libraryText } from './locale.js';
   import { createDocumentSession } from './document-session.svelte.js';
   import { createPreferencePersistence } from './preference-persistence.svelte.js';
@@ -245,11 +251,43 @@
   /** The inspector page the editor opens on when Home hands over, such as Assets. */
   let startTab = $state<'assets' | undefined>();
   /**
-   * Asset sources for the Assets chooser. No production source adapters exist yet (roadmap step 1), so the
-   * editor keeps the older Assets panel; test mode can load stand-in sources to exercise the chooser.
+   * Asset sources for the Assets chooser: This browser (the IndexedDB library, shipped artwork and fonts, and
+   * saved designs), My Drive (listed but skipped until the user connects it), the MakersBrain library and the
+   * other external connections. Test mode can swap in stand-in sources to exercise the chooser.
    */
-  let assetSources = $state.raw<AssetSourceRegistry | undefined>();
-  if (import.meta.env.MODE === 'test' && localStorage.getItem('mb-studio:test-asset-sources') === '1')
+  const assetLibrary = createAssetLibrary(database);
+  const browserSource = createBrowserAssetSource({ library: assetLibrary, database });
+  const driveSource =
+    drive?.library &&
+    createDriveAssetSource({
+      drive,
+      library: drive.library,
+      open: async (file) => (await persistence.files.open(file)).document,
+    });
+  const remoteSources = () => externalAssetSources(resourceManager, { online: () => online });
+  let externalSources = $state.raw(remoteSources());
+  /** Bumped when a source's state changes, so an open chooser searches again. */
+  let assetRevision = $state(0);
+  /** Connections or the catalog server changed: rebuild the external sources. */
+  function refreshExternalSources() {
+    externalSources = remoteSources();
+    assetRevision++;
+  }
+  const productionSources = createAssetSourceRegistry(() => [
+    browserSource,
+    ...(driveSource ? [driveSource] : []),
+    ...externalSources,
+  ]);
+  const fakeSources = import.meta.env.MODE === 'test' && localStorage.getItem('mb-studio:test-asset-sources') === '1';
+  let assetSources = $state.raw<AssetSourceRegistry | undefined>(fakeSources ? undefined : productionSources);
+  let sourceStateRead = false;
+  $effect(() => {
+    // Connecting, choosing a library or going online changes what the chooser can search.
+    void [drive?.connected, drive?.library?.current, drive?.library?.account, online];
+    if (sourceStateRead) untrack(() => assetRevision++);
+    sourceStateRead = true;
+  });
+  if (fakeSources)
     import('./testing/fake-asset-sources.js').then(
       ({ createFakeAssetRegistry }) => (assetSources = createFakeAssetRegistry()),
       (error: unknown) => (status = message(error)),
@@ -352,6 +390,21 @@
     };
   });
   let dialog = $state('');
+  /** What the My Drive section of Storage and sync shares with This browser. */
+  const driveContext = $derived<PersonalAssetContext>({
+    active: dialog === 'storage',
+    saved: assetLibrary.savedResources,
+    keep: async (item) => {
+      await assetLibrary.importCollection([item]);
+    },
+    useBrowser: () => closeDialog(),
+    drag: () => {},
+    endDrag: () => {},
+  });
+  function closeDialog() {
+    if (dialog === 'storage') assetRevision++;
+    dialog = '';
+  }
   function applyPreferences(preferences: EditorPreferences) {
     editor.setView({
       gridSize: preferences.gridSize,
@@ -591,6 +644,7 @@
   }
   function storeResourceConnections(connections: ExternalResourceConnection[]) {
     resourceSettings.save(connections);
+    refreshExternalSources();
   }
   function selectResourceConnection(id: string) {
     resourceProvider = resourceSettings.select(id);
@@ -799,6 +853,8 @@
       bind:kind={homeAssetKind}
       onInsert={insertFromHome}
       onClose={() => (homeAssets = false)}
+      onSettings={() => (dialog = 'storage')}
+      revision={assetRevision}
     >
       {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
     </HomeAssets>
@@ -826,6 +882,7 @@
           }
         : undefined}
       onData={chooseData}
+      onStorage={() => (dialog = 'storage')}
       onAssets={() => (assetSources ? openHomeAssets('graphic') : leaveHome('assets'))}
       onTemplates={assetSources ? () => openHomeAssets('template') : undefined}
       loadStock={async () => loadStockGroups(await ensureSdk(), printers, printerId)}
@@ -846,13 +903,10 @@
           {sdk}
           materializer={sdk}
           {resourceProvider}
-          assetSources={temporary ? undefined : assetSources}
-          personalAssets={drive?.library && !temporary
-            ? {
-                label: libraryText('My Drive', 'Mon Drive'),
-                saveLabel: libraryText('Save to My Drive', 'Enregistrer dans Mon Drive'),
-              }
-            : undefined}
+          {assetSources}
+          {assetLibrary}
+          {assetRevision}
+          onStorageSettings={() => (dialog = 'storage')}
           {printers}
           {printerId}
           onPrinter={selectPrinter}
@@ -862,11 +916,6 @@
           onChooseData={chooseData}
         >
           {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
-          {#snippet personalPanel(context: PersonalAssetContext)}
-            {#if drive?.library}
-              <DriveAssets {drive} library={drive.library} {editor} {context} />
-            {/if}
-          {/snippet}
           {#snippet menuStart()}<Menu label="File">
               {#if temporary}
                 <button onclick={() => saveCopy(false)}>Save template</button>
@@ -984,6 +1033,7 @@
                 /></label
               >
               <hr />
+              <button onclick={() => (dialog = 'storage')}>Storage and sync…</button>
               <button onclick={() => (dialog = 'external-resources')}>External resources…</button>
               {#if updateAvailable}<button onclick={() => location.reload()}>Update application</button>{/if}
             </Menu>
@@ -1167,6 +1217,28 @@
       paired={!!apiToken}
       active={dialog === 'service'}
     /></Modal
+  >
+  <Modal open={dialog === 'storage'} title="Storage and sync" size="lg" onClose={closeDialog}
+    ><StorageSync
+      settings={resourceSettings}
+      onChange={refreshExternalSources}
+      onExternalSources={() => (dialog = 'external-resources')}
+    >
+      {#snippet driveSection()}
+        {#if drive?.library}
+          <DriveAssets {drive} library={drive.library} {editor} context={driveContext} />
+          {#if settingsService}
+            <button disabled={drive.busy || !session.ready} onclick={() => (dialog = 'drive-settings')}
+              >{libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}</button
+            >
+          {/if}
+        {:else}
+          <p class="pending">
+            {libraryText('Google Drive is disabled in this editor.', 'Google Drive est désactivé dans cet éditeur.')}
+          </p>
+        {/if}
+      {/snippet}
+    </StorageSync></Modal
   >
   <Modal open={dialog === 'external-resources'} title="External resources" size="lg" onClose={() => (dialog = '')}
     ><ExternalResourceConnectionsPanel

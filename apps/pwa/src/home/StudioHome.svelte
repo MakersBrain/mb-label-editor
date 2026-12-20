@@ -41,6 +41,8 @@
     onOpenDrive?: () => void;
     onData: () => void;
     onAssets: () => void;
+    /** Opens Storage and sync: the catalog server, external sources and My Drive. */
+    onStorage?: () => void;
     /** Opens the Assets chooser on Templates. Without it the Template card offers files and My Drive only. */
     onTemplates?: () => void;
     /** Each printer's label stock, the selected printer first; loaded when the Label card opens. */
@@ -60,6 +62,7 @@
     onOpenDrive,
     onData,
     onAssets,
+    onStorage,
     onTemplates,
     loadStock,
   }: Props = $props();
@@ -151,6 +154,7 @@
   <header class="home-bar">
     <div class="brand">{@render brand()}</div>
     <span class="here" aria-current="page">Home</span>
+    {#if onStorage}<button type="button" class="storage" onclick={onStorage}>Storage and sync</button>{/if}
     <button type="button" class="assets" onclick={onAssets}>Assets</button>
   </header>
   <main class="home-main" aria-labelledby="home-title">
@@ -345,6 +349,12 @@
     padding-left: 0.75rem;
     border-left: 1px solid var(--mble-border);
   }
+  .storage {
+    margin-left: auto;
+  }
+  .storage + .assets {
+    margin-left: 0;
+  }
   .assets {
     margin-left: auto;
   }
@@ -471,6 +481,7 @@
     .file-button,
     .inline-form label.check,
     .assets,
+    .storage,
     .inline-form button,
     .recent li button {
       min-height: 2.75rem;

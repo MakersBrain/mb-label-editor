@@ -15,8 +15,10 @@
     kind: AssetKind;
     onInsert: (request: AssetInsertRequest) => Promise<string | void> | string | void;
     onClose: () => void;
+    onSettings?: () => void;
+    revision?: number;
   }
-  let { brand, registry, kind = $bindable(), onInsert, onClose }: Props = $props();
+  let { brand, registry, kind = $bindable(), onInsert, onClose, onSettings, revision = 0 }: Props = $props();
 </script>
 
 <div class="home-assets mb-label-editor">
@@ -33,6 +35,8 @@
       insertLabels={{ graphic: 'Start a design', font: 'Start a design' }}
       {onInsert}
       {onClose}
+      {onSettings}
+      {revision}
       closeLabel="Back to Home"
     />
   </main>

@@ -76,9 +76,15 @@ export function createDriveAssetSource(options: DriveAssetSourceOptions): AssetS
       if (!drive.connected) await drive.connect();
       if (!drive.connected)
         throw new DriveError(tr('Drive connection canceled or denied.', 'Connexion Drive annulée ou refusée.'));
-      if (!library.current) await library.locate(library.signal);
+      // Not library.signal: activating the library replaces that signal, which would cancel the activation itself.
+      if (!library.current) await library.locate(new AbortController().signal);
       if (!library.current)
-        throw new DriveError(tr('Choose a Drive library in My Drive.', 'Choisissez une bibliothèque dans Mon Drive.'));
+        throw new DriveError(
+          tr(
+            'Choose a Drive library in Storage and sync.',
+            'Choisissez une bibliothèque Drive dans Stockage et synchronisation.',
+          ),
+        );
     },
     actions: (item) => (item.kind === 'template' ? ['insert', 'favorite'] : ['insert', 'save-offline', 'favorite']),
     async search(search) {
