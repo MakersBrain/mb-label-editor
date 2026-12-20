@@ -15,8 +15,8 @@ import {
   pointerDelta,
   pointerRotation,
   resizedBounds,
-} from '../src/core/geometry/canvas-geometry.js';
-import { shapePathData, shapeVertices } from '../src/core/geometry/shape-geometry.js';
+} from '../../src/core/geometry/canvas-geometry.js';
+import { shapePathData, shapeVertices } from '../../src/core/geometry/shape-geometry.js';
 
 const base = { id: 'x', name: 'x', zIndex: 0, visible: true, locked: false } as const;
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { FontResource, TextElement } from '../src/model/model.js';
+import type { FontResource, TextElement } from '../../src/model/model.js';
 
 const base64 = readFileSync('assets/fonts/inter-400.ttf').toString('base64');
 const font: FontResource = {
@@ -32,10 +32,10 @@ const text: TextElement = {
 };
 
 describe('text outlines', () => {
-  let outlineTextElement: typeof import('../src/core/text/text-outline.js').outlineTextElement;
+  let outlineTextElement: typeof import('../../src/core/text/text-outline.js').outlineTextElement;
   beforeAll(async () => {
     (globalThis as unknown as { self: unknown }).self = globalThis;
-    ({ outlineTextElement } = await import('../src/core/text/text-outline.js'));
+    ({ outlineTextElement } = await import('../../src/core/text/text-outline.js'));
   });
   it('converts embedded glyphs into normalized editable paths', () => {
     const path = outlineTextElement(text, font);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { booleanElements } from '../src/core/geometry/boolean-operations.js';
-import { defaultDocument, type LabelElement, type ShapeElement } from '../src/model/model.js';
+import { booleanElements } from '../../src/core/geometry/boolean-operations.js';
+import { defaultDocument, type LabelElement, type ShapeElement } from '../../src/model/model.js';
 
 const rectangle = (
   id: string,
