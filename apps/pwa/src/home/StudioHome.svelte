@@ -41,6 +41,8 @@
     onOpenDrive?: () => void;
     onData: () => void;
     onAssets: () => void;
+    /** Opens the Assets chooser on Templates. Without it the Template card offers files and My Drive only. */
+    onTemplates?: () => void;
     /** Each printer's label stock, the selected printer first; loaded when the Label card opens. */
     loadStock?: () => Promise<StockGroup[]>;
   }
@@ -58,6 +60,7 @@
     onOpenDrive,
     onData,
     onAssets,
+    onTemplates,
     loadStock,
   }: Props = $props();
 
@@ -242,13 +245,17 @@
       <section class="start-card" aria-labelledby="start-template">
         <h2 id="start-template">Template</h2>
         <p>Start from a saved design in this browser, a file or My Drive.</p>
-        <button
-          type="button"
-          class="card-action"
-          aria-expanded={expanded === 'template'}
-          onclick={() => toggle('template')}>Choose template</button
-        >
-        {#if expanded === 'template'}
+        {#if onTemplates}
+          <button type="button" class="card-action" onclick={onTemplates}>Choose template</button>
+        {:else}
+          <button
+            type="button"
+            class="card-action"
+            aria-expanded={expanded === 'template'}
+            onclick={() => toggle('template')}>Choose template</button
+          >
+        {/if}
+        {#if expanded === 'template' || onTemplates}
           <div class="inline-form">
             {#if canPick}<button type="button" onclick={() => onOpenFile()}>Open a file</button>{:else}<label
                 class="file-button"

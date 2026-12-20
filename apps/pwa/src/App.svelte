@@ -55,12 +55,19 @@
     type SheetLayoutPreset,
     type SheetPreferencesV1,
     loadStockGroups,
+    applyFontContent,
+    insertGraphic,
+    templateDocument,
+    type AssetInsertRequest,
+    type AssetKind,
+    type AssetSourceRegistry,
   } from '@makersbrain/label-editor';
   import { createDocumentFileService } from './document-files.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
   import { configuredDrive } from './google-drive/index.js';
   import { takeDriveLaunch } from './google-drive/launch.js';
   import StudioHome, { type NewDesign } from './home/StudioHome.svelte';
+  import HomeAssets from './home/HomeAssets.svelte';
   import ReviewView, { type ReviewTab } from './review/ReviewView.svelte';
   import { createDriveSession } from './google-drive/session.svelte.js';
   import DriveAssets from './google-drive/DriveAssets.svelte';
@@ -262,6 +269,39 @@
   );
   /** The inspector page the editor opens on when Home hands over, such as Assets. */
   let startTab = $state<'assets' | undefined>();
+  /**
+   * Asset sources for the Assets chooser. No production source adapters exist yet (roadmap step 1), so the
+   * editor keeps the older Assets panel; test mode can load stand-in sources to exercise the chooser.
+   */
+  let assetSources = $state.raw<AssetSourceRegistry | undefined>();
+  if (import.meta.env.MODE === 'test' && localStorage.getItem('mb-studio:test-asset-sources') === '1')
+    import('./testing/fake-asset-sources.js').then(
+      ({ createFakeAssetRegistry }) => (assetSources = createFakeAssetRegistry()),
+      (error: unknown) => (status = message(error)),
+    );
+  /** Home shows the chooser as a page of its own, on the tab its button or card asked for. */
+  let homeAssets = $state(false);
+  let homeAssetKind = $state<AssetKind>('graphic');
+  function openHomeAssets(kind: AssetKind) {
+    homeAssetKind = kind;
+    homeAssets = true;
+  }
+  /** From Home, a graphic or font starts a blank design with it, and a template opens as a copy. */
+  async function insertFromHome({ item, source, content }: AssetInsertRequest) {
+    if (content.kind === 'template') {
+      editor.replace(templateDocument(content.document, item.title));
+      homeAssets = false;
+      leaveHome();
+      status = `Opened ${item.title} as a new design.`;
+      return status;
+    }
+    createDesign({ title: 'Design', width: 148, height: 105 });
+    homeAssets = false;
+    if (content.kind === 'graphic') await insertGraphic(editor, content.resource, sdk);
+    else applyFontContent(editor, content);
+    status = `Started a design with ${item.title} from ${source.label}.`;
+    return status;
+  }
   let recent = $state.raw<LabelDocument[]>([]);
   $effect(() => {
     const view = home ? 'home' : 'editor';
@@ -790,7 +830,16 @@
       />
     </div>
   {/if}
-  {#if !browsing && home && !temporary}
+  {#if !browsing && home && !temporary && homeAssets && assetSources}
+    <HomeAssets
+      registry={assetSources}
+      bind:kind={homeAssetKind}
+      onInsert={insertFromHome}
+      onClose={() => (homeAssets = false)}
+    >
+      {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
+    </HomeAssets>
+  {:else if !browsing && home && !temporary}
     <StudioHome
       formats={blankFormats}
       labelDefaults={{
@@ -814,7 +863,8 @@
           }
         : undefined}
       onData={chooseData}
-      onAssets={() => leaveHome('assets')}
+      onAssets={() => (assetSources ? openHomeAssets('graphic') : leaveHome('assets'))}
+      onTemplates={assetSources ? () => openHomeAssets('template') : undefined}
       loadStock={async () => loadStockGroups(await ensureSdk(), printers, printerId)}
     >
       {#snippet brand()}<BrandLockup product="Label Editor" href="./" />{/snippet}
@@ -833,6 +883,7 @@
           {sdk}
           materializer={sdk}
           {resourceProvider}
+          assetSources={temporary ? undefined : assetSources}
           personalAssets={drive?.library && !temporary
             ? {
                 label: libraryText('My Drive', 'Mon Drive'),
