@@ -1,0 +1,949 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
+# Studio as a universal design editor
+
+**Goal.** Studio opens, creates and edits any fixed-layout design, such as a
+label, a sheet of labels, a card, a flyer, a poster, a multi-page leaflet or a
+cut file. It exports each one to the formats that design needs and prints it
+on any supported output. Thermal labels stay one output among several and
+keep working exactly as today.
+
+**Later: a flow mode.** Long text that flows across pages, such as a letter,
+an invoice or a booklet, becomes a second mode of the same document (section
+2.1). It is not a separate word-processor product. The first release builds
+only the model it needs.
+
+**Out of scope.** Tracked changes, a spreadsheet and pixel painting. Data
+already comes from CSV, Excel, SQLite, Parquet, JSON and Google Sheets, and
+that does not change.
+
+This plan replaces the **Add pages** and **Export and edit PDFs** stages of
+[step 4 of the Studio roadmap](mb-studio-plan.md#4-open-and-edit-pdf-and-illustrator-files).
+The **Edit artwork** and **Fill and sign forms** stages stay there. They
+become format adapters (section 5).
+
+## 1. What ties Studio to labels today
+
+| Area | Current state | Where |
+| --- | --- | --- |
+| Document | `LabelDocument` v4 has one `media` and one flat element list. It has no pages. | [model.ts](../packages/studio-editor/src/lib/model.ts) |
+| Page and printer | `media` mixes page geometry (size, bleed, safe area) with printer facts (`dpi`, `printableBounds`, `shape: round/continuous`, `continuousSettings`). | `Media` in model.ts |
+| Units | Millimetres only (`unit: 'mm'`). | model.ts, `assertV4Document` |
+| File format | `.mbs.json` is the SDK v5 canonical projection plus editor metadata. Resources are embedded as base64. The whole document, artwork included, goes into the SDK as one JSON request, so batch PDF export has to split requests to stay under 16 MiB. | [files.ts](../packages/studio-editor/src/lib/files.ts), [sdk-document.ts](../packages/studio-editor/src/lib/sdk-document.ts), [batch-pdf.ts](../packages/studio-editor/src/lib/print/batch-pdf.ts) |
+| Import | PNG, JPEG and SVG are kept. Other images are rasterised to PNG. An SVG becomes one path, QR code or barcode. Only the first PDF page is imported, as a raster image. PPTX conversion is a separate Python tool. | [imports.ts](../packages/studio-editor/src/lib/imports.ts), `importFirstPdfPage`, [pptx-to-label](../tools/pptx-to-label/) |
+| Rendering | The SDK renders to a grey raster, then dithers it to a 1-bit `MonoRaster`. It already uses resvg, hayro and rustybuzz. | `mb-printer-sdk/crates/mb-printer-core/src/render.rs` |
+| Export | SVG is vector, written in TypeScript. PNG and PDF come from the SDK and are monochrome rasters. Batch PDFs merge these with pdf-lib. | [svg-export.ts](../packages/studio-editor/src/lib/svg-export.ts), batch-pdf.ts |
+| Printing | SDK protocol plans for Phomemo M110 and Brother, sent over Web Bluetooth/WebUSB, the local `mb-printer` API or `mb-print-cloud`. Classic A4/Letter label sheets go through PDF. The SDK has an IPP codec, SNMP and discovery, but no job submission. | [print/](../packages/studio-editor/src/lib/print/), [sheets/](../packages/studio-editor/src/lib/sheets/), `mb-printer-core/src/ipp.rs` |
+| SDK crate | `mb-printer-core` holds the document schema, the template materialiser, the renderer, PDF import, export, sheets and La Poste. It also holds the printer protocols, capabilities, IPP, SNMP, discovery and probing. | `mb-printer-core/src/lib.rs` |
+| Two document models | The editor's `LabelDocument` v4 is richer than the SDK's v5 `Document`. The SDK has no paths, polygons, stars, gradients, patterns, dashes or rounded corners. `sdk-document.ts` (645 lines) and `editor-metadata.ts` (593) translate between the two, and store editor-only data in `extensions["makersbrain.editor:state"]`. `thermal-svg.ts` (192) and `thermal-qr.ts` (40) turn shapes the SDK cannot draw into SVG resources before printing. | `packages/studio-editor/src/lib/`, `mb-printer-core/src/document.rs` |
+| Logic written twice | Template evaluation is in `template/evaluate.ts` and in Rust `template.rs`. Record materialisation is in `template/materialize.ts` and in `materialize.rs`. SVG output is in TypeScript (`svg-export.ts`, `text-runs-svg.ts`), while PNG and PDF are in Rust. | `template/`, `svg-export.ts` |
+| WASM boundary | About 40 functions take the whole document as a JSON string, with its base64 artwork, and run on the main thread. | `mb-printer-wasm/src/lib.rs`, `apps/pwa/src/sdk.ts` |
+| Code organisation | One package entry exports about 100 symbols. `Canvas.svelte` has 2,546 lines, `App.svelte` 1,474, `LabelEditor.svelte` 1,147 with about 30 props (some deprecated), and `Inspector.svelte` 969. The `PrinterSdk` interface mixes validation, rendering, export, protocol planning, status, PDF import and La Poste. | `src/index.ts`, `components/`, `print/types.ts` |
+| UI | Media, dithering, density and printer panels are always shown, and the copy talks about labels. | `LabelEditor.svelte`, `MediaPanel.svelte`, `Inspector.svelte` |
+
+Elements are already general: text with styled runs, images, SVGs, shapes,
+paths with boolean operations, barcodes, QR codes and groups. Data batches
+and templates are also general. Most of this work is in the document model,
+rendering and I/O, not in the canvas.
+
+## 2. Document model v6
+
+Agree the schema with `../mb-printer-sdk` before changing the native file, as
+the roadmap requires. Per [step 3](mb-studio-plan.md#3-rename-to-studio-before-the-ui-port),
+there is no compatibility with older files. Known v5 files are converted
+once, and Studio does not open v5 files (decision D6).
+
+- [ ] **Pages.** `StudioDocument { pages: Page[]; stories: Story[]; resources; fonts; swatches; template?; outputs: OutputProfile[] }`.
+      Each `Page` has its own `size`, `bleed`, `safeArea`, `background`,
+      `paperColor`, `zones` and `elements`. A label is a one-page document.
+      A record batch still multiplies pages at output time and is not stored
+      as pages.
+- [ ] **Separate the page from the printer.** Move `dpi`, `printableBounds`,
+      continuous media settings, density and dithering defaults into an
+      `OutputProfile` (section 6). The page describes only geometry and
+      artwork, so a design can go to a thermal printer, an office printer
+      and a PDF without being edited. The trim shape (rectangle or round)
+      stays on the page, because a round sticker is round in a PDF too
+      (decision W1).
+- [ ] **Units.** Store micrometres internally, as the sheet code already does.
+      Let each document choose the units it displays: mm, cm, in, pt or px at
+      a stated DPI.
+- [ ] **Colour.** Swatches and colour values as in section 4.
+- [ ] **Rename.** `LabelDocument` becomes `StudioDocument`, `LabelElement`
+      becomes `Element` and `LabelEditor` becomes `StudioEditor`. Do this in
+      the same change as v6 so the names change only once.
+
+### 2.1 Prepare for flow mode, build it later
+
+Apple Pages has the same split: a document is either "page layout" or "word
+processing". InDesign and Affinity Publisher get the same result with
+threaded frames and a primary text frame on a master page. Studio can follow
+the same pattern without a second editor:
+
+- **Store text in stories, not inside frames.** A `Story` holds paragraphs
+  and runs. A text frame shows part of one story, and frames can be threaded
+  together. Today's text box is a story with one frame. v6 should already
+  store text this way, so flow mode needs no format change.
+- **Master pages.** A page can follow a master page, which supplies headers,
+  footers, page numbers and the main text frame.
+- **Flow mode** turns on automatic pages: when the main story overflows,
+  Studio adds pages from the master. It also adds paragraph and character
+  styles, lists, simple tables and inline images.
+- **One layout engine.** Pagination must be the same on screen, in the PDF
+  and in print. Today the canvas uses the browser's text layout and the SDK
+  uses rustybuzz. Flow mode needs one engine in the render crate, for example
+  parley or cosmic-text (both MIT/Apache-2.0). The canvas would then draw
+  the lines that engine produces.
+
+Fixed layout ships first. Flow mode starts only when invoices, letters or
+booklets are a real workflow.
+
+## 3. Code architecture
+
+This builds on the completed [code refactoring plan](code-refactoring-plan.md),
+which already extracted the download, print execution, persistence, asset
+and metadata boundaries. Four rules drive the target structure:
+
+1. **One schema.** The v6 JSON Schema is the only definition of a document.
+   Rust and TypeScript types are generated from it. The editor edits that
+   document directly, with no translation layer.
+2. **One implementation of each rule.** Text layout, template evaluation,
+   materialisation, imposition, colour conversion and every output format
+   are written once, in Rust. TypeScript calls them. The browser canvas is
+   the only other renderer, and it is used only for editing.
+3. **Dependencies point one way.** The model and the editing logic are at the
+   bottom, then services, then the UI, then the app. A lower layer never
+   imports a higher one, and lint enforces it.
+4. **A registry wherever the product grows.** Element kinds, formats, output
+   targets, printer languages, transports, asset sources and data sources
+   plug in without changing the code around them.
+
+### 3.1 Refactoring map
+
+| Today | Problem | Becomes |
+| --- | --- | --- |
+| Editor `model.ts` (v4) and SDK `document.rs` (v5), joined by `sdk-document.ts`, `editor-metadata.ts`, `thermal-svg.ts` and `thermal-qr.ts` (about 1,500 lines) | Two models. Data hidden in an extension. Shapes printed as SVG pictures. | One v6 schema with generated types. The renderer draws every element kind natively. The four files are deleted. |
+| `template/evaluate.ts` and `template.rs`, `template/materialize.ts` and `materialize.rs` | Two implementations that must agree. | Rust only. The canvas calls the engine synchronously for live previews (3.3). |
+| `svg-export.ts`, `text-runs-svg.ts` | Output written outside the renderer. | SVG backend in the render crate. |
+| `PrinterSdk` interface and `apps/pwa/src/sdk.ts` (538) | One interface for unrelated jobs. The adapter lives in the app. | `Engine` (rendering) and `PrinterClient` (printers), both in the package. The PWA only configures them. |
+| WASM functions taking whole-document JSON on the main thread | Artwork sent with every call. The 16 MiB budget workaround. The UI blocks during exports. | Resources registered once by hash. Heavy calls run in a worker (3.3). |
+| `files.ts`, `imports.ts`, `browser-files.ts`, the PWA's `document-files.ts`, and the export functions in `App.svelte` | One code path per format. | `formats/` registry (section 5). |
+| `print/`, `cloud-print/`, `continuous-media.ts`, `sheets/`, `laposte/`, and the print-route state in `App.svelte` | Output logic spread between the package and the app. | `output/`: profiles, targets and jobs. Sheet planning is already in Rust (`sheet.rs`). TypeScript keeps only the presets. |
+| `src/index.ts` with about 100 exports | No visible layers. | One subpath export per layer (3.4). |
+| `Canvas.svelte`, `LabelEditor.svelte`, `Inspector.svelte`, `App.svelte` | Very large components. Element types handled in `switch` statements. | Element kind registry, a split canvas and services passed in through context (3.5, 3.6). |
+| `AssetPanel.svelte` (1,086) and the deprecated `LabelEditor` props | Deprecated. | Deleted in the v6 major release. |
+| `mb-printer-core` | Rendering and printers in one crate. | `mb-studio-render` and `mb-printer-core` (3.2). |
+
+### 3.2 Rust repositories and crates
+
+Two SDK repositories. Neither depends on the other. The model sits behind a
+cargo feature, so a consumer that only validates documents does not compile
+the renderer.
+
+```text
+mb-studio-sdk/                   new; extracted from mb-printer-sdk with history
+  schema/studio-v6.schema.json   the only document definition, including OutputProfile
+  fixtures/                      documents, scenes, PDF/SVG/PNG outputs
+  tools/convert-v5               one-time converter (D6), deleted after the conversion
+  crates/
+    mb-studio-render             feature "model": types, validation, limits
+                                 default features add layout, templates, scene, backends,
+                                 import, imposition and colour
+    mb-studio-wasm               bindings, published as @makersbrain/studio-sdk (large, loaded when needed)
+
+mb-printer-sdk/                  keeps its name; printers only, never sees a document
+  fixtures/                      protocol plans, captures, hardware matrix
+  crates/
+    mb-printer-core              capabilities, media, rasters and dithering, page languages,
+                                 status, IPP, SNMP, discovery
+    mb-printer-executor          unchanged
+    mb-printer-native            unchanged
+    mb-printer-agent(-proto)     unchanged
+    mb-printer-wasm              bindings, still @makersbrain/printer-sdk (small)
+```
+
+| Consumer | Pins |
+| --- | --- |
+| Studio editor (`mb-studio`) | both SDKs. Its `output/` layer is the browser job glue. |
+| `mb-printer-cli` | both, because its document commands render. |
+| `mb-printer-agent`, `mb-printer-emulator`, `mb-printer-research` | `mb-printer-sdk` only. The agent receives rendered pages from the cloud (section 6). |
+| A future cloud preview or Drive thumbnail service | `mb-studio-sdk` only. |
+
+Rules for the boundary between the two repositories:
+
+- [ ] **No normal dependency in either direction.** `mb-printer-core` defines
+      its input pages as plain buffers (width, height, stride, pixel format,
+      bytes). The job glue wraps the renderer's output in them without
+      copying.
+- [ ] **The document owns the profile, the printer owns its meaning.**
+      `OutputProfile` is part of the v6 schema in `mb-studio-sdk`. Its printer
+      fields (model id, media preset id, density) are strings that
+      `mb-printer-core` validates when the job is prepared.
+- [ ] **End-to-end fixtures live in `mb-studio-sdk`.** That repository takes a
+      pinned dev-dependency on `mb-printer-core` for its tests only. The
+      thermal byte-identical check (document to packed raster) runs there.
+- [ ] **Each repository has its own versions and pin process.** Generalise
+      `scripts/pin-sdk.mjs` and `.github/sdk-ref` to two named refs, and do the
+      same for `mb-printer-cli/scripts/pin_sdk.sh`. The workflows still refuse
+      a pin that is not on each SDK's `main`.
+- [ ] **Extract with history.** Move `document`, `template`, `materialize`,
+      `render`, `export`, `importer`, `pdf_import`, `resources`, `sheet` and
+      `laposte`, the document schemas and their fixtures into
+      `mb-studio-sdk` with `git filter-repo`, so blame and history survive.
+      Add the repository as a submodule of the root `makersbrain` repository.
+
+`mb-studio-render` modules:
+
+```text
+model/      generated types, validation, limits, resource store by hash
+template/   expressions, derived fields, record materialisation
+layout/     shaping and line breaking, frames, auto-height and shrink-to-fit;
+            later threading and pagination (flow mode)
+scene/      Scene: pages of positioned paths, glyph runs, images and clips,
+            with colours converted for the output profile
+impose/     sheets, n-up, crop and registration marks, bleed
+backend/    raster (RGBA), pdf, svg, cut (DXF, SVG layers)
+import/     pdf (hayro, later PdfCraft), svg (usvg), laposte
+colour/     swatches, spot channels, ICC conversion
+```
+
+Every output follows one pipeline:
+
+```text
+Document + record + OutputProfile
+  -> template::materialize   fields resolved
+  -> layout                  text broken into lines, frames sized
+  -> scene                   one PageScene per page, colours converted
+  -> impose (optional)       pages placed on sheets, with marks
+  -> backend                 RGBA raster | PDF | SVG | cut file
+```
+
+The scene is an intermediate representation of each page. Every backend
+draws the same scene, so a PDF, a PNG and a printed label match. Tests can
+compare scenes instead of pixels. If flow mode needs it later, the canvas
+can draw from the same scene.
+
+`mb-printer-core` modules:
+
+```text
+capabilities/, media/   models, presets, media matching
+raster/                 grey and mono rasters, dithering (the only place it happens)
+language/               trait PageLanguage: brother, phomemo; later zpl, tspl, escpos
+plan/                   Plan and actions (today's protocol.rs)
+status/, ipp/, snmp/, discovery/, probe/
+```
+
+```rust
+pub enum PrinterPage { Mono(MonoRaster), Grey(GrayRaster), Rgba(RgbaRaster), Pdf(Vec<u8>) }
+
+pub trait PageLanguage {
+    fn id(&self) -> LanguageId;
+    fn accepts(&self) -> PageKinds; // which PrinterPage variants it can plan
+    fn plan(&self, pages: &[PrinterPage], media: &MediaSpec, options: &JobOptions) -> Result<Plan, PlanError>;
+    fn status_plan(&self) -> Option<Plan>;
+    fn parse_status(&self, frames: &[&[u8]]) -> Result<PrinterStatus, StatusError>;
+}
+```
+
+Transports stay where they are: in `mb-printer-native` for Rust and in
+`browser-transports.ts` for the browser. A transport never knows the
+page language.
+
+- [ ] **Job glue, not a crate.** The CLI and the WASM bindings each hold a
+      short `job` module: render the pages for the profile, prepare them
+      (`raster::prepare` dithers for thermal), plan them with the page
+      language, then execute the plan.
+- [ ] **Move `mb-printer-cli`** from `mb_printer_core::{Document, export}`
+      and its `pdf_import`, `laposte`, `template` and `sheet` imports to
+      `mb-studio-render`. Its protocol, capabilities, raster, SNMP and limits
+      imports stay on `mb-printer-core`.
+- [ ] **Generate the types.** Rust types come from the generator behind
+      today's `schema_types_generated.rs`. TypeScript types come from
+      json-schema-to-typescript and go to `src/model/generated.ts`. CI fails
+      when either is out of date.
+- [ ] **Two WASM packages.** The render package is large because of fonts,
+      hayro and resvg. The printer package is small. The PWA loads each one
+      only when it is needed.
+
+Rendering rules:
+
+- [ ] Render each page to **RGBA** at any DPI. Thermal output must stay
+      byte-identical: check it against the SDK's shared packed-raster fixtures.
+      `dither` on an image becomes a per-element hint for `raster::prepare`.
+- [ ] Add a **vector PDF backend**, for example krilla (MIT/Apache-2.0). It
+      must support multiple pages, physical page sizes, selectable text with
+      embedded font subsets, paths, gradients, images, spot colours and output
+      intents (section 4). Embed the Studio package so Studio can reopen the
+      PDF with full editing.
+- [ ] Draw every v6 element kind natively in the scene, including paths,
+      polygons, stars, gradients, patterns, dashes and rounded corners.
+
+### 3.3 Engine API across WASM
+
+The about 40 JSON-string functions become a small stateful API. Artwork
+crosses the boundary once. The document structure, which is small without
+the artwork, travels with each call.
+
+```ts
+interface Engine {
+  putResource(sha256: string, bytes: Uint8Array): Promise<void>;     // once per resource, transferred
+  // Inline host: synchronous, small, for the canvas while editing
+  evaluate(source: string, context: EvaluationContext): string;
+  measureText(element: TextElement, page: PageRef): TextMetrics;
+  // Worker host: asynchronous, heavy
+  renderPage(doc: StudioDocument, page: Id, options: { dpi: number; profile: Id; record?: number }): Promise<RgbaImage>;
+  export(doc: StudioDocument, request: ExportRequest): Promise<Uint8Array>;  // pdf, svg, png, cut; pages, records, copies
+  materialize(doc: StudioDocument, records: number[]): Promise<StudioDocument[]>;
+  importPdf(bytes: Uint8Array, options: PdfImportOptions): Promise<ImportedContent>;
+}
+
+interface PrinterClient {
+  definitions(): Promise<PrinterDefinition[]>;
+  mediaPresets(model: string): Promise<MediaPreset[]>;
+  plan(pages: PrinterPage[], media: MediaSpec, options: JobOptions): Promise<ProtocolPlan>;
+  statusPlan(model: string): Promise<ProtocolPlan | undefined>;
+  parseStatus(model: string, frames: Uint8Array[]): Promise<PrinterStatus>;
+  execute: ProtocolPlanExecutor;
+}
+```
+
+- [ ] **Two hosts, one module.** The same WASM module runs inline on the main
+      thread for small synchronous calls, such as template previews while
+      typing and text metrics, and in a worker for renders, exports, imports
+      and batches. Each host keeps its own resource store, keyed by hash.
+- [ ] Errors use the typed codes in section 8.2 of the
+      [architecture review plan](label-printing-editor-architecture-plan.md).
+
+### 3.4 TypeScript layers
+
+Keep **one npm package**. Studio has one developer, and separate packages
+would add release steps and the stale-`dist` problem recorded in the
+[refactoring progress](code-refactoring-progress.md). Split the package into
+layer folders, enforce the import rules with lint, and give each layer its own
+subpath export.
+
+```text
+packages/studio-editor/src/
+  model/        generated v6 types, ids, document index, units, invariants
+  core/         commands, history, selection, geometry, paths, booleans, snapping,
+                text runs, clipboard codec, element kinds (data part)
+  engine/       Engine and PrinterClient, the two WASM hosts, resource store
+  persistence/  IndexedDB: documents (structure only), blobs by hash, autosave,
+                jobs, preferences
+  formats/      FormatRegistry and adapters
+  output/       OutputProfile, ExportService, PrintService, PrintTarget
+                implementations, transports, job journal and recovery
+  sources/      asset sources, registry, external resources, catalog client, fonts
+  data/         data sources, query, mapping, file workers (the host app starts them)
+  services.ts   StudioServices: the one object the UI receives
+  ui/           Svelte only: EditorStore, canvas, panels, dialogs, element views
+```
+
+| Layer | May import | Runs in |
+| --- | --- | --- |
+| `model` | nothing | Node and the browser |
+| `core` | `model` | Node and the browser. No DOM. |
+| `engine`, `persistence` | `model`, `core` | browser |
+| `formats` | `model`, `core`, `engine`, `persistence` | browser, no Svelte |
+| `sources`, `output`, `data` | `model`, `core`, `engine`, `persistence`, `formats` | browser, no Svelte |
+| `ui` | all of the above. Services come through `services.ts`. | browser |
+| `apps/pwa` | the package's public entry points only | browser |
+
+- [ ] Enforce the table with ESLint `no-restricted-imports` overrides for
+      each folder. ESLint already supports this, so no new dependency is
+      needed. Unit tests for `model` and `core` run in Node.
+- [ ] Only `ui` may import Svelte or a runes module (`.svelte.ts`). A lower
+      layer that needs reactive state uses a plain interface, and the
+      reactive wrapper lives in `ui`.
+- [ ] The data file workers live in `data/workers/`, and the host app starts
+      them with its bundler. Their heavy readers (DuckDB, sql.js, hyparquet)
+      are optional peer dependencies.
+- [ ] A `core` function that needs measurement or rendering takes it as a
+      parameter, for example `measure: TextMeasurer`. It never imports
+      `engine`.
+- [ ] Entry points: `@makersbrain/studio-editor` (UI and services), plus
+      `/model`, `/core`, `/engine`, `/persistence`, `/formats`, `/output`,
+      `/sources` and `/data`, and `/data/workers/*` for the worker entries.
+- [ ] Publish a layer as its own package only when a second consumer needs it
+      without the UI, for example a Node export tool or a cloud preview worker.
+
+### 3.5 Element kinds and the editor UI
+
+Each element type is registered once. Adding a table, a form field or a
+threaded text frame then needs one new entry, with no edits to the
+`switch` statements in Canvas, Inspector or the commands.
+
+```ts
+// core/kinds/: data only, no Svelte
+interface ElementKindModel<E extends Element> {
+  type: E['type'];
+  create(defaults: ToolDefaults, at: Point): E;
+  bounds?(element: E): Bounds;                     // when the transform is not enough
+  commands?: Record<string, CommandFactory<E>>;    // path nodes, text runs, ...
+}
+// ui/kinds/: views
+interface ElementKindView<E extends Element> {
+  type: E['type'];
+  view: Component<{ element: E; context: CanvasContext }>;
+  inspector: Component<{ element: E; editor: EditorStore }>;
+  tool?: ToolDefinition;                           // tool rail entry and drawing behaviour
+}
+```
+
+```text
+ui/canvas/
+  Viewport.svelte          zoom, pan, rulers, fit
+  PageView.svelte          one page: background, paper colour, bleed, safe area, zones
+  ElementLayer.svelte      draws each element through its kind's view
+  overlays/                selection and handles, node editor, pen, guides, measure
+  interaction.svelte.ts    today's canvas-interaction.svelte.ts
+  ProofPreview.svelte      today's ThermalPreview, generalised: the engine render
+                           for the selected output profile
+```
+
+- [ ] `EditorStore` gains `activePageId`. Selection belongs to a page and
+      history to the document. Commands take a page id, which defaults to
+      the active page. Element ids are unique across the document, and the
+      document index maps each id to its page.
+- [ ] `StudioEditor` (today's `LabelEditor`) receives `services: StudioServices`
+      through Svelte context, plus a few layout props and snippets. This
+      replaces about 30 props.
+- [ ] The Inspector shows the sections of the selected element kinds, then the
+      sections for the output profile (thermal, print marks, spot channels).
+
+### 3.6 PWA composition
+
+`App.svelte` is the composition root today. It also holds print routes, the
+cloud session, the local API and continuous-print preferences. Split it so
+that integrations register into the registries and `App.svelte` only lays
+out the page.
+
+```text
+apps/pwa/src/
+  main.ts
+  app/
+    create-app.ts         builds StudioServices: engine, printer client, registries,
+                          persistence, preferences
+    routes.svelte.ts      Home, Design, Data, Review, Assets
+  integrations/
+    google-drive/         a storage location, an asset source, the Open with launch
+    google-sheets/        a data source and the Review handoff
+    local-agent/          print targets for the mb-printer agent
+    cloud-print/          the cloud print target
+  home/, review/, storage/
+  App.svelte              layout only
+```
+
+### 3.7 Data flow
+
+```text
+Open      file, Drive or template
+            -> FormatRegistry.open (adapter chosen by extension and content)
+            -> StudioDocument structure + blobs
+            -> persistence stores blobs by hash; engine.putResource
+            -> EditorStore.replace -> history
+
+Edit      UI -> command (core) -> new immutable document -> history
+            -> canvas, and autosave of the structure only
+
+Output    document + pages, records and copies + OutputProfile
+            -> OutputService
+               file      engine.export -> download or Drive save
+               thermal   engine.renderPage -> PrinterClient.plan -> Bluetooth, USB, agent or cloud
+               system    engine.export(pdf) -> browser print dialog
+               IPP, raw  engine.export or renderPage -> agent
+```
+
+### 3.8 Extension points
+
+| Extension | Lives in | Today |
+| --- | --- | --- |
+| Element kind | `core/kinds/`, `ui/kinds/` | `switch` statements in Canvas, Inspector and `sdk-document.ts` |
+| Format adapter | `formats/` | `imports.ts`, `files.ts`, `App.svelte` |
+| Output target | `output/targets/` | Print routes in `App.svelte` |
+| Render backend | `mb-studio-render/backend/` | `export.rs`, monochrome only |
+| Printer language | `mb-printer-core/language/` | One protocol module per vendor |
+| Transport | `browser-transports.ts`, `mb-printer-native` | Exists |
+| Asset source | `sources/` | Exists |
+| Data source | `data/` | Exists |
+
+## 4. Colour
+
+### 4.1 Where colour spaces and profiles are used
+
+| Space or profile | Used for |
+| --- | --- |
+| **sRGB** | Web, most screens and phone photos. Consumer inkjet and laser drivers expect it, and Canva and Figma work in it by default. |
+| **Display P3** | Apple devices and recent phones (wide gamut). Figma offers it per file, and CSS has `color(display-p3 ...)`. |
+| **Adobe RGB, ProPhoto RGB** | Photographers: high-end photo printing and raw editing. |
+| **CMYK with a printing-condition profile** | Offset and digital print shops. The profile depends on the press and the paper. In Europe: FOGRA39 (ISO Coated v2), FOGRA51 and FOGRA52 (PSO Coated v3, PSO Uncoated v3, from ECI). In the US: GRACoL 2013 (CRPC6) and SWOP for magazines. In Japan: Japan Color 2001. |
+| **Grey (Gray Gamma 2.2, dot gain)** | Black-and-white print and newspapers. |
+| **1-bit** | Thermal labels, laser engraving, stencils, screen-print films. |
+| **Spot colours** | Brand colours, one- and two-colour jobs, screen printing, foil, varnish and white ink. Pantone (graphics), RAL (paints and industry) and HKS (Germany). Print-and-cut cutters use a spot named `CutContour` for the cut path. |
+| **Lab and OKLCH** | Device-independent values used to convert and compare colours. CSS has `lab()` and `oklch()`. |
+| **Vendor profiles** | Sublimation, DTF and decal printing use a profile from the ink or paper vendor for each printer. |
+
+### 4.2 What other software offers
+
+- **Adobe Illustrator and InDesign:** RGB or CMYK documents, working spaces,
+  assign and convert profile, process, global and spot swatches, Pantone books
+  (an extra subscription since 2022), soft proofing, overprint and separations
+  preview, and PDF/X export with an output intent and a rendering intent.
+- **Affinity Designer and Publisher:** RGB, CMYK, Lab or grey for each
+  document, a profile for each document, global and spot colours, overprint,
+  and PDF/X-1a, X-3 and X-4.
+- **Scribus:** full CMYK, spot colours and PDF/X through LittleCMS.
+  **Inkscape** works in sRGB, so CMYK print usually goes through Scribus.
+- **Canva:** RGB editing. Paid plans can export a CMYK PDF for print.
+- **Figma:** sRGB or Display P3, no CMYK.
+- **Label software** (BarTender, NiceLabel, ZebraDesigner): monochrome for
+  thermal printers, colour for colour inkjet label printers (Epson ColorWorks,
+  Primera), and spot colours for multi-colour thermal-transfer ribbons.
+- **Cricut Design Space, Silhouette Studio, LightBurn:** colour or layer
+  stands for an operation (print, cut, score, engrave), with registration
+  marks for print-and-cut.
+
+### 4.3 What Studio should do
+
+- [ ] **Store** colours as CSS Color 4 values: sRGB by default, with
+      `oklch()` and `display-p3` allowed. Add **global swatches** that hold a
+      name, an sRGB value and optionally a CMYK value, a spot name with its
+      book, and a Lab value.
+- [ ] **Convert at output, not while editing.** The output profile chooses
+      the colour space: mono, grey, sRGB, CMYK with an ICC profile, plus spot
+      channels. Evaluate a pure-Rust colour engine that builds for WASM (moxcms
+      or qcms) against the `lcms2` bindings before choosing.
+- [ ] **Special channels** are spot channels with a meaning: white ink,
+      varnish, foil, `CutContour`, perforation, score, engrave. In PDF they
+      become Separation colour spaces. In cut and laser exports they become
+      layers or operations.
+- [ ] **Soft proof** on the canvas by showing the output profile's result. This
+      extends today's paper colour and thermal preview.
+- [ ] **Licensing.** Ship only profiles that may be redistributed, such as
+      ECI's FOGRA profiles. Do not ship Pantone libraries: users name a spot
+      colour and give its fallback colour.
+- [ ] **First release:** sRGB, grey, mono, global swatches and spot channels.
+      CMYK, PDF/X and soft proofing follow when a print shop needs them.
+
+## 5. Native file and format registry
+
+### 5.1 Native file: a zip package
+
+Base64 grows files by a third, has to be decoded as one large string, and
+every save, autosave, Drive thumbnail and SDK call reads it all. Make the
+native file a zip package, like `.docx`, `.pptx`, ODF, EPUB and 3MF.
+
+```text
+design.mbs (zip)
+  mimetype              "application/vnd.makersbrain.studio+zip", first entry, stored (like EPUB and ODF)
+  document.json         structure only: pages, stories, elements, swatches, outputs, template
+  resources/<sha256>    images, SVGs, PDFs and fonts, named by hash, stored without compression
+  thumbnail.png         for Drive grid view and file managers
+  meta.json             app version, schema version, created and modified times
+```
+
+- [ ] **Content-addressed resources.** Elements refer to resources by hash.
+      Duplicates are stored once, and every entry is checked against its hash
+      on load.
+- [ ] **Load lazily.** Read the zip directory first, then only the entries that
+      are needed. A Drive file can be read with HTTP range requests.
+      Already-compressed images and fonts are stored without recompression,
+      so they can be read without decompressing.
+- [ ] **Store resources as blobs in the editor and in IndexedDB.** Keep
+      resources keyed by hash, outside the document object. Autosave then
+      writes only `document.json` and new blobs, and never re-encodes artwork.
+- [ ] **Send resources to WASM once.** Register each resource with the render
+      module by hash, then send only the structure. This removes the 16 MiB
+      request budget workaround in batch PDF export.
+- [ ] **Set limits.** Check entry counts, sizes and compression ratios before
+      extracting, as the SDK's `limits` module does for other inputs.
+- [ ] Keep `document.json` as JSON. Without the artwork it is small and fast
+      to parse. Switch to CBOR only if profiling shows a need.
+- [ ] **Flat `.mbs.json`** stays for test fixtures and small templates, such as
+      the Sheets templates. Studio can open it and offers it under
+      **Export > Flat JSON**.
+
+### 5.2 Format registry
+
+Replace the ad-hoc branches in `imports.ts`, `files.ts` and the export menu
+with one registry. Each format is an adapter.
+
+```ts
+interface FormatAdapter {
+  id: string;                         // 'pdf', 'svg', 'pptx', 'png', 'zpl', ...
+  extensions: string[];
+  mimeTypes: string[];
+  open?(bytes, ctx): Promise<StudioDocument>;           // the file becomes the document
+  import?(bytes, ctx): Promise<ImportedContent>;        // placed on the current page
+  export?(doc, options, ctx): Promise<ExportResult>;    // one file or a zip
+  fidelity: 'editable' | 'placed' | 'raster';           // shown to the user before import
+  optionsSchema?: unknown;                              // drives the export dialog
+  runsIn: 'main' | 'worker' | 'render-wasm';
+}
+```
+
+The File menu, drag and drop, Drive **Open with**, the Assets chooser and the
+Sheets handoff all use the registry. Adapters run in the browser and offline.
+There is no conversion service.
+
+| Format | Open / import | Export | Notes |
+| --- | --- | --- | --- |
+| `.mbs` (zip), `.mbs.json` (flat) | editable | yes | Native formats. |
+| SVG (with Inkscape layers) | editable groups, not just one path | per page | Extend `importedSvgElementFromSvg` to a full tree. |
+| PDF | editable pages (vector, text, images) | vector, multi-page, optional PDF/X later | Roadmap step 4. Evaluate PdfCraft and VectorCraft first. hayro already renders PDFs in the SDK. |
+| Illustrator `.ai` | editable when it has PDF content | no | Roadmap step 4. |
+| PPTX | editable slides as pages | later | Port `tools/pptx-to-label` to a TypeScript worker. |
+| PNG, JPEG, WebP, AVIF, GIF | placed | PNG, JPEG, WebP at a chosen DPI | Keep the original bytes when the browser can show them. Do not rasterise them to PNG. |
+| TTF, OTF, WOFF, WOFF2 | font | embedded in PDF | Already supported. |
+| Cut and engrave (SVG, DXF) | no | yes | Paths on cut, score and engrave layers, from the spot channels. |
+| CSV, XLSX, SQLite, Parquet, JSON, Sheets | data | no | Already in `apps/pwa/src/data/`. No change. |
+
+EPS and DOCX are out of scope. Add an adapter only when a user workflow
+needs it.
+
+## 6. Output profiles and printing
+
+An `OutputProfile` describes where the design goes. A document can have
+several, for example "M110 50×30" and "A4 office print".
+
+```ts
+// Stored in the document: the intent only (decision D4).
+interface OutputProfile {
+  id: string;
+  name: string;                                   // "M110 50×30", "A4 office print"
+  kind: 'thermal' | 'label-sheet' | 'page-print' | 'pdf' | 'image' | 'cut';
+  colour: { space: 'mono' | 'grey' | 'srgb' | 'cmyk'; icc?: string; spots?: SpotChannel[] };
+  dpi?: number;
+  media?: { shape; printableBounds; continuous?; presetId? };   // what Media holds today
+  imposition?: { sheet: SheetDefinition; firstSlot; fillOrder } // n-up, labels on A4
+  marks?: { crop: boolean; registration: boolean; bleed: boolean };
+  printer?: { model?: string; density?: number };              // a printer model, never a device
+}
+
+// Kept on the device, in preferences, keyed by profile id. Never saved in the document.
+interface OutputBinding {
+  profileId: string;
+  route: 'bluetooth' | 'usb' | 'serial' | 'agent' | 'ipp' | 'cloud' | 'browser-print' | 'download';
+  printerId?: string;                             // paired device, agent printer or cloud printer
+}
+```
+
+A shared file never names a device, account or token. When a document opens
+on another device, Studio asks once which printer to use for each profile.
+
+### 6.1 Separate the page language from the transport
+
+Today a protocol means both the printer's command language and how bytes
+reach the printer. Split them, so every language can use every transport
+that suits it.
+
+| Page language | Printers | Notes |
+| --- | --- | --- |
+| Phomemo, Brother raster | Existing | Keep. |
+| **ZPL II** (and EPL2) | Zebra. Honeywell, TSC and others can emulate it. | Start by sending the page as a raster with `^GF`, which is exact. Later, use native barcodes and stored formats (`^DF`/`^XF`) so large batches send only the changing fields. |
+| **TSPL / TSPL2** | TSC and many low-cost 4×6 shipping-label printers (Xprinter, Munbyn, iDPRT and others) | Covers many makers' shipping printers. |
+| **ESC/POS** | Receipt printers (Epson, Star in emulation, many generic ones) | Receipts and tickets at markets and fairs. Fits Odoo point of sale. |
+| **Epson ESC/Label** | ColorWorks colour label printers | Full-colour product labels. Consider it after the colour pipeline. |
+| DYMO LabelWriter, Niimbot | Popular among makers | Add as SDK providers when users ask. Newer DYMO models only accept their own RFID-tagged labels. |
+| **IPP Everywhere** (PDF, PWG raster, JPEG), AirPrint (URF), Mopria | Almost every network printer since about 2015 | Driverless. |
+| HP-GL/2, GP-GL, G-code | Vinyl cutters, plotters, laser engravers (GRBL) | Later. SVG and DXF export cover these first. |
+
+| Transport | Reaches | From the browser? |
+| --- | --- | --- |
+| Web Bluetooth, WebUSB | Phomemo, Brother, Niimbot and some USB label printers | Yes. Check WebUSB access per device. |
+| Web Serial | Serial and some USB-serial receipt and label printers | Yes, Chromium only. |
+| Raw TCP 9100 (AppSocket/JetDirect) | Network ZPL, TSPL and ESC/POS printers | No. Goes through the local agent. |
+| IPP / IPPS, found by mDNS (`_ipp._tcp`) | Office printers | No. Goes through the local agent. |
+| CUPS (Linux, macOS), Windows print spooler | Any printer that has an installed driver | No. Goes through the local agent. |
+| Browser print dialog | Any printer the computer can print to | Yes. Uses the vector PDF at its exact size. |
+| `mb-print-cloud` | Any of the above at a workshop | Yes. |
+
+### 6.2 Order of work
+
+Release 1.0 (flyers and leaflets, price tags; decision D3):
+
+1. **Browser print dialog** with the vector PDF. No setup.
+2. **General imposition:** n-up and label sheets on any paper, with crop and
+   registration marks.
+
+Release 1.1 (shipping labels, print-and-cut):
+
+3. **ZPL and TSPL** as rasters, through the agent over TCP 9100 and USB, and
+   over WebUSB or Web Serial where the device allows it.
+4. **Print-and-cut and cut exports:** a `CutContour` spot channel in the PDF,
+   registration marks for the cutters chosen in spike S10, and SVG and DXF
+   cut files.
+
+Later:
+
+5. **IPP Everywhere** through the agent, using the existing IPP codec, with
+   CUPS and the Windows spooler as fallbacks.
+6. **ESC/POS** when receipts become a workflow.
+7. Direct cutter languages (HP-GL/2, GP-GL, G-code) if users ask.
+
+- [ ] Turn `PrinterSdk` into a `PrintTarget` interface with capabilities
+      (colour, media sizes, DPI, cutter, continuous) and `prepare → preview →
+      submit`. The editor hides options that the selected target cannot use.
+- [ ] Extend the `mb-print-cloud` job contract so it can carry rendered pages
+      and a profile, not only label documents. Update `mb-printer-cli` and
+      the Sheets add-on together, because they share the contract.
+
+## 7. Editor and PWA changes
+
+- [ ] **Home.** "New" offers Label, Label sheet, Page (A4/Letter/A5),
+      Card, Poster, Custom size, and recent templates. Each sets up the page
+      size and a default output profile.
+- [ ] **Pages panel.** Thumbnails, add, duplicate, delete, reorder by drag,
+      keyboard and touch, and a different size per page. History, selection
+      and clipboard work per page, and elements can be pasted across pages.
+- [ ] **Panels that depend on the profile.** Dithering, density, continuous
+      length and printer presets appear only for thermal profiles. Bleed, crop
+      marks and spot channels appear for print, PDF and cutter profiles.
+- [ ] **Swatches panel** with global colours and spot channels.
+- [ ] **One export dialog.** Choose a format from the registry, set its
+      options from `optionsSchema` and see a preview. Pages, records and
+      copies are chosen in the same way for every format.
+- [ ] **Copy.** Replace "label" with "design" or "page" where the text is not
+      specific to labels. Update the user guide and the device guide.
+- [ ] **Batches (decision D5).** Each record produces a full copy of every
+      page. The same batch can go to a PDF, to n-up sheets or to a thermal
+      job. n-up imposition takes single-page designs first. Duplex printing
+      is out of release 1.
+
+## 8. Order of work
+
+Each phase ships on its own, keeps thermal labels working and passes the
+browser suite. Commit each move separately from behaviour changes, as the
+[refactoring plan](code-refactoring-plan.md) did.
+
+0. **Layers, with no behaviour change.** Move the files into the layer folders
+   (3.4), add the lint rules and the subpath exports. Split `Canvas.svelte`
+   (3.5) and `App.svelte` (3.6). Replace the `LabelEditor` props with
+   `StudioServices`.
+1. **Contracts.** With the SDK owner, agree the v6 schema (pages, stories,
+   swatches, every element kind), the `.mbs` package layout, `OutputProfile`,
+   `FormatAdapter` and the `Engine` API. Generate the Rust and TypeScript
+   types. Write the one-time v5 to v6 converter (`tools/convert-v5` in
+   `mb-studio-sdk`) and the fixtures.
+2. **SDK split, still on v5.** Extract `mb-studio-sdk` with
+   `mb-studio-render`, and keep `mb-printer-sdk` for printers (3.2). Set up
+   the second pin in the editor and the CLI. Build the two WASM packages, the
+   resource store by hash and the worker host. Thermal fixtures stay
+   byte-identical.
+3. **Editor on v6.** Switch the editor to the generated types. Add pages,
+   profiles, the zip package and the blob store. Delete `sdk-document.ts`,
+   `editor-metadata.ts`, `thermal-svg.ts` and `thermal-qr.ts`. Evaluate
+   templates through the inline engine and delete the TypeScript copies.
+   Delete the v3 import (`importV3Canonical`, `import_v3`). Convert every
+   known v5 file (D6): the existing Studio file, the Sheets integration
+   templates such as `atelier-products.mbs.json`, the test fixtures, and any
+   v5 files in the team's own Drive folders. When someone opens a v5 file
+   later, Studio says that the file uses an old format and cannot be opened.
+   Then delete the converter.
+4. **Scene and backends.** Add the scene, native drawing of every element
+   kind, RGBA rendering, the vector PDF backend with sRGB, grey and spot
+   channels, and the SVG backend. Delete `svg-export.ts` and
+   `text-runs-svg.ts`. Move dithering to `mb-printer-core`.
+5. **Registries.** Add the element kind registry. Move the current imports
+   and exports into format adapters. Then add a full SVG tree import, keep
+   original image bytes, add raster export at a chosen DPI, cut files and
+   the PPTX port.
+6. **Outputs.** Build `output/` with `PrintTarget`, then work through
+   section 6.2. Add page languages to `mb-printer-core/language/`.
+7. **UI.** Add the Home chooser, the pages panel, swatches, the export dialog
+   and the panels that depend on the profile. This fits stage 5 or later of
+   the [UI port](mb-studio-ui-port-plan.md).
+8. **PDF and Illustrator editing, forms and signatures,** following roadmap
+   step 4, as adapters on the new model.
+9. **On demand:** CMYK and PDF/X with soft proofing, ESC/Label colour labels
+   and flow mode (section 2.1).
+
+## 9. Decisions
+
+Settled on 2026-12-20:
+
+- Fixed layout first. Flow mode comes later, as a mode of the same document.
+- Split the SDK into a render crate and a printer crate.
+- The native file is a zip package. Flat JSON stays for fixtures and small
+  templates.
+- ZPL, TSPL and IPP are planned. ESC/POS, ESC/Label, DYMO, Niimbot and cutter
+  languages are added when there is demand.
+- Product decisions D1 to D8 (section 10.2): four new workflows, delivered
+  as 1.0 (PDF, price tags) and 1.1 (shipping labels, print-and-cut). Makers
+  using Studio standalone. The document stores intent only. A full copy of
+  every page per record. No v5 import. English first. No pilot users for
+  now.
+
+Proposed in section 3, to confirm:
+
+- One v6 schema with generated Rust and TypeScript types. The translation
+  layer is deleted.
+- Every output is written once, in Rust, through the scene. Template
+  evaluation moves to Rust only.
+- The document model sits behind a `model` feature of `mb-studio-render`, not
+  in a third crate.
+- One npm package, split into layers that lint enforces.
+- Element kinds, formats and output targets are registries.
+- Two SDK repositories: a new `mb-studio-sdk` for the schema and the
+  renderer, and `mb-printer-sdk`, which keeps its name, for printers. The
+  extraction happens in phase 2 (3.2).
+
+Still open:
+
+- Crate names.
+- Whether the canvas eventually draws from the scene instead of the DOM.
+- Which colour engine to use (moxcms, qcms or lcms2), and when a print shop
+  needs CMYK.
+- Which text layout engine to use for flow mode (parley or cosmic-text), and
+  whether the canvas switches to it for every text element.
+- Licensing: record the origin and revision of every new crate or copied
+  parser, and check it against AGPL-3.0-or-later as roadmap step 4 requires.
+
+## 10. Before writing the stories
+
+The stories hang on the epics below. Each item in this section names the
+epics it blocks and how to settle it: a **decision** (the product owner
+answers), a **spike** (time-boxed code that ends with a short decision
+record), **design** (a reviewed prototype, as in the
+[redesign handoff](mb-studio-redesign-handoff.md)) or a **contract** (agreed
+with another repository). Each item gives a recommended answer to start from.
+
+### 10.1 Epics
+
+| Epic | Phase | Release | Blocked by | Stories can be written |
+| --- | --- | --- | --- | --- |
+| E0 Layers and component split | 0 | 1.0 | nothing | written: [stories/e0-layers.md](stories/e0-layers.md) |
+| E1 v6 schema and contracts | 1 | 1.0 | S1 | after the schema workshop |
+| E2 SDK split and engine | 2 | 1.0 | S3, C1 | after S3 |
+| E3 Editor on v6: pages, profiles, package | 3 | 1.0 | E1, S7, C3, C4, X2 | after E1 |
+| E4 Scene and backends | 4 | 1.0 | S2, S4, X5 | after S2 and S4 |
+| E5 Registries: formats and element kinds | 5 | 1.0 | E1, X6 | after E1 |
+| E6a Outputs: system print, imposition | 6 | 1.0 | U4, U5 | after design review |
+| E6b Outputs: ZPL and TSPL, print-and-cut | 6 | 1.1 | S8, S9, S10, C2, C5 | after those items |
+| E7 UI: Home, pages, swatches, export, proof | 7 | 1.0 | U1 to U6 | after design review |
+| E8 PDF and Illustrator editing, forms, signatures | 8 | later | S5 | after S5 |
+| E9 CMYK, PDF/X, soft proofing | on demand | later | S6, a print shop partner | when a print shop needs it |
+| E10 Flow mode | on demand | later | S2 | when letters or booklets become a workflow |
+
+E0 needs no decision. The first part of the UI port, stages 1 to 6, is
+finished, so the component split does not collide with it.
+
+### 10.2 Product decisions
+
+D1 to D8 were settled with the product owner on 2026-12-20.
+
+| # | Question | Decision |
+| --- | --- | --- |
+| D1 | Which workflows define release 1? | Today's label workflows (thermal labels, label sheets, data batches) keep working unchanged. Four new workflows: **A.** a card, flyer or leaflet exported as a vector PDF and printed on an office or home printer. **B.** price tags and product labels from inventory data, n-up on A4 with crop marks. **C.** 4×6 shipping labels on a ZPL or TSPL printer. **D.** print-and-cut stickers and cut files. Receipts come later. |
+| D2 | Who are the stories written for? | Makers and small workshops using Studio standalone, without a MakersBrain login: the Studio row of [PRODUCT-REQUIREMENTS](../../PRODUCT-REQUIREMENTS.md). |
+| D3 | How is release 1 delivered? | **1.0:** workflows A and B (phases 0 to 5, system print, imposition), with no new hardware. **1.1:** workflows C and D, after the ZPL and TSPL printers are qualified and the agent's security model is decided. IPP, ESC/POS and PDF editing come later. |
+| D4 | What does the document store? | The intent only: page size, colour space, marks, bleed and optionally a printer model and media preset. The device keeps the printer, route, pairing and tokens (`OutputBinding`, section 6). |
+| D5 | How do batches work with several pages? | Each record produces a full copy of every page. n-up imposition takes single-page designs first. Duplex printing is out of release 1. |
+| D6 | Which older files still open? | None. Known v5 files are converted once with a converter that is then deleted. A v5 file opened later shows that it uses an old format. The v3 import is deleted. |
+| D7 | Languages | English first. French copy is added in one batch before each release. |
+| D8 | Pilot users | None for now. The team buys or borrows the printers and cutters that S8 and S10 need, and `mb-printer-emulator` covers the automated tests. Pilot users can be added later. |
+
+No success measures are defined for release 1.
+
+### 10.3 Spikes
+
+| # | Question | Done when | Blocks |
+| --- | --- | --- | --- |
+| S1 | v6 schema workshop: pages, stories, swatches, profiles, every element kind, units (the SDK stores integers in micrometres, the editor uses millimetre floats), ids unique across pages. Draft ready: [v6-schema/](v6-schema/README.md), with questions W1 to W14. | A draft `studio-v6.schema.json` with fixtures for a label, a two-page leaflet and a batch | E1 and everything after it |
+| S2 | Text layout: can the canvas use the engine's line breaks for every text element at editing speed? Parley, cosmic-text, or rustybuzz with our own line breaker? | Measured on a phone with 200 text elements, with the same line breaks on the canvas, in the PDF and in thermal output | E4, E10 |
+| S3 | Render WASM size and start-up. Can the inline host be the full module, or does it need a small build (templates and text metrics only)? | Size, cold and warm start time, offline cache behaviour | E2 |
+| S4 | PDF backend: krilla or pdf-writer. Check font subsetting, spot colours, embedded files (the Studio package), PDF/X readiness and WASM size. | A two-page PDF with text, a gradient, an image, a spot colour and the embedded package, checked in two PDF readers | E4 |
+| S5 | PdfCraft and VectorCraft against our PDF, `.ai` and Inkscape fixtures (roadmap step 4) | A fixture report and a pinned revision, or a rejection | E8 |
+| S6 | Colour engine in WASM: moxcms, qcms or lcms2 | One RGB to FOGRA39 conversion checked against a reference | E9 only |
+| S7 | Zip package: fflate in TypeScript or the zip crate in WASM. Reading parts of a Drive file with HTTP range requests. | A 50 MB package opened lazily from disk and from Drive | E3 |
+| S8 | ZPL and TSPL: raster commands, which printers to buy or borrow, emulator support in `mb-printer-emulator` | A plan for one model of each, and an emulator capture | E6b |
+| S9 | Security model for the agent's raw TCP and IPP printing: which hosts and ports, approval by the user, allowed origins | A decision record reviewed against the existing `allowed_origins` model | E6b |
+| S10 | Print-and-cut: which cutter families to support first. Silhouette uses its own registration marks. Cricut needs the artwork uploaded to Design Space, which adds its own marks. Roland and Mimaki read a `CutContour` spot in a PDF. Lasers take SVG or DXF. | A test print and cut on one machine of each chosen family, which the team buys or borrows (D8) | E6b |
+
+### 10.4 Design
+
+| # | Screen | Blocks |
+| --- | --- | --- |
+| U1 | Home **New**, by type of design and output | E7 |
+| U2 | Pages panel on desktop, tablet and phone, including drag by touch | E3, E7 |
+| U3 | Swatches and spot channels | E7 |
+| U4 | Output profiles: choose, create, set the default for a document | E6a, E7 |
+| U5 | Export dialog, and Review's print tab with several kinds of target | E6a, E7 |
+| U6 | Proof preview, and the fidelity notice shown before an import | E5, E7 |
+
+### 10.5 Contracts with other repositories
+
+| # | Contract | With | Blocks |
+| --- | --- | --- | --- |
+| C1 | Create `mb-studio-sdk`, name the crates, set up two pins | `mb-printer-sdk`, `mb-printer-cli`, root repository | E2 |
+| C2 | Cloud print job v2: rendered pages and a profile instead of label documents | `mb-print-cloud`, `mb-printer-cli`, agent | E6b |
+| C3 | The Sheets add-on only ever reads and writes flat `.mbs.json` templates, in v6 | Sheets add-on, Gestion and Atelier workbooks | E3 |
+| C4 | Register the `.mbs` package MIME type for Drive **Open with** and thumbnails. Check whether the OAuth verification plan changes. | Google Cloud project, [OAuth plan](studio-google-oauth-verification.md) | E3 |
+| C5 | Add cells for the new page languages to the hardware qualification matrix. Its policy needs a report for every catalogue ID. | `mb-printer-sdk/fixtures/hardware/matrix.json` | E6b |
+
+### 10.6 Numbers and limits for acceptance criteria
+
+| # | What | Recommended starting value |
+| --- | --- | --- |
+| X1 | Browsers | Chromium on desktop and Android: everything. Safari, iPadOS and Firefox: editing, export and system print, without Web Bluetooth, WebUSB or Web Serial. |
+| X2 | Performance on a mid-range phone | Open a 20-page document with 50 MB of images in under 3 s. Autosave under 100 ms. Export a 100-page PDF in under 30 s, with progress shown. |
+| X3 | Limits | 200 pages, 50 MB per resource, 500 MB per package, 1,000 records per job (as today). |
+| X4 | Accessibility | Keyboard for every action, 44 px touch targets, screen reader names for pages and swatches. |
+| X5 | Font embedding | Respect the font's embedding permissions (OS/2 `fsType`). Text in a font that may not be embedded becomes outlines, and the export says so. |
+| X6 | Untrusted files | Limits on zip entries and compression ratio. SVG imports never run scripts or load external resources. No XML external entities in PPTX. PDF import runs only in the worker. |
+
+### 10.7 Way of working
+
+- Stories live as GitHub issues in the repository that changes, with one
+  milestone per phase. A story that spans repositories links one issue in each.
+- Each story has a user (D2), the workflow from D1 it serves (A to D, or
+  "labels unchanged"), acceptance criteria using the numbers in 10.6, its
+  test level (unit, browser, emulator, hardware) and its English copy.
+  French copy is added in one batch before each release (D7).
+- Done means: the browser suite passes, thermal fixtures stay byte-identical,
+  the user guide is updated and the plan has a new handoff line.
+
+## Handoff
+
+- 2026-12-20 — Planning only. Based on the code at `8969064`. Next: agree
+  the v6 schema and `OutputProfile` with `mb-printer-sdk` (phase 1).
+- 2026-12-20 — Added flow mode as a later mode, the SDK split, colour,
+  the zip package and page languages separated from transports.
+- 2026-12-20 — Added the code architecture (section 3): one schema, the
+  scene pipeline, the engine API, TypeScript layers, element kinds and PWA
+  composition. The order of work now starts with phase 0, layers with no
+  behaviour change.
+- 2026-12-20 — Proposed two SDK repositories: a new `mb-studio-sdk` for the
+  schema and the renderer, while `mb-printer-sdk` keeps the printers (3.2).
+- 2026-12-20 — Added section 10: the epics, and what each one needs settled
+  before its stories can be written. Next: the product owner answers D1 to
+  D8. The E0 stories can be written now.
+- 2026-12-20 — The product owner settled D1 to D8. Release 1.0 is
+  workflows A and B, and 1.1 is C and D. The v5 import is replaced by a
+  one-time converter. `OutputProfile` stores intent only, and
+  `OutputBinding` stays on the device. Added D9, D10 and S10. Next: answer
+  D9 and D10, hold the schema workshop (S1), and write the E0 stories.
+- 2026-12-20 — Removed the success measures (the earlier D8 and D9). D8 is
+  now pilot users: none for now, so the team supplies the hardware for S8
+  and S10. Every product decision is settled. Next: hold the schema
+  workshop (S1) and write the E0 stories.
+- 2026-12-20 — Drafted the v6 schema for S1 in `docs/v6-schema/`: four
+  example documents that validate and seven invalid ones that are rejected
+  (check-jsonschema 0.37.2), a mapping from today's fields, the rules beyond
+  JSON Schema, and workshop questions W1 to W14. W1 proposes keeping the
+  round trim shape on the page, which changes section 2. Next: answer W1 to
+  W14.
+- 2026-12-20 — Wrote the E0 stories in `docs/stories/e0-layers.md`: 17
+  stories in three tracks (2 S, 14 M, 1 L, about 17 to 33 developer days),
+  every package file mapped to a layer, and 14 layer violations with their
+  fixes. The stories propose two refinements to the 3.4 layer table, which
+  are not yet adopted here. Next: decide the stories' six open questions.
+- 2026-12-20 — Settled the six E0 questions. Section 3.4 adopts the refined
+  layer rules and runes stay in `ui`. The `assets` layer is renamed
+  `sources`. Data workers move into the package and the host app starts
+  them. `/persistence` gets an entry point. `view.ts` goes in `core`. E0-17
+  grows to M (17 stories, about 18 to 34 days). Settled W1 to W5 and W11:
+  the trim shape stays on the page (section 2 updated), and colours may
+  carry alpha (`#RRGGBBAA`), which replaces gradient-stop opacity. Schema
+  re-checked: four valid, nine rejected. Next: decide W6 to W10 and W12 to
+  W14.

@@ -112,6 +112,8 @@ Review, Home and blank designs, then the Assets chooser with step 1.
 Build the stages in order. Each one can ship on its own. Work in the
 browser and offline, without a conversion service. Start from the current
 [file import][imports] and the [pdf-lib output][pdfout]. EPS is out of scope.
+The [universal editor plan](universal-editor-plan.md) now covers **Add pages**
+and **Export and edit PDFs**, and builds the other stages as format adapters.
 
 Before writing new parsers, evaluate the Rust crates from ArtCraft.
 [PdfCraft][pdfcraft] covers PDF objects, editing, page organization, forms,
