@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { SvelteSet } from 'svelte/reactivity';
 import type { Command } from '../core/commands.js';
+import type { EditorPort } from '../core/editor-port.js';
 import { DocumentHistory, type HistoryState } from '../core/history.js';
 import {
   indexDocument,
@@ -64,7 +65,7 @@ const defaultView = (): ViewState => ({
  * document, which commands replace wholesale and never mutate, so it is held
  * as raw state without a deep proxy.
  */
-export class EditorStore {
+export class EditorStore implements EditorPort {
   /** Changes when another document is opened, including another copy with the same ID. */
   #documentSession = $state(0);
   get documentSession(): number {
