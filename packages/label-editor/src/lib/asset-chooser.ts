@@ -3,6 +3,7 @@
  * The Assets chooser's logic, kept apart from its markup: which sources a search asks, which it skips,
  * how pages from several sources merge, and which actions an item offers.
  */
+import { sourceId } from './asset-sources/registry.js';
 import type { AssetItem, AssetKind, AssetSource, AssetSourceKind, AssetSourceRegistry } from './asset-sources/types.js';
 
 export type SourceFilter = 'all' | AssetSourceKind;
@@ -26,7 +27,6 @@ export const searchPlaceholders: Record<AssetKind, string> = {
 };
 
 /** Identifies one source instance: two Drive accounts are two sources. */
-export const sourceId = (source: Pick<AssetSource, 'id' | 'account'>) => `${source.id}:${source.account}`;
 
 export interface SourceFilterOption {
   id: SourceFilter;

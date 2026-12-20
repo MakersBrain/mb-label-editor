@@ -22,7 +22,6 @@ export { applyFontContent, graphicAspect, insertGraphic, templateDocument } from
 export * from './lib/external-resources/manager.js';
 export * from './lib/external-resources/asset-catalog-provider.js';
 export * from './lib/external-resources/settings.js';
-export * from './lib/asset-sources/types.js';
 export * from './lib/asset-sources/registry.js';
 export * from './lib/asset-sources/browser.js';
 export * from './lib/asset-sources/external.js';
