@@ -59,6 +59,9 @@ test('filter 2,400 products, select across results, edit counts and export a lab
     expect((sheet.getWidth() * 25.4) / 72).toBeCloseTo(50, 0);
     expect((sheet.getHeight() * 25.4) / 72).toBeCloseTo(30, 0);
   }
+  // Export disables its button while it runs, which can drop focus out of Review on slow machines.
+  await expect(button(page, 'Export batch PDF')).toBeEnabled();
+  await button(page, 'Export batch PDF').focus();
   await page.keyboard.press('Escape');
   // Review and the editor each draw the workspace switch; wait until Review has closed.
   await expect(page.getByRole('button', { name: 'Data', exact: true })).toHaveCount(1);
