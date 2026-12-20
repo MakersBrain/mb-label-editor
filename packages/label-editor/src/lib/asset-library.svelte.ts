@@ -61,6 +61,11 @@ export function createAssetLibrary(
     await database.saveAsset(resource);
     savedResources = [resource, ...savedResources.filter((value) => value.sha256 !== resource.sha256)];
   }
+  /** Deletes a saved resource (stored under its content hash) from this browser. */
+  async function removeResource(sha256: string) {
+    await database.delete('assets', sha256);
+    savedResources = savedResources.filter((value) => value.sha256 !== sha256);
+  }
   async function removeLocal(id: string) {
     await database.delete('assets', 'catalogue:' + id);
     privateAssets = privateAssets.filter((item) => item.id !== id);
@@ -97,6 +102,7 @@ export function createAssetLibrary(
     isRemoteFavorite,
     favoriteRemote,
     saveResource,
+    removeResource,
     removeLocal,
     importCollection,
   };
