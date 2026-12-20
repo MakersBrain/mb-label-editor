@@ -2,7 +2,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { LabelDocument } from '../../model/model.js';
-  import type { PrinterSdk } from '../print/types.js';
+  import type { PrinterSdk } from '../../engine/sdk-types.js';
   /** `zoom` is the canvas zoom applied by CSS transform on an ancestor; the raster is resampled to match it. */
   let { sdk, document, zoom = 1 }: { sdk: PrinterSdk; document: LabelDocument; zoom?: number } = $props();
   let canvas: HTMLCanvasElement | undefined = $state();

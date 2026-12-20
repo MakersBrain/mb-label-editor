@@ -6,7 +6,7 @@ import {
   type ProtocolExecutionTransport,
   type ProtocolPlan,
   type ProtocolPlanExecutor,
-} from './types.js';
+} from './sdk-types.js';
 
 /** Transport contract of the WebAssembly plan executor: the editor's transport plus a release hook. */
 export interface SdkExecutionTransport extends ProtocolExecutionTransport {

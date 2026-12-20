@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { MediaPreset, PrinterDefinition, PrinterSdk } from './types.js';
+import type { MediaPreset, PrinterDefinition, PrinterSdk } from '../../engine/sdk-types.js';
 
 /** One printer's label stock, as its SDK reports it. */
 export interface StockGroup {

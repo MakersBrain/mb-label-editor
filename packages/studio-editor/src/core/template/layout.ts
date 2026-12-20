@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { ditherSetting, gradientSetting, patternSetting, textFontIds } from '../../lib/editor-metadata.js';
+import { ditherSetting, gradientSetting, patternSetting, textFontIds } from '../../engine/editor-metadata.js';
 import {
   uuid,
   type Id,

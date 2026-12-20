@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
-import type { DocumentMaterializer } from '../src/lib/materialization.js';
+import type { DocumentMaterializer } from '../src/engine/materialization.js';
 import { defaultDocument, type LabelDocument } from '../src/model/model.js';
 import { materializeBatchPages } from '../src/lib/print/batch-documents.js';
 import { exportBatchPdf } from '../src/lib/print/batch-pdf.js';
 import { executeBatch } from '../src/lib/print/batch.js';
 import { reviewQuantities } from '../src/lib/print/quantities.js';
-import type { PrinterDefinition, PrintRequest } from '../src/lib/print/types.js';
+import type { PrinterDefinition, PrintRequest } from '../src/engine/sdk-types.js';
 
 const records = (...values: string[]) => values.map((copies) => ({ copies }));
 

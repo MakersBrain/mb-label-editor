@@ -19,7 +19,7 @@
   } from '../../core/geometry/zones.js';
   import { continuousSettings, safeAreaForResizedMedia } from '../continuous-media.js';
   import { prepareDocumentForOutput } from '../output-preparation.js';
-  import type { DocumentMaterializer } from '../materialization.js';
+  import type { DocumentMaterializer } from '../../engine/materialization.js';
   import { onDestroy, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
   import { fitToView, labelToScreen, rulerTicks, screenToLabel, PX_PER_MM, RULER_SIZE } from '../../core/view.js';
@@ -27,7 +27,7 @@
   import { currentResolvedRecord } from '../../core/template/derived.js';
   import { deletePathNode, insertPathNode, patchElement, updateGeneratedPath } from '../../core/commands.js';
   import ZoomControl from './ZoomControl.svelte';
-  import type { PrinterDefinition, PrinterSdk } from '../print/types.js';
+  import type { PrinterDefinition, PrinterSdk } from '../../engine/sdk-types.js';
   import ThermalPreview from './ThermalPreview.svelte';
   import RichTextEditor from './RichTextEditor.svelte';
   import { elementRuns, resolveRun, runLines } from '../../core/text/text-runs.js';

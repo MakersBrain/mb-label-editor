@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { defaultDocument, type QrElement } from '../src/model/model.js';
-import { fromSdkDocument, toSdkDocument, toThermalDocument } from '../src/lib/sdk-document.js';
+import { fromSdkDocument, toSdkDocument, toThermalDocument } from '../src/engine/sdk-document.js';
 
 function label(settings: Partial<QrElement> = {}) {
   const document = defaultDocument();

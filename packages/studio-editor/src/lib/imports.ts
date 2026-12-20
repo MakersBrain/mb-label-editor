@@ -10,7 +10,7 @@ import {
   type QrElement,
   type Resource,
 } from '../model/model.js';
-import type { PrinterSdk } from './print/types.js';
+import type { PrinterSdk } from '../engine/sdk-types.js';
 const base64 = (bytes: Uint8Array) => {
   let binary = '';
   for (let offset = 0; offset < bytes.length; offset += 0x8000)

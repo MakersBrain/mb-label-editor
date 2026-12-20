@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test';
 import { defaultDocument } from '../../packages/studio-editor/src/model/model.js';
 import { LocalApiPrintRoute } from '../../packages/studio-editor/src/lib/print/local-api.js';
 import { resolveContinuousDocument } from '../../packages/studio-editor/src/lib/continuous-media.js';
-import type { PrinterDefinition } from '../../packages/studio-editor/src/lib/print/types.js';
+import type { PrinterDefinition } from '../../packages/studio-editor/src/engine/sdk-types.js';
 
 const origin = 'http://127.0.0.1:4173';
 const cliRoot =

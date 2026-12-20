@@ -5,7 +5,7 @@
   import type { CloudPrintClient, CloudPrintJob, CloudPrinter } from '../cloud-print/client.js';
   import type { CloudPrintRoute } from '../print/cloud.js';
   import type { LabelDocument } from '../../model/model.js';
-  import type { PrinterDefinition } from '../print/types.js';
+  import type { PrinterDefinition } from '../../engine/sdk-types.js';
 
   interface Props {
     /** Heading text; pass undefined when the host names the region (a dialog title). */

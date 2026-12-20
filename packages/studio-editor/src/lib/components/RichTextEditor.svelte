@@ -10,7 +10,7 @@
   import type { TextElement, TextRun } from '../../model/model.js';
   import type { EditorStore } from '../store.svelte.js';
   import { fontStack } from '../fonts.js';
-  import { textRuns } from '../editor-metadata.js';
+  import { textRuns } from '../../engine/editor-metadata.js';
   import {
     CHARACTER_FIELDS,
     MIXED,

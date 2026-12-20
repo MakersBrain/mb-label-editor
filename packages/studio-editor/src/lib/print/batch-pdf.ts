@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { PDFDocument } from 'pdf-lib';
 import type { LabelDocument } from '../../model/model.js';
-import type { PrinterSdk } from './types.js';
+import type { PrinterSdk } from '../../engine/sdk-types.js';
 import { maxBatchLabels } from './quantities.js';
 
 const sdkPagesPerRequest = 100;

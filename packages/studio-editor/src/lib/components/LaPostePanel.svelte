@@ -16,7 +16,7 @@
     type PrintRequest,
     type PrintRoute,
     type RasterPreview,
-  } from '../print/types.js';
+  } from '../../engine/sdk-types.js';
   let {
     title = 'La Poste sheets',
     sdk,

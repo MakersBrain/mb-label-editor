@@ -4,7 +4,7 @@
   import { untrack } from 'svelte';
   import type { LabelDocument } from '../../model/model.js';
   import { downloadBytes, openPdfInNewWindow } from '../browser-files.js';
-  import type { DocumentMaterializer } from '../materialization.js';
+  import type { DocumentMaterializer } from '../../engine/materialization.js';
   import type { DocumentMeasurer } from '../continuous-media.js';
   import { prepareDocumentForOutput } from '../output-preparation.js';
   import { sheetLayoutPresets } from '../sheets/catalogue.js';

@@ -6,8 +6,8 @@ import {
   type PrintRequest,
   type PrintResult,
   type PrintRoute,
-} from './types.js';
-import { downgradeSdkDocument, toSdkDocument } from '../sdk-document.js';
+} from '../../engine/sdk-types.js';
+import { downgradeSdkDocument, toSdkDocument } from '../../engine/sdk-document.js';
 import type { JobJournal } from '../jobs.js';
 import type { PersistedJob } from '../persistence/database.js';
 import { assertDocumentReadyForOutput } from '../continuous-media.js';

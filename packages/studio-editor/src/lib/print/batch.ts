@@ -8,9 +8,9 @@ import {
   type PrinterDefinition,
   type PrintResult,
   type PrintRoute,
-} from './types.js';
+} from '../../engine/sdk-types.js';
 
-export type { BatchPrintProgress } from './types.js';
+export type { BatchPrintProgress } from '../../engine/sdk-types.js';
 
 export interface BatchPrintRequest {
   documents: LabelDocument[];

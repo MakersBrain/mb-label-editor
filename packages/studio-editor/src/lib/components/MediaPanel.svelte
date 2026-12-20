@@ -2,7 +2,7 @@
 <script lang="ts">
   import Panel from './Panel.svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import type { MediaPreset, PrinterDefinition, PrinterSdk } from '../print/types.js';
+  import type { MediaPreset, PrinterDefinition, PrinterSdk } from '../../engine/sdk-types.js';
   import { updateDocument } from '../../core/commands.js';
   import {
     continuousSettings,
@@ -12,7 +12,7 @@
   } from '../continuous-media.js';
   import { continuousLimitsForPrinter } from '../continuous-media.js';
   import { prepareDocumentForOutput } from '../output-preparation.js';
-  import type { DocumentMaterializer } from '../materialization.js';
+  import type { DocumentMaterializer } from '../../engine/materialization.js';
   import { uuid, type Media } from '../../model/model.js';
   import { sdkColour } from '../../core/colour.js';
   /** A colour input needs a hex value; without a page colour the label stays bare (white). */

@@ -26,7 +26,7 @@
   import { downloadBytes } from '../browser-files.js';
   import { onMount, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import type { PrinterSdk } from '../print/types.js';
+  import type { PrinterSdk } from '../../engine/sdk-types.js';
   import { AssetCatalogue } from '../catalogue.js';
   import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from '../external-resources/types.js';
   import { EditorDatabase } from '../persistence/database.js';

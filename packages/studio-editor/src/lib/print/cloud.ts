@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { uuid, type LabelDocument } from '../../model/model.js';
-import { downgradeSdkDocument, toSdkDocument } from '../sdk-document.js';
+import { downgradeSdkDocument, toSdkDocument } from '../../engine/sdk-document.js';
 import type { PersistedJob } from '../persistence/database.js';
 import type { JobJournal } from '../jobs.js';
 import {
@@ -16,7 +16,7 @@ import {
   type PrintRequest,
   type PrintResult,
   type PrintRoute,
-} from './types.js';
+} from '../../engine/sdk-types.js';
 import { assertDocumentReadyForOutput } from '../continuous-media.js';
 
 const TERMINAL = new Set(['completed', 'failed', 'cancelled-before-send', 'cancelled-partial', 'outcome-unknown']);

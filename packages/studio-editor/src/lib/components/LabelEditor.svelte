@@ -5,8 +5,8 @@
   import type { Snippet } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
   import { ZOOM_STEP } from '../../core/view.js';
-  import type { PrinterDefinition, PrinterSdk } from '../print/types.js';
-  import type { DocumentMaterializer } from '../materialization.js';
+  import type { PrinterDefinition, PrinterSdk } from '../../engine/sdk-types.js';
+  import type { DocumentMaterializer } from '../../engine/materialization.js';
   import type { AssetCatalogClient } from '../asset-catalog/client.js';
   import type { ExternalResourceProvider } from '../external-resources/types.js';
   import { addElement, deletePathNode, movePathNodes, removeElements } from '../../core/commands.js';

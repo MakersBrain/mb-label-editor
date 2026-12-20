@@ -5,7 +5,7 @@
   import { downloadBytes } from '../browser-files.js';
   import type { CatalogueAsset } from '../catalogue.js';
   import type { EditorStore } from '../store.svelte.js';
-  import type { PrinterSdk } from '../print/types.js';
+  import type { PrinterSdk } from '../../engine/sdk-types.js';
 
   /** Imports a file from the device into the label and into This browser, beside the Assets chooser. */
   interface Props {

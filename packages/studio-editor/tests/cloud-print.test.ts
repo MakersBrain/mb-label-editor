@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import { CloudPrintClient, type CloudPrintJob, type CloudPrinter } from '../src/lib/cloud-print/client.js';
 import { CloudPrintJobController, CloudPrintRoute, isCloudJobDetails } from '../src/lib/print/cloud.js';
-import type { PrinterDefinition } from '../src/lib/print/types.js';
+import type { PrinterDefinition } from '../src/engine/sdk-types.js';
 import { EditorDatabase } from '../src/lib/persistence/database.js';
 import { JobJournal } from '../src/lib/jobs.js';
 import { defaultDocument } from '../src/model/model.js';

@@ -4,7 +4,7 @@ import {
   DocumentMaterializationError,
   isZoneBatchPlanForRequest,
   structuredMaterializationError,
-} from '../src/lib/materialization.js';
+} from '../src/engine/materialization.js';
 
 describe('materialization boundary', () => {
   it('accepts only the exact contiguous Rust placement for the request', () => {

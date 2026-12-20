@@ -5,7 +5,7 @@ import { uuid, type Resource, type FontResource, type Point } from '../model/mod
 import type { CatalogueAsset } from './catalogue.js';
 import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from './external-resources/types.js';
 import type { EditorStore } from './store.svelte.js';
-import type { PrinterSdk } from './print/types.js';
+import type { PrinterSdk } from '../engine/sdk-types.js';
 import { bundledFontName as bundledName, embedBundledFont, type BundledFont } from './bundled-fonts.js';
 import type { createAssetLibrary } from './asset-library.svelte.js';
 import { assetKey, type AssetContent } from './asset-sources/types.js';

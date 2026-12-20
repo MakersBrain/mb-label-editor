@@ -11,11 +11,11 @@ import {
   type ProtocolExecutionProgress,
   type ProtocolExecutionTransport,
   type ProtocolPlan,
-} from './types.js';
+} from '../../engine/sdk-types.js';
 import type { LabelDocument } from '../../model/model.js';
 import type { JobJournal } from '../jobs.js';
 import { assertDocumentReadyForOutput } from '../continuous-media.js';
-import { toSdkDocument } from '../sdk-document.js';
+import { toSdkDocument } from '../../engine/sdk-document.js';
 import { printLock, sharedOutput } from './print-lock.js';
 
 export interface DirectTransport {

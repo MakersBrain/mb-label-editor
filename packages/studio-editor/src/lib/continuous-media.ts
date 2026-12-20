@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { PrinterDefinition } from './print/types.js';
+import type { PrinterDefinition } from '../engine/sdk-types.js';
 import {
   cloneDocument,
   type Bounds,

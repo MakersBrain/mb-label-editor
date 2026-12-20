@@ -3,7 +3,7 @@
   import type { TemplateData } from '../../model/model.js';
   import type { BatchPage } from '../print/batch-documents.js';
   import type { QuantityReview } from '../print/quantities.js';
-  import type { PrinterSdk } from '../print/types.js';
+  import type { PrinterSdk } from '../../engine/sdk-types.js';
   import ThermalPreview from './ThermalPreview.svelte';
 
   let {
