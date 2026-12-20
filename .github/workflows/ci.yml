@@ -20,10 +20,10 @@ jobs:
         with: { name: sheets-addon, path: dist/sheets-addon/*.json, if-no-files-found: error }
   verify:
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: mb-label-editor } }
+    defaults: { run: { working-directory: mb-studio } }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: { path: mb-label-editor }
+        with: { path: mb-studio }
       - id: sdk
         # The editor builds against a merged SDK commit, never a moving branch,
         # so a change that spans both repositories lands in the SDK first.
@@ -68,7 +68,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: |
-            mb-label-editor/package-lock.json
+            mb-studio/package-lock.json
             mb-printer-sdk/crates/mb-printer-wasm/package-lock.json
       - run: npm ci && npm run build
         working-directory: mb-printer-sdk/crates/mb-printer-wasm
@@ -92,6 +92,6 @@ jobs:
       - run: npm run test:package
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
-        with: { name: browser-test-results, path: mb-label-editor/test-results, if-no-files-found: ignore }
+        with: { name: browser-test-results, path: mb-studio/test-results, if-no-files-found: ignore }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: label-editor-pwa, path: mb-label-editor/apps/pwa/dist }
+        with: { name: studio-pwa, path: mb-studio/apps/pwa/dist }

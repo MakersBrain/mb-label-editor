@@ -4,7 +4,7 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 test -z "$(git status --porcelain)" || { echo 'release candidate requires a clean Git tree' >&2; exit 1; }
-release_temp=$(mktemp -d "${TMPDIR:-/tmp}/mb-label-editor-release.XXXXXX")
+release_temp=$(mktemp -d "${TMPDIR:-/tmp}/mb-studio-release.XXXXXX")
 trap 'rm -rf "$release_temp"' EXIT HUP INT TERM
 export npm_config_cache="$release_temp/npm-cache"
 version=$(node -p "require('./packages/studio-editor/package.json').version")
@@ -23,8 +23,8 @@ mkdir "$artifacts"
 npm pack --workspace @makersbrain/studio-editor --json --pack-destination "$artifacts" > "$artifacts/package-pack.json"
 npm sbom --workspace @makersbrain/studio-editor --sbom-format cyclonedx > "$artifacts/studio-editor-$version.cdx.json"
 npm sbom --workspace @makersbrain/studio-pwa --sbom-format cyclonedx > "$artifacts/studio-pwa-$version.cdx.json"
-tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -C apps/pwa/dist -cf - . | gzip -n > "$artifacts/mb-label-editor-pwa-$version.tar.gz"
-git archive --format=tar --prefix="mb-label-editor-$version/" HEAD | gzip -n > "$artifacts/mb-label-editor-source-$version.tar.gz"
+tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -C apps/pwa/dist -cf - . | gzip -n > "$artifacts/mb-studio-pwa-$version.tar.gz"
+git archive --format=tar --prefix="mb-studio-$version/" HEAD | gzip -n > "$artifacts/mb-studio-source-$version.tar.gz"
 cp LICENSE README.md CHANGELOG.md VERSIONING.md THIRD_PARTY_NOTICES.md "$artifacts/"
 (cd "$artifacts" && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\0' | sort -z | xargs -0 sha256sum > SHA256SUMS)
 echo "release candidate $version written to $artifacts"

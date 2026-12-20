@@ -10,7 +10,7 @@ container=$(docker run -d --read-only --tmpfs /run --tmpfs /tmp --tmpfs /var/cac
 trap 'docker rm -f "$container" >/dev/null' EXIT
 url="http://$(docker port "$container" 8080/tcp)"
 [[ $(curl --retry 8 --retry-delay 1 --retry-all-errors -fsS "$url/__release") == "$digest" ]]
-curl -fsS "$url/" | grep -F '<title>MakersBrain Label Editor</title>'
+curl -fsS "$url/" | grep -F '<title>MakersBrain Studio</title>'
 for path in / /index.html '/drive-open?state=synthetic'; do
     curl -fsS "$url$path" | grep -Fq "https://studio.staging.makersbrain.net $client $key 123456789012"
 done

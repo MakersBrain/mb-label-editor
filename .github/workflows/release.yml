@@ -7,10 +7,10 @@ permissions: { contents: write, id-token: write, attestations: write }
 jobs:
   publish:
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: mb-label-editor } }
+    defaults: { run: { working-directory: mb-studio } }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: { path: mb-label-editor }
+        with: { path: mb-studio }
       - id: sdk
         # The editor builds against a merged SDK commit, never a moving branch,
         # so a change that spans both repositories lands in the SDK first.
@@ -51,12 +51,12 @@ jobs:
           RELEASE_TAG: '${{ github.ref_name }}'
           CHROMIUM_PATH: '${{ steps.chrome.outputs.chrome-path }}'
       - uses: actions/attest-build-provenance@96b4a1ef7235a096b17240c259729fdd70c83d45 # v2
-        with: { subject-path: 'mb-label-editor/release-artifacts/*' }
+        with: { subject-path: 'mb-studio/release-artifacts/*' }
       - run: npm publish "release-artifacts/makersbrain-studio-editor-$(node -p "require('./packages/studio-editor/package.json').version").tgz" --access public --provenance
         env: { NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}' }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-evidence
-          path: mb-label-editor/release-artifacts/
+          path: mb-studio/release-artifacts/
       - run: gh release create "$GITHUB_REF_NAME" release-artifacts/* --generate-notes --verify-tag
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }

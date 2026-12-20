@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { digest, gcloud, googleApi, googleId, projects } from './google-sheets-api.mjs';
 
-const directory = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'makersbrain', 'label-editor-addon');
+const directory = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'makersbrain', 'studio-addon');
 const output = fileURLToPath(new URL('../dist/sheets-addon/', import.meta.url));
 const scope = 'https://www.googleapis.com/auth/script.projects';
 const origins = {

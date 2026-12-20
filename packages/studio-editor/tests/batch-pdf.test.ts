@@ -14,7 +14,7 @@ function label(width: number) {
   return document;
 }
 
-describe('label editor batch PDF', () => {
+describe('studio editor batch PDF', () => {
   it('keeps label order and physical dimensions across SDK requests and renders each row once', async () => {
     const exportPdf = vi.fn(async (documents: LabelDocument[]) =>
       renderBatchPdf(JSON.stringify(documents.map(toThermalDocument))),
