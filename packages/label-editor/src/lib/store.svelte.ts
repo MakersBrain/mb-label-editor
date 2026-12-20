@@ -12,6 +12,8 @@ export interface ViewState {
   gridSize: number;
   showGrid: boolean;
   showRulers: boolean;
+  /** Distances from the selection to the label's trim edges, drawn on the canvas and never printed. */
+  showMeasure: boolean;
   snapping: boolean;
   guides: { axis: 'x' | 'y'; value: number }[];
   manualGuides: { axis: 'x' | 'y'; value: number }[];
@@ -27,6 +29,7 @@ const defaultView = (): ViewState => ({
   gridSize: 1,
   showGrid: true,
   showRulers: true,
+  showMeasure: false,
   snapping: true,
   guides: [],
   manualGuides: [],

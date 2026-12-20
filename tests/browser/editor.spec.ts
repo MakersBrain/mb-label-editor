@@ -2729,3 +2729,43 @@ test('Review is a page with every output and returns to the same selection', asy
   await expect(page.locator('.element.rectangle.selected')).toHaveCount(1);
   await expect(workspace.getByRole('button', { name: 'Review', exact: true })).toBeFocused();
 });
+
+test('rulers add guides by dragging, and Measure shows the gaps to the trim edges', async ({ page }) => {
+  await page.goto('/');
+  await drawShape(page, 'Rectangle');
+  const canvas = page.getByRole('application', { name: 'Label canvas' });
+  const box = (await canvas.boundingBox())!;
+  const guides = page.locator('.guide.y:not(.draft)');
+  const before = await guides.count();
+  await page.mouse.move(box.x + box.width / 2, box.y + 10);
+  await page.mouse.down();
+  const dropY = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, dropY, { steps: 4 });
+  await page.mouse.up();
+  await expect(guides).toHaveCount(before + 1);
+  // The guide lands under the pointer, and placing it keeps the selection.
+  const line = (await guides.last().boundingBox())!;
+  expect(Math.abs(line.y - dropY)).toBeLessThan(3);
+  await expect(page.locator('.element.rectangle.selected')).toHaveCount(1);
+  // Letting go over the ruler cancels the guide.
+  await page.mouse.move(box.x + box.width / 2, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 12);
+  await page.mouse.up();
+  await expect(guides).toHaveCount(before + 1);
+
+  await expect(page.locator('.element.rectangle.selected')).toHaveCount(1);
+  await page.keyboard.press('m');
+  const measure = page.getByRole('group', { name: 'Measurements' });
+  await expect(measure.locator('.measure-value')).toHaveCount(4);
+  // The first gap runs from the left trim edge to the rectangle, so it equals the rectangle's X.
+  const x = Number(await page.getByLabel('X (mm)').inputValue());
+  await expect(measure.locator('.measure-value').first()).toHaveText(`${x.toFixed(1)} mm`);
+  await page.keyboard.press('m');
+  await expect(measure).toHaveCount(0);
+
+  await page.keyboard.press('Shift+R');
+  await expect(page.locator('.ruler')).toHaveCount(0);
+  await page.keyboard.press('Shift+R');
+  await expect(page.locator('.ruler.horizontal')).toBeVisible();
+});

@@ -74,6 +74,12 @@ and 3 can then go in either order. Stage 4 waits for roadmap step 1.
   Print labels for every design until the Review proposal in the handoff is
   decided. Printer choice and calibration stay in the document bar and the
   Printer page.
+- Stage 6 is done for the tools production lacked. Production already had
+  rulers, typed guides (the Guides dialog), snapping, align to selection or
+  label and distribute. Added: dragging a guide out of a ruler, Shift+R, and a
+  Measure overlay (M) with the gaps from the selection's outer bounds to the
+  trim edges. Measuring between two layers and a reference object for align
+  and distribute stay in the prototype for a later pass.
 
 ## Before each stage
 

@@ -386,6 +386,12 @@
     } else if (!modifier && event.shiftKey && event.code === 'Digit2') {
       event.preventDefault();
       editor.setZoom(2);
+    } else if (!modifier && event.shiftKey && event.code === 'KeyR') {
+      event.preventDefault();
+      editor.setView({ showRulers: !editor.view.showRulers });
+    } else if (!modifier && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'm') {
+      event.preventDefault();
+      editor.setView({ showMeasure: !editor.view.showMeasure });
     } else if (event.key === 'Escape' && editor.tool) {
       event.preventDefault();
       editor.setTool(undefined);

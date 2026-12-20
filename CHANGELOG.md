@@ -23,6 +23,9 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   Output tabs hold label printing, label sheets, La Poste sheets and file
   export. Back to Design and Escape return to the same selection, zoom and
   inspector page, and the hidden editor ignores its shortcuts.
+- Drag from the top or left ruler to add a guide, Shift+R shows or hides the
+  rulers, and M (or View > Measurements) shows the selection's distance to each
+  trim edge. Measurements never print.
 
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.

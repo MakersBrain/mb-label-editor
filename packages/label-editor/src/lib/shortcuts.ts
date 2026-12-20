@@ -70,6 +70,8 @@ export const editorShortcuts: ShortcutGroup[] = [
       { keys: ['Shift+1'], action: 'Fit the label to the window' },
       { keys: ['Mod+0'], action: 'Zoom to 100%' },
       { keys: ['Shift+2'], action: 'Zoom to 200%' },
+      { keys: ['Shift+R'], action: 'Show or hide the rulers' },
+      { keys: ['M'], action: 'Show or hide the distances from the selection to the label edges' },
       { keys: ['Mod+=', 'Mod+-'], action: 'Zoom in and out' },
       { keys: ['?'], action: 'Show this shortcut list' },
       { keys: ['Esc'], action: 'Close the open dialog' },

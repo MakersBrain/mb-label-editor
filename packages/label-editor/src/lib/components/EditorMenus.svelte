@@ -211,6 +211,13 @@
   <label class="check"
     ><input
       type="checkbox"
+      checked={editor.view.showMeasure}
+      onchange={(e) => editor.setView({ showMeasure: e.currentTarget.checked })}
+    />Measurements</label
+  >
+  <label class="check"
+    ><input
+      type="checkbox"
       checked={editor.view.snapping}
       onchange={(e) => editor.setView({ snapping: e.currentTarget.checked })}
     />Snap</label
