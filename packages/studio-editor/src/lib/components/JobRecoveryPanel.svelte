@@ -2,7 +2,7 @@
 <script lang="ts">
   import Panel from './Panel.svelte';
   import { JobJournal } from '../jobs.js';
-  import type { EditorDatabase, PersistedJob } from '../persistence/database.js';
+  import type { EditorDatabase, PersistedJob } from '../../persistence/database.js';
   let {
     title = 'Recover print jobs',
     database,

@@ -6,7 +6,7 @@
   import { WebBluetoothTransport, WebSerialTransport, WebUsbTransport } from '../print/browser-transports.js';
   import { JobJournal } from '../jobs.js';
   import type { LocalApiConnection, LocalApiPrintRoute } from '../print/local-api.js';
-  import type { EditorDatabase } from '../persistence/database.js';
+  import type { EditorDatabase } from '../../persistence/database.js';
   import type { LabelDocument } from '../../model/model.js';
   import type { DocumentMaterializer } from '../../engine/materialization.js';
   import { prepareDocumentForOutput } from '../output-preparation.js';

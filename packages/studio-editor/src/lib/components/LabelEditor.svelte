@@ -31,7 +31,7 @@
   import { createExternalAssetSource } from '../asset-sources/external.js';
   import { providerSourceKind } from '../external-resources/settings.js';
   import { createAssetLibrary } from '../asset-library.svelte.js';
-  import { EditorDatabase } from '../persistence/database.js';
+  import { EditorDatabase } from '../../persistence/database.js';
   import { assetDrag, ASSET_DRAG_TYPE } from '../asset-drag.svelte.js';
   import { applyFontContent, insertGraphic, templateDocument } from '../asset-insert.js';
   import type { LabelDocument } from '../../model/model.js';

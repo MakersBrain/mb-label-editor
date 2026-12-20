@@ -5,7 +5,7 @@
   import { defaultDocument, type LabelDocument } from '../../model/model.js';
   import { emptyLayout } from '../../core/template/layout.js';
   import type { EditorStore } from '../store.svelte.js';
-  import { EditorDatabase, type RecentItem } from '../persistence/database.js';
+  import { EditorDatabase, type RecentItem } from '../../persistence/database.js';
   let {
     title = 'Document library',
     editor,

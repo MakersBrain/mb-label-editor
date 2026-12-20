@@ -6,7 +6,7 @@
   import { patchElement, updateDocument } from '../../core/commands.js';
   import { parseCsv } from '../../core/template/csv.js';
   import { evaluateTemplate } from '../../core/template/evaluate.js';
-  import { EditorDatabase } from '../persistence/database.js';
+  import { EditorDatabase } from '../../persistence/database.js';
   import type { TemplateData } from '../../model/model.js';
   import DataSheet from './DataSheet.svelte';
   import { SAMPLE_CSV, documentFields } from '../../core/template/placeholders.js';

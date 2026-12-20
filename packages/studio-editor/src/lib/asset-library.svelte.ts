@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { SvelteDate, SvelteSet } from 'svelte/reactivity';
-import type { EditorDatabase } from './persistence/database.js';
+import type { EditorDatabase } from '../persistence/database.js';
 import type { CatalogueAsset } from './catalogue.js';
 import type { Resource } from '../model/model.js';
 import type { ExternalAsset, ExternalFont } from './external-resources/types.js';

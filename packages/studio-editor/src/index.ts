@@ -40,7 +40,7 @@ export * from './core/codes/machine-readable.js';
 export * from './engine/materialization.js';
 export * from './engine/sdk-document.js';
 export * from './core/clipboard.js';
-export * from './lib/persistence/database.js';
+export * from './persistence/database.js';
 export * from './core/template/csv.js';
 export * from './lib/data/source.js';
 export type { DataDraft } from './lib/data/mapping.js';

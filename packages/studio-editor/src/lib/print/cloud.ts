@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { uuid, type LabelDocument } from '../../model/model.js';
 import { downgradeSdkDocument, toSdkDocument } from '../../engine/sdk-document.js';
-import type { PersistedJob } from '../persistence/database.js';
+import type { PersistedJob } from '../../persistence/database.js';
 import type { JobJournal } from '../jobs.js';
 import {
   CloudPrintSubmissionError,

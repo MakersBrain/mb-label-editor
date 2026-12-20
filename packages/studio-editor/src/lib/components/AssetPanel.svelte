@@ -29,7 +29,7 @@
   import type { PrinterSdk } from '../../engine/sdk-types.js';
   import { AssetCatalogue } from '../catalogue.js';
   import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from '../external-resources/types.js';
-  import { EditorDatabase } from '../persistence/database.js';
+  import { EditorDatabase } from '../../persistence/database.js';
   import RemoteAssetPreview from './RemoteAssetPreview.svelte';
   import { assetDrag, ASSET_DRAG_TYPE } from '../asset-drag.svelte.js';
   import manifest from '../../../assets/public-catalogue.json';

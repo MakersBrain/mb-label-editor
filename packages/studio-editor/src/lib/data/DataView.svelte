@@ -2,7 +2,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { defaultDocument, type LabelDocument } from '../../model/model.js';
-  import { EditorDatabase } from '../persistence/database.js';
+  import { EditorDatabase } from '../../persistence/database.js';
   import type { DataSource, DataTable, DataReadOptions } from './source.js';
   import { emptyQuery, queryTable, type DataQuery } from './query.js';
   import type { DataDraft, FieldMapping } from './mapping.js';
