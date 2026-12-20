@@ -17,6 +17,7 @@ import {
 } from '../model/model.js';
 import { allFieldNames, resolvedRecords } from '../core/template/derived.js';
 import { ditherSetting, gradientSetting, isRecord, patternSetting } from '../core/document-settings.js';
+import { portableOrigin, resourceOrigin } from '../core/resources.js';
 import { printsAsSvg } from './thermal-svg.js';
 
 /* The setting validators and font matching live in core; this module keeps exporting them. */
@@ -29,6 +30,8 @@ export {
   textFontId,
   textFontIds,
 } from '../core/document-settings.js';
+/* The portable resource origins live in core; this module keeps exporting them. */
+export { portableOrigin, portableOrigins, portableResource, resourceOrigin } from '../core/resources.js';
 
 type EditableFallback = ShapeElement | PathElement;
 
@@ -206,49 +209,12 @@ export function completeEditorMetadata(metadata: Partial<EditorMetadata>): Edito
     elements: metadata.elements ?? {},
   };
 }
-/**
- * The origin as saved in a file: the account part of the key is left empty (`drive::fileId`), so a shared
- * design never names the Drive account or connection it was assembled from.
- */
-export function portableOrigin(origin: ResourceOrigin | undefined): ResourceOrigin | undefined {
-  const valid = resourceOrigin(origin);
-  if (!valid) return undefined;
-  const first = valid.key.indexOf(':');
-  const second = first < 0 ? -1 : valid.key.indexOf(':', first + 1);
-  if (second < 0 || second === first + 1) return valid.key === origin?.key ? origin : valid;
-  return { key: valid.key.slice(0, first + 1) + valid.key.slice(second), source: valid.source };
-}
-/** A resource with its origin made portable; the same object when there is nothing to strip. */
-export function portableResource<T extends Resource>(resource: T): T {
-  if (!resource.origin) return resource;
-  const origin = portableOrigin(resource.origin);
-  if (origin === resource.origin) return resource;
-  const { origin: _full, ...rest } = resource;
-  return (origin ? { ...rest, origin } : rest) as T;
-}
-/**
- * A document whose resource and font origins no longer name the account, for browser storage. Full keys stay
- * only in memory, in the open document.
- */
-export function portableOrigins<T extends Pick<LabelDocument, 'resources' | 'fonts'>>(document: T): T {
-  return {
-    ...document,
-    resources: document.resources.map(portableResource),
-    fonts: document.fonts.map(portableResource),
-  };
-}
 function originsOf(resources: Resource[]): Pick<EditorMetadata, 'resourceOrigins'> {
   const entries = resources.flatMap((resource) => {
     const origin = portableOrigin(resource.origin);
     return origin ? [[resource.id, origin] as const] : [];
   });
   return entries.length ? { resourceOrigins: Object.fromEntries(entries) } : {};
-}
-/** A valid origin, or undefined; documents from other writers may carry anything here. */
-export function resourceOrigin(value: unknown): ResourceOrigin | undefined {
-  if (!isRecord(value) || typeof value.key !== 'string' || typeof value.source !== 'string') return undefined;
-  if (!value.key || value.key.length > 2048 || !/^[a-z][a-z0-9-]*$/.test(value.source)) return undefined;
-  return { key: value.key, source: value.source };
 }
 function originRecord(value: unknown): Record<string, ResourceOrigin> {
   if (!isRecord(value)) return {};

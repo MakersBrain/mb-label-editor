@@ -2,7 +2,7 @@
 import type { LabelDocument, Resource, TemplateData } from '../model/model.js';
 import type { SheetPreferencesV1 } from '../output/sheets/types.js';
 import type { ContinuousPrintOptions } from '../engine/sdk-types.js';
-import { portableOrigins, portableResource } from '../engine/editor-metadata.js';
+import { portableOrigins, portableResource } from '../core/resources.js';
 
 const DB_NAME = 'makersbrain-studio';
 const DB_VERSION = 1;
