@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { continuousLimitsForPrinter, GENERIC_CONTINUOUS_LIMITS } from '../src/lib/continuous-media.js';
+import { continuousLimitsForPrinter, GENERIC_CONTINUOUS_LIMITS } from '../src/output/continuous-media.js';
 import type { PrinterDefinition } from '../src/engine/sdk-types.js';
 
 const printer: PrinterDefinition = {

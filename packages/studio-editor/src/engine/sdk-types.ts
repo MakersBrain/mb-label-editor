@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { LabelDocument } from '../model/model.js';
-import { ContinuousMediaError, type DocumentMeasurer } from '../lib/continuous-media.js';
+import { ContinuousMediaError, type DocumentMeasurer } from '../output/continuous-media.js';
 
 export type ProtocolAction =
   | { type: 'job-boundary'; phase: 'start' | 'end'; id: string }

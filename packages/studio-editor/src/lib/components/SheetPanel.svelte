@@ -5,11 +5,11 @@
   import type { LabelDocument } from '../../model/model.js';
   import { downloadBytes, openPdfInNewWindow } from '../../formats/browser-files.js';
   import type { DocumentMaterializer } from '../../engine/materialization.js';
-  import type { DocumentMeasurer } from '../continuous-media.js';
-  import { prepareDocumentForOutput } from '../output-preparation.js';
-  import { sheetLayoutPresets } from '../sheets/catalogue.js';
-  import { materializeSheetJob } from '../sheets/job.js';
-  import { presetToDefinition, sheetPlanInput } from '../sheets/normalize.js';
+  import type { DocumentMeasurer } from '../../output/continuous-media.js';
+  import { prepareDocumentForOutput } from '../../output/output-preparation.js';
+  import { sheetLayoutPresets } from '../../output/sheets/catalogue.js';
+  import { materializeSheetJob } from '../../output/sheets/job.js';
+  import { presetToDefinition, sheetPlanInput } from '../../output/sheets/normalize.js';
   import {
     isSheetPlanForRequest,
     type SheetDefinition,
@@ -19,7 +19,7 @@
     type SheetPaper,
     type SheetPlan,
     type SheetPreferencesV1,
-  } from '../sheets/types.js';
+  } from '../../output/sheets/types.js';
 
   interface Props {
     document: LabelDocument;

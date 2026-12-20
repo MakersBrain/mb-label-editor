@@ -17,8 +17,8 @@
     elementRootOffset,
     selectionBounds as rootSelectionBounds,
   } from '../../core/geometry/zones.js';
-  import { continuousSettings, safeAreaForResizedMedia } from '../continuous-media.js';
-  import { prepareDocumentForOutput } from '../output-preparation.js';
+  import { continuousSettings, safeAreaForResizedMedia } from '../../output/continuous-media.js';
+  import { prepareDocumentForOutput } from '../../output/output-preparation.js';
   import type { DocumentMaterializer } from '../../engine/materialization.js';
   import { onDestroy, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
@@ -1241,7 +1241,7 @@
         editor.document,
         {
           materializer,
-          measurer: sdk.measure ? (sdk as import('../continuous-media.js').DocumentMeasurer) : undefined,
+          measurer: sdk.measure ? (sdk as import('../../output/continuous-media.js').DocumentMeasurer) : undefined,
         },
         {
           limits: printer

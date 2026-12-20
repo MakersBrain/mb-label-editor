@@ -7,10 +7,10 @@
   import { downloadBytes } from '../../formats/browser-files.js';
   import type { DocumentMaterializer, ZoneBatchPlacement } from '../../engine/materialization.js';
   import type { LabelDocument } from '../../model/model.js';
-  import { executeBatch } from '../print/batch.js';
-  import { materializeBatchPages, type BatchPage } from '../print/batch-documents.js';
-  import { reviewQuantities } from '../print/quantities.js';
-  import { exportBatchPdf } from '../print/batch-pdf.js';
+  import { executeBatch } from '../../output/print/batch.js';
+  import { materializeBatchPages, type BatchPage } from '../../output/print/batch-documents.js';
+  import { reviewQuantities } from '../../output/print/quantities.js';
+  import { exportBatchPdf } from '../../output/print/batch-pdf.js';
   import type { ContinuousPrintOptions, PrinterDefinition, PrinterSdk, PrintRoute } from '../../engine/sdk-types.js';
   import {
     continuousSettings,
@@ -18,8 +18,8 @@
     resolveContinuousBatch,
     resolveContinuousDocument,
     type DocumentMeasurement,
-  } from '../continuous-media.js';
-  import { continuousLimitsForPrinter } from '../continuous-media.js';
+  } from '../../output/continuous-media.js';
+  import { continuousLimitsForPrinter } from '../../output/continuous-media.js';
   interface Props {
     /** Heading text; pass undefined when the host names the region (a dialog title). */
     title?: string;

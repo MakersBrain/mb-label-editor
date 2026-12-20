@@ -3,7 +3,7 @@ import { renderBatchPdf } from '@makersbrain/printer-sdk/node';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultDocument, type LabelDocument } from '../src/model/model.js';
-import { exportBatchPdf } from '../src/lib/print/batch-pdf.js';
+import { exportBatchPdf } from '../src/output/print/batch-pdf.js';
 import { toThermalDocument } from '../src/engine/sdk-document.js';
 
 function label(width: number) {

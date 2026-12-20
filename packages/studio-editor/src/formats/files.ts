@@ -2,7 +2,7 @@
 import { downloadBytes } from './browser-files.js';
 import type { LabelDocument } from '../model/model.js';
 import { fromSdkDocument, toSdkDocument } from '../engine/sdk-document.js';
-import { ContinuousMediaError, continuousSettings, isResolvedLabelDocument } from '../lib/continuous-media.js';
+import { ContinuousMediaError, continuousSettings, isResolvedLabelDocument } from '../output/continuous-media.js';
 
 interface FileSystemFileHandle {
   getFile(): Promise<File>;

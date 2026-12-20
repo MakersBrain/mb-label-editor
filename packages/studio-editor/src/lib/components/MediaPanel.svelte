@@ -9,9 +9,9 @@
     defaultContinuousSettings,
     printableBoundsForResizedMedia,
     safeAreaForResizedMedia,
-  } from '../continuous-media.js';
-  import { continuousLimitsForPrinter } from '../continuous-media.js';
-  import { prepareDocumentForOutput } from '../output-preparation.js';
+  } from '../../output/continuous-media.js';
+  import { continuousLimitsForPrinter } from '../../output/continuous-media.js';
+  import { prepareDocumentForOutput } from '../../output/output-preparation.js';
   import type { DocumentMaterializer } from '../../engine/materialization.js';
   import { uuid, type Media } from '../../model/model.js';
   import { sdkColour } from '../../core/colour.js';
@@ -25,7 +25,7 @@
     stockKey,
     stockSize,
     type StockGroup,
-  } from '../print/stock.js';
+  } from '../../output/print/stock.js';
 
   import { untrack } from 'svelte';
   interface Props {
@@ -143,7 +143,7 @@
     try {
       const result = await prepareDocumentForOutput(
         document,
-        { materializer, measurer: currentSdk as import('../continuous-media.js').DocumentMeasurer },
+        { materializer, measurer: currentSdk as import('../../output/continuous-media.js').DocumentMeasurer },
         { limits },
       );
       if (generation === calculationGeneration) {

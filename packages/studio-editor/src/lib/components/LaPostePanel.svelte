@@ -8,7 +8,7 @@
     printLaPoste,
     selectLaPosteSlots,
     type LaPosteInspection,
-  } from '../laposte/workflow.js';
+  } from '../../output/laposte/workflow.js';
   import {
     LA_POSTE_FORMATS,
     type LaPosteFormat,

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import Panel from './Panel.svelte';
-  import { JobJournal } from '../jobs.js';
+  import { JobJournal } from '../../output/jobs.js';
   import type { EditorDatabase, PersistedJob } from '../../persistence/database.js';
   let {
     title = 'Recover print jobs',

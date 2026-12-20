@@ -2,8 +2,8 @@
 <script lang="ts">
   import Panel from './Panel.svelte';
   import { onMount } from 'svelte';
-  import type { CloudPrintClient, CloudPrintJob, CloudPrinter } from '../cloud-print/client.js';
-  import type { CloudPrintRoute } from '../print/cloud.js';
+  import type { CloudPrintClient, CloudPrintJob, CloudPrinter } from '../../output/cloud-print/client.js';
+  import type { CloudPrintRoute } from '../../output/print/cloud.js';
   import type { LabelDocument } from '../../model/model.js';
   import type { PrinterDefinition } from '../../engine/sdk-types.js';
 

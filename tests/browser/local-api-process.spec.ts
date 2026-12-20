@@ -8,8 +8,8 @@ import { join, resolve } from 'node:path';
 import { once } from 'node:events';
 import { expect, test } from '@playwright/test';
 import { defaultDocument } from '../../packages/studio-editor/src/model/model.js';
-import { LocalApiPrintRoute } from '../../packages/studio-editor/src/lib/print/local-api.js';
-import { resolveContinuousDocument } from '../../packages/studio-editor/src/lib/continuous-media.js';
+import { LocalApiPrintRoute } from '../../packages/studio-editor/src/output/print/local-api.js';
+import { resolveContinuousDocument } from '../../packages/studio-editor/src/output/continuous-media.js';
 import type { PrinterDefinition } from '../../packages/studio-editor/src/engine/sdk-types.js';
 
 const origin = 'http://127.0.0.1:4173';
@@ -101,7 +101,7 @@ test('real CLI process supports pairing, preflight, jobs, restart, and revocatio
     expect(preflight.headers.get('access-control-allow-private-network')).toBe('true');
 
     let token: string | undefined;
-    let connection: import('../../packages/studio-editor/src/lib/print/local-api.js').LocalApiConnection | undefined;
+    let connection: import('../../packages/studio-editor/src/output/print/local-api.js').LocalApiConnection | undefined;
     const route = new LocalApiPrintRoute({ baseUrl: base, token: () => token, origin, connection: () => connection });
     const grant = await route.pair(secret!);
     token = grant.token;

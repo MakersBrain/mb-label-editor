@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { LabelDocument, Resource, TemplateData } from '../model/model.js';
-import type { SheetPreferencesV1 } from '../lib/sheets/types.js';
+import type { SheetPreferencesV1 } from '../output/sheets/types.js';
 import type { ContinuousPrintOptions } from '../engine/sdk-types.js';
 import { portableOrigins, portableResource } from '../engine/editor-metadata.js';
 

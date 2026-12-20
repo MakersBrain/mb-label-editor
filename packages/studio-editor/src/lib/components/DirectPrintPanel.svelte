@@ -1,15 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { continuousLimitsForPrinter } from '../continuous-media.js';
-  import { DirectPrintRoute } from '../print/direct.js';
-  import { printCurrentLabel } from '../print/current-label.js';
-  import { WebBluetoothTransport, WebSerialTransport, WebUsbTransport } from '../print/browser-transports.js';
-  import { JobJournal } from '../jobs.js';
-  import type { LocalApiConnection, LocalApiPrintRoute } from '../print/local-api.js';
+  import { continuousLimitsForPrinter } from '../../output/continuous-media.js';
+  import { DirectPrintRoute } from '../../output/print/direct.js';
+  import { printCurrentLabel } from '../../output/print/current-label.js';
+  import { WebBluetoothTransport, WebSerialTransport, WebUsbTransport } from '../../output/transports/browser-transports.js';
+  import { JobJournal } from '../../output/jobs.js';
+  import type { LocalApiConnection, LocalApiPrintRoute } from '../../output/print/local-api.js';
   import type { EditorDatabase } from '../../persistence/database.js';
   import type { LabelDocument } from '../../model/model.js';
   import type { DocumentMaterializer } from '../../engine/materialization.js';
-  import { prepareDocumentForOutput } from '../output-preparation.js';
+  import { prepareDocumentForOutput } from '../../output/output-preparation.js';
   import type {
     ContinuousCutMode,
     ContinuousPrintOptions,
@@ -255,7 +255,7 @@
         document,
         {
           materializer,
-          measurer: sdk.measure ? (sdk as import('../continuous-media.js').DocumentMeasurer) : undefined,
+          measurer: sdk.measure ? (sdk as import('../../output/continuous-media.js').DocumentMeasurer) : undefined,
         },
         {
           limits: continuousLimitsForPrinter(printer),

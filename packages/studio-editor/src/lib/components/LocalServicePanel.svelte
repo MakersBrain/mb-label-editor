@@ -11,7 +11,7 @@
     LocalApiDiscoveryCandidate,
     LocalApiPrinterOperation,
     LocalApiPrintRoute,
-  } from '../print/local-api.js';
+  } from '../../output/print/local-api.js';
 
   import { untrack } from 'svelte';
   /** `active` is toggled by the parent with the modal so sensitive fields do not survive reopening. */

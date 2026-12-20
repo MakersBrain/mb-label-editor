@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { DirectTransport } from './direct.js';
+import type { DirectTransport } from '../print/direct.js';
 export type DeviceErrorCode =
   | 'unsupported'
   | 'insecure-context'
