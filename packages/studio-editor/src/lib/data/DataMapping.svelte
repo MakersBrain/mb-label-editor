@@ -6,7 +6,7 @@
   import { reviewQuantities } from '../../output/print/quantities.js';
   import { exportSvg } from '../../formats/svg-export.js';
   import type { LabelDocument } from '../../model/model.js';
-  import type { DataTable } from './source.js';
+  import type { DataTable } from '../../data/source.js';
   import {
     prepareDraft,
     recordsFor,
@@ -14,7 +14,7 @@
     suggestMapping,
     type DataDraft,
     type FieldMapping,
-  } from './mapping.js';
+  } from '../../data/mapping.js';
 
   let {
     layout,

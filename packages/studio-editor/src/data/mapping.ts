@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { uuid, type LabelDocument, type TemplateData } from '../../model/model.js';
-import { emptyLayout } from '../../core/template/layout.js';
-import { documentInputs } from '../../core/template/placeholders.js';
-import { DERIVED_NAME } from '../../core/template/derived.js';
+import { uuid, type LabelDocument, type TemplateData } from '../model/model.js';
+import { emptyLayout } from '../core/template/layout.js';
+import { documentInputs } from '../core/template/placeholders.js';
+import { DERIVED_NAME } from '../core/template/derived.js';
 import type { DataTable } from './source.js';
 
 export interface DataDraft {

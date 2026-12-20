@@ -2,8 +2,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { comparison, emptyQuery, operators, queryTable, type DataQuery } from './query.js';
-  import type { DataTable } from './source.js';
+  import { comparison, emptyQuery, operators, queryTable, type DataQuery } from '../../data/query.js';
+  import type { DataTable } from '../../data/source.js';
 
   let {
     table,

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { defaultDocument } from '../src/model/model.js';
-import { emptyQuery, queryTable, type Condition } from '../src/lib/data/query.js';
-import { recordsFor, suggestMapping, prepareDraft, starterBindings } from '../src/lib/data/mapping.js';
+import { emptyQuery, queryTable, type Condition } from '../src/data/query.js';
+import { recordsFor, suggestMapping, prepareDraft, starterBindings } from '../src/data/mapping.js';
 import { materializeRecord } from '../src/core/template/materialize.js';
 import { parseDocument, serializeDocument } from '../src/formats/files.js';
 
