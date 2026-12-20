@@ -7,8 +7,28 @@ import {
   type LabelDocument,
   type Media,
 } from '../model/model.js';
+import {
+  ContinuousMediaError,
+  continuousSettings,
+  isResolvedLabelDocument,
+  RESOLVED_LABEL_DOCUMENT,
+  type ResolutionStamp,
+  type ResolvedLabelDocument,
+} from '../core/continuous.js';
 
-export const RESOLVED_LABEL_DOCUMENT: unique symbol = Symbol('makersbrain.resolved-label-document');
+/* The document-level continuous helpers live in core; this module keeps exporting them. */
+export {
+  ContinuousMediaError,
+  continuousSettings,
+  defaultContinuousSettings,
+  isResolvedLabelDocument,
+  RESOLVED_LABEL_DOCUMENT,
+  resolutionStamp,
+  type ContinuousErrorCode,
+  type ResolutionStamp,
+  type ResolvedLabelDocument,
+} from '../core/continuous.js';
+
 export const CONTINUOUS_LAYOUT_VERSION = 'continuous-layout-v1';
 export const GENERIC_CONTINUOUS_LIMITS: ContinuousMediaLimits = Object.freeze({
   minimumLengthMm: 0.1,
@@ -27,15 +47,6 @@ export function continuousLimitsForPrinter(printer?: PrinterDefinition): Continu
       }
     : GENERIC_CONTINUOUS_LIMITS;
 }
-
-export interface ResolutionStamp {
-  sourceFingerprint: string;
-  recordIndex?: number;
-  layoutVersion: string;
-  qualifiedPrinterModel?: string;
-}
-
-export type ResolvedLabelDocument = LabelDocument & { readonly [RESOLVED_LABEL_DOCUMENT]: ResolutionStamp };
 
 export interface MeasuredElementBounds {
   instanceId: string;
@@ -72,63 +83,12 @@ export interface ContinuousMediaWarning {
   message: string;
 }
 
-export type ContinuousErrorCode =
-  | 'continuous.invalid_width'
-  | 'continuous.invalid_fixed_length'
-  | 'continuous.invalid_length_range'
-  | 'continuous.content_exceeds_maximum'
-  | 'continuous.invalid_printable_bounds'
-  | 'continuous.invalid_zone'
-  | 'continuous.measurement_unavailable'
-  | 'continuous.unresolved_document';
-
-export class ContinuousMediaError extends Error {
-  constructor(
-    readonly code: ContinuousErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ContinuousMediaError';
-  }
-}
-
 export interface ContinuousResolution {
   document: ResolvedLabelDocument;
   contentBounds?: Bounds;
   naturalLengthMm: number;
   resolvedLengthMm: number;
   warnings: ContinuousMediaWarning[];
-}
-
-export function defaultContinuousSettings(document: LabelDocument): ContinuousMediaSettingsV1 {
-  return {
-    version: 1,
-    lengthMode: 'fixed',
-    fixedLengthMm: document.media.height,
-    leadingMarginMm: 2,
-    trailingMarginMm: 2,
-    batchLengthMode: 'per-record',
-  };
-}
-
-const settingsCache = new WeakMap<object, ContinuousMediaSettingsV1>();
-/** Effective roll settings for a document. Memoised per media object so reactive consumers see a stable value; treat the result as read-only. */
-export function continuousSettings(document: LabelDocument): ContinuousMediaSettingsV1 {
-  const key = document.media.continuousSettings ?? document.media;
-  let settings = settingsCache.get(key);
-  if (!settings) {
-    settings = structuredClone(document.media.continuousSettings ?? defaultContinuousSettings(document));
-    settingsCache.set(key, settings);
-  }
-  return settings;
-}
-
-export function isResolvedLabelDocument(document: LabelDocument): document is ResolvedLabelDocument {
-  return Object.hasOwn(document, RESOLVED_LABEL_DOCUMENT);
-}
-
-export function resolutionStamp(document: LabelDocument): ResolutionStamp | undefined {
-  return isResolvedLabelDocument(document) ? document[RESOLVED_LABEL_DOCUMENT] : undefined;
 }
 
 export function assertDocumentReadyForOutput(document: LabelDocument): asserts document is ResolvedLabelDocument {
