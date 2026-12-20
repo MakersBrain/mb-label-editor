@@ -2,6 +2,14 @@
 import { encodeQr } from './encoders.js';
 import { DEFAULT_QR_QUIET_ZONE, type QrElement } from './model.js';
 import { svgResource } from './thermal-svg.js';
+import { sdkColour } from './sdk-colour.js';
+
+/** Like the SDK's native codes: no dither in the modules, so dark prints black and light not at all. */
+function solidInk(colour: string | undefined): string {
+  const hex = sdkColour(colour) ?? '#000000';
+  const channel = (offset: number) => parseInt(hex.slice(offset, offset + 2), 16);
+  return (2126 * channel(1) + 7152 * channel(3) + 722 * channel(5)) / 10000 < 128 ? '#000000' : '#ffffff';
+}
 
 /** Match the CLI's nearest-neighbour scaling without blurring individual modules. */
 export function thermalQrResource(element: QrElement, dots: number) {
@@ -27,6 +35,6 @@ export function thermalQrResource(element: QrElement, dots: number) {
   }
   return svgResource(
     element,
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${dots}" height="${dots}"><path d="${path}"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${dots}" height="${dots}"><path d="${path}" fill="${solidInk(element.color)}"/></svg>`,
   );
 }

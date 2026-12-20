@@ -2,7 +2,8 @@
 import 'fake-indexeddb/auto';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
-import siblingSchema from '../../../../mb-printer-sdk/schema/mb-label-v4.schema.json';
+import siblingSchema from '../../../../mb-printer-sdk/schema/mb-label-v5.schema.json';
+import siblingV4Schema from '../../../../mb-printer-sdk/schema/mb-label-v4.schema.json';
 import catalogueJson from '../assets/public-catalogue.json';
 import fixtureJson from './fixtures/sdk-v4-text.mbs.json';
 import {
@@ -17,14 +18,68 @@ import {
   materializeZonePages,
   publishableAssets,
   toSdkDocument,
+  downgradeSdkDocument,
   validateCatalogue,
   type CatalogueAsset,
   type LabelElement,
 } from '../src/index.js';
 describe('authoritative sibling JSON Schema', () => {
   const validate = new Ajv2020({ strict: false }).compile(siblingSchema);
+  const validateV4 = new Ajv2020({ strict: false }).compile(siblingV4Schema);
   it('validates empty canonical documents emitted by the editor', () => {
     expect(validate(toSdkDocument(defaultDocument())), JSON.stringify(validate.errors)).toBe(true);
+  });
+  it('validates colour, opacity and text spacing, and their v4 downgrade', () => {
+    const doc = defaultDocument();
+    const base = {
+      visible: true,
+      locked: false,
+      zIndex: 0,
+      transform: { x: 2, y: 2, width: 20, height: 8, rotation: 0 },
+    };
+    doc.elements = [
+      {
+        ...base,
+        id: 't',
+        name: 't',
+        type: 'text',
+        text: 'Hello',
+        fontFamily: 'sans-serif',
+        fontSize: 3,
+        fontWeight: 400,
+        horizontalAlign: 'left',
+        verticalAlign: 'top',
+        overflow: 'clip',
+        color: '#7b4c2d',
+        letterSpacing: 0.25,
+        lineHeight: 1.5,
+        opacity: 0.5,
+      },
+      {
+        ...base,
+        id: 'r',
+        name: 'r',
+        type: 'rectangle',
+        zIndex: 1,
+        strokeWidth: 0,
+        filled: true,
+        fillColor: 'rgb(61, 59, 58)',
+        strokeColor: '#fff',
+      },
+    ];
+    const v5 = toSdkDocument(doc);
+    expect(validate(v5), JSON.stringify(validate.errors)).toBe(true);
+    expect(v5.version).toBe(5);
+    expect(v5.elements[0]).toMatchObject({
+      color: '#7b4c2d',
+      letterSpacing: 250,
+      lineHeightPermille: 1500,
+      opacityPermille: 500,
+    });
+    expect(v5.elements[1]).toMatchObject({ fillColor: '#3d3b3a', strokeColor: '#ffffff', strokeWidth: 0 });
+    const v4 = downgradeSdkDocument(toSdkDocument(doc));
+    expect(validateV4(v4), JSON.stringify(validateV4.errors)).toBe(true);
+    expect(JSON.stringify(v4.elements)).not.toMatch(/color|Color|Permille|letterSpacing/);
   });
   it('validates logical editor groups after canonical transform neutralization', () => {
     let doc = defaultDocument();

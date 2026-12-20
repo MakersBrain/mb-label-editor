@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { uuid, type LabelDocument } from '../model.js';
-import { toSdkDocument } from '../sdk-document.js';
+import { downgradeSdkDocument, toSdkDocument } from '../sdk-document.js';
 import type { PersistedJob } from '../persistence/database.js';
 import type { JobJournal } from '../jobs.js';
 import {
@@ -138,7 +138,8 @@ export class CloudPrintRoute implements PrintRoute {
       printerId: printer.id,
       source: 'mb-label-editor',
       request: {
-        documents: request.documents.map(toSdkDocument),
+        // The cloud service forwards to agents of unknown age: v4 prints everywhere, in black.
+        documents: request.documents.map((document) => downgradeSdkDocument(toSdkDocument(document))),
         model: printer.model,
         copies: request.copies,
         ...(request.continuous ? { continuous: request.continuous } : {}),
@@ -182,7 +183,7 @@ export class CloudPrintRoute implements PrintRoute {
       printerId: printer.id,
       source: 'mb-label-editor',
       request: {
-        document: toSdkDocument(request.document),
+        document: downgradeSdkDocument(toSdkDocument(request.document)),
         model: printer.model,
         copies: request.copies,
         ...(request.density === undefined ? {} : { density: request.density }),

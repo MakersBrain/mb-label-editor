@@ -184,3 +184,46 @@ it('keeps built-in patterns in thermal SVG fallbacks', () => {
   expect(atob(resource!.dataBase64)).toContain('<pattern');
   expect(atob(resource!.dataBase64)).toContain('url(#pattern-path-pattern)');
 });
+
+it('sends shapes with paint the SDK cannot draw natively as SVG, and keeps plain ones native', () => {
+  const document = defaultDocument();
+  const shape = (id: string, type: 'rectangle' | 'ellipse' | 'line', extra: object) => ({
+    id,
+    name: id,
+    type,
+    transform: { x: 2, y: 2, width: 20, height: 8, rotation: 0 },
+    zIndex: 0,
+    visible: true,
+    locked: false,
+    strokeWidth: 0.4,
+    filled: type !== 'line',
+    ...extra,
+  });
+  document.elements = [
+    shape('plain', 'rectangle', { fillColor: '#336699', opacity: 0.5 }),
+    shape('rounded', 'rectangle', { cornerRadius: 2, fillColor: '#336699', opacity: 0.5 }),
+    shape('gradient', 'ellipse', {
+      fillGradient: {
+        type: 'linear',
+        angle: 0,
+        stops: [
+          { offset: 0, color: '#000000' },
+          { offset: 1, color: '#ffffff' },
+        ],
+      },
+    }),
+    shape('dashed', 'line', { strokeDash: 'dashed', strokeColor: 'red' }),
+  ] as typeof document.elements;
+
+  const sdk = toSdkDocument(document);
+  expect(sdk.elements[0]).toMatchObject({ type: 'rectangle', fillColor: '#336699', opacityPermille: 500 });
+  expect(sdk.elements.slice(1).map((element) => element.type)).toEqual(['svg', 'svg', 'svg']);
+  // The drawing carries the opacity, so the element must not apply it a second time.
+  expect(sdk.elements[1]).not.toHaveProperty('opacityPermille');
+  const drawing = (id: string) =>
+    atob(sdk.resources.find((resource) => resource.id === `thermal-svg-${id}`)!.dataBase64);
+  expect(drawing('rounded')).toMatch(/<rect [^>]*rx="2"[^>]*opacity="0.5"/);
+  expect(drawing('gradient')).toContain('<linearGradient');
+  expect(drawing('dashed')).toMatch(/<line [^>]*fill="none" stroke="red"[^>]*stroke-dasharray="3 2"/);
+  expect(fromSdkDocument(JSON.parse(JSON.stringify(sdk))).elements).toEqual(document.elements);
+});

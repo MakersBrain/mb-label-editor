@@ -103,6 +103,7 @@ describe('cloud print OpenAPI client and route', () => {
     });
     expect(result).toEqual({ outcome: 'completed', lastCompletedAction: 3, bytesSent: 42 });
     const wire = JSON.parse(bodies[0]);
+    // Cloud forwards to agents of unknown age, so it keeps sending v4.
     expect(wire.request.document.version).toBe(4);
     expect(wire.request).not.toHaveProperty('payloadLimit');
     expect(JSON.stringify(wire)).not.toMatch(/transport|connectionId|certificatePem/);

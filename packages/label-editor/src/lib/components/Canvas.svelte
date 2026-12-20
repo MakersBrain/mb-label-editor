@@ -960,7 +960,7 @@
     // The printer truncates a long line from its tail, so an overflowing line is pinned to the start rather than centred.
     const align =
       !wraps && lineWidth(element, text, size) > element.transform.width * pxPerMm ? 'left' : element.horizontalAlign;
-    return `font-family:${fontStack(element.fontFamily)};font-weight:${element.fontWeight};font-size:${size * pxPerMm}px;letter-spacing:${(element.letterSpacing ?? 0) * pxPerMm}px;line-height:${element.lineHeight ?? 1.2};text-align:${align};white-space:${wraps ? 'pre-wrap' : 'pre'};overflow-wrap:${wraps ? 'anywhere' : 'normal'}`;
+    return `font-family:${fontStack(element.fontFamily)};font-weight:${element.fontWeight};font-size:${size * pxPerMm}px;letter-spacing:${(element.letterSpacing ?? 0) * pxPerMm}px;line-height:${element.lineHeight ?? 1.2};text-align:${align};white-space:${wraps ? 'pre-wrap' : 'pre'};overflow-wrap:${wraps ? 'anywhere' : 'normal'}${element.color ? `;color:${element.color}` : ''}${element.fontStyle === 'italic' ? ';font-style:italic' : ''}${element.underline ? ';text-decoration:underline' : ''}`;
   }
   const registeredFonts = new Set<string>();
   /** An embedded face is only a byte array until it is registered, so the canvas would otherwise preview every label in the fallback font. */
@@ -1284,6 +1284,7 @@
       class:has-bleed={(editor.document.media.bleedMm ?? 0) > 0}
       class="media"
       style={`width:${editor.document.media.width * pxPerMm}px;height:${displayHeight * pxPerMm}px;--grid:${editor.view.gridSize * pxPerMm}px;--bleed-size:${(editor.document.media.bleedMm ?? 0) * pxPerMm}px`}
+      style:background={editor.document.media.background}
     >
       {#if (editor.document.media.bleedMm ?? 0) > 0}<div
           class="bleed-boundary"
@@ -1338,8 +1339,10 @@
                   ><span class="text-body" style={textStyle(element, fontGeneration)}>{merged(element.text)}</span
                   ></span
                 >
-              {:else if element.type === 'barcode'}<span class="placeholder">▥ {merged(element.value)}</span>
-              {:else if element.type === 'qr'}<span class="placeholder">▦</span>
+              {:else if element.type === 'barcode'}<span class="placeholder" style:color={element.color}
+                  >▥ {merged(element.value)}</span
+                >
+              {:else if element.type === 'qr'}<span class="placeholder" style:color={element.color}>▦</span>
               {:else if element.type === 'rectangle'}<span class="shape-preview rectangle-preview"></span>
               {:else if element.type === 'ellipse'}<span class="shape-preview ellipse-preview"></span>
               {:else if element.type === 'triangle' || element.type === 'polygon' || element.type === 'star'}
@@ -1423,7 +1426,9 @@
                 font-size={pathOwner.fontSize}
                 font-weight={pathOwner.fontWeight}
                 letter-spacing={pathOwner.letterSpacing ?? 0}
-                fill="black"
+                fill={pathOwner.color ?? 'black'}
+                font-style={pathOwner.fontStyle ?? 'normal'}
+                text-decoration={pathOwner.underline ? 'underline' : undefined}
                 opacity={pathOwner.opacity ?? 1}
                 ><textPath href={`#canvas-text-path-${path.id}`} startOffset={`${pathOwner.textPathOffset ?? 0}%`}
                   >{merged(pathOwner.text)}</textPath

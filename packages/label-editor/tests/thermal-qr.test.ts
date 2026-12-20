@@ -66,3 +66,10 @@ describe('QR print size', () => {
     expect(() => toThermalDocument(doc)).toThrow('at least 21 printer dots');
   });
 });
+
+it('prints fitted QR modules solid, never dithered', () => {
+  const drawing = (color: string) =>
+    atob(toThermalDocument(label({ fitToBox: true, color })).resources.at(-1)!.dataBase64);
+  expect(drawing('#003366')).toContain('fill="#000000"');
+  expect(drawing('#c0c0c0')).toContain('fill="#ffffff"');
+});

@@ -128,7 +128,12 @@ export function pickFace(faces: LocalFontData[], weight = 400, style: 'normal' |
 /** Puts the element on a font already in the document. */
 export function applyFont(editor: EditorStore, elementId: string, font: FontResource) {
   editor.execute(
-    patchElement(elementId, { fontResourceId: font.id, fontFamily: font.family, fontWeight: font.weight }),
+    patchElement(elementId, {
+      fontResourceId: font.id,
+      fontFamily: font.family,
+      fontWeight: font.weight,
+      fontStyle: font.style === 'italic' ? 'italic' : undefined,
+    }),
   );
 }
 /** Names a family the browser may have without embedding bytes; the printer falls back to its default face. */

@@ -21,8 +21,9 @@ import {
   restoreTemplate,
   isRecord,
 } from './editor-metadata.js';
-import { thermalSvgResource, type ThermalElement } from './thermal-svg.js';
+import { printsAsSvg, thermalSvgResource } from './thermal-svg.js';
 import { thermalQrResource } from './thermal-qr.js';
+import { fromSdkColour, sdkColour } from './sdk-colour.js';
 export interface SdkBounds {
   x: number;
   y: number;
@@ -35,8 +36,10 @@ export interface SdkResource {
   sha256: string;
   dataBase64: string;
 }
+/** v5 is v4 plus optional colour, opacity and text-spacing fields; agents that predate it read only v4. */
+export type SdkVersion = 4 | 5;
 export interface SdkDocument {
-  version: 4;
+  version: SdkVersion;
   name: string;
   media: {
     width: number;
@@ -48,6 +51,7 @@ export interface SdkDocument {
     shape: 'rectangle' | 'round';
     continuous: boolean;
     zones: { id: string; bounds: SdkBounds; cloneOf?: string | null }[];
+    background?: string;
   };
   coordinateSystem: { unit: 'micrometre'; origin: 'top-left'; rounding: 'half-away-from-zero' };
   elements: Record<string, unknown>[];
@@ -69,6 +73,14 @@ const fromBounds = (value: SdkBounds): Bounds => ({
   width: fromMm(value.width),
   height: fromMm(value.height),
 });
+/** The canvas draws text with a CSS line height of 1.2 unless the element sets one. */
+const defaultLineHeight = 1.2;
+const lineHeightPermille = (value: number | undefined) => Math.round((value ?? defaultLineHeight) * 1000);
+const opacityPermille = (value: number | undefined) =>
+  value !== undefined && value < 1 ? Math.round(Math.max(0, value) * 1000) : undefined;
+/** Leaves a field out when it has no value, so documents only carry what they use. */
+const optional = <T>(key: string, value: T | undefined): Record<string, T> =>
+  value === undefined ? {} : { [key]: value };
 const common = (element: LabelElement, document: LabelDocument) => {
   const transform = element.type === 'group' ? { ...element.transform, x: 0, y: 0, rotation: 0 } : element.transform;
   return {
@@ -86,11 +98,13 @@ const common = (element: LabelElement, document: LabelDocument) => {
             zone: String(element.constraints?.find((item) => item.kind === 'zone')?.value ?? '') || null,
           }
         : null,
+    ...optional('opacityPermille', opacityPermille(element.opacity)),
   };
 };
 /** The canvas always letterboxes SVGs and contain-fit images, so the printer must keep the same ratio instead of stretching artwork to the element box. */
 const rendersContained = (element: LabelElement): boolean =>
   element.type === 'svg' || (element.type === 'image' && element.fit === 'contain');
+/** Writes SDK document v5; pass the result through `downgradeSdkDocument` for a reader that only knows v4. */
 export function toSdkDocument(document: LabelDocument): SdkDocument {
   return sdkDocument(document, false);
 }
@@ -100,14 +114,40 @@ export function toThermalDocument(document: LabelDocument): SdkDocument {
   return sdkDocument(document, true);
 }
 
+const version5ElementFields = [
+  'color',
+  'fillColor',
+  'strokeColor',
+  'opacityPermille',
+  'letterSpacing',
+  'lineHeightPermille',
+  'fontStyle',
+  'underline',
+];
+/**
+ * The same document for an SDK that only reads v4: colours, opacity and text spacing are left out,
+ * so it prints in black at full strength. The editor state extension still carries them.
+ */
+export function downgradeSdkDocument(sdk: SdkDocument): SdkDocument {
+  if (sdk.version === 4) return sdk;
+  const { background: _background, ...media } = sdk.media;
+  return {
+    ...sdk,
+    version: 4,
+    media,
+    elements: sdk.elements.map((element) => {
+      const copy = { ...element };
+      for (const field of version5ElementFields) delete copy[field];
+      // v4 needs a visible outline on every shape; v5 allows a fill without one.
+      if (copy.fill === true && copy.strokeWidth === 0) copy.strokeWidth = 1;
+      return copy;
+    }),
+  };
+}
+
 function sdkDocument(document: LabelDocument, thermal: boolean): SdkDocument {
   assertV4Document(document);
-  const generatedResources = document.elements
-    .filter(
-      (element): element is ThermalElement =>
-        element.type === 'polygon' || element.type === 'star' || element.type === 'path',
-    )
-    .map(thermalSvgResource);
+  const generatedResources = document.elements.filter(printsAsSvg).map(thermalSvgResource);
   const allResources = [
     ...document.resources,
     ...document.fonts.filter((font) => !document.resources.some((resource) => resource.id === font.id)),
@@ -128,6 +168,12 @@ function sdkDocument(document: LabelDocument, thermal: boolean): SdkDocument {
   const imageRendering = mergeImageRendering(document.extensions?.['makersbrain.render:images'], images);
   const elements = document.elements.map((element) => {
     const base = common(element, document);
+    const drawing = generatedByElement.get(element.id);
+    if (drawing) {
+      // The drawing carries the element's opacity itself, which also keeps it on v4 agents.
+      const { opacityPermille: _opacity, ...rest } = base as typeof base & { opacityPermille?: number };
+      return { ...rest, type: 'svg', resource: drawing.id };
+    }
     switch (element.type) {
       case 'text':
         return {
@@ -139,10 +185,12 @@ function sdkDocument(document: LabelDocument, thermal: boolean): SdkDocument {
           horizontalAlign: element.horizontalAlign,
           verticalAlign: element.verticalAlign,
           overflow: element.overflow,
-          letterSpacing: element.letterSpacing,
-          lineHeight: element.lineHeight,
-          textPathId: element.textPathId,
-          textPathOffset: element.textPathOffset,
+          // Text paths only exist in SVG export; the editor state keeps them.
+          ...optional('color', sdkColour(element.color)),
+          ...optional('fontStyle', element.fontStyle === 'italic' ? 'italic' : undefined),
+          ...optional('underline', element.underline ? true : undefined),
+          ...optional('letterSpacing', element.letterSpacing ? mm(element.letterSpacing) : undefined),
+          lineHeightPermille: lineHeightPermille(element.lineHeight),
         };
       case 'image':
         return {
@@ -154,15 +202,27 @@ function sdkDocument(document: LabelDocument, thermal: boolean): SdkDocument {
       case 'svg':
         return { ...base, type: 'svg', resource: element.resourceId };
       case 'line':
-        return { ...base, type: 'line', strokeWidth: mm(element.strokeWidth) };
+        return {
+          ...base,
+          type: 'line',
+          strokeWidth: mm(element.strokeWidth),
+          ...optional('strokeColor', sdkColour(element.strokeColor)),
+        };
       case 'rectangle':
       case 'ellipse':
       case 'triangle':
-        return { ...base, type: element.type, strokeWidth: mm(element.strokeWidth), fill: element.filled };
+        return {
+          ...base,
+          type: element.type,
+          strokeWidth: mm(element.strokeWidth),
+          fill: element.filled,
+          ...optional('fillColor', element.filled ? sdkColour(element.fillColor) : undefined),
+          ...optional('strokeColor', sdkColour(element.strokeColor)),
+        };
       case 'polygon':
       case 'star':
       case 'path':
-        return { ...base, type: 'svg', resource: generatedByElement.get(element.id)!.id };
+        throw new Error(`${element.type} ${element.id} has no SVG drawing`);
       case 'barcode':
         return {
           ...base,
@@ -170,6 +230,7 @@ function sdkDocument(document: LabelDocument, thermal: boolean): SdkDocument {
           data: element.value,
           symbology: element.symbology === 'upca' ? 'upc-a' : element.symbology,
           humanReadable: element.showText,
+          ...optional('color', sdkColour(element.color)),
         };
       case 'qr':
         if (thermal && element.fitToBox && base.visible) {
@@ -192,13 +253,14 @@ function sdkDocument(document: LabelDocument, thermal: boolean): SdkDocument {
           data: element.value,
           errorCorrection: element.errorCorrection,
           ...(element.quietZone !== undefined ? { quietZone: element.quietZone } : {}),
+          ...optional('color', sdkColour(element.color)),
         };
       case 'group':
         return { ...base, type: 'group', children: element.childIds };
     }
   });
   return {
-    version: 4,
+    version: 5,
     name: document.title,
     media: {
       width: mm(document.media.width),
@@ -214,6 +276,7 @@ function sdkDocument(document: LabelDocument, thermal: boolean): SdkDocument {
         bounds: bounds(zone),
         cloneOf: zone.cloneOf ?? null,
       })),
+      ...optional('background', sdkColour(document.media.background)),
     },
     coordinateSystem: { unit: 'micrometre', origin: 'top-left', rounding: 'half-away-from-zero' },
     elements,
@@ -250,20 +313,38 @@ const sdkCommon = (
     locked: saved.locked,
     ...(raw.groupId ? { groupId: String(raw.groupId) } : {}),
     ...(constraints ? { constraints } : {}),
+    ...optional(
+      'opacity',
+      lossless(saved.opacity, raw.opacityPermille, opacityPermille, (value) =>
+        typeof value === 'number' ? value / 1000 : undefined,
+      ),
+    ),
   } as Omit<LabelElement, 'type'>;
 };
+/**
+ * The editor state keeps exact editor values (any CSS colour, unrounded millimetres); the SDK
+ * fields keep their printable form. The saved value wins while it still encodes to the SDK
+ * field, so a document changed by another program reads back with that program's change.
+ */
+const lossless = <T>(
+  saved: T | undefined,
+  sdkValue: unknown,
+  encode: (value: T | undefined) => unknown,
+  decode: (value: unknown) => T | undefined,
+): T | undefined => (sdkValue === undefined || encode(saved) === sdkValue ? saved : decode(sdkValue));
+const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
 export function fromSdkDocument(value: unknown): LabelDocument {
   if (!value || typeof value !== 'object') throw new Error('Document must be an object');
   const sdk = value as Partial<SdkDocument>;
   if (
-    sdk.version !== 4 ||
+    (sdk.version !== 4 && sdk.version !== 5) ||
     !sdk.media ||
     sdk.media.unit !== 'micrometre' ||
     !sdk.coordinateSystem ||
     !Array.isArray(sdk.elements) ||
     !Array.isArray(sdk.resources)
   )
-    throw new Error('Invalid canonical v4 document');
+    throw new Error('Invalid canonical document: expected version 4 or 5');
   const metadata = decodeEditorMetadata(sdk.extensions?.['makersbrain.editor:state']);
   const seed = defaultDocument();
   const complete = completeEditorMetadata(metadata);
@@ -277,6 +358,8 @@ export function fromSdkDocument(value: unknown): LabelDocument {
   }));
   const globalDither = ditherSetting(sdk.extensions?.['makersbrain.render:dither']);
   const imageRendering = renderImages(sdk.extensions?.['makersbrain.render:images']);
+  /** Drawings generated for printing; the editor rebuilds them from the saved element. */
+  const redrawn = new Set<string>();
   const elements = sdk.elements.map((raw) => {
     const saved = restoreElementMetadata(complete, {
       id: String(raw.id),
@@ -290,7 +373,10 @@ export function fromSdkDocument(value: unknown): LabelDocument {
     const base = sdkCommon(raw, saved);
     const gradient = saved.fillGradient ? { fillGradient: saved.fillGradient } : {};
     const pattern = saved.fillPattern ? { fillPattern: saved.fillPattern } : {};
-    if (saved.fallback && raw.type === 'svg') return { ...saved.fallback, ...base };
+    if (saved.fallback && raw.type === 'svg') {
+      redrawn.add(String(raw.resource));
+      return { ...saved.fallback, ...base };
+    }
     const type = String(raw.type);
     if (type === 'text')
       return {
@@ -304,8 +390,18 @@ export function fromSdkDocument(value: unknown): LabelDocument {
         horizontalAlign: raw.horizontalAlign,
         verticalAlign: raw.verticalAlign,
         overflow: raw.overflow,
-        letterSpacing: saved.letterSpacing,
-        lineHeight: saved.lineHeight,
+        ...optional('color', fromSdkColour(raw.color)),
+        ...optional('fontStyle', raw.fontStyle === 'italic' ? 'italic' : undefined),
+        ...optional('underline', raw.underline === true ? true : undefined),
+        letterSpacing: lossless(
+          saved.letterSpacing,
+          raw.letterSpacing,
+          (value) => (value ? mm(value) : undefined),
+          (value) => (number(value) ? fromMm(number(value)!) : undefined),
+        ),
+        lineHeight: lossless(saved.lineHeight, raw.lineHeightPermille, lineHeightPermille, (value) =>
+          number(value) ? number(value)! / 1000 : undefined,
+        ),
         textPathId: saved.textPathId,
         textPathOffset: saved.textPathOffset,
       };
@@ -328,6 +424,7 @@ export function fromSdkDocument(value: unknown): LabelDocument {
         value: String(raw.data ?? ''),
         symbology: raw.symbology === 'upc-a' ? 'upca' : raw.symbology,
         showText: raw.humanReadable === true,
+        ...optional('color', fromSdkColour(raw.color)),
       };
     if (type === 'qr-code' || type === 'qr')
       return {
@@ -337,12 +434,24 @@ export function fromSdkDocument(value: unknown): LabelDocument {
         errorCorrection: raw.errorCorrection,
         ...(saved.fitToBox ? { fitToBox: true } : {}),
         ...(typeof raw.quietZone === 'number' ? { quietZone: raw.quietZone } : {}),
+        ...optional('color', fromSdkColour(raw.color)),
       };
     if (type === 'group') return { ...base, type: 'group', childIds: raw.children };
+    const filled = raw.fill === true;
+    const fillColor = lossless(
+      saved.paint?.fillColor,
+      raw.fillColor,
+      (value) => (filled ? sdkColour(value) : undefined),
+      fromSdkColour,
+    );
+    const strokeColor = lossless(saved.paint?.strokeColor, raw.strokeColor, sdkColour, fromSdkColour);
     return {
       ...base,
       ...gradient,
       ...pattern,
+      ...saved.paint,
+      ...optional('fillColor', fillColor),
+      ...optional('strokeColor', strokeColor),
       type,
       strokeWidth: fromMm(Number(raw.strokeWidth ?? 0)),
       filled: raw.fill === true,
@@ -400,10 +509,13 @@ export function fromSdkDocument(value: unknown): LabelDocument {
         : {}),
       ...(zones?.length ? { zones } : {}),
       ...(complete.continuousSettings ? { continuousSettings: complete.continuousSettings } : {}),
+      ...optional('background', fromSdkColour(sdk.media.background)),
     },
     coordinateSystem: seed.coordinateSystem,
     elements,
-    resources: resources.filter((resource) => !editorFonts.some((font) => font.id === resource.id)),
+    resources: resources.filter(
+      (resource) => !editorFonts.some((font) => font.id === resource.id) && !redrawn.has(resource.id),
+    ),
     fonts: editorFonts,
     ...(template ? { template } : {}),
     ...(Object.keys(extensions).length ? { extensions } : {}),

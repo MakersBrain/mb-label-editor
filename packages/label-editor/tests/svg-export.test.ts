@@ -200,6 +200,58 @@ describe('SVG export', () => {
     expect(svg).toContain('M0 1.2V0H1.2');
   });
 
+  it('keeps runs of spaces in exported text', () => {
+    const document = defaultDocument();
+    document.elements = [
+      {
+        id: 'text',
+        name: 'Line item',
+        type: 'text',
+        text: 'Deposit          400€',
+        fontFamily: 'sans-serif',
+        fontSize: 3,
+        fontWeight: 400,
+        horizontalAlign: 'left',
+        verticalAlign: 'top',
+        overflow: 'word-wrap',
+        transform: { x: 0, y: 0, width: 40, height: 5, rotation: 0 },
+        zIndex: 0,
+        visible: true,
+        locked: false,
+      },
+    ];
+    const svg = new TextDecoder().decode(exportSvg(document));
+    expect(svg).toMatch(/<text [^>]*xml:space="preserve"[^>]*style="white-space:pre"/);
+    expect(svg).toContain('>Deposit          400€</tspan>');
+  });
+
+  it('exports italic, underlined and coloured text', () => {
+    const document = defaultDocument();
+    document.elements = [
+      {
+        id: 'text',
+        name: 'Note',
+        type: 'text',
+        text: 'Handmade',
+        fontFamily: 'sans-serif',
+        fontSize: 3,
+        fontWeight: 400,
+        horizontalAlign: 'left',
+        verticalAlign: 'top',
+        overflow: 'clip',
+        color: '#7b4c2d',
+        fontStyle: 'italic',
+        underline: true,
+        transform: { x: 0, y: 0, width: 40, height: 5, rotation: 0 },
+        zIndex: 0,
+        visible: true,
+        locked: false,
+      },
+    ];
+    const svg = new TextDecoder().decode(exportSvg(document));
+    expect(svg).toMatch(/<text [^>]*font-style="italic" text-decoration="underline" fill="#7b4c2d"/);
+  });
+
   it('exports text assigned to an editable path with a textPath reference', () => {
     const document = defaultDocument();
     document.elements = [

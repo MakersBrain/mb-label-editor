@@ -16,8 +16,9 @@ import {
   type ResourceOrigin,
 } from './model.js';
 import { allFieldNames, resolvedRecords } from './template/derived.js';
+import { printsAsSvg } from './thermal-svg.js';
 
-type EditableFallback = (ShapeElement & { type: 'polygon' | 'star' }) | PathElement;
+type EditableFallback = ShapeElement | PathElement;
 
 export interface EditorMetadata {
   id: string;
@@ -51,10 +52,48 @@ export interface EditorMetadata {
       invert?: boolean;
       fillGradient?: FillGradient;
       fillPattern?: FillPattern;
+      /** Paint of rectangles, ellipses, triangles and lines: the SDK only carries their stroke width and fill flag. */
+      paint?: ShapePaint;
+      opacity?: number;
       constraints?: Constraint[];
       fallback?: EditableFallback;
     }
   >;
+}
+export type ShapePaint = Pick<
+  ShapeElement,
+  'fillColor' | 'strokeColor' | 'strokeDash' | 'strokeCap' | 'strokeJoin' | 'cornerRadius'
+>;
+const paintedTypes = new Set(['rectangle', 'ellipse', 'triangle', 'line']);
+function shapePaint(element: LabelDocument['elements'][number]): ShapePaint | undefined {
+  if (!paintedTypes.has(element.type)) return undefined;
+  const shape = element as ShapeElement;
+  const paint: ShapePaint = {
+    ...(shape.fillColor !== undefined ? { fillColor: shape.fillColor } : {}),
+    ...(shape.strokeColor !== undefined ? { strokeColor: shape.strokeColor } : {}),
+    ...(shape.strokeDash !== undefined ? { strokeDash: shape.strokeDash } : {}),
+    ...(shape.strokeCap !== undefined ? { strokeCap: shape.strokeCap } : {}),
+    ...(shape.strokeJoin !== undefined ? { strokeJoin: shape.strokeJoin } : {}),
+    ...(shape.cornerRadius !== undefined ? { cornerRadius: shape.cornerRadius } : {}),
+  };
+  return Object.keys(paint).length ? paint : undefined;
+}
+const colour = (value: unknown) => (typeof value === 'string' && value.length <= 64 ? value : undefined);
+function paintSetting(value: unknown): ShapePaint | undefined {
+  if (!isRecord(value)) return undefined;
+  const pick = <T extends string>(item: unknown, allowed: readonly T[]) =>
+    allowed.includes(item as T) ? (item as T) : undefined;
+  const paint: ShapePaint = {
+    fillColor: colour(value.fillColor),
+    strokeColor: colour(value.strokeColor),
+    strokeDash: pick(value.strokeDash, ['solid', 'dashed', 'dotted'] as const),
+    strokeCap: pick(value.strokeCap, ['butt', 'round', 'square'] as const),
+    strokeJoin: pick(value.strokeJoin, ['miter', 'round', 'bevel'] as const),
+    cornerRadius:
+      Number.isFinite(value.cornerRadius) && Number(value.cornerRadius) >= 0 ? Number(value.cornerRadius) : undefined,
+  };
+  for (const key of Object.keys(paint) as (keyof ShapePaint)[]) if (paint[key] === undefined) delete paint[key];
+  return Object.keys(paint).length ? paint : undefined;
 }
 /**
  * The SDK materialises records itself, so it receives derived columns as plain
@@ -122,9 +161,9 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
           ...('fillPattern' in element && element.fillPattern
             ? { fillPattern: structuredClone(element.fillPattern) }
             : {}),
-          ...(['polygon', 'star', 'path'].includes(element.type)
-            ? { fallback: structuredClone(element) as unknown as EditableFallback }
-            : {}),
+          ...(shapePaint(element) ? { paint: shapePaint(element) } : {}),
+          ...(element.opacity !== undefined ? { opacity: element.opacity } : {}),
+          ...(printsAsSvg(element) ? { fallback: structuredClone(element) as unknown as EditableFallback } : {}),
           constraints: element.constraints,
         },
       ]),
@@ -230,6 +269,8 @@ export function restoreElementMetadata(
     invert: saved.invert === true || fallback.invert,
     fillGradient: saved.fillGradient,
     fillPattern: saved.fillPattern,
+    paint: saved.paint,
+    opacity: saved.opacity,
     fallback: saved.fallback,
   };
 }
@@ -238,6 +279,12 @@ export function restoreElementMetadata(
 export function textFontId(document: LabelDocument, element: TextElement) {
   return (
     element.fontResourceId ??
+    document.fonts.find(
+      (font) =>
+        font.family === element.fontFamily &&
+        font.weight === element.fontWeight &&
+        font.style === (element.fontStyle ?? 'normal'),
+    )?.id ??
     document.fonts.find((font) => font.family === element.fontFamily && font.weight === element.fontWeight)?.id
   );
 }
@@ -393,6 +440,7 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
     const fallback = fallbackElement(item.fallback);
     const fillGradient = gradientSetting(item.fillGradient);
     const fillPattern = patternSetting(item.fillPattern);
+    const paint = paintSetting(item.paint);
     result[id] = {
       name: typeof item.name === 'string' ? item.name : id,
       ...(typeof item.visible === 'boolean' ? { visible: item.visible } : {}),
@@ -413,6 +461,8 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
       ...(typeof item.invert === 'boolean' ? { invert: item.invert } : {}),
       ...(fillGradient ? { fillGradient } : {}),
       ...(fillPattern ? { fillPattern } : {}),
+      ...(paint ? { paint } : {}),
+      ...(Number.isFinite(item.opacity) ? { opacity: Math.max(0, Math.min(1, Number(item.opacity))) } : {}),
       ...(constraints ? { constraints } : {}),
       ...(fallback ? { fallback } : {}),
     };
@@ -453,7 +503,11 @@ export function patternSetting(value: unknown): FillPattern | undefined {
   };
 }
 function fallbackElement(value: unknown): EditableFallback | undefined {
-  if (!isRecord(value) || !['polygon', 'star', 'path'].includes(String(value.type))) return undefined;
+  if (
+    !isRecord(value) ||
+    !['polygon', 'star', 'path', 'rectangle', 'ellipse', 'triangle', 'line'].includes(String(value.type))
+  )
+    return undefined;
   if (typeof value.id !== 'string' || typeof value.name !== 'string' || !isRecord(value.transform)) return undefined;
   return structuredClone(value) as unknown as EditableFallback;
 }

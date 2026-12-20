@@ -21,7 +21,10 @@ export function exportSvg(document: LabelDocument, options: { templateSource?: L
         element.type !== 'group' && isEffectivelyVisible(document, element),
     )
     .sort((a, b) => a.zIndex - b.zIndex);
-  const body = `${visible.map((element) => renderElement(document, element, resources, sourceById.get(element.id))).join('')}${document.media.registrationMarks ? registrationMarks(document.media.width, document.media.height) : ''}`;
+  const background = document.media.background
+    ? `<rect data-mb="background" width="${n(document.media.width)}" height="${n(document.media.height)}" fill="${escapeXml(document.media.background)}"/>`
+    : '';
+  const body = `${background}${visible.map((element) => renderElement(document, element, resources, sourceById.get(element.id))).join('')}${document.media.registrationMarks ? registrationMarks(document.media.width, document.media.height) : ''}`;
   const clip = document.media.shape === 'round' ? ' clip-path="url(#media-clip)"' : '';
   const defs = `${
     document.media.shape === 'round'
@@ -89,11 +92,13 @@ function renderElement(
     );
   }
   if (element.type === 'text') {
+    // Designs align columns with runs of spaces; SVG collapses them unless told to keep them.
+    const preserveSpaces = 'xml:space="preserve" style="white-space:pre"';
     const textPath = element.textPathId
       ? document.elements.find((item) => item.id === element.textPathId && item.type === 'path')
       : undefined;
     if (textPath?.type === 'path') {
-      return `<text opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}" font-family="${escapeXml(element.fontFamily)}" font-size="${n(element.fontSize)}" font-weight="${n(element.fontWeight)}" letter-spacing="${n(element.letterSpacing ?? 0)}" fill="black"><textPath href="#mb-text-path-${escapeXml(textPath.id)}" startOffset="${n(Math.max(0, Math.min(100, element.textPathOffset ?? 0)))}%">${escapeXml(element.text)}</textPath></text>`;
+      return `<text ${preserveSpaces} opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}" font-family="${escapeXml(element.fontFamily)}" font-size="${n(element.fontSize)}" font-weight="${n(element.fontWeight)}" letter-spacing="${n(element.letterSpacing ?? 0)}"${textDecoration(element)} fill="${escapeXml(element.color ?? 'black')}"><textPath href="#mb-text-path-${escapeXml(textPath.id)}" startOffset="${n(Math.max(0, Math.min(100, element.textPathOffset ?? 0)))}%">${escapeXml(element.text)}</textPath></text>`;
     }
     const anchor =
       element.horizontalAlign === 'center' ? 'middle' : element.horizontalAlign === 'right' ? 'end' : 'start';
@@ -110,7 +115,7 @@ function renderElement(
     const tspans = lines
       .map((line, index) => `<tspan x="${n(tx)}" dy="${index ? n(lineHeight) : '0'}">${escapeXml(line)}</tspan>`)
       .join('');
-    return `<text ${transform} x="${n(tx)}" y="${n(startY)}" text-anchor="${anchor}" font-family="${escapeXml(element.fontFamily)}" font-size="${n(element.fontSize)}" font-weight="${n(element.fontWeight)}" letter-spacing="${n(element.letterSpacing ?? 0)}" fill="black">${tspans}</text>`;
+    return `<text ${transform} ${preserveSpaces} x="${n(tx)}" y="${n(startY)}" text-anchor="${anchor}" font-family="${escapeXml(element.fontFamily)}" font-size="${n(element.fontSize)}" font-weight="${n(element.fontWeight)}" letter-spacing="${n(element.letterSpacing ?? 0)}"${textDecoration(element)} fill="${escapeXml(element.color ?? 'black')}">${tspans}</text>`;
   }
   if (element.type === 'image' || element.type === 'svg') {
     const resource = resources.get(element.resourceId);
@@ -132,7 +137,7 @@ function renderElement(
       )
       .join('');
     const fit = element.fitToBox ? ' data-mb-fit-to-box="true"' : '';
-    return `<g ${transform} data-mb="qr" data-mb-data="${escapeXml(element.value)}"${templateAttribute(source)} data-mb-error-correction="${element.errorCorrection}" data-mb-quiet-zone="${quiet}"${fit}><path d="${path}" fill="black"/></g>`;
+    return `<g ${transform} data-mb="qr" data-mb-data="${escapeXml(element.value)}"${templateAttribute(source)} data-mb-error-correction="${element.errorCorrection}" data-mb-quiet-zone="${quiet}"${fit}><path d="${path}" fill="${escapeXml(element.color ?? 'black')}"/></g>`;
   }
   if (element.type === 'barcode') {
     const encoded = encodeBarcode(element.value, element.symbology);
@@ -147,13 +152,16 @@ function renderElement(
       cursor += barWidth;
     }
     const label = element.showText
-      ? `<text x="${n(x + width / 2)}" y="${n(y + height - 0.4)}" text-anchor="middle" font-family="sans-serif" font-size="${n(Math.max(1, textHeight * 0.7))}" fill="black">${escapeXml(encoded.text)}</text>`
+      ? `<text x="${n(x + width / 2)}" y="${n(y + height - 0.4)}" text-anchor="middle" font-family="sans-serif" font-size="${n(Math.max(1, textHeight * 0.7))}" fill="${escapeXml(element.color ?? 'black')}">${escapeXml(encoded.text)}</text>`
       : '';
-    return `<g ${transform} data-mb="barcode" data-mb-data="${escapeXml(element.value)}"${templateAttribute(source)} data-mb-symbology="${element.symbology}" data-mb-human-readable="${element.showText}"><path d="${path}" fill="black"/>${label}</g>`;
+    return `<g ${transform} data-mb="barcode" data-mb-data="${escapeXml(element.value)}"${templateAttribute(source)} data-mb-symbology="${element.symbology}" data-mb-human-readable="${element.showText}"><path d="${path}" fill="${escapeXml(element.color ?? 'black')}"/>${label}</g>`;
   }
   return '';
 }
 
+function textDecoration(element: { fontStyle?: string; underline?: boolean }): string {
+  return `${element.fontStyle === 'italic' ? ' font-style="italic"' : ''}${element.underline ? ' text-decoration="underline"' : ''}`;
+}
 function n(value: number): string {
   return Number.isFinite(value) ? String(Math.round(value * 1000) / 1000) : '0';
 }

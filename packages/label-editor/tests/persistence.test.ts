@@ -9,12 +9,167 @@ import {
   parseDocumentStrict,
   serializeDocument,
   toSdkDocument,
+  downgradeSdkDocument,
 } from '../src/index.js';
 describe('local persistence', () => {
   it('round-trips v4 files', () => {
     const doc = defaultDocument('2026-01-01T00:00:00Z');
     expect(parseDocument(serializeDocument(doc))).toEqual(doc);
-    expect(() => parseDocument('{"version":3}')).toThrow(/v4/);
+    expect(() => parseDocument('{"version":3}')).toThrow(/version 4 or 5/);
+  });
+  it('keeps shape paint and element opacity through a save', () => {
+    const doc = defaultDocument('2026-01-01T00:00:00Z');
+    const common = { zIndex: 0, visible: true, locked: false, strokeWidth: 0.3 };
+    doc.elements = [
+      {
+        ...common,
+        id: 'box',
+        name: 'Box',
+        type: 'rectangle',
+        transform: { x: 1, y: 1, width: 20, height: 10, rotation: 0 },
+        filled: true,
+        fillColor: '#839AF7',
+        strokeColor: '#3D3B3A',
+        // Dashes and rounded corners send a shape as SVG (see thermal-svg tests); this one stays native.
+        strokeJoin: 'round',
+        cornerRadius: 0,
+        opacity: 0.7,
+      },
+      {
+        ...common,
+        id: 'rule',
+        name: 'Rule',
+        type: 'line',
+        zIndex: 1,
+        transform: { x: 1, y: 15, width: 30, height: 0.3, rotation: 0 },
+        filled: false,
+        strokeColor: '#FF0000',
+        strokeCap: 'round',
+      },
+      {
+        id: 'label',
+        name: 'Label',
+        type: 'text',
+        zIndex: 2,
+        visible: true,
+        locked: false,
+        transform: { x: 1, y: 20, width: 30, height: 5, rotation: 0 },
+        text: 'Faded',
+        fontFamily: 'sans-serif',
+        fontSize: 3,
+        fontWeight: 400,
+        horizontalAlign: 'left',
+        verticalAlign: 'top',
+        overflow: 'word-wrap',
+        opacity: 0.5,
+        color: '#7b4c2d',
+        letterSpacing: 0.1234,
+        fontStyle: 'italic',
+        underline: true,
+        lineHeight: 1.33,
+      },
+    ];
+    const saved = serializeDocument(doc);
+    expect(parseDocument(saved)).toEqual(doc);
+    // The SDK fields carry the printable form; the editor state keeps the exact values.
+    const sdk = JSON.parse(saved);
+    expect(sdk.version).toBe(5);
+    expect(sdk.elements[0]).toMatchObject({ fillColor: '#839af7', strokeColor: '#3d3b3a', opacityPermille: 700 });
+    expect(sdk.elements[2]).toMatchObject({ letterSpacing: 123, lineHeightPermille: 1330, color: '#7b4c2d' });
+    // Another program's change to an SDK field wins over the stale editor state.
+    sdk.elements[0].fillColor = '#00ff00';
+    sdk.elements[0].opacityPermille = 250;
+    sdk.elements[2].lineHeightPermille = 2000;
+    const edited = parseDocument(JSON.stringify(sdk));
+    expect(edited.elements[0]).toMatchObject({ fillColor: '#00ff00', strokeColor: '#3D3B3A', opacity: 0.25 });
+    expect(edited.elements[2]).toMatchObject({ lineHeight: 2, letterSpacing: 0.1234 });
+  });
+  it('keeps barcode, QR and page colours through a save', () => {
+    const doc = defaultDocument('2026-01-01T00:00:00Z');
+    doc.media.background = '#f5f0e6';
+    const common = {
+      zIndex: 0,
+      visible: true,
+      locked: false,
+      transform: { x: 1, y: 1, width: 30, height: 15, rotation: 0 },
+    };
+    doc.elements = [
+      {
+        ...common,
+        id: 'bars',
+        name: 'Bars',
+        type: 'barcode',
+        value: 'MB-42',
+        symbology: 'code128',
+        showText: true,
+        color: '#1f2a44',
+      },
+      { ...common, id: 'qr', name: 'QR', type: 'qr', value: 'makersbrain', errorCorrection: 'M', color: '#003366' },
+    ];
+    const saved = serializeDocument(doc);
+    const sdk = JSON.parse(saved);
+    expect(sdk.media.background).toBe('#f5f0e6');
+    expect(sdk.elements.map((element: { color?: string }) => element.color)).toEqual(['#1f2a44', '#003366']);
+    expect(parseDocument(saved)).toEqual(doc);
+    const old = downgradeSdkDocument(toSdkDocument(doc));
+    expect(old.media).not.toHaveProperty('background');
+    expect(old.elements[0]).not.toHaveProperty('color');
+  });
+  it('prints italic text in the family italic face when the label embeds one', () => {
+    const doc = defaultDocument('2026-01-01T00:00:00Z');
+    const face = (id: string, style: 'normal' | 'italic') => ({
+      id,
+      name: id,
+      mimeType: 'font/ttf',
+      sha256: id.padEnd(64, '0'),
+      data: '',
+      family: 'Open Sans',
+      weight: 400,
+      style,
+    });
+    doc.fonts = [face('upright', 'normal'), face('slanted', 'italic')];
+    const text = (id: string, fontStyle?: 'italic') => ({
+      id,
+      name: id,
+      type: 'text' as const,
+      text: id,
+      fontFamily: 'Open Sans',
+      fontSize: 3,
+      fontWeight: 400,
+      horizontalAlign: 'left' as const,
+      verticalAlign: 'top' as const,
+      overflow: 'clip' as const,
+      ...(fontStyle ? { fontStyle } : {}),
+      transform: { x: 1, y: 1, width: 30, height: 5, rotation: 0 },
+      zIndex: 0,
+      visible: true,
+      locked: false,
+    });
+    doc.elements = [text('plain'), text('emphasis', 'italic')];
+    const sdk = toSdkDocument(doc);
+    expect(sdk.elements.map((element) => element.fontResource)).toEqual(['upright', 'slanted']);
+    expect(sdk.elements[1]).toMatchObject({ fontStyle: 'italic' });
+  });
+  it('reads v4 files, whose colours live only in the editor state', () => {
+    const doc = defaultDocument('2026-01-01T00:00:00Z');
+    doc.elements = [
+      {
+        id: 'box',
+        name: 'Box',
+        type: 'rectangle',
+        zIndex: 0,
+        visible: true,
+        locked: false,
+        strokeWidth: 0.3,
+        transform: { x: 1, y: 1, width: 20, height: 10, rotation: 0 },
+        filled: true,
+        fillColor: 'navy',
+        opacity: 0.4,
+      },
+    ];
+    const v4 = JSON.stringify(downgradeSdkDocument(toSdkDocument(doc)));
+    expect(JSON.parse(v4).version).toBe(4);
+    expect(parseDocument(v4)).toEqual(doc);
   });
   it('stores documents in IndexedDB', async () => {
     const database = new EditorDatabase();

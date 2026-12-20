@@ -25,6 +25,9 @@
   import { outlineTextElement } from '../text-outline.js';
   import { parseSvgPathData } from '../imports.js';
   import { machineReadableWarnings } from '../machine-readable.js';
+  import { sdkColour } from '../sdk-colour.js';
+  /** A colour input needs a hex value; text without a colour prints black. */
+  const defaultInk = '#000000';
   /** `title` is the panel heading; pass undefined when the host already names the panel. */
   let {
     editor,
@@ -180,17 +183,21 @@
   const MM_PER_POINT = 25.4 / 72;
   const toPoints = (mm: number) => Math.round((mm / MM_PER_POINT) * 10) / 10;
   const fromPoints = (pt: number) => Math.round(pt * MM_PER_POINT * 1000) / 1000;
-  /** Bold and back: switch to the family's face of that weight, embedding it when the editor can. */
-  async function setWeight(id: string, family: string, weight: number) {
+  /**
+   * Bold, italic and back: switch to the family's face of that weight and style, embedding it when
+   * the editor can. Without one, the canvas and the printer slant or embolden the face they have.
+   */
+  async function setFace(id: string, family: string, weight: number, style: 'normal' | 'italic' = 'normal') {
     fontWarning = false;
+    const fontStyle = style === 'italic' ? ('italic' as const) : undefined;
     if (family === 'sans-serif') {
-      patch(id, { fontWeight: weight });
+      patch(id, { fontWeight: weight, fontStyle });
       fontStatus = '';
       return;
     }
     const lower = family.toLowerCase();
     const exact = editor.document.fonts.find(
-      (font) => font.family.toLowerCase() === lower && font.weight === weight && font.style === 'normal',
+      (font) => font.family.toLowerCase() === lower && font.weight === weight && font.style === style,
     );
     if (exact) {
       applyFont(editor, id, exact);
@@ -200,20 +207,24 @@
     fontBusy = true;
     try {
       const bundled = bundledFace(family, weight);
-      if (bundled && bundled.weight === weight) {
+      if (bundled && bundled.weight === weight && bundled.style === style) {
         applyFont(editor, id, await embedBundledFont(editor, bundled));
         fontStatus = `${family} ${weight === 700 ? 'Bold' : 'Regular'} embedded; it prints exactly.`;
         return;
       }
       const installed = localFonts?.get(family);
-      const face = installed?.length ? pickFace(installed, weight) : undefined;
-      if (face && faceMetrics(face.style).weight === weight) {
+      const face = installed?.length ? pickFace(installed, weight, style) : undefined;
+      if (face && faceMetrics(face.style).weight === weight && faceMetrics(face.style).style === style) {
         applyFont(editor, id, await embedLocalFont(editor, face));
         fontStatus = `${family} ${face.style} embedded from this device; it prints exactly.`;
         return;
       }
-      patch(id, { fontWeight: weight });
-      fontStatus = `${family} has no ${weight === 700 ? 'bold' : 'regular'} face in this label; the canvas fakes it and the printer keeps the embedded face.`;
+      patch(id, { fontWeight: weight, fontStyle });
+      const missing = `${weight === 700 ? 'bold' : 'regular'}${style === 'italic' ? ' italic' : ''}`;
+      fontStatus =
+        style === 'italic'
+          ? `${family} has no ${missing} face in this label; the canvas and the printer slant the upright one.`
+          : `${family} has no ${missing} face in this label; the canvas fakes it and the printer keeps the embedded face.`;
       fontWarning = true;
     } catch (error) {
       fontStatus = error instanceof Error ? error.message : String(error);
@@ -327,6 +338,12 @@
               onchange={(e) => patch(element.id, { fontSize: fromPoints(number(e.currentTarget.value)) })}
             /></label
           ><label
+            >Text color<input
+              type="color"
+              value={sdkColour(element.color) ?? defaultInk}
+              onchange={(e) => patch(element.id, { color: e.currentTarget.value })}
+            /></label
+          ><label
             >Letter spacing (mm)<input
               type="number"
               step=".01"
@@ -376,8 +393,30 @@
             aria-pressed={element.fontWeight >= 600}
             disabled={fontBusy}
             title="Bold uses the family's bold face when the label has or can embed one"
-            onclick={() => void setWeight(element.id, element.fontFamily, element.fontWeight >= 600 ? 400 : 700)}
+            onclick={() =>
+              void setFace(element.id, element.fontFamily, element.fontWeight >= 600 ? 400 : 700, element.fontStyle)}
             >Bold</button
+          >
+          <button
+            type="button"
+            class="weight italic"
+            aria-pressed={element.fontStyle === 'italic'}
+            disabled={fontBusy}
+            title="Italic uses the family's italic face when the label has or can embed one, and slants it otherwise"
+            onclick={() =>
+              void setFace(
+                element.id,
+                element.fontFamily,
+                element.fontWeight,
+                element.fontStyle === 'italic' ? 'normal' : 'italic',
+              )}>Italic</button
+          >
+          <button
+            type="button"
+            class="weight underline"
+            aria-pressed={element.underline === true}
+            title="Underline every line of the text"
+            onclick={() => patch(element.id, { underline: element.underline ? undefined : true })}>Underline</button
           >
           {#if supportsLocalFonts()}<button
               type="button"
@@ -518,11 +557,23 @@
             checked={element.showText}
             onchange={(e) => patch(element.id, { showText: e.currentTarget.checked })}
           /> Human-readable text</label
+        ><label
+          >Bar color<input
+            type="color"
+            value={sdkColour(element.color) ?? defaultInk}
+            onchange={(e) => patch(element.id, { color: e.currentTarget.value })}
+          /></label
         >
         {#each machineReadableWarnings(element) as warning}<p class="mb-notice warn" role="status">{warning}</p>{/each}
       {:else if element.type === 'qr'}<label
           >Data<textarea value={element.value} onchange={(e) => patch(element.id, { value: e.currentTarget.value })}
           ></textarea></label
+        ><label
+          >Module color<input
+            type="color"
+            value={sdkColour(element.color) ?? defaultInk}
+            onchange={(e) => patch(element.id, { color: e.currentTarget.value })}
+          /></label
         ><label
           >Error correction<select
             value={element.errorCorrection}
@@ -809,6 +860,12 @@
   }
   .weight {
     font-weight: 700;
+  }
+  .weight.italic {
+    font-style: italic;
+  }
+  .weight.underline {
+    text-decoration: underline;
   }
   .weight[aria-pressed='true'] {
     border-color: var(--mble-primary);

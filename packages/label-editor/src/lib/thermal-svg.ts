@@ -3,7 +3,24 @@ import type { LabelElement, PathCommand, PathElement, Resource, ShapeElement } f
 import { shapePathData, shapeVertices } from './shape-geometry.js';
 import { pathSubpaths } from './canvas-geometry.js';
 
-export type ThermalElement = (ShapeElement & { type: 'polygon' | 'star' }) | PathElement;
+export type ThermalElement = ShapeElement | PathElement;
+
+/**
+ * Elements the printer SDK receives as an SVG drawing: shapes it has no native element for, and
+ * native shapes using paint it cannot draw (gradients, patterns, dashes, rounded corners or line
+ * ends). Plain shapes stay native so they print exactly as before.
+ */
+export function printsAsSvg(element: LabelElement): element is ThermalElement {
+  if (element.type === 'polygon' || element.type === 'star' || element.type === 'path') return true;
+  if (!['rectangle', 'ellipse', 'triangle', 'line'].includes(element.type)) return false;
+  const shape = element as ShapeElement;
+  return (
+    (shape.filled && (!!shape.fillPattern || (shape.fillGradient?.stops.length ?? 0) >= 2)) ||
+    (shape.strokeDash !== undefined && shape.strokeDash !== 'solid') ||
+    (shape.type === 'rectangle' && (shape.cornerRadius ?? 0) > 0) ||
+    (shape.type === 'line' && shape.strokeCap !== undefined && shape.strokeCap !== 'butt')
+  );
+}
 
 export function thermalSvgResource(element: ThermalElement): Resource {
   const { width, height } = element.transform;
@@ -19,19 +36,29 @@ export function thermalSvgResource(element: ThermalElement): Resource {
   const style = `fill="${fill}" stroke="${stroke}" stroke-width="${n(strokeWidth)}" stroke-dasharray="${dash(element.strokeDash)}" stroke-linecap="${element.strokeCap ?? 'butt'}" stroke-linejoin="${element.strokeJoin ?? 'miter'}" opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}"`;
   const faceFills =
     element.type === 'path' && element.generator?.kind === 'box3d' ? element.generator.faceFills : undefined;
+  // Native SDK shapes keep their outline inside the box; so do these.
+  const inset = strokeWidth / 2;
   const content =
-    element.type === 'path'
-      ? faceFills?.length
-        ? pathSubpaths(element.commands)
-            .map(
-              (commands, index) =>
-                `<path d="${pathData(commands, width, height)}" fill="${escapeXml(faceFills[index] ?? 'none')}" stroke="${stroke}" stroke-width="${n(strokeWidth)}" stroke-linecap="${element.strokeCap ?? 'butt'}" stroke-linejoin="${element.strokeJoin ?? 'miter'}"/>`,
-            )
-            .join('')
-        : `<path d="${pathData(element.commands, width, height)}" fill-rule="${element.fillRule ?? 'nonzero'}" ${style}/>`
-      : (element.rounded ?? 0) > 0
-        ? `<path d="${shapePathData(element, width, height)}" ${style}/>`
-        : `<polygon points="${polygonPoints(element)}" ${style}/>`;
+    element.type === 'rectangle'
+      ? `<rect x="${n(inset)}" y="${n(inset)}" width="${n(Math.max(0, width - strokeWidth))}" height="${n(Math.max(0, height - strokeWidth))}" rx="${n(Math.max(0, Math.min(Math.min(width, height) / 2, element.cornerRadius ?? 0)))}" ${style}/>`
+      : element.type === 'ellipse'
+        ? `<ellipse cx="${n(width / 2)}" cy="${n(height / 2)}" rx="${n(Math.max(0, width / 2 - inset))}" ry="${n(Math.max(0, height / 2 - inset))}" ${style}/>`
+        : element.type === 'line'
+          ? `<line x1="0" y1="${n(height / 2)}" x2="${n(width)}" y2="${n(height / 2)}" ${style.replace(/^fill="[^"]*"/, 'fill="none"')}/>`
+          : element.type === 'triangle'
+            ? `<polygon points="${n(width / 2)},0 ${n(width)},${n(height)} 0,${n(height)}" ${style}/>`
+            : element.type === 'path'
+              ? faceFills?.length
+                ? pathSubpaths(element.commands)
+                    .map(
+                      (commands, index) =>
+                        `<path d="${pathData(commands, width, height)}" fill="${escapeXml(faceFills[index] ?? 'none')}" stroke="${stroke}" stroke-width="${n(strokeWidth)}" stroke-linecap="${element.strokeCap ?? 'butt'}" stroke-linejoin="${element.strokeJoin ?? 'miter'}"/>`,
+                    )
+                    .join('')
+                : `<path d="${pathData(element.commands, width, height)}" fill-rule="${element.fillRule ?? 'nonzero'}" ${style}/>`
+              : (element.rounded ?? 0) > 0
+                ? `<path d="${shapePathData(element, width, height)}" ${style}/>`
+                : `<polygon points="${polygonPoints(element as ShapeElement & { type: 'polygon' | 'star' })}" ${style}/>`;
   const gradient =
     element.fillGradient && element.fillGradient.stops.length >= 2
       ? element.fillGradient.type === 'radial'
@@ -55,7 +82,7 @@ export function svgResource(element: LabelElement, svg: string): Resource {
   };
 }
 
-function polygonPoints(element: Extract<ThermalElement, { type: 'polygon' | 'star' }>): string {
+function polygonPoints(element: ShapeElement & { type: 'polygon' | 'star' }): string {
   return shapeVertices(element)
     .map(([x, y]) => `${n(x * element.transform.width)},${n(y * element.transform.height)}`)
     .join(' ');

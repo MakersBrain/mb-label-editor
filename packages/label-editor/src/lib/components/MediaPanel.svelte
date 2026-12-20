@@ -14,6 +14,9 @@
   import { prepareDocumentForOutput } from '../output-preparation.js';
   import type { DocumentMaterializer } from '../materialization.js';
   import { uuid, type Media } from '../model.js';
+  import { sdkColour } from '../sdk-colour.js';
+  /** A colour input needs a hex value; without a page colour the label stays bare (white). */
+  const bareLabel = '#ffffff';
   import {
     findStock,
     loadStockGroups,
@@ -373,7 +376,15 @@
         checked={editor.document.media.registrationMarks === true}
         onchange={(event) => media({ registrationMarks: event.currentTarget.checked })}
       /> Registration marks</label
-    >
+    ><label
+      >Page color<input
+        type="color"
+        value={sdkColour(editor.document.media.background) ?? bareLabel}
+        onchange={(event) => media({ background: event.currentTarget.value })}
+      /></label
+    >{#if editor.document.media.background}<button type="button" onclick={() => media({ background: undefined })}
+        >No page color</button
+      >{/if}
   </div>
   <p class="hint">
     Bleed extends artwork past the trim edge; the dashed tinted boundary appears on the canvas when the value is above

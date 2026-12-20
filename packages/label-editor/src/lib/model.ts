@@ -50,6 +50,8 @@ export interface Media {
   registrationMarks?: boolean;
   zones?: Zone[];
   continuousSettings?: ContinuousMediaSettingsV1;
+  /** Page colour under every element; absent means the bare label (white). */
+  background?: string;
 }
 
 /**
@@ -117,6 +119,11 @@ export interface TextElement extends ElementBase {
   horizontalAlign: 'left' | 'center' | 'right';
   verticalAlign: 'top' | 'middle' | 'bottom';
   overflow: OverflowMode;
+  /** Text colour as a CSS colour; absent means black. */
+  color?: string;
+  /** Italic uses the family's italic face when the label embeds one, and slants the upright face otherwise. */
+  fontStyle?: 'normal' | 'italic';
+  underline?: boolean;
   /** Additional spacing between glyphs in millimetres. */
   letterSpacing?: number;
   /** Multiplier applied between text baselines. */
@@ -205,11 +212,15 @@ export interface BarcodeElement extends ElementBase {
   value: string;
   symbology: 'code128' | 'ean13' | 'upca' | 'code39';
   showText: boolean;
+  /** Bar colour; absent means black. A light colour may not scan. */
+  color?: string;
 }
 export interface QrElement extends ElementBase {
   type: 'qr';
   value: string;
   errorCorrection: 'L' | 'M' | 'Q' | 'H';
+  /** Module colour; absent means black. A light colour may not scan. */
+  color?: string;
   /** Blank modules around the symbol; the standard asks for 4. Absent means 4. */
   quietZone?: number;
   /** Distribute leftover printer dots across the grid, including the quiet zone. */

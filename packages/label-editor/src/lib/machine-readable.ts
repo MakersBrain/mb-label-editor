@@ -1,12 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { DEFAULT_QR_QUIET_ZONE, type BarcodeElement, type QrElement } from './model.js';
 import { encodeBarcode, encodeQr } from './encoders.js';
+import { sdkColour } from './sdk-colour.js';
+
+/** Grey level (0 black, 255 white) the printer turns a colour into, with the SDK's Rec. 709 weights. */
+function printedGrey(colour: string | undefined): number {
+  const hex = sdkColour(colour) ?? '#000000';
+  const channel = (offset: number) => parseInt(hex.slice(offset, offset + 2), 16);
+  return (2126 * channel(1) + 7152 * channel(3) + 722 * channel(5)) / 10000;
+}
 
 export type MachineReadableElement = BarcodeElement | QrElement;
 
 /** Returns advisory production warnings; export still throws for invalid symbols. */
 export function machineReadableWarnings(element: MachineReadableElement): string[] {
   const warnings: string[] = [];
+  // The printer prints codes solid: darker than mid-grey as black, anything lighter not at all.
+  if (printedGrey(element.color) >= 128)
+    warnings.push('This colour is too light for a thermal printer: the code will not print. Use a dark colour.');
   if (element.type === 'barcode') {
     try {
       encodeBarcode(element.value, element.symbology);

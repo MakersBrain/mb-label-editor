@@ -7,7 +7,7 @@ import {
   type PrintResult,
   type PrintRoute,
 } from './types.js';
-import { toSdkDocument } from '../sdk-document.js';
+import { downgradeSdkDocument, toSdkDocument } from '../sdk-document.js';
 import type { JobJournal } from '../jobs.js';
 import type { PersistedJob } from '../persistence/database.js';
 import { assertDocumentReadyForOutput } from '../continuous-media.js';
@@ -157,6 +157,8 @@ export class LocalApiPrintRoute implements PrintRoute {
   readonly id = 'local-api';
   readonly label = 'MakersBrain local printer service';
   supportsNativeBatch = false;
+  /** Agents that advertise `document-v5` print colour and opacity; older ones get v4, in black. */
+  supportsDocumentV5 = false;
   private baseUrl: string;
 
   constructor(private options: LocalApiOptions) {
@@ -186,6 +188,7 @@ export class LocalApiPrintRoute implements PrintRoute {
     const capabilities = (await response.json()) as LocalApiCapabilities;
     this.supportsNativeBatch =
       capabilities.features.includes('native-document-batch') && capabilities.features.includes('continuous-options');
+    this.supportsDocumentV5 = capabilities.features.includes('document-v5');
     return capabilities;
   }
 
@@ -207,7 +210,7 @@ export class LocalApiPrintRoute implements PrintRoute {
     const response = await this.request('/documents/validate', {
       method: 'POST',
       headers: this.headers(true, true),
-      body: JSON.stringify(toSdkDocument(document)),
+      body: JSON.stringify(this.sdk(document)),
     });
     if (!response.ok) throw new Error(await actionableResponse(response));
     return (await response.json()) as { valid: boolean; errors: string[] };
@@ -323,6 +326,11 @@ export class LocalApiPrintRoute implements PrintRoute {
     return (await response.json()) as LocalApiBrotherWifiConfigureResult;
   }
 
+  private sdk(document: PrintRequest['document']) {
+    const sdk = toSdkDocument(document);
+    return this.supportsDocumentV5 ? sdk : downgradeSdkDocument(sdk);
+  }
+
   private prepare(request: PrintRequest) {
     assertDocumentReadyForOutput(request.document);
     validateContinuousPrintOptions(request.document, request.printer, request.continuous);
@@ -339,7 +347,7 @@ export class LocalApiPrintRoute implements PrintRoute {
     const idempotencyKey =
       globalThis.crypto?.randomUUID?.() ?? `mb-editor-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const requestBody = JSON.stringify({
-      document: toSdkDocument(request.document),
+      document: this.sdk(request.document),
       printerId: request.printer.id,
       connectionId: connection.id,
       copies: request.copies,
@@ -368,7 +376,7 @@ export class LocalApiPrintRoute implements PrintRoute {
     const idempotencyKey =
       globalThis.crypto?.randomUUID?.() ?? `mb-editor-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const requestBody = JSON.stringify({
-      documents: request.documents.map(toSdkDocument),
+      documents: request.documents.map((document) => this.sdk(document)),
       printerId: request.printer.id,
       connectionId: connection.id,
       copies: request.copies,
