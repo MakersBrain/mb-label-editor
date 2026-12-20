@@ -21,7 +21,8 @@ import type { Category } from './folders.js';
 type Library = Pick<
   PersonalLibrary,
   'account' | 'current' | 'items' | 'favorites' | 'signal' | 'locate' | 'asset' | 'read' | 'setFavorites'
->;
+> &
+  Partial<Pick<PersonalLibrary, 'cached'>>;
 export interface DriveAssetSourceOptions {
   /** The tab's Drive session; the source never signs in on its own. */
   drive: { readonly connected: boolean; connect(signal?: AbortSignal): Promise<unknown> };
@@ -100,7 +101,20 @@ export function createDriveAssetSource(options: DriveAssetSourceOptions): AssetS
           ...(favorites.has(value.id) ? { favorite: true } : {}),
         }));
       search.signal?.throwIfAborted();
-      return pageItems(items, search);
+      const page = pageItems(items, search);
+      // Items with a cached copy of their current version already work offline, so Save offline is not offered.
+      if (library.cached) {
+        const files = new Map(library.items.map((value) => [value.id, value]));
+        const cached = await Promise.all(
+          page.items.map((item) => {
+            const target = files.get(parseAssetKey(item.key)?.itemId ?? '');
+            return target && item.kind !== 'template' ? library.cached!(target) : false;
+          }),
+        );
+        search.signal?.throwIfAborted();
+        page.items = page.items.map((item, index) => (cached[index] ? { ...item, offline: true } : item));
+      }
+      return page;
     },
     async load(item, cancel) {
       const target = file(item);

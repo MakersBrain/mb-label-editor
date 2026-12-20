@@ -16,6 +16,14 @@ export interface ExternalAssetSourceOptions {
   label: string;
   /** Network sources are skipped while offline. Defaults to `navigator.onLine`. */
   online?: () => boolean;
+  /** Stars for catalog items, kept in the browser library as on the older Assets panel. */
+  favorites?: RemoteFavorites;
+}
+
+/** The browser library's remote favourites (`createAssetLibrary`'s `isRemoteFavorite` and `favoriteRemote`). */
+export interface RemoteFavorites {
+  isRemoteFavorite(kind: 'asset' | 'font', id: string): boolean;
+  favoriteRemote(kind: 'asset' | 'font', item: ExternalAsset | ExternalFont): Promise<void>;
 }
 
 const online = () => globalThis.navigator?.onLine ?? true;
@@ -60,7 +68,7 @@ export function createExternalAssetSource(options: ExternalAssetSourceOptions): 
     signal?.throwIfAborted();
     const face = family.faces.find((candidate) => candidate.variant === 'regular') ?? family.faces[0];
     if (!face) throw new Error(`${family.family} has no downloadable font face.`);
-    const blob = await provider.fetchBlob(face.fileUrl);
+    const blob = await provider.fetchBlob(face.fileUrl, signal);
     signal?.throwIfAborted();
     const extension = face.format === 'opentype' ? 'otf' : face.format === 'collection' ? 'ttc' : 'ttf';
     const mimeType = blob.type || (extension === 'ttc' ? 'font/collection' : `font/${extension}`);
@@ -81,7 +89,7 @@ export function createExternalAssetSource(options: ExternalAssetSourceOptions): 
     asset: ExternalAsset,
     signal?: AbortSignal,
   ): Promise<AssetContent> {
-    const blob = await provider.fetchBlob(asset.contentUrl);
+    const blob = await provider.fetchBlob(asset.contentUrl, signal);
     signal?.throwIfAborted();
     // A catalogue may serve a face as application/octet-stream, so trust the item's own kind and the signature too.
     const font =
@@ -109,13 +117,18 @@ export function createExternalAssetSource(options: ExternalAssetSourceOptions): 
     account: options.account,
     kinds: ['graphic', 'font'],
     connected: () => !!options.provider() && isOnline(),
-    actions: () => ['insert'],
+    actions: () => (options.favorites ? ['insert', 'favorite'] : ['insert']),
     async search(search) {
       const provider = required();
       const page = Math.max(1, Number.parseInt(search.cursor ?? '1', 10) || 1);
       const pageSize = search.pageSize ?? 48;
       if (search.kind === 'font') {
-        const result = await provider.searchFonts({ query: search.query || undefined, page, pageSize });
+        const result = await provider.searchFonts({
+          query: search.query || undefined,
+          page,
+          pageSize,
+          ...(search.signal ? { signal: search.signal } : {}),
+        });
         search.signal?.throwIfAborted();
         return {
           items: result.items.map((font) => ({
@@ -125,13 +138,19 @@ export function createExternalAssetSource(options: ExternalAssetSourceOptions): 
             detail: font.category,
             previewUrl: font.previewUrl,
             offline: false,
+            ...(options.favorites?.isRemoteFavorite('font', font.id) ? { favorite: true } : {}),
           })),
           total: result.total,
           ...(result.page < result.pages ? { next: String(result.page + 1) } : {}),
         };
       }
       if (search.kind !== 'graphic') return { items: [], total: 0 };
-      const result = await provider.searchAssets({ query: search.query || undefined, page, pageSize });
+      const result = await provider.searchAssets({
+        query: search.query || undefined,
+        page,
+        pageSize,
+        ...(search.signal ? { signal: search.signal } : {}),
+      });
       search.signal?.throwIfAborted();
       return {
         items: result.items
@@ -143,24 +162,33 @@ export function createExternalAssetSource(options: ExternalAssetSourceOptions): 
             detail: asset.category,
             previewUrl: asset.previewUrl,
             offline: false,
+            ...(options.favorites?.isRemoteFavorite('asset', asset.id) ? { favorite: true } : {}),
           })),
         total: result.total,
         ...(result.page < result.pages ? { next: String(result.page + 1) } : {}),
       };
     },
+    ...(options.favorites
+      ? {
+          async favorite(item: AssetItem) {
+            const value = record(item);
+            await options.favorites!.favoriteRemote('family' in value ? 'font' : 'asset', value);
+          },
+        }
+      : {}),
     async load(item, signal): Promise<AssetContent> {
       const value = record(item);
       const provider = required();
       return 'family' in value ? loadFont(provider, item, value, signal) : loadAsset(provider, item, value, signal);
     },
     /** Catalog previews need the connection's token. Fonts are rendered as their family name in their own face. */
-    async preview(item) {
+    async preview(item, signal) {
       const value = record(item);
       const path =
         'family' in value
           ? `${value.previewUrl}${value.previewUrl.includes('?') ? '&' : '?'}text=${encodeURIComponent(value.family)}&size=40`
           : value.previewUrl;
-      return required().fetchBlob(path);
+      return required().fetchBlob(path, signal);
     },
   };
 }
@@ -171,7 +199,7 @@ export function createExternalAssetSource(options: ExternalAssetSourceOptions): 
  */
 export function externalAssetSources(
   manager: Pick<ExternalResourceConnectionManager, 'connections' | 'provider'>,
-  options: { online?: () => boolean; libraryLabel?: string } = {},
+  options: { online?: () => boolean; libraryLabel?: string; favorites?: RemoteFavorites } = {},
 ): AssetSource[] {
   const library = catalogConnection(manager)?.id;
   // Keys must match what asset-placement records for the same connection (see providerSourceKind).
@@ -185,6 +213,7 @@ export function externalAssetSources(
         account: connection.id,
         label: connection.id === library ? (options.libraryLabel ?? 'MakersBrain library') : connection.name,
         online: options.online,
+        favorites: options.favorites,
       }),
     );
 }

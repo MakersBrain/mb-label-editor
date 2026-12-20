@@ -149,7 +149,7 @@ describe('asset source registry', () => {
     const source = registry.get(item.key)!;
     expect(source.label).toBe('Two');
     const content = await source.load(item);
-    expect(second.fetchBlob).toHaveBeenCalledWith('/content/same');
+    expect(second.fetchBlob).toHaveBeenCalledWith('/content/same', undefined);
     expect(first.fetchBlob).not.toHaveBeenCalled();
     expect(content).toMatchObject({ kind: 'graphic', resource: { origin: { key: item.key, source: 'external' } } });
   });
@@ -291,8 +291,10 @@ describe('browser asset source', () => {
     expect(library.favorite).toHaveBeenCalledWith('mine');
     await source.remove!(graphics.items[0]);
     expect(library.removeResource).toHaveBeenCalledWith('abc');
-    await source.remove!(templates.items[0]);
-    expect(database.removeDocument).toHaveBeenCalledWith('doc1');
+    // Saved designs are deleted only in the template manager.
+    expect(source.actions(templates.items[0])).toEqual(['insert']);
+    await expect(source.remove!(templates.items[0])).rejects.toThrow(/cannot be deleted/);
+    expect(database.removeDocument).not.toHaveBeenCalled();
   });
 
   it('pages large lists with an offset cursor', async () => {
@@ -349,13 +351,39 @@ describe('catalog and external sources', () => {
       ],
     });
     await source.preview!(graphics.items[0]);
-    expect(provider.fetchBlob).toHaveBeenCalledWith('/preview/a');
+    expect(provider.fetchBlob).toHaveBeenCalledWith('/preview/a', undefined);
     await source.preview!(fonts.items[0]);
-    expect(provider.fetchBlob).toHaveBeenLastCalledWith('/preview/inter?text=Inter&size=40');
+    expect(provider.fetchBlob).toHaveBeenLastCalledWith('/preview/inter?text=Inter&size=40', undefined);
     await expect(
       source.load({ key: 'library:default-asset-catalog:asset/unknown', kind: 'graphic', title: 'X' }),
     ).rejects.toThrow(/Search MakersBrain library again/);
     expect(source.kinds).not.toContain('template');
+  });
+
+  it('stars catalog items through the browser library favourites', async () => {
+    const provider = fakeProvider(catalogConnectionId, [asset('a'), asset('b')]);
+    const starred = new Set(['b']);
+    const favorites = {
+      isRemoteFavorite: (_kind: 'asset' | 'font', id: string) => starred.has(id),
+      favoriteRemote: vi.fn(async (_kind: 'asset' | 'font', item: { id: string }) => {
+        if (starred.has(item.id)) starred.delete(item.id);
+        else starred.add(item.id);
+      }),
+    };
+    const source = createExternalAssetSource({
+      provider: () => provider,
+      kind: 'library',
+      account: catalogConnectionId,
+      label: 'MakersBrain library',
+      online: () => true,
+      favorites,
+    });
+    const page = await source.search({ kind: 'graphic' });
+    expect(page.items.map((item) => item.favorite ?? false)).toEqual([false, true]);
+    expect(source.actions(page.items[0])).toEqual(['insert', 'favorite']);
+    await source.favorite!(page.items[0]);
+    expect(favorites.favoriteRemote).toHaveBeenCalledWith('asset', expect.objectContaining({ id: 'a' }));
+    expect((await source.search({ kind: 'graphic' })).items[0].favorite).toBe(true);
   });
 
   it('is disconnected while offline or without a provider', () => {
@@ -412,6 +440,40 @@ describe('catalog and external sources', () => {
     ]);
     expect(providerSourceKind({ connectionId: catalogConnectionId })).toBe('library');
     expect(providerSourceKind({ connectionId: 'team' })).toBe('external');
+    expect(providerSourceKind({ connectionId: catalogConnectionId }, manager)).toBe('library');
+  });
+
+  it('records the same origin kind on both insert paths when the catalog is not the default connection', async () => {
+    const connections = [
+      {
+        version: 1 as const,
+        id: 'own-catalog',
+        name: 'Own catalog',
+        providerKind: 'mbprint-asset-catalog',
+        endpoint: 'https://own.example',
+        enabled: true,
+      },
+    ];
+    const manager = new ExternalResourceConnectionManager(
+      [{ kind: 'mbprint-asset-catalog', displayName: 'Catalog', create: (connection) => fakeProvider(connection.id) }],
+      connections,
+    );
+    const [source] = externalAssetSources(manager, { online: () => true });
+    expect(source.kind).toBe('library');
+    expect(providerSourceKind({ connectionId: 'own-catalog' }, manager)).toBe('library');
+    const editor = createEditorStore(defaultDocument());
+    const placement = createAssetPlacement({
+      editor,
+      sdk: undefined,
+      provider: manager.provider('own-catalog'),
+      profile: 'logo',
+      library: { saveResource: vi.fn(), remember: vi.fn() },
+      status: vi.fn(),
+      refresh: vi.fn(),
+      connections: manager,
+    });
+    await placement.useRemoteAsset(asset('a'));
+    expect(editor.document.resources[0].origin).toEqual({ key: 'library:own-catalog:asset/a', source: 'library' });
   });
 });
 
@@ -443,6 +505,42 @@ describe('catalog server settings', () => {
     expect(settings.select(catalogConnectionId)?.connectionId).toBe(catalogConnectionId);
     const reloaded = loadExternalResourceSettings(storage);
     expect(reloaded.catalogServer()).toEqual({ url: 'https://new.example', enabled: true, hasToken: false });
+  });
+  it('forgets the token when the server URL changes, so the new host never receives it', () => {
+    const settings = loadExternalResourceSettings(memoryStorage(), { defaultCatalogUrl: 'https://one.example' });
+    const fetches: (string | undefined)[] = [];
+    settings.setCatalogServer({ url: 'https://one.example', token: 'secret-one' });
+    expect(settings.catalogServer()?.hasToken).toBe(true);
+    settings.setCatalogServer({ url: 'https://one.example', enabled: true });
+    expect(settings.catalogServer()?.hasToken).toBe(true);
+    settings.setCatalogServer({ url: 'https://two.example' });
+    expect(settings.catalogServer()).toEqual({ url: 'https://two.example', enabled: true, hasToken: false });
+    const manager = new ExternalResourceConnectionManager(
+      [
+        {
+          kind: 'mbprint-asset-catalog',
+          displayName: 'Catalog',
+          create: (connection, options) => {
+            fetches.push(options.getAccessToken?.());
+            return fakeProvider(connection.id);
+          },
+        },
+      ],
+      [],
+    );
+    const item = manager.upsert({ name: 'A', providerKind: 'mbprint-asset-catalog', endpoint: 'https://a.example' });
+    manager.setSessionToken(item.id, 'secret-a');
+    manager.upsert({
+      id: item.id,
+      name: 'A renamed',
+      providerKind: 'mbprint-asset-catalog',
+      endpoint: 'https://a.example',
+    });
+    expect(manager.hasSessionToken(item.id)).toBe(true);
+    manager.upsert({ id: item.id, name: 'A', providerKind: 'mbprint-asset-catalog', endpoint: 'https://b.example' });
+    expect(manager.hasSessionToken(item.id)).toBe(false);
+    manager.provider(item.id);
+    expect(fetches).toEqual([undefined]);
   });
   it('starts empty without a default URL', () => {
     expect(loadExternalResourceSettings(memoryStorage()).catalogServer()).toBeUndefined();

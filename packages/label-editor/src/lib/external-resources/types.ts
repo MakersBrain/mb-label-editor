@@ -39,6 +39,8 @@ export interface ExternalFont {
 }
 
 export interface ExternalResourceSearchOptions {
+  /** Cancels the request; providers that cannot cancel may ignore it. */
+  signal?: AbortSignal;
   query?: string;
   providers?: string[];
   categories?: string[];
@@ -67,7 +69,7 @@ export interface ExternalResourceProvider {
   /** Category and provider counts for the current query, used to offer filters. */
   assetFacets?(query?: string): Promise<ExternalResourceFacets>;
   fontFacets?(query?: string): Promise<ExternalResourceFacets>;
-  fetchBlob(path: string): Promise<Blob>;
+  fetchBlob(path: string, signal?: AbortSignal): Promise<Blob>;
 }
 export interface ExternalFacetValue {
   value: string;

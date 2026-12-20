@@ -116,7 +116,7 @@ describe('Drive asset source', () => {
         favorite: vi.fn(),
         removeLocal: vi.fn(),
       } as never,
-      database: { listDocuments: vi.fn(async () => []), removeDocument: vi.fn() },
+      database: { listDocuments: vi.fn(async () => []) },
       catalogue: [],
       fonts: [],
     });

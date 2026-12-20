@@ -24,7 +24,7 @@ export interface BrowserAssetSourceOptions {
   library: Pick<Library, 'privateAssets' | 'savedResources' | 'favorites' | 'favorite' | 'removeLocal'> &
     Partial<Pick<Library, 'restore' | 'removeResource'>>;
   /** Saved designs double as templates, as in Home and the Sheets template picker. */
-  database: Pick<EditorDatabase, 'listDocuments' | 'removeDocument'>;
+  database: Pick<EditorDatabase, 'listDocuments'>;
   /** Shipped artwork; defaults to the public catalogue bundled with the editor. */
   catalogue?: readonly CatalogueAsset[];
   /** Shipped font faces; defaults to the bundled fonts. */
@@ -135,8 +135,8 @@ export function createBrowserAssetSource(options: BrowserAssetSourceOptions): As
       const { type, id } = part(item);
       const actions: AssetAction[] = ['insert'];
       if (type === 'catalogue') actions.push('favorite');
-      if (type === 'resource' || type === 'document' || (type === 'catalogue' && privateIds().has(id)))
-        actions.push('delete');
+      // Saved designs are deleted in the template manager, never from the chooser.
+      if (type === 'resource' || (type === 'catalogue' && privateIds().has(id))) actions.push('delete');
       return actions;
     },
     async search(search) {
@@ -190,9 +190,6 @@ export function createBrowserAssetSource(options: BrowserAssetSourceOptions): As
       if (type === 'resource') {
         if (!library.removeResource) throw new Error('This library cannot delete saved resources.');
         await library.removeResource(id);
-      } else if (type === 'document') {
-        await database.removeDocument(id);
-        documents = documents.filter((value) => value.id !== id);
       } else if (type === 'catalogue' && privateIds().has(id)) await library.removeLocal(id);
       else throw new Error(`${item.title} cannot be deleted.`);
     },

@@ -42,9 +42,15 @@ export async function graphicAspect(resource: Resource): Promise<number> {
 /**
  * Places a graphic in the visible part of the label through `createAssetPlacement(...).insert`,
  * at most 30 mm on its longer side, and selects it. With `at`, the graphic is centred there instead, as when
- * it is dropped on the label.
+ * it is dropped on the label. `profile` sets how a raster graphic is dithered for the printer.
  */
-export async function insertGraphic(editor: EditorStore, resource: Resource, sdk?: PrinterSdk, at?: Point) {
+export async function insertGraphic(
+  editor: EditorStore,
+  resource: Resource,
+  sdk?: PrinterSdk,
+  at?: Point,
+  profile: 'photo' | 'logo' | 'line-art' = 'logo',
+) {
   const aspect = await graphicAspect(resource);
   const media = editor.document.media;
   const longest = Math.max(4, Math.min(30, media.width * 0.6, media.height * 0.6 * Math.max(1, aspect)));
@@ -58,7 +64,7 @@ export async function insertGraphic(editor: EditorStore, resource: Resource, sdk
     editor,
     sdk,
     provider: undefined,
-    profile: 'logo',
+    profile,
     // Inserting from a source does not copy the file into This browser; saving offline is the source's action.
     library: { remember: async () => {}, saveResource: async () => {} },
     status: () => {},

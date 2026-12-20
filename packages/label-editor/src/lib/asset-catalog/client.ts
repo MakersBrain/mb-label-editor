@@ -20,6 +20,8 @@ export interface AssetCatalogClientOptions {
   fetch?: typeof globalThis.fetch;
 }
 export interface AssetSearchOptions {
+  /** Cancels the request, for example when a newer search replaces it. */
+  signal?: AbortSignal;
   query?: string;
   providers?: string[];
   categories?: string[];
@@ -30,6 +32,8 @@ export interface AssetSearchOptions {
   pageSize?: number;
 }
 export interface FontSearchOptions {
+  /** Cancels the request, for example when a newer search replaces it. */
+  signal?: AbortSignal;
   query?: string;
   providers?: string[];
   categories?: string[];
@@ -80,6 +84,7 @@ export class AssetCatalogClient implements ExternalResourceProvider {
           pageSize: options.pageSize,
         },
       },
+      signal: options.signal,
     });
     if (!data) throw responseError(response, error);
     return data;
@@ -103,6 +108,7 @@ export class AssetCatalogClient implements ExternalResourceProvider {
           pageSize: options.pageSize,
         },
       },
+      signal: options.signal,
     });
     if (!data) throw responseError(response, error);
     return data;
@@ -123,11 +129,11 @@ export class AssetCatalogClient implements ExternalResourceProvider {
     return data;
   }
 
-  async fetchBlob(relativeUrl: string): Promise<Blob> {
+  async fetchBlob(relativeUrl: string, signal?: AbortSignal): Promise<Blob> {
     const headers = new Headers();
     const token = this.token();
     if (token) headers.set('Authorization', `Bearer ${token}`);
-    const response = await this.#fetch(this.resolveUrl(relativeUrl), { headers });
+    const response = await this.#fetch(this.resolveUrl(relativeUrl), { headers, signal });
     if (!response.ok) throw responseError(response, await safeError(response));
     return await response.blob();
   }
