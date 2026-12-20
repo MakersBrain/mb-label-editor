@@ -6,7 +6,7 @@ import {
   type PrintRequest,
   type PrintResult,
   type PrintRoute,
-} from '../../engine/sdk-types.js';
+} from '../print-types.js';
 import { downgradeSdkDocument, toSdkDocument } from '../../engine/sdk-document.js';
 import type { JobJournal } from '../jobs.js';
 import type { PersistedJob } from '../../persistence/database.js';

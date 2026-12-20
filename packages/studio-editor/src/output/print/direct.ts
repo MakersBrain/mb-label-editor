@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type {
+  PrinterDefinition,
+  PrinterSdk,
+  PrinterStatus,
+  ProtocolExecutionProgress,
+  ProtocolExecutionTransport,
+  ProtocolPlan,
+} from '../../engine/sdk-types.js';
 import {
   validateContinuousPrintOptions,
-  type PrinterDefinition,
-  type PrinterSdk,
-  type PrinterStatus,
   type PrintRequest,
   type PrintProgress,
   type PrintResult,
   type PrintRoute,
-  type ProtocolExecutionProgress,
-  type ProtocolExecutionTransport,
-  type ProtocolPlan,
-} from '../../engine/sdk-types.js';
+} from '../print-types.js';
 import type { LabelDocument } from '../../model/model.js';
 import type { JobJournal } from '../jobs.js';
 import { assertDocumentReadyForOutput } from '../continuous-media.js';

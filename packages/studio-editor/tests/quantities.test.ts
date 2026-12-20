@@ -7,7 +7,8 @@ import { materializeBatchPages } from '../src/output/print/batch-documents.js';
 import { exportBatchPdf } from '../src/output/print/batch-pdf.js';
 import { executeBatch } from '../src/output/print/batch.js';
 import { reviewQuantities } from '../src/output/print/quantities.js';
-import type { PrinterDefinition, PrintRequest } from '../src/engine/sdk-types.js';
+import type { PrinterDefinition } from '../src/engine/sdk-types.js';
+import type { PrintRequest } from '../src/output/print-types.js';
 
 const records = (...values: string[]) => values.map((copies) => ({ copies }));
 

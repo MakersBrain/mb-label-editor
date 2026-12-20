@@ -16,7 +16,7 @@ import {
   type PrintRequest,
   type PrintResult,
   type PrintRoute,
-} from '../../engine/sdk-types.js';
+} from '../print-types.js';
 import { assertDocumentReadyForOutput } from '../continuous-media.js';
 
 const TERMINAL = new Set(['completed', 'failed', 'cancelled-before-send', 'cancelled-partial', 'outcome-unknown']);

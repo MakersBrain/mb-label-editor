@@ -9,14 +9,8 @@
     selectLaPosteSlots,
     type LaPosteInspection,
   } from '../../output/laposte/workflow.js';
-  import {
-    LA_POSTE_FORMATS,
-    type LaPosteFormat,
-    type PrinterSdk,
-    type PrintRequest,
-    type PrintRoute,
-    type RasterPreview,
-  } from '../../engine/sdk-types.js';
+  import { LA_POSTE_FORMATS, type LaPosteFormat, type PrinterSdk, type RasterPreview } from '../../engine/sdk-types.js';
+  import type { PrintRequest, PrintRoute } from '../../output/print-types.js';
   let {
     title = 'La Poste sheets',
     sdk,

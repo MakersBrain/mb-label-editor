@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { LabelDocument } from '../../model/model.js';
 import { maxBatchLabels } from './quantities.js';
-import {
-  ContinuousPrintError,
-  type BatchPrintProgress,
-  type ContinuousPrintOptions,
-  type PrinterDefinition,
-  type PrintResult,
-  type PrintRoute,
-} from '../../engine/sdk-types.js';
+import type { ContinuousPrintOptions, PrinterDefinition } from '../../engine/sdk-types.js';
+import { ContinuousPrintError, type BatchPrintProgress, type PrintResult, type PrintRoute } from '../print-types.js';
 
-export type { BatchPrintProgress } from '../../engine/sdk-types.js';
+export type { BatchPrintProgress } from '../print-types.js';
 
 export interface BatchPrintRequest {
   documents: LabelDocument[];

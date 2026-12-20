@@ -20,8 +20,8 @@
     PrinterDefinition,
     PrinterSdk,
     PrinterStatus,
-    PrintRoute,
   } from '../../engine/sdk-types.js';
+  import type { PrintRoute } from '../../output/print-types.js';
 
   import { untrack } from 'svelte';
   interface Props {

@@ -53,6 +53,7 @@ export * from './core/template/evaluate.js';
 export * from './core/template/materialize.js';
 export * from './ui/shortcuts.js';
 export * from './engine/sdk-types.js';
+export * from './output/print-types.js';
 export * from './output/print/stock.js';
 export * from './engine/sdk-executor.js';
 export * from './output/print/direct.js';

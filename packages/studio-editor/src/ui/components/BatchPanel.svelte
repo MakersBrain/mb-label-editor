@@ -11,7 +11,8 @@
   import { materializeBatchPages, type BatchPage } from '../../output/print/batch-documents.js';
   import { reviewQuantities } from '../../output/print/quantities.js';
   import { exportBatchPdf } from '../../output/print/batch-pdf.js';
-  import type { ContinuousPrintOptions, PrinterDefinition, PrinterSdk, PrintRoute } from '../../engine/sdk-types.js';
+  import type { ContinuousPrintOptions, PrinterDefinition, PrinterSdk } from '../../engine/sdk-types.js';
+  import type { PrintRoute } from '../../output/print-types.js';
   import {
     continuousSettings,
     documentLayoutFingerprint,

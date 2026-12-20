@@ -2,7 +2,8 @@
 import { importAsset } from '../../formats/imports.js';
 import { defaultDocument, uuid, type LabelDocument } from '../../model/model.js';
 import { DirectPrintRoute } from './direct.js';
-import type { PrinterSdk, PrintRequest, PrintResult, PrintRoute } from '../../engine/sdk-types.js';
+import type { PrinterSdk } from '../../engine/sdk-types.js';
+import type { PrintRequest, PrintResult, PrintRoute } from '../print-types.js';
 
 /** Both single-label print buttons use this check before handing a job to the browser transport. */
 export async function printCurrentLabel(

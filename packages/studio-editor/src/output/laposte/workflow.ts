@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { LabelDocument } from '../../model/model.js';
-import type {
-  LaPosteFormat,
-  LaPosteSlot,
-  PrinterSdk,
-  PrintRequest,
-  PrintResult,
-  PrintRoute,
-} from '../../engine/sdk-types.js';
+import type { LaPosteFormat, LaPosteSlot, PrinterSdk } from '../../engine/sdk-types.js';
+import type { PrintRequest, PrintResult, PrintRoute } from '../print-types.js';
 import { LA_POSTE_FORMATS } from '../../engine/sdk-types.js';
 
 export interface LaPosteInspection {
