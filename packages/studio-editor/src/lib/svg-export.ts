@@ -6,11 +6,11 @@ import {
   type LabelElement,
   type Resource,
 } from '../model/model.js';
-import { encodeBarcode, encodeQr } from './encoders.js';
-import { elementRootBounds } from './zones.js';
-import { shapePathData, shapeVertices } from './shape-geometry.js';
-import { pathSubpaths } from './canvas-geometry.js';
-import { elementRuns, resolveRun, runLines } from './text-runs.js';
+import { encodeBarcode, encodeQr } from '../core/codes/encoders.js';
+import { elementRootBounds } from '../core/geometry/zones.js';
+import { shapePathData, shapeVertices } from '../core/geometry/shape-geometry.js';
+import { pathSubpaths } from '../core/geometry/canvas-geometry.js';
+import { elementRuns, resolveRun, runLines } from '../core/text/text-runs.js';
 import type { TextElement, TextRun } from '../model/model.js';
 
 /** Builds a self-contained, physical-size SVG from an editor document. */

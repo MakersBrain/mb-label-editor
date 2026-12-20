@@ -12,7 +12,7 @@ import {
   isEffectivelyLocked,
   isEffectivelyVisible,
 } from '../model/model.js';
-import { allFieldNames } from './template/derived.js';
+import { allFieldNames } from '../core/template/derived.js';
 import {
   encodeEditorMetadata,
   decodeEditorMetadata,
@@ -26,8 +26,8 @@ import {
 } from './editor-metadata.js';
 import { printsAsSvg, thermalSvgResource } from './thermal-svg.js';
 import { thermalQrResource } from './thermal-qr.js';
-import { fromSdkColour, sdkColour } from './sdk-colour.js';
-import { normalizeRuns } from './text-runs.js';
+import { fromSdkColour, sdkColour } from '../core/colour.js';
+import { normalizeRuns } from '../core/text/text-runs.js';
 import { runsDrawing } from './text-runs-svg.js';
 export interface SdkBounds {
   x: number;

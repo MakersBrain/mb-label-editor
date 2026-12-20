@@ -10,7 +10,7 @@ import {
   type DocumentMeasurer,
   type ResolvedLabelDocument,
 } from './continuous-media.js';
-import { resolveRecord } from './template/derived.js';
+import { resolveRecord } from '../core/template/derived.js';
 import type { DocumentMaterializer } from './materialization.js';
 import type { LabelDocument } from '../model/model.js';
 

@@ -8,7 +8,7 @@
  * The face is one setting made of three fields: a run that sets `fontFamily` also owns
  * `fontWeight` and `fontResourceId` (absent means the family is not embedded).
  */
-import type { TextElement, TextRun } from '../model/model.js';
+import type { TextElement, TextRun } from '../../model/model.js';
 
 /** The character settings a run can carry. */
 export type CharacterStyle = Omit<TextRun, 'text'>;

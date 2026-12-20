@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cloneDocument, type LabelDocument } from '../../model/model.js';
-import { materializeRecord } from '../template/materialize.js';
+import { materializeRecord } from '../../core/template/materialize.js';
 
 export type SheetJobSelection = { mode: 'copies'; copies: number } | { mode: 'records'; recordIndexes?: number[] };
 

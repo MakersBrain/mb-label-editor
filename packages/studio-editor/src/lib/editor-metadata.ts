@@ -16,7 +16,7 @@ import {
   type Resource,
   type ResourceOrigin,
 } from '../model/model.js';
-import { allFieldNames, resolvedRecords } from './template/derived.js';
+import { allFieldNames, resolvedRecords } from '../core/template/derived.js';
 import { printsAsSvg } from './thermal-svg.js';
 
 type EditableFallback = ShapeElement | PathElement;

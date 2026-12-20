@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { DEFAULT_QR_QUIET_ZONE, type BarcodeElement, type QrElement } from '../model/model.js';
+import { DEFAULT_QR_QUIET_ZONE, type BarcodeElement, type QrElement } from '../../model/model.js';
 import { encodeBarcode, encodeQr } from './encoders.js';
-import { sdkColour } from './sdk-colour.js';
+import { sdkColour } from '../colour.js';
 
 /** Grey level (0 black, 255 white) the printer turns a colour into, with the SDK's Rec. 709 weights. */
 function printedGrey(colour: string | undefined): number {

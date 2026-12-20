@@ -8,9 +8,9 @@ import {
   ungroup,
   type Command,
 } from './commands.js';
-import { booleanElements } from './boolean-operations.js';
+import { booleanElements } from './geometry/boolean-operations.js';
 import type { Bounds, Point } from '../model/model.js';
-import type { EditorStore } from './store.svelte.js';
+import type { EditorStore } from '../lib/store.svelte.js';
 
 export type SelectionTransformRequest =
   | { kind: 'move'; ids: Iterable<string>; delta: Point }

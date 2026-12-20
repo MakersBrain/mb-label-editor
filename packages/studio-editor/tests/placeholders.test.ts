@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { documentFields, documentInputs, placeholderFields } from '../src/lib/template/placeholders.js';
+import { documentFields, documentInputs, placeholderFields } from '../src/core/template/placeholders.js';
 import { defaultDocument } from '../src/model/model.js';
 
 describe('placeholderFields', () => {

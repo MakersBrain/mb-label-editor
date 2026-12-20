@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { updateDocument } from '../commands.js';
+  import { updateDocument } from '../../core/commands.js';
   import type { EditorStore } from '../store.svelte.js';
   /** `saveState` is whatever the host knows about persistence, for example "Saved" or "Unsaved changes". */
   let { editor, saveState = '' }: { editor: EditorStore; saveState?: string } = $props();

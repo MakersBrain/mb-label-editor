@@ -27,7 +27,7 @@
     type CharacterChange,
     type CharacterStyle,
     type ResolvedStyle,
-  } from '../text-runs.js';
+  } from '../../core/text/text-runs.js';
 
   let {
     editor,

@@ -1,13 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { executeSelectionRequest } from '../selection-operations.js';
+  import { executeSelectionRequest } from '../../core/selection-operations.js';
   import {
     alignElementsToBounds,
     duplicateElements,
     removeElements,
     reorderElement,
     type Alignment,
-  } from '../commands.js';
+  } from '../../core/commands.js';
   import type { Bounds, Point } from '../../model/model.js';
   import type { EditorStore } from '../store.svelte.js';
   import Icon from './Icon.svelte';

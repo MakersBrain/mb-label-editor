@@ -1,18 +1,18 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { executeSelectionRequest } from '../selection-operations.js';
+  import { executeSelectionRequest } from '../../core/selection-operations.js';
   import { tick, untrack } from 'svelte';
   import type { Snippet } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { ZOOM_STEP } from '../view.js';
+  import { ZOOM_STEP } from '../../core/view.js';
   import type { PrinterDefinition, PrinterSdk } from '../print/types.js';
   import type { DocumentMaterializer } from '../materialization.js';
   import type { AssetCatalogClient } from '../asset-catalog/client.js';
   import type { ExternalResourceProvider } from '../external-resources/types.js';
-  import { addElement, deletePathNode, movePathNodes, removeElements } from '../commands.js';
+  import { addElement, deletePathNode, movePathNodes, removeElements } from '../../core/commands.js';
   import { isEffectivelyLocked } from '../../model/model.js';
-  import { selectionBounds } from '../zones.js';
-  import { copyElements, pasteElements } from '../clipboard.js';
+  import { selectionBounds } from '../../core/geometry/zones.js';
+  import { copyElements, pasteElements } from '../../core/clipboard.js';
   import Canvas from './Canvas.svelte';
   import ShortcutsPanel from './ShortcutsPanel.svelte';
   import TemplateSyntaxPanel from './TemplateSyntaxPanel.svelte';
@@ -21,7 +21,7 @@
   import DataPanel from './DataPanel.svelte';
   import DataSheet from './DataSheet.svelte';
   import StatusBar from './StatusBar.svelte';
-  import { toolForKey } from '../insert.js';
+  import { toolForKey } from '../../core/insert.js';
   import type { PersonalAssetPanel, PersonalAssetContext } from './AssetPanel.svelte';
   import AssetChooser, { type AssetInsertRequest } from './AssetChooser.svelte';
   import AssetImport from './AssetImport.svelte';

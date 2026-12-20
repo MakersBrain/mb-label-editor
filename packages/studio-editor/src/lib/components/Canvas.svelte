@@ -9,25 +9,29 @@
     smoothFreehandPoints,
     spiralPathCommands,
     type ResizeHandle,
-  } from '../canvas-geometry.js';
+  } from '../../core/geometry/canvas-geometry.js';
   import { assetDrag } from '../asset-drag.svelte.js';
-  import { evaluateTemplate } from '../template/evaluate.js';
-  import { elementRootBounds, elementRootOffset, selectionBounds as rootSelectionBounds } from '../zones.js';
+  import { evaluateTemplate } from '../../core/template/evaluate.js';
+  import {
+    elementRootBounds,
+    elementRootOffset,
+    selectionBounds as rootSelectionBounds,
+  } from '../../core/geometry/zones.js';
   import { continuousSettings, safeAreaForResizedMedia } from '../continuous-media.js';
   import { prepareDocumentForOutput } from '../output-preparation.js';
   import type { DocumentMaterializer } from '../materialization.js';
   import { onDestroy, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { fitToView, labelToScreen, rulerTicks, screenToLabel, PX_PER_MM, RULER_SIZE } from '../view.js';
+  import { fitToView, labelToScreen, rulerTicks, screenToLabel, PX_PER_MM, RULER_SIZE } from '../../core/view.js';
   import { fontStack } from '../fonts.js';
-  import { currentResolvedRecord } from '../template/derived.js';
-  import { deletePathNode, insertPathNode, patchElement, updateGeneratedPath } from '../commands.js';
+  import { currentResolvedRecord } from '../../core/template/derived.js';
+  import { deletePathNode, insertPathNode, patchElement, updateGeneratedPath } from '../../core/commands.js';
   import ZoomControl from './ZoomControl.svelte';
   import type { PrinterDefinition, PrinterSdk } from '../print/types.js';
   import ThermalPreview from './ThermalPreview.svelte';
   import RichTextEditor from './RichTextEditor.svelte';
-  import { elementRuns, resolveRun, runLines } from '../text-runs.js';
-  import { mergeText } from '../template/materialize.js';
+  import { elementRuns, resolveRun, runLines } from '../../core/text/text-runs.js';
+  import { mergeText } from '../../core/template/materialize.js';
   import type {
     Bounds,
     FontResource,
@@ -39,9 +43,9 @@
     TextRun,
   } from '../../model/model.js';
   import { elementAncestry, isEffectivelyLocked, isEffectivelyVisible } from '../../model/model.js';
-  import { shapePathData, shapeVertices } from '../shape-geometry.js';
-  import { rebasePathCommands } from '../path-operations.js';
-  import type { InsertType } from '../insert.js';
+  import { shapePathData, shapeVertices } from '../../core/geometry/shape-geometry.js';
+  import { rebasePathCommands } from '../../core/geometry/path-operations.js';
+  import type { InsertType } from '../../core/insert.js';
   interface Props {
     editor: EditorStore;
     sdk?: PrinterSdk;

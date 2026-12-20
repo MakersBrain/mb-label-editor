@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { SaxesParser } from 'saxes';
-import { encodeBarcode } from './encoders.js';
+import { encodeBarcode } from '../core/codes/encoders.js';
 import { sha256 } from './files.js';
 import {
   uuid,

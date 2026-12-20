@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Command } from './commands.js';
-import { selectionTransformCommand } from './selection-operations.js';
+import type { Command } from '../core/commands.js';
+import { selectionTransformCommand } from '../core/selection-operations.js';
 import {
   guidesEqual,
   mediaBounds,
@@ -8,10 +8,10 @@ import {
   snapTargets,
   snapWithTargets,
   type SnapTargets,
-} from './snapping.js';
-import { screenToLabel } from './view.js';
-import { elementRootBounds, elementRootOffset } from './zones.js';
-import { insertElement } from './insert.js';
+} from '../core/geometry/snapping.js';
+import { screenToLabel } from '../core/view.js';
+import { elementRootBounds, elementRootOffset } from '../core/geometry/zones.js';
+import { insertElement } from '../core/insert.js';
 import { GestureTracker } from './gestures.js';
 import {
   pointerDelta,
@@ -28,7 +28,7 @@ import {
   smoothFreehandPoints,
   drawnPlacement,
   type ResizeHandle,
-} from './canvas-geometry.js';
+} from '../core/geometry/canvas-geometry.js';
 import type { Bounds, LabelDocument, LabelElement, PathCommand, Point } from '../model/model.js';
 import type { EditorStore } from './store.svelte.js';
 

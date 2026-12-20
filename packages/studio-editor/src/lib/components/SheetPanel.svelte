@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { resolvedRecords } from '../template/derived.js';
+  import { resolvedRecords } from '../../core/template/derived.js';
   import { untrack } from 'svelte';
   import type { LabelDocument } from '../../model/model.js';
   import { downloadBytes, openPdfInNewWindow } from '../browser-files.js';

@@ -2,7 +2,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { selectionBounds } from '../zones.js';
+  import { selectionBounds } from '../../core/geometry/zones.js';
   /** `children` holds view controls, such as the rendering mode, after the label details. */
   let { editor, children }: { editor: EditorStore; children?: Snippet } = $props();
   const mm = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));

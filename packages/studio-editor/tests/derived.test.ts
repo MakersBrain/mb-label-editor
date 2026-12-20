@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import type { TemplateData } from '../src/model/model.js';
-import { allFieldNames, resolveRecord, resolvedRecords, validateDerivedField } from '../src/lib/template/derived.js';
+import { allFieldNames, resolveRecord, resolvedRecords, validateDerivedField } from '../src/core/template/derived.js';
 import { defaultDocument } from '../src/model/model.js';
-import { materializeRecord } from '../src/lib/template/materialize.js';
+import { materializeRecord } from '../src/core/template/materialize.js';
 
 const template: TemplateData = {
   fields: ['name', 'price'],

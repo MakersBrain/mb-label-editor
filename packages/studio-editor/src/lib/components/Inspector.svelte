@@ -2,8 +2,8 @@
 <script lang="ts">
   import Panel from './Panel.svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { patchElement, replaceElement } from '../commands.js';
-  import { executeSelectionRequest } from '../selection-operations.js';
+  import { patchElement, replaceElement } from '../../core/commands.js';
+  import { executeSelectionRequest } from '../../core/selection-operations.js';
   import { DEFAULT_QR_QUIET_ZONE, type FontResource, type LabelElement, type TextElement } from '../../model/model.js';
   import {
     MIXED,
@@ -15,8 +15,8 @@
     withText,
     type CharacterChange,
     type CharacterStyle,
-  } from '../text-runs.js';
-  import { elementRootBounds } from '../zones.js';
+  } from '../../core/text/text-runs.js';
+  import { elementRootBounds } from '../../core/geometry/zones.js';
   import type { ExternalResourceProvider } from '../external-resources/types.js';
   import {
     FONT_GROUPS,
@@ -31,10 +31,10 @@
     type LocalFontData,
   } from '../fonts.js';
   import { bundledFace, embedBundledFont } from '../bundled-fonts.js';
-  import { outlineTextElement } from '../text-outline.js';
+  import { outlineTextElement } from '../../core/text/text-outline.js';
   import { parseSvgPathData } from '../imports.js';
-  import { machineReadableWarnings } from '../machine-readable.js';
-  import { sdkColour } from '../sdk-colour.js';
+  import { machineReadableWarnings } from '../../core/codes/machine-readable.js';
+  import { sdkColour } from '../../core/colour.js';
   /** A colour input needs a hex value; text without a colour prints black. */
   const defaultInk = '#000000';
   /** `title` is the panel heading; pass undefined when the host already names the panel. */

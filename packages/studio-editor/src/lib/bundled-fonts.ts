@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import bundledFonts from '../../assets/fonts/bundled-fonts.json';
-import { addFont } from './commands.js';
+import { addFont } from '../core/commands.js';
 import { importFont } from './imports.js';
 import type { FontResource, LabelDocument, Resource, ResourceOrigin, TextElement, TextRun } from '../model/model.js';
 import type { EditorStore } from './store.svelte.js';

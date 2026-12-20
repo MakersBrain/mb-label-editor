@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Bounds, PathCommand, Point, Transform } from '../model/model.js';
+import type { Bounds, PathCommand, Point, Transform } from '../../model/model.js';
 
 interface Contour {
   points: Point[];

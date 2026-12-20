@@ -3,7 +3,7 @@
   import Panel from './Panel.svelte';
   import type { EditorStore } from '../store.svelte.js';
   import type { MediaPreset, PrinterDefinition, PrinterSdk } from '../print/types.js';
-  import { updateDocument } from '../commands.js';
+  import { updateDocument } from '../../core/commands.js';
   import {
     continuousSettings,
     defaultContinuousSettings,
@@ -14,7 +14,7 @@
   import { prepareDocumentForOutput } from '../output-preparation.js';
   import type { DocumentMaterializer } from '../materialization.js';
   import { uuid, type Media } from '../../model/model.js';
-  import { sdkColour } from '../sdk-colour.js';
+  import { sdkColour } from '../../core/colour.js';
   /** A colour input needs a hex value; without a page colour the label stays bare (white). */
   const bareLabel = '#ffffff';
   import {

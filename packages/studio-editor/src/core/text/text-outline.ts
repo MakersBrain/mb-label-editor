@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { parse, type Font } from 'opentype.js';
-import type { FontResource, PathCommand, PathElement, TextElement } from '../model/model.js';
+import type { FontResource, PathCommand, PathElement, TextElement } from '../../model/model.js';
 import { resolveRun, runLines } from './text-runs.js';
 
 function parseFont(font: FontResource): Font {

@@ -10,7 +10,7 @@ import type {
   Transform,
 } from '../model/model.js';
 import { documentsEqual, indexDocument, invalidateDocumentIndex, isEffectivelyLocked, uuid } from '../model/model.js';
-import { elementRootBounds, elementRootOffset } from './zones.js';
+import { elementRootBounds, elementRootOffset } from './geometry/zones.js';
 import {
   breakPathAt,
   closePathSubpaths,
@@ -22,9 +22,9 @@ import {
   setPathNodeKind,
   setPathSegmentKind,
   simplifyPath,
-} from './path-operations.js';
-import { withText } from './text-runs.js';
-import { box3dPathCommands, dipPenPathCommands, spiralPathCommands } from './canvas-geometry.js';
+} from './geometry/path-operations.js';
+import { withText } from './text/text-runs.js';
+import { box3dPathCommands, dipPenPathCommands, spiralPathCommands } from './geometry/canvas-geometry.js';
 
 export interface Command {
   readonly label: string;

@@ -12,7 +12,14 @@
 
 <script lang="ts">
   import type { EditorStore } from '../store.svelte.js';
-  import { drawOnlyTypes, insertElement, insertLabels, insertTypes, toolKeys, type InsertType } from '../insert.js';
+  import {
+    drawOnlyTypes,
+    insertElement,
+    insertLabels,
+    insertTypes,
+    toolKeys,
+    type InsertType,
+  } from '../../core/insert.js';
   import Icon from './Icon.svelte';
   /** `orientation` lays the rail out as a column beside the canvas or a row above it on narrow screens. */
   let {

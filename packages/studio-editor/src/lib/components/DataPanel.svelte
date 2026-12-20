@@ -3,14 +3,14 @@
   import Panel from './Panel.svelte';
   import { onMount } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { patchElement, updateDocument } from '../commands.js';
-  import { parseCsv } from '../template/csv.js';
-  import { evaluateTemplate } from '../template/evaluate.js';
+  import { patchElement, updateDocument } from '../../core/commands.js';
+  import { parseCsv } from '../../core/template/csv.js';
+  import { evaluateTemplate } from '../../core/template/evaluate.js';
   import { EditorDatabase } from '../persistence/database.js';
   import type { TemplateData } from '../../model/model.js';
   import DataSheet from './DataSheet.svelte';
-  import { SAMPLE_CSV, documentFields } from '../template/placeholders.js';
-  import { allFieldNames, currentResolvedRecord } from '../template/derived.js';
+  import { SAMPLE_CSV, documentFields } from '../../core/template/placeholders.js';
+  import { allFieldNames, currentResolvedRecord } from '../../core/template/derived.js';
   /** `docked` means the host shows the sheet beside the canvas, so the panel only offers to collapse it. */
   let {
     title = 'Data',

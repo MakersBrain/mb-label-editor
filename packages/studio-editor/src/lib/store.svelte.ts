@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { SvelteSet } from 'svelte/reactivity';
-import type { Command } from './commands.js';
-import { DocumentHistory, type HistoryState } from './history.js';
+import type { Command } from '../core/commands.js';
+import { DocumentHistory, type HistoryState } from '../core/history.js';
 import {
   indexDocument,
   type Id,
@@ -10,9 +10,9 @@ import {
   type Point,
   type TextElement,
 } from '../model/model.js';
-import type { CharacterChange } from './text-runs.js';
-import { clampZoom, type ViewportSize } from './view.js';
-import type { InsertType } from './insert.js';
+import type { CharacterChange } from '../core/text/text-runs.js';
+import { clampZoom, type ViewportSize } from '../core/view.js';
+import type { InsertType } from '../core/insert.js';
 
 /**
  * A text element being edited in place: its draft and selected characters, so the Inspector can

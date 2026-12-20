@@ -18,8 +18,8 @@
     reorderElement,
     setLocked,
     setVisibility,
-  } from '../commands.js';
-  import { layerIcon, layerLabel, type LayerLabel } from '../layers.js';
+  } from '../../core/commands.js';
+  import { layerIcon, layerLabel, type LayerLabel } from '../../core/layers.js';
   import Icon from './Icon.svelte';
   /** `title` is the panel heading; pass undefined when the host already names the panel. */
   let { editor, title = 'Layers' }: { editor: EditorStore; title?: string } = $props();

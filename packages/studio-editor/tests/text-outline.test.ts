@@ -32,10 +32,10 @@ const text: TextElement = {
 };
 
 describe('text outlines', () => {
-  let outlineTextElement: typeof import('../src/lib/text-outline.js').outlineTextElement;
+  let outlineTextElement: typeof import('../src/core/text/text-outline.js').outlineTextElement;
   beforeAll(async () => {
     (globalThis as unknown as { self: unknown }).self = globalThis;
-    ({ outlineTextElement } = await import('../src/lib/text-outline.js'));
+    ({ outlineTextElement } = await import('../src/core/text/text-outline.js'));
   });
   it('converts embedded glyphs into normalized editable paths', () => {
     const path = outlineTextElement(text, font);

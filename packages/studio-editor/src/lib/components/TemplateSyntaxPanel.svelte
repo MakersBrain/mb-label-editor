@@ -2,7 +2,7 @@
 <script lang="ts">
   import Panel from './Panel.svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { evaluateTemplate } from '../template/evaluate.js';
+  import { evaluateTemplate } from '../../core/template/evaluate.js';
   let { title = 'Template syntax', editor }: { title?: string; editor: EditorStore } = $props();
   /** Sample fields let the tester work before any CSV is loaded. */
   const sample: Record<string, string> = {

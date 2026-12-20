@@ -6,7 +6,7 @@
  * fonts, so text has to arrive as paths.
  */
 import type { Font } from 'opentype.js';
-import { parseFont } from './opentype.js';
+import { parseFont } from '../core/text/opentype.js';
 import type { LabelElement, Resource } from '../model/model.js';
 import { svgResource } from './thermal-svg.js';
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { addElement, addFont, addResource } from './commands.js';
+import { addElement, addFont, addResource } from '../core/commands.js';
 import { fontMimeType, importAsset, importFont, type ImportedSvgElement } from './imports.js';
 import { uuid, type Resource, type FontResource, type Point } from '../model/model.js';
 import type { CatalogueAsset } from './catalogue.js';

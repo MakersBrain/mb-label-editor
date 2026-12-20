@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { documentInputs } from '../template/placeholders.js';
-  import { materializeRecord } from '../template/materialize.js';
+  import { documentInputs } from '../../core/template/placeholders.js';
+  import { materializeRecord } from '../../core/template/materialize.js';
   import { reviewQuantities } from '../print/quantities.js';
   import { exportSvg } from '../svg-export.js';
   import type { LabelDocument } from '../../model/model.js';

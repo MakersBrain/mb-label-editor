@@ -32,7 +32,7 @@ import {
   type LabelDocument,
   type LabelElement,
 } from '../src/index.js';
-import { setPathSegmentKind } from '../src/lib/path-operations.js';
+import { setPathSegmentKind } from '../src/core/geometry/path-operations.js';
 const shape = (id: string, x: number): LabelElement => ({
   id,
   name: id,

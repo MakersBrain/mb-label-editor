@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { encodeQr } from './encoders.js';
+import { encodeQr } from '../core/codes/encoders.js';
 import { DEFAULT_QR_QUIET_ZONE, type QrElement } from '../model/model.js';
 import { svgResource } from './thermal-svg.js';
-import { sdkColour } from './sdk-colour.js';
+import { sdkColour } from '../core/colour.js';
 
 /** Like the SDK's native codes: no dither in the modules, so dark prints black and light not at all. */
 function solidInk(colour: string | undefined): string {

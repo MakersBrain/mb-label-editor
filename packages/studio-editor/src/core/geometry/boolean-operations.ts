@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { changed, type CreatedElementCommand } from './commands.js';
+import { changed, type CreatedElementCommand } from '../commands.js';
 import {
   uuid,
   type Bounds,
@@ -8,7 +8,7 @@ import {
   type PathCommand,
   type Point,
   type ShapeElement,
-} from '../model/model.js';
+} from '../../model/model.js';
 
 export type BooleanOperation = 'union' | 'subtract' | 'intersect';
 type BooleanShape = ShapeElement | Extract<LabelElement, { type: 'path' }>;

@@ -2,9 +2,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Modal from './Modal.svelte';
-  import { PX_PER_MM } from '../view.js';
+  import { PX_PER_MM } from '../../core/view.js';
   import type { EditorStore } from '../store.svelte.js';
-  import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, zoomPresets } from '../view.js';
+  import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, zoomPresets } from '../../core/view.js';
   let { editor }: { editor: EditorStore } = $props();
   const percent = $derived(Math.round((editor.view.zoom / editor.screenScale) * 100));
   const calibrationKey = 'mble:screen-scale';

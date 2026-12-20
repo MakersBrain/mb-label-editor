@@ -3,9 +3,9 @@
   import { tick } from 'svelte';
   import { downloadBytes } from '../browser-files.js';
   import type { EditorStore } from '../store.svelte.js';
-  import { updateDocument } from '../commands.js';
+  import { updateDocument } from '../../core/commands.js';
   import type { DerivedField, TemplateData } from '../../model/model.js';
-  import { allFieldNames, resolveRecord, validateDerivedField } from '../template/derived.js';
+  import { allFieldNames, resolveRecord, validateDerivedField } from '../../core/template/derived.js';
   /** `onChange` is called after every committed change so the host can persist the template. */
   let { editor, onChange = () => {} }: { editor: EditorStore; onChange?: (template: TemplateData) => void } = $props();
   let newField = $state('');

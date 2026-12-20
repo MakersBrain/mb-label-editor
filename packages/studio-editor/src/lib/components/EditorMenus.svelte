@@ -13,14 +13,14 @@
     ungroup,
     addElement,
     type Alignment,
-  } from '../commands.js';
-  import { copyElements, pasteElements } from '../clipboard.js';
+  } from '../../core/commands.js';
+  import { copyElements, pasteElements } from '../../core/clipboard.js';
   import type { EditorStore } from '../store.svelte.js';
-  import { drawOnlyTypes, insertElement, insertLabels, insertTypes } from '../insert.js';
+  import { drawOnlyTypes, insertElement, insertLabels, insertTypes } from '../../core/insert.js';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   import { shortcutLabel } from '../shortcuts.js';
-  import { ZOOM_STEP } from '../view.js';
+  import { ZOOM_STEP } from '../../core/view.js';
   let {
     editor,
     sidebarOpen = true,

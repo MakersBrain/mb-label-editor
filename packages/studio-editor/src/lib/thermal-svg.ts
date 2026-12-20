@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { LabelElement, PathCommand, PathElement, Resource, ShapeElement } from '../model/model.js';
-import { shapePathData, shapeVertices } from './shape-geometry.js';
-import { pathSubpaths } from './canvas-geometry.js';
+import { shapePathData, shapeVertices } from '../core/geometry/shape-geometry.js';
+import { pathSubpaths } from '../core/geometry/canvas-geometry.js';
 
 export type ThermalElement = ShapeElement | PathElement;
 

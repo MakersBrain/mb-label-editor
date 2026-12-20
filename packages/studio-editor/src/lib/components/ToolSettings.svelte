@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import type { EditorStore } from '../store.svelte.js';
-  import { joinPathElements, patchElement, pathOperation, updateGeneratedPath } from '../commands.js';
-  import { rebasePathCommands } from '../path-operations.js';
+  import { joinPathElements, patchElement, pathOperation, updateGeneratedPath } from '../../core/commands.js';
+  import { rebasePathCommands } from '../../core/geometry/path-operations.js';
   import Icon from './Icon.svelte';
   let { editor }: { editor: EditorStore } = $props();
   const number = (value: string) => Number(value);
