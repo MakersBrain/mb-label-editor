@@ -186,7 +186,7 @@ what passed and the next task. Keep credentials and user files out of it.
 [sheets]: ../tests/browser/google-sheets.spec.ts
 [launch]: ../DEPLOYMENT.md#open-with-makersbrain-studio-in-drive
 [deploy]: ../DEPLOYMENT.md#independent-github-release
-[imports]: ../packages/studio-editor/src/lib/imports.ts
+[imports]: ../packages/studio-editor/src/formats/imports.ts
 [pdfout]: ../packages/studio-editor/src/lib/print/batch-pdf.ts
 [pdfcraft]: https://github.com/storytold/pdfcraft
 [vectorcraft]: https://github.com/storytold/vectorcraft
