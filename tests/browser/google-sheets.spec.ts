@@ -242,15 +242,26 @@ test('pasting CLI values sets a blank batch and a QR expression, and reopening k
 });
 
 const addonOrigin = 'https://addon.example.test';
+const example = () => JSON.parse(template.buffer.toString());
+/** The example label at another size, in millimetres. */
+const sized = <T extends { media: { width: number; height: number } }>(label: T, width: number, height: number): T => ({
+  ...label,
+  media: {
+    ...label.media,
+    width: width * 1000,
+    height: height * 1000,
+    printableBounds: { x: 0, y: 0, width: width * 1000, height: height * 1000 },
+  },
+});
 const badge = {
-  ...JSON.parse(template.buffer.toString()),
+  ...example(),
   name: 'Ticket',
-  fields: [{ key: 'qr' }, { key: 'color' }, { key: 'department' }],
+  fields: ['qr', 'color', 'department'].map((key) => ({ key, label: key })),
   elements: [
-    { ...JSON.parse(template.buffer.toString()).elements[0], qrData: '{{qr}}' },
-    { ...JSON.parse(template.buffer.toString()).elements[1], text: '{{color}}' },
-    { ...JSON.parse(template.buffer.toString()).elements[2], text: '{{department}}' },
-    { ...JSON.parse(template.buffer.toString()).elements[3], text: '€' },
+    { ...example().elements[0], data: '{{qr}}' },
+    { ...example().elements[1], text: '{{color}}' },
+    { ...example().elements[2], text: '{{department}}' },
+    { ...example().elements[3], text: '€' },
   ],
 };
 async function chooseTemplate(page: Page, baseURL: string, fromDrive = false, layout = badge) {
@@ -288,7 +299,7 @@ async function chooseTemplate(page: Page, baseURL: string, fromDrive = false, la
     await picker
       .locator('input[type=file]')
       .setInputFiles({ ...template, buffer: Buffer.from(JSON.stringify(layout)) });
-  if (!fromDrive) await expect(picker.getByText(`${layout.widthMm} × ${layout.heightMm} mm · 203 dpi`)).toBeVisible();
+  if (!fromDrive) await expect(picker.getByText(`${layout.media.width / 1000} × ${layout.media.height / 1000} mm · 203 dpi`)).toBeVisible();
   await expect(picker.getByText('qr · color · department')).toBeVisible();
   await picker.getByRole('button', { name: 'Use this template' }).click();
   await expect(frame.getByLabel('{{color}}')).toHaveValue('Couleur');
@@ -459,7 +470,7 @@ test('Sheets keeps a custom label size through editing and PDF export beyond the
   context,
   baseURL,
 }) => {
-  const input = await chooseTemplate(page, baseURL!, false, { ...badge, widthMm: 40, heightMm: 25 });
+  const input = await chooseTemplate(page, baseURL!, false, sized(badge, 40, 25));
   const frame = await loadDialog(page, baseURL!, input, addonOrigin, 'en');
   await mockUsb(context);
   const pending = context.waitForEvent('page');
@@ -1191,12 +1202,12 @@ test('a Drive layout populates only the isolated review and the library keeps no
   const mock = await mockDrive(context);
   const review = await preview(page, baseURL!);
   expect(mock.scripts).toBe(0);
-  const v4 = JSON.parse(readFileSync(resolve(import.meta.dirname, '../fixtures/product-label-v4.mbs.json'), 'utf8'));
-  v4.extensions['makersbrain.editor:state'] = {
+  const saved = JSON.parse(readFileSync(resolve(import.meta.dirname, '../fixtures/product-label.mbs.json'), 'utf8'));
+  saved.extensions['makersbrain.editor:state'] = {
     id: 'remote-template-id',
     template: { fields: ['name'], records: [{ name: 'Private row' }, { name: 'Second row' }], currentRecord: 1 },
   };
-  mock.data = JSON.stringify(v4);
+  mock.data = JSON.stringify(saved);
   await review.getByRole('button', { name: 'Ouvrir un modèle Drive' }).click();
   await expect(review.locator('canvas')).toHaveCount(9);
   expect(await decodeFirst(review)).toBe('https://instagram.com/c_marteau_ceramics/#0007');
@@ -1249,7 +1260,7 @@ test('Drive accepts a new label width and keeps the review on denial, cancellati
   await drive.click();
   await expect(review.getByText(/Reconnectez-vous/)).toBeVisible();
   mock.status = 200;
-  mock.data = JSON.stringify({ ...JSON.parse(mock.data), widthMm: 40 });
+  mock.data = JSON.stringify(sized(JSON.parse(mock.data), 40, 20));
   await drive.click();
   await expect(review.getByText('40 × 20 mm · 203 dpi')).toBeVisible();
   await expect(review.locator('canvas').first()).toHaveAttribute('width', '320');
