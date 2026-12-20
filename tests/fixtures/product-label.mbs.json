@@ -113,11 +113,7 @@
       "zOrder": 5
     }
   ],
-  "extensions": {
-    "makersbrain:legacy-v3": {
-      "dotsPerMm": 8.0
-    }
-  },
+  "extensions": {},
   "fields": [
     {
       "key": "name",
@@ -165,5 +161,5 @@
       "sha256": "0da451048a8d5ee12eafb8626983049bcaa26fefb35b08ea1f51f57da704bf5c"
     }
   ],
-  "version": 4
+  "version": 5
 }

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import siblingSchema from '../../../../mb-printer-sdk/schema/mb-label-v5.schema.json';
 import siblingV4Schema from '../../../../mb-printer-sdk/schema/mb-label-v4.schema.json';
 import catalogueJson from '../assets/public-catalogue.json';
-import fixtureJson from './fixtures/sdk-v4-text.mbs.json';
+import fixtureJson from './fixtures/sdk-v5-text.mbs.json';
 import {
   AssetCatalogue,
   defaultDocument,

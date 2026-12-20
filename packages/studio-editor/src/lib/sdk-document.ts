@@ -415,14 +415,14 @@ export function fromSdkDocument(value: unknown): LabelDocument {
   if (!value || typeof value !== 'object') throw new Error('Document must be an object');
   const sdk = value as Partial<SdkDocument>;
   if (
-    (sdk.version !== 4 && sdk.version !== 5) ||
+    sdk.version !== 5 ||
     !sdk.media ||
     sdk.media.unit !== 'micrometre' ||
     !sdk.coordinateSystem ||
     !Array.isArray(sdk.elements) ||
     !Array.isArray(sdk.resources)
   )
-    throw new Error('Invalid canonical document: expected version 4 or 5');
+    throw new Error('Invalid canonical document: expected version 5');
   const metadata = decodeEditorMetadata(sdk.extensions?.['makersbrain.editor:state']);
   const seed = defaultDocument();
   const complete = completeEditorMetadata(metadata);

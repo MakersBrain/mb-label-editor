@@ -12,10 +12,10 @@ import {
   downgradeSdkDocument,
 } from '../src/index.js';
 describe('local persistence', () => {
-  it('round-trips v4 files', () => {
+  it('round-trips saved files', () => {
     const doc = defaultDocument('2026-01-01T00:00:00Z');
     expect(parseDocument(serializeDocument(doc))).toEqual(doc);
-    expect(() => parseDocument('{"version":3}')).toThrow(/version 4 or 5/);
+    expect(() => parseDocument('{"version":3}')).toThrow(/version 5/);
   });
   it('keeps shape paint and element opacity through a save', () => {
     const doc = defaultDocument('2026-01-01T00:00:00Z');
@@ -154,7 +154,7 @@ describe('local persistence', () => {
     expect(sdk.elements.map((element) => element.fontResource)).toEqual(['upright', 'slanted']);
     expect(sdk.elements[1]).toMatchObject({ fontStyle: 'italic' });
   });
-  it('reads v4 files, whose colours live only in the editor state', () => {
+  it('refuses v4 documents, which only print-only consumers receive', () => {
     const doc = defaultDocument('2026-01-01T00:00:00Z');
     doc.elements = [
       {
@@ -173,7 +173,7 @@ describe('local persistence', () => {
     ];
     const v4 = JSON.stringify(downgradeSdkDocument(toSdkDocument(doc)));
     expect(JSON.parse(v4).version).toBe(4);
-    expect(parseDocument(v4)).toEqual(doc);
+    expect(() => parseDocument(v4)).toThrow(/version 5/);
   });
   it('stores documents in IndexedDB', async () => {
     const database = new EditorDatabase();
