@@ -468,78 +468,74 @@ test('the inspector switches between its tabs and rail pages and remembers the c
   await expect(page.getByRole('button', { name: '+ Group' })).toBeHidden();
 });
 
-test('the asset browser filters by category, previews a tile, and places it from the detail strip', async ({
+const assetChooser = (page: Page) => page.locator('#sidebar-panel-assets .asset-chooser');
+/** Opens the Assets page on This browser, where the shipped artwork and bundled fonts live. */
+async function browserAssets(page: Page) {
+  await openPanel(page, 'Assets');
+  await assetChooser(page).getByLabel('Asset source', { exact: true }).selectOption('browser');
+  return assetChooser(page);
+}
+
+test('the Assets chooser searches This browser, picks a tile and inserts it from the chosen strip', async ({
   page,
 }) => {
   await page.goto('/');
-  await openPanel(page, 'Assets');
-  await page.getByRole('group', { name: 'Asset source' }).getByRole('button', { name: 'This browser' }).click();
-  const grid = page.getByRole('group', { name: 'Browser assets' });
-  await expect(grid.getByRole('button', { name: /^Synthetic plus/ })).toBeVisible();
-  const unfiltered = await grid.getByRole('button').count();
+  const chooser = await browserAssets(page);
+  const results = chooser.getByRole('list', { name: 'Graphics results' });
+  const tile = results.getByRole('button', { name: /^Synthetic plus,/ });
+  await expect(tile).toBeVisible();
+  const unfiltered = await results.getByRole('button').count();
   expect(unfiltered).toBeGreaterThan(1);
-  await page
-    .getByRole('group', { name: 'Categories' })
-    .getByRole('button', { name: /^interface/ })
-    .click();
-  await expect(grid.getByRole('button', { name: /^Synthetic plus/ })).toBeVisible();
-  expect(await grid.getByRole('button').count()).toBeLessThan(unfiltered);
-  await grid.getByRole('button', { name: /^Synthetic plus/ }).click();
-  const detail = page.locator('.detail');
-  await expect(detail.locator('strong')).toHaveText('Synthetic plus');
-  await expect(detail.getByLabel('Image rendering')).toBeVisible();
-  await detail.getByRole('button', { name: 'Place on label' }).click();
+  // Categories are part of what a search matches.
+  const search = chooser.getByRole('searchbox', { name: 'Search graphics' });
+  await search.fill('interface');
+  await expect(tile).toBeVisible();
+  await expect.poll(() => results.getByRole('button').count()).toBeLessThan(unfiltered);
+  await tile.click();
+  const picked = chooser.getByRole('group', { name: 'Chosen asset' });
+  await expect(picked.locator('strong')).toHaveText('Synthetic plus');
+  await picked.getByRole('button', { name: 'Insert', exact: true }).click();
   await expect(page.locator('.element.svg')).toHaveCount(1);
-  await page.getByLabel('Search assets').fill('zzz-nothing');
-  await expect(page.getByText('Nothing in this browser matches', { exact: false })).toBeVisible();
+  await search.fill('zzz-nothing');
+  await expect(chooser.getByText('No matches', { exact: true })).toBeVisible();
 });
 
-test('an asset dragged from the browser lands where it is dropped on the label', async ({ page }) => {
+test('an asset dragged from the chooser lands where it is dropped on the label', async ({ page }) => {
   await page.goto('/');
-  await openPanel(page, 'Assets');
-  await page.getByRole('group', { name: 'Asset source' }).getByRole('button', { name: 'This browser' }).click();
-  const tile = page.getByRole('group', { name: 'Browser assets' }).getByRole('button', { name: /^Synthetic plus/ });
+  const chooser = await browserAssets(page);
+  const tile = chooser.getByRole('button', { name: /^Synthetic plus,/ });
   const media = page.locator('.media');
   const box = (await media.boundingBox())!;
-  const target = { x: box.x + box.width * 0.7, y: box.y + box.height * 0.6 };
   await tile.dragTo(media, { targetPosition: { x: box.width * 0.7, y: box.height * 0.6 } });
   const placed = page.locator('.element.svg');
   await expect(placed).toHaveCount(1);
+  // The inserted graphic is selected, and the selection bar may shift the label, so measure from the label.
+  const after = (await media.boundingBox())!;
   const bounds = (await placed.boundingBox())!;
-  expect(bounds.x + bounds.width / 2).toBeCloseTo(target.x, -1);
-  expect(bounds.y + bounds.height / 2).toBeCloseTo(target.y, -1);
+  expect(bounds.x + bounds.width / 2 - after.x).toBeCloseTo(box.width * 0.7, -1);
+  expect(bounds.y + bounds.height / 2 - after.y).toBeCloseTo(box.height * 0.6, -1);
   await openPanel(page, 'Layers');
   await expect(page.locator('aside ol > li').filter({ hasText: 'Synthetic plus' })).toHaveCount(1);
 });
 
-test('assets can be starred and the favourites filter keeps only starred tiles', async ({ page }) => {
+test('assets can be starred in the chooser and stay starred after a reload', async ({ page }) => {
   await page.goto('/');
-  await openPanel(page, 'Assets');
-  await page.getByRole('group', { name: 'Asset source' }).getByRole('button', { name: 'This browser' }).click();
-  const grid = page.getByRole('group', { name: 'Browser assets' });
-  const total = await grid.getByRole('button', { name: /^(?!Favourite)/ }).count();
-  const star = grid.getByRole('button', { name: 'Favourite Synthetic plus', exact: true });
-  await star.click();
-  await expect(star).toHaveAttribute('aria-pressed', 'true');
-  const toggle = page.getByRole('button', { name: 'Show favourites only' });
-  await expect(toggle).toContainText('1');
-  await toggle.click();
-  await expect(grid.getByRole('button', { name: /^Synthetic plus/ })).toHaveCount(1);
-  expect(await grid.getByRole('button', { name: /^(?!Favourite)/ }).count()).toBeLessThan(total);
+  let chooser = await browserAssets(page);
+  const picked = chooser.getByRole('group', { name: 'Chosen asset' });
+  await chooser.getByRole('button', { name: /^Synthetic plus,/ }).click();
+  await picked.getByRole('button', { name: 'Add to favourites' }).click();
+  await expect(picked.getByRole('button', { name: 'Favourite', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
-  await openPanel(page, 'Assets');
-  await page.getByRole('group', { name: 'Asset source' }).getByRole('button', { name: 'This browser' }).click();
+  chooser = await browserAssets(page);
+  await chooser.getByRole('button', { name: /^Synthetic plus,/ }).click();
+  const star = chooser
+    .getByRole('group', { name: 'Chosen asset' })
+    .getByRole('button', { name: 'Favourite', exact: true });
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await star.click();
   await expect(
-    page
-      .getByRole('group', { name: 'Browser assets' })
-      .getByRole('button', { name: 'Favourite Synthetic plus', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await page
-    .getByRole('group', { name: 'Browser assets' })
-    .getByRole('button', { name: 'Favourite Synthetic plus', exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Show favourites only' }).click();
-  await expect(page.getByText('No favourites match', { exact: false })).toBeVisible();
+    chooser.getByRole('group', { name: 'Chosen asset' }).getByRole('button', { name: 'Add to favourites' }),
+  ).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('the side panel can be widened by dragging its edge and remembers the width', async ({ page }) => {
@@ -2050,9 +2046,12 @@ test('a bundled face embeds into the label and prints', async ({ page }) => {
   await expect(input).toBeAttached({ timeout: 5000 });
   await input.setInputFiles({ name: 'fixture.mbs.json', mimeType: 'application/json', buffer: fixture });
   await expect(page.locator('footer')).toContainText('Opened SDK compatibility');
-  await openPanel(page, 'Assets');
-  await expect(page.locator('.bundled-font')).toHaveCount(26);
-  await page.locator('.bundled-font').filter({ hasText: 'IBM Plex Sans Bold' }).click();
+  const chooser = await browserAssets(page);
+  await chooser.getByRole('button', { name: 'Fonts', exact: true }).click();
+  await chooser.getByRole('searchbox', { name: 'Search fonts' }).fill('IBM Plex Sans Bold');
+  await chooser.getByRole('button', { name: /^IBM Plex Sans Bold,/ }).click();
+  await chooser.getByRole('group', { name: 'Chosen asset' }).getByRole('button', { name: 'Add text' }).click();
+  await expect(chooser.getByText('Added a text box in IBM Plex Sans.')).toBeVisible();
   await openPanel(page, 'Properties');
   await page.locator('.element.text[data-id="text-1"]').click({ force: true });
   const font = page.getByRole('combobox', { name: 'Font' });

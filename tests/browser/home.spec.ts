@@ -43,7 +43,7 @@ test('a custom blank size and a label with stock settings', async ({ page }) => 
   await expect(page.locator('.statusbar .label-info')).toContainText('62 × 29 mm');
 });
 
-test('Home offers the design in progress and opens Assets in the editor', async ({ page }) => {
+test('Home offers the design in progress and opens the Assets chooser', async ({ page }) => {
   await page.goto('/');
   await home(page)
     .getByRole('button', { name: /Business Card/ })
@@ -59,14 +59,22 @@ test('Home offers the design in progress and opens Assets in the editor', async 
   await editorMenus(page).getByText('File', { exact: true }).click();
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByRole('banner').getByRole('button', { name: 'Assets' }).click();
-  await expect(
-    page.getByRole('group', { name: 'Editor panels' }).getByRole('button', { name: 'Assets', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  const assets = page.getByRole('main', { name: 'Assets' });
+  await expect(assets.getByRole('searchbox', { name: 'Search graphics' })).toBeFocused();
+  // Storage and sync is one step from the chooser.
+  await assets.getByRole('button', { name: 'Storage and sync' }).click();
+  await expect(page.getByRole('dialog', { name: 'Storage and sync' }).getByLabel('Server URL')).toBeVisible();
+  await page.getByRole('button', { name: 'Close Storage and sync' }).click();
+  await assets.getByRole('button', { name: 'Back to Home' }).click();
+  await expect(home(page).getByRole('button', { name: /Continue Business Card/ })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Storage and sync' })).toBeVisible();
 });
 
 test('data chosen from Home opens a working copy that returns to the editor, not Home', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('banner').getByRole('button', { name: 'Assets' }).click();
+  await home(page)
+    .getByRole('button', { name: /Business Card/ })
+    .click();
   await editorMenus(page).getByText('File', { exact: true }).click();
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(home(page).getByRole('heading', { name: 'What are you making?' })).toBeFocused();
@@ -84,7 +92,7 @@ test('data chosen from Home opens a working copy that returns to the editor, not
   await page.getByRole('navigation', { name: 'Label workflow' }).getByText('Return to original').click();
   await expect(editorMenus(page)).toBeVisible();
   await expect(home(page)).toHaveCount(0);
-  // The Assets hand-off applied once; the remounted editor keeps its own page.
+  // The remounted editor keeps its own inspector page.
   await expect(
     page.getByRole('group', { name: 'Editor panels' }).getByRole('button', { name: 'Assets', exact: true }),
   ).toHaveAttribute('aria-pressed', 'false');

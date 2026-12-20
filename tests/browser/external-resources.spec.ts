@@ -53,11 +53,87 @@ test('a failed catalogue search shows an alert whose Retry re-runs the search', 
   });
   await page.goto('/');
   await openPanel(page, 'Assets');
-  const alert = page.getByRole('alert');
-  await expect(alert).toBeVisible();
+  const chooser = page.locator('#sidebar-panel-assets .asset-chooser');
+  const alert = chooser.getByRole('alert');
+  await expect(alert).toContainText('Could not search MakersBrain library');
   await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible();
   failing = false;
   await alert.getByRole('button', { name: 'Retry' }).click();
   await expect(alert).toHaveCount(0);
-  await expect(page.locator('.status')).toContainText('0 assets from');
+  // The library answered with nothing, so only This browser's items are listed and nothing is skipped.
+  await chooser.getByLabel('Asset source', { exact: true }).selectOption('library');
+  await expect(chooser.locator('.summary')).toContainText('0 items.');
+});
+
+test('Storage and sync sets the catalog server, and the Fonts tab searches its whole font catalog in place', async ({
+  page,
+}) => {
+  const requests: { path: string; query: string | null; authorization?: string }[] = [];
+  const fonts = Array.from({ length: 30 }, (_, index) => ({
+    id: `family-${index}`,
+    family: index === 7 ? 'Workshop Serif' : `Catalog Sans ${index}`,
+    provider: 'google',
+    category: index === 7 ? 'serif' : 'sans-serif',
+    availability: 'cached',
+    license: 'OFL-1.1',
+    variants: ['regular'],
+    faces: [],
+    previewUrl: `/v1/fonts/family-${index}/preview`,
+  }));
+  await page.route('https://catalog.example.test/**', async (route) => {
+    const url = new URL(route.request().url());
+    requests.push({
+      path: url.pathname,
+      query: url.searchParams.get('q'),
+      authorization: route.request().headers().authorization,
+    });
+    if (url.pathname.endsWith('/preview'))
+      return route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>',
+      });
+    const query = (url.searchParams.get('q') ?? '').toLowerCase();
+    const matched =
+      url.pathname === '/v1/fonts' ? fonts.filter((font) => font.family.toLowerCase().includes(query)) : [];
+    const pageSize = Number(url.searchParams.get('pageSize') ?? 24);
+    await route.fulfill({
+      json: {
+        items: matched.slice(0, pageSize),
+        total: matched.length,
+        page: 1,
+        pageSize,
+        pages: Math.max(1, Math.ceil(matched.length / pageSize)),
+        revision: 'test',
+      },
+    });
+  });
+  await page.route('http://127.0.0.1:8766/**', (route) => route.abort());
+
+  await page.goto('/');
+  await openPanel(page, 'Assets');
+  const chooser = page.locator('#sidebar-panel-assets .asset-chooser');
+  await chooser.getByRole('button', { name: 'Storage and sync' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Storage and sync' });
+  await dialog.getByLabel('Server URL').fill('https://catalog.example.test');
+  await dialog.getByLabel('Access token').fill('catalog-session-secret');
+  await dialog.getByRole('button', { name: 'Save server' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('MakersBrain library server saved.');
+  await dialog.getByRole('button', { name: 'Close Storage and sync' }).click();
+
+  await chooser.getByRole('button', { name: 'Fonts', exact: true }).click();
+  await chooser.getByLabel('Asset source', { exact: true }).selectOption('library');
+  await expect(chooser.locator('.summary')).toContainText('of 30 items.');
+  await chooser.getByRole('searchbox', { name: 'Search fonts' }).fill('workshop');
+  const card = chooser.getByRole('button', { name: 'Workshop Serif, MakersBrain library' });
+  await expect(card).toBeVisible();
+  await expect(chooser.locator('.card')).toHaveCount(1);
+  // Previews come through the catalog with its token, rendered as the family name.
+  await expect(card.locator('img')).toHaveJSProperty('complete', true);
+  expect(requests.some((entry) => entry.path === '/v1/fonts' && entry.query === 'workshop')).toBe(true);
+  expect(requests.find((entry) => entry.path.endsWith('/preview'))?.authorization).toBe(
+    'Bearer catalog-session-secret',
+  );
+  const stored = await page.evaluate(() => Object.values(localStorage).join('\n'));
+  expect(stored).toContain('https://catalog.example.test');
+  expect(stored).not.toContain('catalog-session-secret');
 });

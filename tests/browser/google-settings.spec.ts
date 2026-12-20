@@ -60,7 +60,7 @@ test('refusing app data or choosing a different account leaves the file grant al
   await expect(panel.getByRole('alert')).toContainText('same Google account');
   await page.keyboard.press('Escape');
   await openPanel(page, 'Assets');
-  await button(page, 'My Drive').click();
+  await page.locator('#sidebar-panel-assets').getByRole('button', { name: 'Storage and sync' }).click();
   await button(page, 'Set up My Drive').click();
   await expect(page.getByLabel('Folder layout')).toBeVisible();
   expect(store.writes).toEqual([]);

@@ -27,7 +27,7 @@ test('the Assets page searches connected sources, keeps identical ids apart and 
   await expect(card(page, 'browser::logo')).toHaveAccessibleName('Workshop logo, This browser, available offline');
   await expect(card(page, 'library::logo')).toHaveAccessibleName('MakersBrain logo, MakersBrain library');
   await expect(summary(page)).toContainText('Skipped: My Drive (sam@example.test).');
-  await expect(chooser(page).getByRole('alert')).toHaveText(
+  await expect(chooser(page).getByRole('alert')).toContainText(
     'Could not search Open icon set: The catalog did not answer.',
   );
 

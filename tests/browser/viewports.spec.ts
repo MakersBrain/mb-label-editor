@@ -97,7 +97,6 @@ test('choosing a TTF in the scrolled Assets panel keeps the editor in view', asy
   await page.goto('/');
   await openPanel(page, 'Assets');
   const panel = page.locator('#sidebar-panel-assets');
-  await panel.getByRole('button', { name: 'This browser' }).click();
   await panel.getByText('Import files', { exact: true }).click();
 
   // Setting files directly on the hidden input skips the focus scroll triggered by its label.
