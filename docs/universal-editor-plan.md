@@ -136,8 +136,8 @@ and metadata boundaries. Four rules drive the target structure:
 
 ### 3.2 Rust repositories and crates
 
-Two SDK repositories. Neither depends on the other. The model sits behind a
-cargo feature, so a consumer that only validates documents does not compile
+Two SDK repositories (settled 2026-12-20). Neither depends on the other.
+The model sits behind a cargo feature, so a consumer that only validates documents does not compile
 the renderer.
 
 ```text
@@ -188,8 +188,9 @@ Rules for the boundary between the two repositories:
       a pin that is not on each SDK's `main`.
 - [ ] **Extract with history.** Move `document`, `template`, `materialize`,
       `render`, `export`, `importer`, `pdf_import`, `resources`, `sheet` and
-      `laposte`, the document schemas and their fixtures into
-      `mb-studio-sdk` with `git filter-repo`, so blame and history survive.
+      `laposte`, the v5 and v6 schemas, `tools/convert-v5` and their
+      fixtures into `mb-studio-sdk` with `git filter-repo`, so blame and
+      history survive.
       Add the repository as a submodule of the root `makersbrain` repository.
 
 `mb-studio-render` modules:
@@ -723,8 +724,10 @@ browser suite. Commit each move separately from behaviour changes, as the
 1. **Contracts.** With the SDK owner, agree the v6 schema (pages, stories,
    swatches, every element kind), the `.mbs` package layout, `OutputProfile`,
    `FormatAdapter` and the `Engine` API. Generate the Rust and TypeScript
-   types. Write the one-time v5 to v6 converter (`tools/convert-v5` in
-   `mb-studio-sdk`) and the fixtures.
+   types. Put the schema, its fixtures and the one-time v5 to v6 converter
+   (`tools/convert-v5`) in `mb-printer-sdk`, where the converter can use the
+   v5 types without a dependency between the two repositories. Phase 2 moves
+   all three to `mb-studio-sdk` with their history.
 2. **SDK split, still on v5.** Extract `mb-studio-sdk` with
    `mb-studio-render`, and keep `mb-printer-sdk` for printers (3.2). Set up
    the second pin in the editor and the CLI. Build the two WASM packages, the
@@ -773,6 +776,10 @@ Settled on 2026-12-20:
   using Studio standalone. The document stores intent only. A full copy of
   every page per record. No v5 import. English first. No pilot users for
   now.
+- Two SDK repositories: a new `mb-studio-sdk` for the schema and the
+  renderer, and `mb-printer-sdk`, which keeps its name, for printers. The v6
+  schema and the converter start in `mb-printer-sdk` in phase 1 and move
+  with the extraction in phase 2 (3.2).
 
 Proposed in section 3, to confirm:
 
@@ -784,9 +791,6 @@ Proposed in section 3, to confirm:
   in a third crate.
 - One npm package, split into layers that lint enforces.
 - Element kinds, formats and output targets are registries.
-- Two SDK repositories: a new `mb-studio-sdk` for the schema and the
-  renderer, and `mb-printer-sdk`, which keeps its name, for printers. The
-  extraction happens in phase 2 (3.2).
 
 Still open:
 
@@ -966,3 +970,8 @@ No success measures are defined for release 1.
   is never named without its file; every converted document gets a thermal
   profile; the `makersbrain` extension namespace stays reserved. No schema
   change was needed.
+- 2026-12-20 — Product owner confirmed the two SDK repositories. Phase 1
+  puts the v6 schema, its fixtures and the converter in `mb-printer-sdk`,
+  because the converter needs the v5 types and the repositories may not
+  depend on each other. Phase 2 moves them to `mb-studio-sdk` with their
+  history. Crate names are still open (C1).
