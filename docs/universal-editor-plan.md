@@ -37,7 +37,7 @@ become format adapters (section 5).
 | SDK crate | `mb-printer-core` holds the document schema, the template materialiser, the renderer, PDF import, export, sheets and La Poste. It also holds the printer protocols, capabilities, IPP, SNMP, discovery and probing. | `mb-printer-core/src/lib.rs` |
 | Two document models | The editor's `LabelDocument` v4 is richer than the SDK's v5 `Document`. The SDK has no paths, polygons, stars, gradients, patterns, dashes or rounded corners. `sdk-document.ts` (645 lines) and `editor-metadata.ts` (593) translate between the two, and store editor-only data in `extensions["makersbrain.editor:state"]`. `thermal-svg.ts` (192) and `thermal-qr.ts` (40) turn shapes the SDK cannot draw into SVG resources before printing. | `packages/studio-editor/src/lib/`, `mb-printer-core/src/document.rs` |
 | Logic written twice | Template evaluation is in `template/evaluate.ts` and in Rust `template.rs`. Record materialisation is in `template/materialize.ts` and in `materialize.rs`. SVG output is in TypeScript (`svg-export.ts`, `text-runs-svg.ts`), while PNG and PDF are in Rust. | `template/`, `svg-export.ts` |
-| WASM boundary | About 40 functions take the whole document as a JSON string, with its base64 artwork, and run on the main thread. | `mb-printer-wasm/src/lib.rs`, `apps/pwa/src/sdk.ts` |
+| WASM boundary | About 30 functions take the whole document as a JSON string, with its base64 artwork, and run on the main thread. | `mb-printer-wasm/src/lib.rs`, `apps/pwa/src/sdk.ts` |
 | Code organisation | One package entry exports about 100 symbols. `Canvas.svelte` has 2,546 lines, `App.svelte` 1,474, `LabelEditor.svelte` 1,147 with about 30 props (some deprecated), and `Inspector.svelte` 969. The `PrinterSdk` interface mixes validation, rendering, export, protocol planning, status, PDF import and La Poste. | `src/index.ts`, `components/`, `print/types.ts` |
 | UI | Media, dithering, density and printer panels are always shown, and the copy talks about labels. | `LabelEditor.svelte`, `MediaPanel.svelte`, `Inspector.svelte` |
 
@@ -280,7 +280,7 @@ Rendering rules:
 
 ### 3.3 Engine API across WASM
 
-The about 40 JSON-string functions become a small stateful API. Artwork
+The about 30 JSON-string functions become a small stateful API. Artwork
 crosses the boundary once. The document structure, which is small without
 the artwork, travels with each call.
 
@@ -729,13 +729,13 @@ browser suite. Commit each move separately from behaviour changes, as the
    `mb-studio-render`, and keep `mb-printer-sdk` for printers (3.2). Set up
    the second pin in the editor and the CLI. Build the two WASM packages, the
    resource store by hash and the worker host. Thermal fixtures stay
-   byte-identical.
+   byte-identical. Leave the v3 import (`import_v3`, `import_v3_json`) out of
+   both repositories: the editor stopped calling it on `main`.
 3. **Editor on v6.** Switch the editor to the generated types. Add pages,
    profiles, the zip package and the blob store. Delete `sdk-document.ts`,
    `editor-metadata.ts`, `thermal-svg.ts` and `thermal-qr.ts`. Evaluate
    templates through the inline engine and delete the TypeScript copies.
-   Delete the v3 import (`importV3Canonical`, `import_v3`). Convert every
-   known v5 file (D6): the existing Studio file, the Sheets integration
+   Convert every known v5 file (D6): the existing Studio file, the Sheets integration
    templates such as `atelier-products.mbs.json`, the test fixtures, and any
    v5 files in the team's own Drive folders. When someone opens a v5 file
    later, Studio says that the file uses an old format and cannot be opened.
@@ -839,7 +839,7 @@ D1 to D8 were settled with the product owner on 2026-12-20.
 | D3 | How is release 1 delivered? | **1.0:** workflows A and B (phases 0 to 5, system print, imposition), with no new hardware. **1.1:** workflows C and D, after the ZPL and TSPL printers are qualified and the agent's security model is decided. IPP, ESC/POS and PDF editing come later. |
 | D4 | What does the document store? | The intent only: page size, colour space, marks, bleed and optionally a printer model and media preset. The device keeps the printer, route, pairing and tokens (`OutputBinding`, section 6). |
 | D5 | How do batches work with several pages? | Each record produces a full copy of every page. n-up imposition takes single-page designs first. Duplex printing is out of release 1. |
-| D6 | Which older files still open? | None. Known v5 files are converted once with a converter that is then deleted. A v5 file opened later shows that it uses an old format. The v3 import is deleted. |
+| D6 | Which older files still open? | None. Known v5 files are converted once with a converter that is then deleted. A v5 file opened later shows that it uses an old format. The editor no longer opens v3 files (done on `main`); the SDK's v3 import is left out of the split (phase 2). |
 | D7 | Languages | English first. French copy is added in one batch before each release. |
 | D8 | Pilot users | None for now. The team buys or borrows the printers and cutters that S8 and S10 need, and `mb-printer-emulator` covers the automated tests. Pilot users can be added later. |
 
@@ -849,7 +849,7 @@ No success measures are defined for release 1.
 
 | # | Question | Done when | Blocks |
 | --- | --- | --- | --- |
-| S1 | v6 schema workshop: pages, stories, swatches, profiles, every element kind, units (the SDK stores integers in micrometres, the editor uses millimetre floats), ids unique across pages. Draft ready: [v6-schema/](v6-schema/README.md), with questions W1 to W14. | A draft `studio-v6.schema.json` with fixtures for a label, a two-page leaflet and a batch | E1 and everything after it |
+| S1 | v6 schema workshop: pages, stories, swatches, profiles, every element kind, units (the SDK stores integers in micrometres, the editor uses millimetre floats), ids unique across pages. Draft ready: [v6-schema/](v6-schema/README.md). W1 to W14 are decided; the README lists the follow-ups. | A draft `studio-v6.schema.json` with fixtures for a label, a two-page leaflet and a batch | E1 and everything after it |
 | S2 | Text layout: can the canvas use the engine's line breaks for every text element at editing speed? Parley, cosmic-text, or rustybuzz with our own line breaker? | Measured on a phone with 200 text elements, with the same line breaks on the canvas, in the PDF and in thermal output | E4, E10 |
 | S3 | Render WASM size and start-up. Can the inline host be the full module, or does it need a small build (templates and text metrics only)? | Size, cold and warm start time, offline cache behaviour | E2 |
 | S4 | PDF backend: krilla or pdf-writer. Check font subsetting, spot colours, embedded files (the Studio package), PDF/X readiness and WASM size. | A two-page PDF with text, a gradient, an image, a spot colour and the embedded package, checked in two PDF readers | E4 |
@@ -947,3 +947,17 @@ No success measures are defined for release 1.
   carry alpha (`#RRGGBBAA`), which replaces gradient-stop opacity. Schema
   re-checked: four valid, nine rejected. Next: decide W6 to W10 and W12 to
   W14.
+- 2026-12-20 — Decided W6 to W10 and W12 to W14 from a review of the code
+  (see the schema README). Changed from the proposals: the only built-in
+  face is the SDK's 8x8 bitmap face and every story names its font;
+  `minWidth` and `minHeight` are dropped with `inside-media`; saved records
+  are not capped (the 1,000 limit in X3 is per job); the `makersbrain`
+  extension namespace is reserved. Schema re-checked: four valid, fourteen
+  rejected. Follow-ups for the product owner: the face for new text boxes
+  (bitmap or embedded DejaVu Sans), fonts named without bytes, and the
+  profile for converted blank designs.
+- 2026-12-20 — Refreshed against `main` at `f72387c`, 13 commits after
+  `8969064`. The editor already removed the v3 import, so phase 3 no longer
+  deletes it and phase 2 leaves the SDK's copy out of the split. The WASM
+  bindings export 31 functions, not about 40. The E0 stories' line
+  references were re-checked and still match.

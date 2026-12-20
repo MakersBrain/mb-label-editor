@@ -12,7 +12,8 @@ The product persona (decision D2) applies to the later epics. Stories are in
 English (decision D7).
 
 Every number and line reference below was taken from the code at `8969064`
-on 2026-12-20.
+on 2026-12-20, and re-checked at `f72387c` (the 14 imports in Appendix
+C.1 and the file counts are unchanged).
 
 ## Shared acceptance criteria
 
@@ -816,7 +817,7 @@ Paths are under `apps/pwa/src/`.
 
 The check resolves every import in the 129 package files (646 imports in
 all) and compares the layers at both ends, using Appendix A. Paths are under
-`packages/studio-editor/src/lib/` at `8969064`.
+`packages/studio-editor/src/lib/` at `8969064`, re-checked at `f72387c`.
 
 ### C.1 Under the rules used here: 14 imports in 9 files
 
