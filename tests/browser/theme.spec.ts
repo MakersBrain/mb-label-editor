@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
+import { openPanel } from './panels.js';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -121,9 +122,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       .getByRole('button', { name: 'Text', exact: true })
       .click();
     const seen: string[] = [];
-    for (const tab of ['Layers', 'Assets', 'Data', 'Printer']) {
-      await page.getByRole('tab', { name: tab }).click();
-      if (tab === 'Data') await page.getByRole('button', { name: 'Load sample CSV' }).click();
+    for (const tab of ['Properties', 'Layers', 'Assets', 'Records', 'Printer'] as const) {
+      await openPanel(page, tab);
+      if (tab === 'Records') await page.getByRole('button', { name: 'Load sample CSV' }).click();
       const result = await page.evaluate(new Function(CONTRAST_WALK) as () => { checked: number; failures: string[] });
       expect(result.checked, `${tab} text nodes examined`).toBeGreaterThan(30);
       seen.push(...result.failures.map((item) => `${tab}: ${item}`));

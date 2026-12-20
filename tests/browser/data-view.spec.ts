@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
+import { openPanel } from './panels.js';
 
 function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true });
@@ -66,7 +67,7 @@ test('filter 2,400 products, select across results, edit counts and export a lab
   await expect(page.getByLabel('Product, row 1')).toHaveValue('Mug, large');
   await page.waitForTimeout(1700);
   await page.reload();
-  await page.getByRole('tab', { name: 'Data' }).click();
+  await openPanel(page, 'Records');
   await expect(page.getByLabel('Product, row 1')).toHaveCount(0);
   await expect(page.getByText('Load sample CSV')).toBeVisible();
   expect(errors).toEqual([]);

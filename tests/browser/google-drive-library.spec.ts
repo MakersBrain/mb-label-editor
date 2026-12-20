@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { libraryDrive } from './library-drive.js';
+import { openPanel } from './panels.js';
 
 test.skip(!!process.env.PLAYWRIGHT_BASE_URL, 'Use the local Drive mock.');
 const logo = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><rect width="8" height="5"/></svg>';
@@ -10,7 +11,7 @@ async function start(page: Page) {
   page.on('dialog', (dialog) => dialog.accept());
   await page.goto('/');
   if (page.viewportSize()!.width < 600) await button(page, 'Panels').click();
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   await button(page, 'My Drive').click();
   await button(page, 'Set up My Drive').click();
 }

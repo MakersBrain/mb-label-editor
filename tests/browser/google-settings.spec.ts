@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type Page } from '@playwright/test';
 import { libraryDrive } from './library-drive.js';
+import { openPanel } from './panels.js';
 
 test.skip(!!process.env.PLAYWRIGHT_BASE_URL, 'Use the local Drive mock.');
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -58,7 +59,7 @@ test('refusing app data or choosing a different account leaves the file grant al
   await button(page, 'Connect settings backup').click();
   await expect(panel.getByRole('alert')).toContainText('same Google account');
   await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   await button(page, 'My Drive').click();
   await button(page, 'Set up My Drive').click();
   await expect(page.getByLabel('Folder layout')).toBeVisible();

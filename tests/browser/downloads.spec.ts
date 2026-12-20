@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { openPanel } from './panels.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -23,7 +24,7 @@ test('document fallback preserves serialized UTF-8 bytes and filename', async ({
 
 test('private collection download preserves JSON formatting and non-ASCII names', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   const panel = page.locator('#sidebar-panel-assets');
   await panel.getByText('Import files', { exact: true }).click();
   const asset = {

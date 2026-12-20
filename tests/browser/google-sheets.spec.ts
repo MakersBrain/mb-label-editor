@@ -7,6 +7,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import jsQR from 'jsqr';
 import { PDFDocument } from 'pdf-lib';
 import { mockDrive, testToken } from './mock-drive.js';
+import { panelButton } from './panels.js';
 
 // Only the local Playwright server approves this synthetic origin.
 test.skip(!!process.env.PLAYWRIGHT_BASE_URL, 'The hosted origin must never trust the test dialog.');
@@ -391,7 +392,7 @@ test('edit a Sheets print selection in the label editor and recheck the local ba
   const before = await storedLayouts(review);
   await edit.click();
   await expect(review.getByLabel('Document title')).toHaveValue('Ticket');
-  await expect(review.getByRole('tab', { name: 'Data' })).toHaveAttribute('aria-selected', 'true');
+  await expect(panelButton(review, 'Records')).toHaveAttribute('aria-pressed', 'true');
   await expect(review.getByLabel('qr, row 1')).toHaveValue('007');
   await expect(review.getByLabel('qr, row 2')).toHaveValue('0008');
   await expect(review.getByLabel('Copies, row 2')).toHaveValue('2');

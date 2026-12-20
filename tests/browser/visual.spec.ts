@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
+import { openPanel } from './panels.js';
 
 /**
- * Visual baselines per side-panel tab in both themes at a laptop viewport.
+ * Visual baselines per inspector page in both themes at a laptop viewport.
  * Baselines are generated inside the pinned Playwright Docker image
  * (`npm run test:visual:update`) so CI, which runs the same image's
  * Chromium on Linux, compares like with like.
@@ -10,7 +11,7 @@ import { expect, test } from '@playwright/test';
 test.use({ serviceWorkers: 'block', viewport: { width: 1366, height: 768 } });
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  for (const tab of ['Layers', 'Assets', 'Data', 'Printer']) {
+  for (const tab of ['Properties', 'Layers', 'Assets', 'Records', 'Printer'] as const) {
     test(`${tab} tab in ${colorScheme} mode`, async ({ page }) => {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await page.goto('/');
@@ -20,8 +21,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
         .getByRole('navigation', { name: 'Drawing tools' })
         .getByRole('button', { name: 'Text', exact: true })
         .click();
-      await page.getByRole('tab', { name: tab }).click();
-      if (tab === 'Data') {
+      await openPanel(page, tab);
+      if (tab === 'Records') {
         await page.getByRole('button', { name: 'Load sample CSV' }).click();
         await expect(page.getByText('3 records · 3 columns')).toBeVisible();
       }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test } from '@playwright/test';
+import { openPanel } from './panels.js';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -51,7 +52,7 @@ test('a failed catalogue search shows an alert whose Retry re-runs the search', 
       });
   });
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   const alert = page.getByRole('alert');
   await expect(alert).toBeVisible();
   await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible();

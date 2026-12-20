@@ -26,7 +26,7 @@
   import MediaPanel from './MediaPanel.svelte';
   import LibraryPanel from './LibraryPanel.svelte';
   import GuidesPanel from './GuidesPanel.svelte';
-  import ToolRail from './ToolRail.svelte';
+  import ToolRail, { type RailPanel } from './ToolRail.svelte';
   import ToolSettings from './ToolSettings.svelte';
   import SelectionBar from './SelectionBar.svelte';
   import HistoryButtons from './HistoryButtons.svelte';
@@ -84,15 +84,13 @@
   const narrow = new MediaQuery('(max-width: 64rem)');
   /** Below 40rem the menus collapse behind one Menu button. */
   const phone = new MediaQuery('(max-width: 40rem)');
-  /** Below 48rem the side panel overlays the label: a right drawer on tablets, a bottom sheet on phones. */
+  /** Below 48rem the inspector overlays the label: a right drawer on tablets, a bottom sheet on phones. */
   const tablet = new MediaQuery('(max-width: 48rem)');
-  /** From 90rem the layers and properties get their own pinned rail. */
-  const wide = new MediaQuery('(min-width: 90rem)');
-  const layout = $derived<'phone' | 'tablet' | 'desktop' | 'wide'>(
-    phone.current ? 'phone' : tablet.current ? 'tablet' : wide.current ? 'wide' : 'desktop',
+  const layout = $derived<'phone' | 'tablet' | 'desktop'>(
+    phone.current ? 'phone' : tablet.current ? 'tablet' : 'desktop',
   );
   /** Overlays start closed so the label is visible first; side-by-side layouts start open. Kept per layout. */
-  const openByLayout = $state({ phone: false, tablet: false, desktop: true, wide: true });
+  const openByLayout = $state({ phone: false, tablet: false, desktop: true });
   const sidebarOpen = $derived(openByLayout[layout]);
   function setSidebarOpen(open: boolean) {
     openByLayout[layout] = open;
@@ -110,64 +108,88 @@
     shortcuts: 'Keyboard shortcuts',
     syntax: 'Template syntax',
   };
-  type SidebarTab = 'layers' | 'assets' | 'data' | 'printer';
-  const sidebarTabs: SidebarTab[] = ['layers', 'assets', 'data', 'printer'];
+  /**
+   * One inspector beside the canvas. Properties and Layers are its tabs; the rail opens Assets, Records and
+   * Printer in their place, each with a way back to the tab it replaced.
+   */
+  type SidebarTab = 'properties' | 'layers' | 'assets' | 'data' | 'printer';
+  type InspectorTab = 'properties' | 'layers';
+  const inspectorTabs: InspectorTab[] = ['properties', 'layers'];
+  const sidebarTabs: SidebarTab[] = [...inspectorTabs, 'assets', 'data', 'printer'];
+  const tabTitles: Record<SidebarTab, string> = {
+    properties: 'Properties',
+    layers: 'Layers',
+    assets: 'Assets',
+    data: 'Records',
+    printer: 'Printer',
+  };
   const sidebarTabKey = 'mb-label-editor:sidebar-tab';
-  /** The chosen tab survives reloads; storage may be unavailable in private windows. */
-  let sidebarTab: SidebarTab = $state(
+  const isInspectorTab = (tab: SidebarTab): tab is InspectorTab => (inspectorTabs as string[]).includes(tab);
+  /** The chosen page survives reloads; storage may be unavailable in private windows. */
+  let activeTab: SidebarTab = $state(
     (() => {
       const requested = untrack(() => initialTab);
       if (requested) return requested;
       try {
         const saved = globalThis.localStorage?.getItem(sidebarTabKey);
-        return sidebarTabs.includes(saved as SidebarTab) ? (saved as SidebarTab) : 'layers';
+        return sidebarTabs.includes(saved as SidebarTab) ? (saved as SidebarTab) : 'properties';
       } catch {
-        return 'layers';
+        return 'properties';
       }
     })(),
   );
-  /** From 90rem the layers and properties get their own permanent rail beside the tabbed one. */
+  /** The tab a rail page returns to. */
+  let returnTab: InspectorTab = $state(untrack(() => (isInspectorTab(activeTab) ? activeTab : 'properties')));
   /** The record sheet can leave the side panel: a region under the label on desktop, a dialog on small screens. */
   let sheetDocked = $state(false);
   const sheetOpen = $derived(sheetDocked && !!editor.document.template);
-  const tabs = $derived(wide.current ? sidebarTabs.filter((tab) => tab !== 'layers') : sidebarTabs);
-  const activeTab = $derived(wide.current && sidebarTab === 'layers' ? 'assets' : sidebarTab);
   function selectSidebarTab(tab: SidebarTab) {
-    sidebarTab = tab;
+    activeTab = tab;
+    if (isInspectorTab(tab)) returnTab = tab;
     try {
       globalThis.localStorage?.setItem(sidebarTabKey, tab);
     } catch {
       /* storage unavailable */
     }
   }
+  /** Rail pages open the inspector too, so they also work while a drawer is closed. */
+  function openPage(tab: SidebarTab) {
+    selectSidebarTab(tab);
+    setSidebarOpen(true);
+  }
   function tabKeys(event: KeyboardEvent) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const index = tabs.indexOf(activeTab);
-    const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    const next = activeTab === 'properties' ? 'layers' : 'properties';
     selectSidebarTab(next);
     (document.getElementById(`sidebar-tab-${next}`) as HTMLElement | null)?.focus();
   }
-  /** Assets live in the sidebar; the Label menu entry reveals that tab instead of a dialog. */
+  const railPanels = $derived<RailPanel[]>(
+    (
+      [['assets', 'image'], ['data', 'data'], ...(sidebar ? [['printer', 'print']] : [])] as [
+        SidebarTab,
+        RailPanel['icon'],
+      ][]
+    ).map(([id, icon]) => ({
+      id,
+      icon,
+      label: tabTitles[id],
+      open: sidebarOpen && activeTab === id,
+      onOpen: () => openPage(id),
+    })),
+  );
+  /** Assets and Records open in the inspector; the other menu entries open dialogs. */
   function openPanel(name: string) {
-    if (name === 'assets' || name === 'data') {
-      selectSidebarTab(name);
-      setSidebarOpen(true);
-    } else dialog = name;
+    if (name === 'assets' || name === 'data') openPage(name);
+    else dialog = name;
   }
   const sidebarWidthKey = 'mb-label-editor:sidebar-width';
   const defaultSidebarWidth = 304;
   const minSidebarWidth = 240;
   /** Width in pixels; wider panels let the asset grid grow more columns and keep font rows from wrapping. */
-  /** Never more than half the window, and capped so the label keeps room: 480px on desktop, 720px with two rails. */
+  /** Never more than half the window, and capped at 480px so the label keeps room. */
   const maxSidebarWidth = () =>
-    Math.max(
-      minSidebarWidth,
-      Math.min(
-        untrack(() => (wide.current ? 720 : 480)),
-        Math.round((globalThis.innerWidth || 1200) * 0.5),
-      ),
-    );
+    Math.max(minSidebarWidth, Math.min(480, Math.round((globalThis.innerWidth || 1200) * 0.5)));
   let sidebarWidth: number = $state(
     (() => {
       try {
@@ -437,19 +459,6 @@
 
 <svelte:window onkeydown={keys} onresize={reclampSidebar} />
 <div class="editor mb-label-editor">
-  {#snippet layersStack()}
-    <!-- Layers scroll on their own so the properties below never leave the screen. -->
-    <div class="stack">
-      <section class="layers-pane" aria-label="Layers">
-        <h3 class="pane-title">Layers</h3>
-        <Layers {editor} title="" />
-      </section>
-      <section class="props-pane" aria-label="Properties">
-        <h3 class="pane-title">Properties</h3>
-        <Inspector {editor} title="" resourceProvider={activeResourceProvider} />
-      </section>
-    </div>
-  {/snippet}
   {#snippet menus()}
     {@render menuStart?.()}
     <EditorMenus {editor} {sidebarOpen} onOpen={openPanel} onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
@@ -483,13 +492,8 @@
       {@render actions?.()}
     </div>
   </header>
-  <main
-    class:sidebar-closed={!sidebarOpen}
-    class:wide={wide.current}
-    class:overlay={tablet.current}
-    style={`--sidebar-width:${sidebarWidth}px`}
-  >
-    <ToolRail {editor} orientation={narrow.current ? 'horizontal' : 'vertical'} />
+  <main class:sidebar-closed={!sidebarOpen} class:overlay={tablet.current} style={`--sidebar-width:${sidebarWidth}px`}>
+    <ToolRail {editor} orientation={narrow.current ? 'horizontal' : 'vertical'} panels={railPanels} />
     <div class="canvas">
       <ToolSettings {editor} />
       {#if editor.selection.size}<SelectionBar {editor} floating={false} compact={narrow.current} />{/if}
@@ -524,70 +528,54 @@
         onkeydown={sidebarResizeKeys}
         ondblclick={() => setSidebarWidth(defaultSidebarWidth)}
       ></div>{/if}
-    <aside id="side-panels" class:open={sidebarOpen}>
-      <div class="tabs mb-tabs" role="tablist" aria-label="Side panels">
-        {#if !wide.current}<button
+    <aside id="side-panels" class:open={sidebarOpen} aria-label="Inspector">
+      {#if isInspectorTab(activeTab)}
+        <div class="tabs mb-tabs" role="tablist" aria-label="Inspector">
+          {#each inspectorTabs as tab (tab)}
+            <button
+              type="button"
+              role="tab"
+              class="mb-tab"
+              id={`sidebar-tab-${tab}`}
+              aria-selected={activeTab === tab}
+              aria-controls={`sidebar-panel-${tab}`}
+              tabindex={activeTab === tab ? 0 : -1}
+              onclick={() => selectSidebarTab(tab)}
+              onkeydown={tabKeys}>{tabTitles[tab]}</button
+            >
+          {/each}
+        </div>
+      {:else}
+        <div class="page-head">
+          <button
             type="button"
-            role="tab"
-            class="mb-tab"
-            id="sidebar-tab-layers"
-            aria-selected={activeTab === 'layers'}
-            aria-controls="sidebar-panel-layers"
-            tabindex={activeTab === 'layers' ? 0 : -1}
-            onclick={() => selectSidebarTab('layers')}
-            onkeydown={tabKeys}>Layers</button
-          >{/if}
-        <button
-          type="button"
-          role="tab"
-          class="mb-tab"
-          id="sidebar-tab-assets"
-          aria-selected={activeTab === 'assets'}
-          aria-controls="sidebar-panel-assets"
-          tabindex={activeTab === 'assets' ? 0 : -1}
-          onclick={() => selectSidebarTab('assets')}
-          onkeydown={tabKeys}>Assets</button
-        >
-        <button
-          type="button"
-          role="tab"
-          class="mb-tab"
-          id="sidebar-tab-data"
-          aria-selected={activeTab === 'data'}
-          aria-controls="sidebar-panel-data"
-          tabindex={activeTab === 'data' ? 0 : -1}
-          onclick={() => selectSidebarTab('data')}
-          onkeydown={tabKeys}>Data</button
-        >
-        <button
-          type="button"
-          role="tab"
-          class="mb-tab"
-          id="sidebar-tab-printer"
-          aria-selected={activeTab === 'printer'}
-          aria-controls="sidebar-panel-printer"
-          tabindex={activeTab === 'printer' ? 0 : -1}
-          onclick={() => selectSidebarTab('printer')}
-          onkeydown={tabKeys}>Printer</button
-        >
-      </div>
-      {#if !wide.current}
-        <div
-          id="sidebar-panel-layers"
-          class="layers-panel"
-          role="tabpanel"
-          aria-labelledby="sidebar-tab-layers"
-          hidden={activeTab !== 'layers'}
-        >
-          {@render layersStack()}
+            class="back"
+            aria-label={`Back to ${tabTitles[returnTab]}`}
+            title={`Back to ${tabTitles[returnTab]}`}
+            onclick={() => selectSidebarTab(returnTab)}><span aria-hidden="true">‹</span> Back</button
+          >
+          <h2>{tabTitles[activeTab]}</h2>
         </div>
       {/if}
       <div
-        id="sidebar-panel-assets"
+        id="sidebar-panel-properties"
+        class="page"
         role="tabpanel"
-        aria-labelledby="sidebar-tab-assets"
-        hidden={activeTab !== 'assets'}
+        aria-labelledby="sidebar-tab-properties"
+        hidden={activeTab !== 'properties'}
       >
+        <Inspector {editor} title="" resourceProvider={activeResourceProvider} />
+      </div>
+      <div
+        id="sidebar-panel-layers"
+        class="page"
+        role="tabpanel"
+        aria-labelledby="sidebar-tab-layers"
+        hidden={activeTab !== 'layers'}
+      >
+        <Layers {editor} title="" />
+      </div>
+      <section id="sidebar-panel-assets" class="page" aria-label="Assets" hidden={activeTab !== 'assets'}>
         <AssetPanel
           {editor}
           {sdk}
@@ -596,8 +584,8 @@
           resourceProvider={activeResourceProvider}
           active={activeTab === 'assets'}
         />
-      </div>
-      <div id="sidebar-panel-data" role="tabpanel" aria-labelledby="sidebar-tab-data" hidden={activeTab !== 'data'}>
+      </section>
+      <section id="sidebar-panel-data" class="page" aria-label="Records" hidden={activeTab !== 'data'}>
         <DataPanel
           {editor}
           {persistData}
@@ -606,17 +594,13 @@
           docked={sheetOpen}
           onDock={() => (sheetDocked = !sheetDocked)}
         />
-      </div>
-      <div
-        id="sidebar-panel-printer"
-        role="tabpanel"
-        aria-labelledby="sidebar-tab-printer"
-        hidden={activeTab !== 'printer'}
-      >
-        {@render sidebar?.()}
-      </div>
+      </section>
+      {#if sidebar}
+        <section id="sidebar-panel-printer" class="page" aria-label="Printer" hidden={activeTab !== 'printer'}>
+          {@render sidebar()}
+        </section>
+      {/if}
     </aside>
-    {#if wide.current}<aside class="pinned" aria-label="Layers and properties">{@render layersStack()}</aside>{/if}
     {#if tablet.current}
       {#if sidebarOpen}<button
           type="button"
@@ -835,57 +819,31 @@
     background: var(--mble-background);
     border-left: 1px solid var(--mble-border);
   }
-  aside [role='tabpanel'] {
+  aside .page {
     flex: 1;
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
   }
-  aside .layers-panel {
-    overflow: hidden;
+  aside .page[hidden] {
+    display: none;
   }
-  .stack {
+  .page-head {
     display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
-  }
-  .layers-pane {
-    flex: 0 1 auto;
-    max-height: 40%;
-    min-height: 8rem;
-    overflow: auto;
-    overscroll-behavior: contain;
+    gap: 0.4rem;
+    align-items: center;
+    flex: none;
+    min-height: 2.4rem;
+    padding: 0.25rem 0.5rem;
     border-bottom: 1px solid var(--mble-border);
   }
-  .props-pane {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-  .pane-title {
-    position: sticky;
-    top: 0;
-    z-index: var(--mble-z-panel-sticky);
+  .page-head h2 {
     margin: 0;
-    padding: 0.5rem 0.75rem 0.2rem;
-    background: var(--mble-background);
-    color: var(--mble-text-muted);
-    font-size: var(--mble-text-micro);
+    font-size: var(--mble-text-small);
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
   }
-  main.wide {
-    grid-template-columns: auto minmax(20rem, 1fr) auto minmax(0, var(--sidebar-width, 19rem)) minmax(0, 20rem);
-  }
-  main.wide.sidebar-closed {
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 20rem);
-  }
-  aside.pinned {
-    display: flex;
-    flex-direction: column;
+  .back {
+    flex: none;
   }
   .tabs {
     position: sticky;
@@ -903,9 +861,6 @@
     justify-content: center;
     padding-inline: 0.75rem;
     font-weight: 600;
-  }
-  aside [role='tabpanel'][hidden] {
-    display: none;
   }
   @media (max-width: 64rem) {
     .appbar {
@@ -934,6 +889,12 @@
     main.sidebar-closed {
       grid-template-columns: 1fr;
       grid-template-rows: auto minmax(0, 1fr);
+    }
+    /* The drawer and its scrim cover the canvas row only, so the rail above can still switch pages. */
+    main.overlay aside,
+    .scrim {
+      grid-row: 2;
+      grid-column: 1;
     }
     main.overlay aside {
       position: absolute;

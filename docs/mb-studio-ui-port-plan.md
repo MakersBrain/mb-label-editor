@@ -48,6 +48,14 @@ Each stage is one or more commits that leave `main` releasable.
 Stage 1 comes first because every later screen sits inside it. Stages 2
 and 3 can then go in either order. Stage 4 waits for roadmap step 1.
 
+## Progress
+
+- 20 December 2026, stage 1, first part. One inspector replaces the side
+  tabs and the wide-screen pinned column. Properties and Layers are its
+  tabs. The rail opens Assets, Records and Printer in their place, with
+  **Back**. Next in stage 1: the `.mbx` tokens and the shorter document bar.
+  The visual baselines need regenerating with `npm run test:visual:update`.
+
 ## Before each stage
 
 1. List the prototype routes the stage covers, from the

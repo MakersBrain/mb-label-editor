@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, test, type Page } from '@playwright/test';
+import { openPanel } from './panels.js';
 
 async function setSize(page: Page, width: number, height: number) {
   await page.getByLabel('Editor menus').getByText('Label', { exact: true }).click();
@@ -21,7 +22,7 @@ test('a saved continuous design can switch to separate labels without changing d
   await dialog.getByLabel('Shape').selectOption('continuous');
   await expect(stock).toHaveValue('');
   await dialog.getByRole('button', { name: 'Close Media & zones' }).click();
-  await page.getByRole('tab', { name: 'Printer' }).click();
+  await openPanel(page, 'Printer');
   await expect(page.locator('.printer-card')).toContainText('This design is set to continuous roll');
   await page.getByRole('button', { name: 'Use rectangular labels' }).click();
   await expect(page.locator('.media-summary')).toContainText('rectangle · gap sensing');
@@ -72,7 +73,7 @@ test('M110S confirms 40 mm stock and prints the rotated design over credit-contr
     .getByRole('button', { name: 'Text', exact: true })
     .click();
   await expect(page.locator('.element.text .text-body')).toHaveText('Text');
-  await page.getByRole('tab', { name: 'Printer' }).click();
+  await openPanel(page, 'Printer');
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(page.locator('.printer-card .message')).toContainText('printer ready');
   const sidebar = page.getByRole('button', { name: 'Print label', exact: true });

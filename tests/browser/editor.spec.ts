@@ -4,6 +4,7 @@ import { drawShape } from './draw-shape.js';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
 import { labelFileTypes } from '../../packages/label-editor/src/lib/files.js';
+import { openPanel, panelButton } from './panels.js';
 
 /** Opens a menu-bar dialog, e.g. Label > Assets…. */
 async function openMenu(page: Page, menu: string) {
@@ -121,7 +122,9 @@ test('fit-content continuous labels preview and export a finite resolved cut len
   await page.getByText('File', { exact: true }).click();
   await page.locator('input[type=file][accept*=".mbs.json"]').setInputFiles(path!);
   await expect(page.locator('.media.continuous .cut-line')).toBeVisible();
+  await openPanel(page, 'Layers');
   await page.getByRole('listitem').getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await openPanel(page, 'Properties');
   await expect(page.getByLabel('Y (mm)')).toHaveValue('40');
   await openDialog(page, 'Label', 'Media & zones…');
   const reopened = page.getByRole('dialog', { name: 'Media & zones' });
@@ -178,7 +181,7 @@ test('invalid continuous settings disable output until printer limits make them 
 
 test('an unqualified printer cannot send a continuous label', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Printer' }).click();
+  await openPanel(page, 'Printer');
   await openDialog(page, 'Label', 'Media & zones…');
   const media = page.getByRole('dialog', { name: 'Media & zones' });
   await media.getByLabel('Shape').selectOption('continuous');
@@ -204,7 +207,7 @@ test('continuous CSV records resolve to variable lengths and gate batch cutting'
   await media.getByLabel('Shape').selectOption('continuous');
   await media.getByLabel('Length mode').selectOption('fit-content');
   await media.getByRole('button', { name: 'Close Media & zones' }).click();
-  await page.getByRole('tab', { name: 'Data' }).click();
+  await openPanel(page, 'Records');
   const data = page.locator('#sidebar-panel-data');
   await data.locator('input[type=file]').setInputFiles({
     name: 'records.csv',
@@ -316,6 +319,7 @@ test('layers can hold an empty group, nest elements by drag and drop, and fold',
   await page.goto('/');
   await drawShape(page, 'Rectangle');
   await drawShape(page, 'Ellipse');
+  await openPanel(page, 'Layers');
   await page.getByRole('button', { name: '+ Group' }).click();
   const layers = page.locator('aside ol > li');
   await expect(layers).toHaveCount(3);
@@ -381,6 +385,7 @@ test('hiding or locking a group applies to the elements inside it', async ({ pag
   await drawShape(page, 'Ellipse');
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+g');
+  await openPanel(page, 'Layers');
   const groupRow = page.locator('aside ol > li').filter({ hasText: 'Group' });
   await groupRow.getByRole('button', { name: 'Hide' }).click();
   await expect(page.locator('.element.rectangle')).toHaveCount(0);
@@ -416,35 +421,39 @@ test('the template syntax reference explains transforms and evaluates expression
   await dialog.getByLabel('Expression').fill('{{missing}}');
   await expect(dialog.locator('.error')).toContainText('unknown field');
   await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: 'Data' }).click();
+  await openPanel(page, 'Records');
   await page.getByRole('button', { name: 'Template syntax reference' }).click();
   await expect(dialog).toBeVisible();
 });
 
-test('the sidebar switches between layers and printer tabs and remembers the choice', async ({ page }) => {
+test('the inspector switches between its tabs and rail pages and remembers the choice', async ({ page }) => {
   await page.goto('/');
+  const propertiesTab = page.getByRole('tab', { name: 'Properties' });
   const layersTab = page.getByRole('tab', { name: 'Layers' });
-  const printerTab = page.getByRole('tab', { name: 'Printer' });
-  await expect(layersTab).toHaveAttribute('aria-selected', 'true');
+  const printer = panelButton(page, 'Printer');
+  await expect(propertiesTab).toHaveAttribute('aria-selected', 'true');
+  await layersTab.click();
   await expect(page.getByRole('button', { name: '+ Group' })).toBeVisible();
   await expect(page.getByLabel('Connection')).toBeHidden();
-  await printerTab.click();
+  await printer.click();
+  await expect(printer).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('Connection')).toBeVisible();
   await expect(page.getByRole('button', { name: '+ Group' })).toBeHidden();
   await page.reload();
-  await expect(printerTab).toHaveAttribute('aria-selected', 'true');
+  await expect(printer).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('Connection')).toBeVisible();
-  await printerTab.focus();
-  await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('tab', { name: 'Data' })).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('tab', { name: 'Assets' })).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('ArrowLeft');
+  await page.getByRole('button', { name: 'Back to Properties' }).click();
+  await expect(propertiesTab).toHaveAttribute('aria-selected', 'true');
+  await propertiesTab.focus();
+  await page.keyboard.press('ArrowRight');
   await expect(layersTab).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('button', { name: '+ Group' })).toBeVisible();
+  await panelButton(page, 'Records').click();
+  await page.getByRole('button', { name: 'Back to Layers' }).click();
+  await expect(layersTab).toHaveAttribute('aria-selected', 'true');
   await openMenu(page, 'Label');
   await page.getByRole('button', { name: 'Assets…' }).click();
-  await expect(page.getByRole('tab', { name: 'Assets' })).toHaveAttribute('aria-selected', 'true');
+  await expect(panelButton(page, 'Assets')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('input[type=file][accept*="image"]')).toBeAttached();
   await expect(page.getByRole('button', { name: '+ Group' })).toBeHidden();
 });
@@ -453,7 +462,7 @@ test('the asset browser filters by category, previews a tile, and places it from
   page,
 }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   await page.getByRole('group', { name: 'Asset source' }).getByRole('button', { name: 'This browser' }).click();
   const grid = page.getByRole('group', { name: 'Browser assets' });
   await expect(grid.getByRole('button', { name: /^Synthetic plus/ })).toBeVisible();
@@ -477,7 +486,7 @@ test('the asset browser filters by category, previews a tile, and places it from
 
 test('an asset dragged from the browser lands where it is dropped on the label', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   await page.getByRole('group', { name: 'Asset source' }).getByRole('button', { name: 'This browser' }).click();
   const tile = page.getByRole('group', { name: 'Browser assets' }).getByRole('button', { name: /^Synthetic plus/ });
   const media = page.locator('.media');
@@ -489,13 +498,13 @@ test('an asset dragged from the browser lands where it is dropped on the label',
   const bounds = (await placed.boundingBox())!;
   expect(bounds.x + bounds.width / 2).toBeCloseTo(target.x, -1);
   expect(bounds.y + bounds.height / 2).toBeCloseTo(target.y, -1);
-  await page.getByRole('tab', { name: 'Layers' }).click();
+  await openPanel(page, 'Layers');
   await expect(page.locator('aside ol > li').filter({ hasText: 'Synthetic plus' })).toHaveCount(1);
 });
 
 test('assets can be starred and the favourites filter keeps only starred tiles', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   await page.getByRole('group', { name: 'Asset source' }).getByRole('button', { name: 'This browser' }).click();
   const grid = page.getByRole('group', { name: 'Browser assets' });
   const total = await grid.getByRole('button', { name: /^(?!Favourite)/ }).count();
@@ -508,7 +517,7 @@ test('assets can be starred and the favourites filter keeps only starred tiles',
   await expect(grid.getByRole('button', { name: /^Synthetic plus/ })).toHaveCount(1);
   expect(await grid.getByRole('button', { name: /^(?!Favourite)/ }).count()).toBeLessThan(total);
   await page.reload();
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   await page.getByRole('group', { name: 'Asset source' }).getByRole('button', { name: 'This browser' }).click();
   await expect(
     page
@@ -545,7 +554,7 @@ test('the side panel can be widened by dragging its edge and remembers the width
 test('the data tab shows an editable sheet of imported records', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Text', exact: true }).click();
-  await page.getByRole('tab', { name: 'Data' }).click();
+  await openPanel(page, 'Records');
   const panel = page.locator('#sidebar-panel-data');
   await expect(panel.getByRole('button', { name: 'Choose data' })).toBeEnabled();
   await panel
@@ -576,10 +585,10 @@ test('the data tab shows an editable sheet of imported records', async ({ page }
 test('selecting a row previews that record on the canvas', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Text', exact: true }).click();
-  const textField = page.locator('#sidebar-panel-layers').getByLabel('Text', { exact: true });
+  const textField = page.locator('#sidebar-panel-properties').getByLabel('Text', { exact: true });
   await textField.fill('{{name | upper}} {{price | number:2}}');
   await textField.press('Tab');
-  await page.getByRole('tab', { name: 'Data' }).click();
+  await openPanel(page, 'Records');
   const panel = page.locator('#sidebar-panel-data');
   await panel
     .locator('input[type=file]')
@@ -643,15 +652,16 @@ test('grouping selects the new group for immediate alignment', async ({ page }) 
   await page.goto('/');
   await drawShape(page, 'Rectangle');
   await drawShape(page, 'Rectangle');
+  await openPanel(page, 'Layers');
   await page
-    .locator('aside section')
-    .first()
+    .locator('#sidebar-panel-layers')
     .locator('button.name')
     .last()
     .click({ modifiers: ['Shift'] });
   await page.getByRole('toolbar', { name: 'Selection' }).getByRole('button', { name: 'Group', exact: true }).click();
-  await expect(page.getByText('2 child elements', { exact: true })).toBeVisible();
   await expect(page.locator('li.selected')).toContainText('Group');
+  await openPanel(page, 'Properties');
+  await expect(page.getByText('2 child elements', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Align right', exact: true }).click();
   const width = Number(await page.getByLabel('Width').inputValue());
   expect(Number(await page.getByLabel('X (mm)').inputValue())).toBeCloseTo(50 - width, 4);
@@ -755,7 +765,7 @@ test.describe('local printer persistence', () => {
       });
     });
     await page.goto('/');
-    await page.getByRole('tab', { name: 'Printer' }).click();
+    await openPanel(page, 'Printer');
     await expect(page.getByLabel('Printer model')).toBeVisible();
     expect(applicationRequests).toBe(0);
     expect(await page.evaluate(() => localStorage.getItem('mb-local-api-connection'))).toBe('brother-network');
@@ -881,7 +891,7 @@ test.describe('local printer discovery and diagnostics', () => {
       });
     });
     await page.goto('/');
-    await page.getByRole('tab', { name: 'Printer' }).click();
+    await openPanel(page, 'Printer');
     await expect(page.getByLabel('Printer model')).toBeVisible();
     await openDialog(page, 'Print', 'Local service…');
     const dialog = page.getByRole('dialog', { name: 'Local service' });
@@ -1117,17 +1127,18 @@ test('touch gestures, rulers, local SVG import, and autosave recovery work', asy
   await viewport.dispatchEvent('pointerup', { pointerId: 2, pointerType: 'touch', clientX: 260, clientY: 100 });
   await expect(page.locator('input.zoom')).toBeVisible();
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0C2 0 8 10 10 10z"/></svg>';
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   await page
     .locator('input[type=file][accept*="image"]')
     .setInputFiles({ name: 'local.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
   await expect(page.locator('aside ol > li').filter({ hasText: 'local.svg' })).toHaveCount(1);
   await expect(page.locator('.element.path')).toHaveCount(1);
-  await page.getByRole('tab', { name: 'Printer' }).click();
+  await openPanel(page, 'Printer');
   await page.locator('.element.path').click();
   await expect(page.locator('.element.path')).toHaveClass(/selected/);
   await page.getByRole('button', { name: 'Nodes', exact: true }).click();
   await expect(page.getByLabel('Path nodes')).toBeVisible();
+  await openPanel(page, 'Properties');
   const pathData = page.getByLabel('Path data');
   const originalPathData = await pathData.inputValue();
   const control = page.locator('.path-editor circle.control').first();
@@ -1160,7 +1171,7 @@ test('touch gestures, rulers, local SVG import, and autosave recovery work', asy
   expect(autosaves).toBeGreaterThan(0);
   await page.reload();
   await expect(page.locator('footer')).toContainText('Recovered autosave');
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   await expect(page.locator('aside ol > li').filter({ hasText: 'local.svg' })).toHaveCount(1);
 });
 
@@ -1408,7 +1419,7 @@ test('the thermal preview resamples the printer raster to the size it is shown a
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="#000" stroke-width="0.4">' +
     Array.from({ length: 20 }, (_, i) => `<circle cx="50" cy="50" r="${2 + i * 2.3}"/>`).join('') +
     '</svg>';
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   await page
     .locator('input[type=file][accept*="image"]')
     .setInputFiles({ name: 'rings.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
@@ -1459,13 +1470,13 @@ test('webp imports transcode to a printable halftone png', async ({ page }) => {
     context.fillRect(0, 0, 48, 48);
     return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/webp' })).arrayBuffer())];
   });
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   const imageInput = page.locator('input[type=file][accept*="webp"]');
   await imageInput.setInputFiles({ name: 'photo.webp', mimeType: 'image/webp', buffer: Buffer.from(webp) });
   // Placing the same cached bytes again must keep the second resource ID valid.
   await imageInput.setInputFiles({ name: 'photo.webp', mimeType: 'image/webp', buffer: Buffer.from(webp) });
   await expect(page.getByText('Imported and placed photo.webp')).toBeVisible();
-  await page.getByRole('tab', { name: 'Layers' }).click();
+  await openPanel(page, 'Layers');
   await expect(page.locator('img.asset')).toHaveCount(2);
   const asset = page.locator('img.asset').first();
   await expect(asset).toBeAttached();
@@ -1602,7 +1613,7 @@ test('the SDK lists the media a model can carry and names what it reported', asy
 
 test('the label takes its size from the media the printer reports', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Printer' }).click();
+  await openPanel(page, 'Printer');
   await page.getByLabel('Printer model').focus();
   await page.getByLabel('Printer model').selectOption('ql-1110nwb');
   // Answer the status query from a stub transport instead of real hardware.
@@ -1703,7 +1714,7 @@ test('a rectangular label only matches continuous stock after changing the shape
 
 test('printer-reported continuous stock sets roll width without discarding authored length', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Printer' }).click();
+  await openPanel(page, 'Printer');
   await page.getByLabel('Printer model').selectOption('ql-1110nwb');
   const authoredLength = 30;
   await page.evaluate(() => {
@@ -1752,7 +1763,7 @@ test('printer-reported continuous stock sets roll width without discarding autho
 
 test('the print route follows the selected printer and stays where it is put', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Printer' }).click();
+  await openPanel(page, 'Printer');
   await page.getByLabel('Printer model').focus();
   const route = page.getByLabel('Connection');
   await page.getByLabel('Printer model').selectOption('m110');
@@ -1837,7 +1848,7 @@ test('a dialog the app mounts outside the editor still carries its styling', asy
 
 test('WebUSB offers every attached printer without an identity', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Printer' }).click();
+  await openPanel(page, 'Printer');
   await page.getByLabel('Printer model').selectOption('m200');
   await page.getByLabel('Connection').selectOption('usb');
   await expect(page.getByLabel('Vendor ID')).toBeHidden();
@@ -1863,7 +1874,7 @@ test('WebUSB offers every attached printer without an identity', async ({ page }
 
 test('continuous cutter preferences are isolated by printer model', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Printer' }).click();
+  await openPanel(page, 'Printer');
   await openDialog(page, 'Label', 'Media & zones…');
   const media = page.getByRole('dialog', { name: 'Media & zones' });
   await media.getByLabel('Shape').selectOption('continuous');
@@ -1944,7 +1955,7 @@ test('the canvas honours each text overflow mode instead of always wrapping', as
 
 test('the editing canvas keeps imported font descenders below the line inside the text box', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Assets' }).click();
+  await openPanel(page, 'Assets');
   const font = await readFile(
     new URL('../../packages/label-editor/assets/fonts/merriweather-400.ttf', import.meta.url),
   );
@@ -1953,7 +1964,7 @@ test('the editing canvas keeps imported font descenders below the line inside th
     mimeType: 'font/ttf',
     buffer: font,
   });
-  await page.getByRole('tab', { name: 'Layers' }).click();
+  await openPanel(page, 'Properties');
   await page
     .getByRole('navigation', { name: 'Drawing tools' })
     .getByRole('button', { name: 'Text', exact: true })
@@ -1996,12 +2007,12 @@ test('an imported face is bound to the element and painted on the canvas', async
   await expect(input).toBeAttached({ timeout: 5000 });
   await input.setInputFiles({ name: 'fixture.mbs.json', mimeType: 'application/json', buffer: fixture });
   await expect(page.locator('footer')).toContainText('Opened SDK compatibility');
-  await page.getByText('Assets', { exact: true }).first().click();
+  await openPanel(page, 'Assets');
   // Served the way a catalogue serves it: real font bytes under an opaque media type.
   await page
     .locator('input[type=file][accept*=".ttf"]')
     .setInputFiles({ name: 'plex-latin.woff2', mimeType: 'application/octet-stream', buffer: face });
-  await page.getByText('Layers', { exact: true }).first().click();
+  await openPanel(page, 'Properties');
   const element = page.locator('.element.text[data-id="text-1"]');
   await element.click({ force: true });
   const font = page.getByRole('combobox', { name: 'Font' });
@@ -2026,10 +2037,10 @@ test('a bundled face embeds into the label and prints', async ({ page }) => {
   await expect(input).toBeAttached({ timeout: 5000 });
   await input.setInputFiles({ name: 'fixture.mbs.json', mimeType: 'application/json', buffer: fixture });
   await expect(page.locator('footer')).toContainText('Opened SDK compatibility');
-  await page.getByText('Assets', { exact: true }).first().click();
+  await openPanel(page, 'Assets');
   await expect(page.locator('.bundled-font')).toHaveCount(26);
   await page.locator('.bundled-font').filter({ hasText: 'IBM Plex Sans Bold' }).click();
-  await page.getByText('Layers', { exact: true }).first().click();
+  await openPanel(page, 'Properties');
   await page.locator('.element.text[data-id="text-1"]').click({ force: true });
   const font = page.getByRole('combobox', { name: 'Font' });
   await expect(font.locator('optgroup[label="In this label"] option')).toHaveText(['IBM Plex Sans 700']);
@@ -2102,6 +2113,7 @@ test('layers can be renamed inline, reordered from the keyboard and duplicated f
   await page.goto('/');
   await drawShape(page, 'Rectangle');
   await drawShape(page, 'Ellipse');
+  await openPanel(page, 'Layers');
   const rows = page.locator('aside ol > li');
   await expect(rows).toHaveCount(2);
   await expect(page.locator('aside .layer-count')).toHaveText('2 layers');
@@ -2145,17 +2157,19 @@ test('the selection bar stays above the canvas and collapses into a More menu wh
   await expect(bar.getByRole('button', { name: 'Align right', exact: true })).toBeVisible();
 });
 
-test('a wide screen pins layers and properties beside the tabbed panels', async ({ page }) => {
+test('a wide screen keeps one inspector beside the canvas', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/');
-  await expect(page.getByRole('tab', { name: 'Layers' })).toHaveCount(0);
-  const pinned = page.locator('aside.pinned');
-  await expect(pinned).toBeVisible();
+  const inspector = page.getByRole('complementary', { name: 'Inspector' });
+  await expect(inspector).toHaveCount(1);
   await drawShape(page, 'Rectangle');
-  await expect(pinned.getByLabel('X (mm)')).toBeVisible();
-  await expect(pinned.locator('aside ol > li, ol > li').first()).toContainText('Rectangle');
-  await page.getByRole('tab', { name: 'Data' }).click();
-  await expect(pinned.getByLabel('X (mm)')).toBeVisible();
+  await expect(inspector.getByLabel('X (mm)')).toBeVisible();
+  await openPanel(page, 'Layers');
+  await expect(inspector.locator('ol > li').first()).toContainText('Rectangle');
+  await openPanel(page, 'Records');
+  await expect(inspector.getByLabel('X (mm)')).toBeHidden();
+  await page.getByRole('button', { name: 'Back to Layers' }).click();
+  await expect(inspector.locator('ol > li').first()).toContainText('Rectangle');
 });
 
 test('the header shows an editable document title and the saved state', async ({ page }) => {
@@ -2242,7 +2256,7 @@ test("the data tab can start from the label's fields and dock the sheet beside t
   const textField = page.locator('#inspector').getByLabel('Text', { exact: true });
   await textField.fill('{{name | upper}} {{price | number:2}}');
   await textField.press('Tab');
-  await page.getByRole('tab', { name: 'Data' }).click();
+  await openPanel(page, 'Records');
   const panel = page.locator('#sidebar-panel-data');
   await panel.getByRole('button', { name: "Start from this label's fields" }).click();
   const sheet = panel.getByRole('table', { name: 'Data records' });
@@ -2265,7 +2279,7 @@ test("the data tab can start from the label's fields and dock the sheet beside t
 
 test('the data tab can load a sample CSV', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Data' }).click();
+  await openPanel(page, 'Records');
   const panel = page.locator('#sidebar-panel-data');
   await expect(panel.getByRole('button', { name: "Start from this label's fields" })).toBeDisabled();
   await panel.getByRole('button', { name: 'Load sample CSV' }).click();
@@ -2311,6 +2325,7 @@ test('elements paint in dense rank order so no stored z-index can outrank the ca
   await drawShape(page, 'Rectangle');
   await drawShape(page, 'Ellipse');
   // The shapes overlap, so pick the rectangle from the layer list.
+  await openPanel(page, 'Layers');
   await page.locator('aside ol > li').last().getByRole('button', { name: 'Rectangle', exact: true }).click();
   await expect(page.locator('.element.rectangle.selected')).toHaveCount(1);
   const bar = page.getByRole('toolbar', { name: 'Selection' });
@@ -2368,7 +2383,7 @@ test('derived columns are computed from a formula and flow to the label and the 
   const textField = page.locator('#inspector').getByLabel('Text', { exact: true });
   await textField.fill('{{line}}');
   await textField.press('Tab');
-  await page.getByRole('tab', { name: 'Data' }).click();
+  await openPanel(page, 'Records');
   const panel = page.locator('#sidebar-panel-data');
   await panel.getByRole('button', { name: 'Load sample CSV' }).click();
   await panel.getByRole('button', { name: 'Add derived column' }).click();

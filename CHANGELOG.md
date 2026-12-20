@@ -7,6 +7,10 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 - New Studio documents and templates use `.mbs.json` for local exports and Drive.
 - Added optional Google Drive **Open with** support for a single Studio document.
+- Replaced the side-panel tabs and the wide-screen pinned column with one
+  inspector. Properties and Layers are its tabs; the tool rail opens Assets,
+  Records and Printer in their place, each with a way back. `initialTab`
+  also accepts `properties`.
 
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.
