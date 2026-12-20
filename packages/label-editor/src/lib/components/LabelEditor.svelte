@@ -23,6 +23,10 @@
   import StatusBar from './StatusBar.svelte';
   import { toolForKey } from '../insert.js';
   import AssetPanel, { type PersonalAssetPanel, type PersonalAssetContext } from './AssetPanel.svelte';
+  import AssetChooser, { type AssetInsertRequest } from './AssetChooser.svelte';
+  import type { AssetKind, AssetSourceRegistry } from '../asset-sources/types.js';
+  import { applyFontContent, insertGraphic, templateDocument } from '../asset-insert.js';
+  import type { LabelDocument } from '../model.js';
   import MediaPanel from './MediaPanel.svelte';
   import LibraryPanel from './LibraryPanel.svelte';
   import GuidesPanel from './GuidesPanel.svelte';
@@ -43,6 +47,15 @@
     personalPanel?: Snippet<[PersonalAssetContext]>;
     /** @deprecated Pass resourceProvider instead. */
     assetCatalog?: AssetCatalogClient;
+    /**
+     * Asset sources for the Assets chooser. With a registry the Assets page shows the chooser across This browser,
+     * My Drive, the MakersBrain library and external sources; without one it keeps the older Assets panel.
+     */
+    assetSources?: AssetSourceRegistry;
+    /** The chooser tab the Assets page opens on. */
+    initialAssetKind?: AssetKind;
+    /** Opens a template chosen in the chooser. Without it the editor replaces its document with the copy. */
+    onOpenTemplate?: (document: LabelDocument) => void;
     printers?: PrinterDefinition[];
     printerId?: string;
     onPrinter?: (id: string) => void;
@@ -69,6 +82,9 @@
     personalAssets,
     personalPanel,
     assetCatalog,
+    assetSources,
+    initialAssetKind = 'graphic',
+    onOpenTemplate,
     printers = [],
     printerId = '',
     onPrinter = () => {},
@@ -99,6 +115,25 @@
     openByLayout[layout] = open;
   }
   let dialog = $state('');
+  let assetKind = $state<AssetKind>(untrack(() => initialAssetKind));
+  const hasSelectedText = $derived(editor.selectedElements.some((element) => element.type === 'text'));
+  /** Graphics land on the label, fonts embed and apply, and templates open as an independent copy. */
+  async function insertFromSource({ item, source, content }: AssetInsertRequest) {
+    if (content.kind === 'graphic') {
+      await insertGraphic(editor, content.resource, sdk);
+      return `Inserted ${item.title} from ${source.label}.`;
+    }
+    if (content.kind === 'font') {
+      const result = applyFontContent(editor, content);
+      return result.applied
+        ? `Applied ${result.family} to ${result.applied === 1 ? 'the selected text' : `${result.applied} text layers`}.`
+        : `Added a text box in ${result.family}.`;
+    }
+    const document = templateDocument(content.document, item.title);
+    if (onOpenTemplate) onOpenTemplate(document);
+    else editor.replace(document);
+    return `Opened ${item.title} as a new design.`;
+  }
   let previewMode = $state<'svg' | 'thermal'>('svg');
   const activeResourceProvider = $derived(resourceProvider ?? assetCatalog);
   const selectedPrinter = $derived(printers.find((item) => item.id === printerId));
@@ -592,14 +627,25 @@
         <Layers {editor} title="" />
       </div>
       <section id="sidebar-panel-assets" class="page" aria-label="Assets" hidden={activeTab !== 'assets'}>
-        <AssetPanel
-          {editor}
-          {sdk}
-          {personalAssets}
-          {personalPanel}
-          resourceProvider={activeResourceProvider}
-          active={activeTab === 'assets'}
-        />
+        {#if assetSources}
+          <AssetChooser
+            registry={assetSources}
+            bind:kind={assetKind}
+            active={activeTab === 'assets' && sidebarOpen}
+            insertLabels={{ font: hasSelectedText ? 'Apply font' : 'Add text' }}
+            onInsert={insertFromSource}
+            onManageTemplates={() => (dialog = 'library')}
+          />
+        {:else}
+          <AssetPanel
+            {editor}
+            {sdk}
+            {personalAssets}
+            {personalPanel}
+            resourceProvider={activeResourceProvider}
+            active={activeTab === 'assets'}
+          />
+        {/if}
       </section>
       <section id="sidebar-panel-data" class="page" aria-label="Records" hidden={activeTab !== 'data'}>
         <DataPanel

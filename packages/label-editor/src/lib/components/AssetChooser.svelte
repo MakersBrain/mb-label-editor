@@ -1,0 +1,745 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<script module lang="ts">
+  import type { AssetContent, AssetItem, AssetKind, AssetSource } from '../asset-sources/types.js';
+
+  export interface AssetInsertRequest {
+    item: AssetItem;
+    source: AssetSource;
+    content: AssetContent;
+  }
+</script>
+
+<script lang="ts">
+  import { onMount, tick, untrack } from 'svelte';
+  import type { AssetSourceRegistry } from '../asset-sources/types.js';
+  import {
+    appendHits,
+    assetKindLabels,
+    createSearchRunner,
+    isAbort,
+    itemActions,
+    resultSummary,
+    searchAssetSources,
+    searchPlaceholders,
+    skippedNote,
+    sourceFilterOptions,
+    type AssetHit,
+    type SourceFailure,
+    type SourceFilter,
+  } from '../asset-chooser.js';
+
+  interface Props {
+    registry: AssetSourceRegistry;
+    /** The open tab; the host may set it, for example to Templates from the Template card. */
+    kind?: AssetKind;
+    /** False while the chooser sits in a hidden page, so it does not search in the background. */
+    active?: boolean;
+    /** Moves focus to the search field when the chooser opens. */
+    autofocus?: boolean;
+    pageSize?: number;
+    /** Shown after "for", such as the design title or Home. */
+    target?: string;
+    /** Primary button text per kind, such as "Start a design" from Home. */
+    insertLabels?: Partial<Record<AssetKind, string>>;
+    /** Inserts loaded content. A returned string replaces the default status message. */
+    onInsert: (request: AssetInsertRequest) => Promise<string | void> | string | void;
+    /** Shows a close button and handles Escape. Without it, Escape is left to the surrounding page. */
+    onClose?: () => void;
+    closeLabel?: string;
+    /** Opens the template manager, for saving, starring and folders. */
+    onManageTemplates?: () => void;
+  }
+  let {
+    registry,
+    kind = $bindable('graphic'),
+    active = true,
+    autofocus = false,
+    pageSize = 24,
+    target = '',
+    insertLabels = {},
+    onInsert,
+    onClose,
+    closeLabel = 'Close assets',
+    onManageTemplates,
+  }: Props = $props();
+
+  const kinds: AssetKind[] = ['graphic', 'font', 'template'];
+  const uid = `asset-chooser-${Math.random().toString(36).slice(2, 8)}`;
+  let filter = $state<SourceFilter>('all');
+  let query = $state('');
+  /** The query the results belong to; typing settles for a moment before searching. */
+  let applied = $state('');
+  let hits = $state.raw<AssetHit[]>([]);
+  let skipped = $state.raw<AssetSource[]>([]);
+  let failed = $state.raw<SourceFailure[]>([]);
+  let next = $state.raw<Record<string, string>>({});
+  let total = $state<number | undefined>();
+  let loading = $state(false);
+  let loadingMore = $state(false);
+  let pickedKey = $state('');
+  let busy = $state(false);
+  let status = $state('');
+  let notice = $state('');
+  /** Bumped after connecting, saving or removing, to search again with the same terms. */
+  let revision = $state(0);
+  /** Source states read by connected() are not reactive; re-read them with each search. */
+  let options = $state.raw(untrack(() => sourceFilterOptions(registry.sources())));
+  let search: HTMLInputElement | undefined = $state();
+  let grid: HTMLDivElement | undefined = $state();
+  const runner = createSearchRunner();
+  const loader = createSearchRunner();
+  let debounce: ReturnType<typeof setTimeout> | undefined;
+
+  const picked = $derived(hits.find((hit) => hit.item.key === pickedKey));
+  const pickedActions = $derived(picked ? itemActions(picked) : undefined);
+  const connectable = $derived(skipped.filter((source) => source.connect));
+  const hasMore = $derived(Object.keys(next).length > 0);
+  const insertLabel = $derived(
+    insertLabels[kind] ?? (kind === 'template' ? 'Use template' : kind === 'font' ? 'Use font' : 'Insert'),
+  );
+
+  const fail = (error: unknown) => {
+    notice = error instanceof Error ? error.message : String(error);
+  };
+  const focusSearch = () => {
+    tick().then(() => search?.focus({ preventScroll: true }), fail);
+  };
+  function typed(value: string) {
+    query = value;
+    clearTimeout(debounce);
+    debounce = setTimeout(() => (applied = query), 200);
+  }
+
+  $effect(() => {
+    // Every input the search depends on; reading them here makes the effect rerun when they change.
+    const request = { kind, query: applied, filter, revision };
+    if (!active) return;
+    untrack(() => {
+      run(request).catch(fail);
+    });
+  });
+
+  async function run(request: { kind: AssetKind; query: string; filter: SourceFilter }) {
+    const signal = runner.start();
+    loader.cancel();
+    loading = true;
+    loadingMore = false;
+    try {
+      const result = await searchAssetSources(registry, { ...request, pageSize, signal });
+      hits = result.hits;
+      skipped = result.skipped;
+      failed = result.failed;
+      next = result.next;
+      total = result.total;
+      if (!result.hits.some((hit) => hit.item.key === pickedKey)) pickedKey = '';
+    } catch (error) {
+      if (isAbort(error)) return;
+      hits = [];
+      failed = [];
+      notice = error instanceof Error ? error.message : String(error);
+    } finally {
+      if (!signal.aborted) {
+        loading = false;
+        options = sourceFilterOptions(registry.sources());
+      }
+    }
+  }
+
+  async function loadMore() {
+    const signal = loader.start();
+    loadingMore = true;
+    try {
+      const result = await searchAssetSources(registry, {
+        kind,
+        query: applied,
+        filter,
+        pageSize,
+        cursors: next,
+        signal,
+      });
+      hits = appendHits(hits, result.hits);
+      next = result.next;
+      failed = [...failed, ...result.failed];
+      await tick();
+      grid?.querySelector<HTMLElement>('.card:last-child button')?.focus({ preventScroll: true });
+    } catch (error) {
+      if (!isAbort(error)) notice = error instanceof Error ? error.message : String(error);
+    } finally {
+      if (!signal.aborted) loadingMore = false;
+    }
+  }
+
+  function chooseKind(value: AssetKind) {
+    if (value === kind) return;
+    kind = value;
+    pickedKey = '';
+    status = '';
+    notice = '';
+  }
+  function chooseFilter(value: SourceFilter) {
+    filter = value;
+    pickedKey = '';
+    notice = '';
+  }
+
+  async function connect(source: AssetSource) {
+    notice = '';
+    try {
+      await source.connect?.();
+      status = `Connected ${source.label}.`;
+      revision++;
+    } catch (error) {
+      notice = `Could not connect ${source.label}: ${error instanceof Error ? error.message : String(error)}`;
+    }
+  }
+
+  async function insert(hit: AssetHit | undefined = picked) {
+    if (!hit || busy || !itemActions(hit).insert) return;
+    busy = true;
+    notice = '';
+    status = `Loading ${hit.item.title}…`;
+    try {
+      const content = await hit.source.load(hit.item);
+      const message = await onInsert({ item: hit.item, source: hit.source, content });
+      status = message || `Inserted ${hit.item.title} from ${hit.source.label}.`;
+    } catch (error) {
+      status = '';
+      notice = `Could not insert ${hit.item.title}: ${error instanceof Error ? error.message : String(error)}`;
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function saveOffline(hit: AssetHit) {
+    try {
+      await hit.source.saveOffline?.(hit.item);
+      status = `${hit.item.title} is saved in this browser.`;
+      revision++;
+    } catch (error) {
+      notice = `Could not save ${hit.item.title}: ${error instanceof Error ? error.message : String(error)}`;
+    }
+  }
+  async function remove(hit: AssetHit) {
+    try {
+      await hit.source.remove?.(hit.item);
+      status = `${hit.item.title} removed from ${hit.source.label}.`;
+      pickedKey = '';
+      revision++;
+    } catch (error) {
+      notice = `Could not remove ${hit.item.title}: ${error instanceof Error ? error.message : String(error)}`;
+    }
+  }
+
+  /** Click picks; pressing Enter or Space on the picked card inserts it, and so does a double click. */
+  function cardClick(event: MouseEvent, hit: AssetHit) {
+    if (pickedKey === hit.item.key && event.detail === 0) insert(hit).catch(fail);
+    else pickedKey = hit.item.key;
+  }
+
+  /** Arrow keys move between cards, row by row as the grid lays them out. */
+  function gridKeys(event: KeyboardEvent) {
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+    if (!keys.includes(event.key) || !grid) return;
+    const cards = [...grid.querySelectorAll<HTMLButtonElement>('.card > button')];
+    const index = cards.indexOf(document.activeElement as HTMLButtonElement);
+    if (index < 0) return;
+    const columns = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length);
+    const step: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -columns,
+      ArrowDown: columns,
+      Home: -index,
+      End: cards.length - 1 - index,
+    };
+    const to = Math.min(cards.length - 1, Math.max(0, index + step[event.key]));
+    event.preventDefault();
+    cards[to]?.focus();
+  }
+
+  function keys(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (event.target === search && query) {
+      event.preventDefault();
+      event.stopPropagation();
+      typed('');
+      applied = '';
+      return;
+    }
+    if (pickedKey && (event.target as HTMLElement)?.closest?.('.results')) {
+      event.preventDefault();
+      event.stopPropagation();
+      pickedKey = '';
+      return;
+    }
+    if (!onClose) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onClose();
+  }
+
+  $effect(() => {
+    if (active && autofocus) untrack(focusSearch);
+  });
+  let wasActive = untrack(() => active);
+  $effect(() => {
+    // Reopening the page puts focus in the search field; the first render leaves focus where the host has it.
+    if (active && !wasActive) untrack(focusSearch);
+    wasActive = active;
+  });
+  onMount(() => () => {
+    clearTimeout(debounce);
+    runner.cancel();
+    loader.cancel();
+  });
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="asset-chooser" onkeydown={keys}>
+  <div class="chooser-head">
+    <div class="kinds" role="group" aria-label="Asset kind">
+      {#each kinds as value (value)}
+        <button type="button" aria-pressed={kind === value} onclick={() => chooseKind(value)}
+          >{assetKindLabels[value]}</button
+        >
+      {/each}
+    </div>
+    {#if target}<span class="target">for {target}</span>{/if}
+    {#if onClose}
+      <button type="button" class="close" aria-label={closeLabel} title={closeLabel} onclick={onClose}
+        ><span aria-hidden="true">×</span></button
+      >
+    {/if}
+  </div>
+  <div class="chooser-body">
+    <nav class="sources" aria-label="Asset sources">
+      {#each options as option (option.id)}
+        <button type="button" aria-pressed={filter === option.id} onclick={() => chooseFilter(option.id)}
+          ><span>{option.label}</span>{#if option.state}<small>{option.state}</small>{/if}</button
+        >
+      {/each}
+    </nav>
+    <div class="view">
+      <div class="controls">
+        <input
+          bind:this={search}
+          type="search"
+          aria-label={`Search ${assetKindLabels[kind].toLowerCase()}`}
+          placeholder={searchPlaceholders[kind]}
+          maxlength="64"
+          autocomplete="off"
+          value={query}
+          oninput={(event) => typed(event.currentTarget.value)}
+        />
+        <select
+          class="source-select"
+          aria-label="Asset source"
+          value={filter}
+          onchange={(event) => chooseFilter(event.currentTarget.value as SourceFilter)}
+        >
+          {#each options as option (option.id)}
+            <option value={option.id}>{option.label}{option.state ? ` (${option.state})` : ''}</option>
+          {/each}
+        </select>
+      </div>
+      {#if kind === 'template' && onManageTemplates}
+        <div class="intro">
+          <span>Save, star and organise templates in the template manager.</span>
+          <button type="button" onclick={onManageTemplates}>Manage templates</button>
+        </div>
+      {/if}
+      <div class="results" aria-busy={loading}>
+        <p class="summary" role="status" id={`${uid}-summary`}>
+          {#if loading && !hits.length}Searching…{:else}{resultSummary(hits.length, applied, filter, total)}
+            {skippedNote(skipped)}{/if}
+        </p>
+        {#if connectable.length}
+          <div class="connect">
+            {#each connectable as source (source.id + ':' + source.account)}
+              <button type="button" class="primary" onclick={() => connect(source)}>Connect {source.label}</button>
+            {/each}
+          </div>
+        {/if}
+        {#each failed as failure (failure.source.id + ':' + failure.source.account)}
+          <p class="failure" role="alert">Could not search {failure.source.label}: {failure.message}</p>
+        {/each}
+        {#if notice}<p class="failure" role="alert">{notice}</p>{/if}
+        {#if hits.length}
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <div
+            class="grid"
+            class:fonts={kind === 'font'}
+            role="list"
+            aria-label={`${assetKindLabels[kind]} results`}
+            aria-describedby={`${uid}-summary`}
+            bind:this={grid}
+            onkeydown={gridKeys}
+          >
+            {#each hits as hit (hit.item.key)}
+              <div class="card" role="listitem" class:picked={hit.item.key === pickedKey}>
+                <button
+                  type="button"
+                  aria-pressed={hit.item.key === pickedKey}
+                  aria-label={`${hit.item.title}, ${hit.source.label}${hit.item.offline ? ', available offline' : ''}`}
+                  data-key={hit.item.key}
+                  onclick={(event) => cardClick(event, hit)}
+                  ondblclick={() => insert(hit).catch(fail)}
+                >
+                  <span class="art" aria-hidden="true">
+                    {#if hit.item.previewUrl}<img
+                        src={hit.item.previewUrl}
+                        alt=""
+                        loading="lazy"
+                      />{:else if kind === 'font'}<span class="sample">Aa</span>{:else}<span class="placeholder"
+                        >{assetKindLabels[kind].slice(0, -1)}</span
+                      >{/if}
+                  </span>
+                  <span class="name"
+                    ><strong>{hit.item.title}</strong><small
+                      >{hit.source.label}{hit.item.offline ? ' · Offline' : ''}</small
+                    ></span
+                  >
+                </button>
+              </div>
+            {/each}
+          </div>
+        {:else if !loading}
+          <div class="empty">
+            <strong>{applied ? 'No matches' : 'Nothing here yet'}</strong>
+            <span
+              >{skipped.length && !hits.length
+                ? 'Connect a source to browse it.'
+                : applied
+                  ? 'Try another name or source.'
+                  : 'Import a file or browse another source.'}</span
+            >
+          </div>
+        {/if}
+        {#if hasMore}
+          <button type="button" class="more" disabled={loadingMore} onclick={loadMore}
+            >{loadingMore ? 'Loading…' : 'Load more'}</button
+          >
+        {/if}
+      </div>
+      {#if picked && pickedActions}
+        <div class="picked" aria-label="Chosen asset" role="group">
+          <span class="details"
+            ><strong>{picked.item.title}</strong><small
+              >{picked.source.label}{picked.item.detail ? ` · ${picked.item.detail}` : ''}</small
+            ><small class="key" title="Source, account and item ID">{picked.item.key}</small></span
+          >
+          <span class="actions">
+            {#if pickedActions.saveOffline}<button type="button" onclick={() => saveOffline(picked)}
+                >Save offline</button
+              >{/if}
+            {#if pickedActions.remove}<button type="button" onclick={() => remove(picked)}>Remove</button>{/if}
+            {#if pickedActions.insert}<button type="button" class="primary" disabled={busy} onclick={() => insert()}
+                >{insertLabel}</button
+              >{/if}
+          </span>
+        </div>
+      {/if}
+      {#if status}<p class="status" role="status">{status}</p>{/if}
+    </div>
+  </div>
+</div>
+
+<style>
+  .asset-chooser {
+    container: asset-chooser / inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 0;
+    height: 100%;
+  }
+  .chooser-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .kinds {
+    display: flex;
+    gap: 0.15rem;
+    padding: 0.15rem;
+    border-radius: var(--mble-radius-sm);
+    background: var(--mble-surface-muted);
+  }
+  .kinds button {
+    padding: 0.25rem 0.6rem;
+    border: 0;
+    border-radius: var(--mble-radius-sm);
+    background: transparent;
+    color: var(--mble-text-muted);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .kinds button[aria-pressed='true'] {
+    background: var(--mble-surface);
+    color: var(--mble-text);
+    box-shadow: var(--mble-shadow-sm);
+  }
+  .target {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--mble-text-muted);
+    font-size: var(--mble-text-small);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .close {
+    margin-left: auto;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--mble-border);
+    border-radius: var(--mble-radius-sm);
+    background: var(--mble-surface);
+    font-size: var(--mble-text-h4);
+    line-height: 1;
+    cursor: pointer;
+  }
+  .chooser-body {
+    display: flex;
+    gap: 1rem;
+    flex: 1;
+    min-height: 0;
+  }
+  .sources {
+    display: none;
+    flex-direction: column;
+    gap: 0.15rem;
+    flex: none;
+    width: 12rem;
+  }
+  .sources button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0.4rem 0.6rem;
+    border: 0;
+    border-radius: var(--mble-radius-sm);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+  }
+  .sources button[aria-pressed='true'] {
+    background: var(--mble-primary-tint);
+    color: var(--mble-text);
+    font-weight: 600;
+  }
+  .sources small {
+    color: var(--mble-text-muted);
+    font-size: var(--mble-text-micro);
+    font-weight: 400;
+  }
+  .view {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .controls input {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+  .source-select {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+  .intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.6rem;
+    border-radius: var(--mble-radius-sm);
+    background: var(--mble-surface-muted);
+    font-size: var(--mble-text-small);
+  }
+  .intro span {
+    flex: 1 1 10rem;
+    color: var(--mble-text-muted);
+  }
+  .results {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .summary {
+    margin: 0;
+    color: var(--mble-text-muted);
+    font-size: var(--mble-text-small);
+  }
+  .connect {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .failure {
+    margin: 0;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--mble-danger);
+    border-radius: var(--mble-radius-sm);
+    background: var(--mble-danger-tint);
+    color: var(--mble-danger);
+    font-size: var(--mble-text-small);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 0.5rem;
+  }
+  .card {
+    min-width: 0;
+    border: 1px solid var(--mble-border);
+    border-radius: var(--mble-radius-md);
+    background: var(--mble-surface);
+    overflow: hidden;
+  }
+  .card.picked {
+    border-color: var(--mble-primary);
+    box-shadow: 0 0 0 1px var(--mble-primary);
+  }
+  .card > button {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+  }
+  .card > button:focus-visible {
+    outline: 2px solid var(--mble-focus);
+    outline-offset: -2px;
+  }
+  .art {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    padding: 0.6rem;
+    border-bottom: 1px solid var(--mble-border);
+    background: var(--mble-paper);
+    color: var(--mble-ink);
+  }
+  .art img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .sample {
+    font-size: var(--mble-text-view-title);
+    line-height: 1;
+  }
+  .placeholder {
+    color: var(--mble-text-subtle);
+    font-size: var(--mble-text-small);
+  }
+  .name {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0.35rem 0.5rem;
+  }
+  .name strong,
+  .name small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .name small {
+    color: var(--mble-text-muted);
+    font-size: var(--mble-text-micro);
+    font-weight: 400;
+  }
+  .empty {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 1rem;
+    border: 1px dashed var(--mble-border-strong);
+    border-radius: var(--mble-radius-md);
+    color: var(--mble-text-muted);
+    text-align: center;
+  }
+  .more {
+    align-self: center;
+  }
+  .picked {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    border-top: 1px solid var(--mble-border);
+    background: var(--mble-surface);
+  }
+  .details {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+  .details strong,
+  .details small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .details small {
+    color: var(--mble-text-muted);
+    font-size: var(--mble-text-micro);
+  }
+  .details .key {
+    display: none;
+    font-family: var(--mble-font-mono);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-left: auto;
+  }
+  .primary {
+    border-color: var(--mble-primary);
+    background: var(--mble-primary);
+    color: var(--mble-primary-text);
+  }
+  .primary:hover:not(:disabled) {
+    background: var(--mble-primary-hover);
+  }
+  .status {
+    margin: 0;
+    color: var(--mble-text-muted);
+    font-size: var(--mble-text-small);
+  }
+  /* Wide hosts, such as the page opened from Home, list the sources beside the results. */
+  @container asset-chooser (min-width: 40rem) {
+    .sources {
+      display: flex;
+    }
+    .source-select {
+      display: none;
+    }
+    .details .key {
+      display: block;
+    }
+    .grid {
+      grid-template-columns: repeat(auto-fill, minmax(9.25rem, 1fr));
+    }
+  }
+</style>
