@@ -23,6 +23,7 @@
     editor,
     run,
     report,
+    canInsert = true,
   }: {
     library: PersonalLibrary;
     drive: DriveSession;
@@ -30,6 +31,8 @@
     editor: EditorStore;
     run: (work: (signal: AbortSignal) => Promise<void>) => Promise<void>;
     report: (message: string) => void;
+    /** False while the design is hidden, for example behind Home: nothing may change it unseen. */
+    canInsert?: boolean;
   } = $props();
   let query = $state('');
   let category = $state('');
@@ -174,7 +177,14 @@
     <strong>{file.name}</strong>
     <small>{location(file)} · {file.mimeType} · {Number(file.size ?? 0).toLocaleString()} B</small>
     <div class="row">
-      {#if file.kind === 'labels' || file.kind === 'templates'}
+      {#if !canInsert}
+        <small
+          >{tr(
+            'Open a design to insert from My Drive, or use Assets.',
+            'Ouvrez un design pour insérer depuis Mon Drive, ou utilisez Assets.',
+          )}</small
+        >
+      {:else if file.kind === 'labels' || file.kind === 'templates'}
         {#if file.kind === 'labels'}<button
             class="primary"
             onclick={() => run((signal) => drive.openLibrary(file, false, signal))}
@@ -220,7 +230,7 @@
 {#if visible.length}
   <div class="tiles" role="group" aria-label={tr('Drive assets', 'Ressources Drive')}>
     {#each visible as file (file.id + ':' + file.version)}
-      {@const draggable = file.kind !== 'labels' && file.kind !== 'templates' && file.kind !== 'fonts'}
+      {@const draggable = canInsert && file.kind !== 'labels' && file.kind !== 'templates' && file.kind !== 'fonts'}
       <button
         class="tile"
         aria-label={file.name}

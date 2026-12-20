@@ -80,7 +80,11 @@ test('a Drive graphic is inserted after connecting, with Save offline from the a
   await picked(page).getByRole('button', { name: 'Save offline' }).click();
   await expect(chooser(page).getByText('drive-logo.svg is saved in this browser.')).toBeVisible();
   expect(store.calls).toContain('GET drive-logo');
+  // A copy already in this browser is listed as offline, so Save offline is no longer offered.
+  await chooser(page).getByRole('searchbox', { name: 'Search graphics' }).fill('drive');
+  await expect(card).toHaveAccessibleName('drive-logo.svg, account-one@example.test, available offline');
   await card.click();
+  await expect(picked(page).getByRole('button', { name: 'Save offline' })).toHaveCount(0);
   await picked(page).getByRole('button', { name: 'Insert', exact: true }).click();
   await expect(page.locator('.element.svg')).toHaveCount(1);
   // The file keeps the artwork and its origin, without the Drive account.
@@ -88,4 +92,88 @@ test('a Drive graphic is inserted after connecting, with Save offline from the a
   expect(json).toMatch(/"key":\s*"drive::drive-logo"/);
   expect(json).not.toContain('account-one');
   expect(store.writes).toEqual([]);
+});
+
+test('removing a saved graphic asks first, and saved designs cannot be removed from the chooser', async ({ page }) => {
+  await page.route('http://127.0.0.1:8766/**', (route) => route.abort());
+  await page.goto('/');
+  await openPanel(page, 'Assets');
+  // Importing a file saves it in This browser.
+  await chooser(page).getByText('Import files', { exact: true }).click();
+  await page
+    .locator('#sidebar-panel-assets input[type=file][accept*="image"]')
+    .setInputFiles({ name: 'stamp-mark.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(logo) });
+  await chooser(page).getByRole('searchbox', { name: 'Search graphics' }).fill('stamp-mark');
+  const card = chooser(page).getByRole('button', { name: /^stamp-mark\.svg, This browser/ });
+  await card.click();
+  const messages: string[] = [];
+  page.once('dialog', (dialog) => {
+    messages.push(dialog.message());
+    return dialog.dismiss();
+  });
+  await picked(page).getByRole('button', { name: 'Remove' }).click();
+  expect(messages[0]).toContain('Remove stamp-mark.svg from This browser?');
+  await expect(card).toBeVisible();
+  page.once('dialog', (dialog) => dialog.accept());
+  await picked(page).getByRole('button', { name: 'Remove' }).click();
+  await expect(card).toHaveCount(0);
+
+  // A design saved in this browser is a template the chooser opens but never deletes.
+  await page.getByLabel('Document title').fill('Kept design');
+  await chooser(page).getByRole('tab', { name: 'Templates' }).click();
+  await chooser(page).getByRole('button', { name: 'Manage templates' }).click();
+  await page.getByRole('button', { name: /^(Save to browser|Save template without data)$/ }).click();
+  await expect(page.getByText('Saved Kept design to this browser.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await chooser(page).getByLabel('Asset source', { exact: true }).selectOption('browser');
+  await chooser(page).getByRole('searchbox', { name: 'Search templates' }).fill('Kept');
+  await chooser(page).getByRole('button', { name: 'Kept design, This browser, available offline' }).click();
+  await expect(picked(page).getByRole('button', { name: 'Use template' })).toBeVisible();
+  await expect(picked(page).getByRole('button', { name: 'Remove' })).toHaveCount(0);
+});
+
+test('favourites only and the rendering choice for inserted graphics', async ({ page }) => {
+  await page.route('http://127.0.0.1:8766/**', (route) => route.abort());
+  await page.goto('/');
+  await openPanel(page, 'Assets');
+  await chooser(page).getByLabel('Asset source', { exact: true }).selectOption('browser');
+  const card = chooser(page).getByRole('button', { name: /^Synthetic plus,/ });
+  await card.click();
+  await picked(page).getByRole('button', { name: 'Add to favourites' }).click();
+  await chooser(page).getByRole('button', { name: 'Favourites only' }).click();
+  await expect(chooser(page).locator('.card')).toHaveCount(1);
+  await expect(card).toBeVisible();
+  await card.click();
+  // Artwork defaults to the logo rendering; the choice can be changed before inserting.
+  const rendering = picked(page).getByLabel('Image rendering');
+  await expect(rendering).toHaveValue('logo');
+  await rendering.selectOption('line-art');
+  await expect(rendering).toHaveValue('line-art');
+  await picked(page).getByRole('button', { name: 'Insert', exact: true }).click();
+  await expect(page.locator('.element.svg')).toHaveCount(1);
+  await chooser(page).getByRole('button', { name: 'Favourites only' }).click();
+  await expect.poll(() => chooser(page).locator('.card').count()).toBeGreaterThan(1);
+});
+
+test.describe('from Home', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('Storage and sync opened from Home cannot insert into the design hidden behind it', async ({ page }) => {
+    await libraryDrive(page.context(), driveWithLibrary());
+    await page.route('http://127.0.0.1:8766/**', (route) => route.abort());
+    await page.goto('/');
+    await page.getByRole('banner').getByRole('button', { name: 'Storage and sync' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Storage and sync' });
+    await dialog.getByRole('button', { name: 'Set up My Drive' }).click();
+    await dialog.getByRole('button', { name: 'drive-logo.svg', exact: true }).click();
+    await expect(dialog.getByText('Open a design to insert from My Drive, or use Assets.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Insert', exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Use once' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Close Storage and sync' }).click();
+    await page
+      .getByRole('main', { name: 'What are you making?' })
+      .getByRole('button', { name: /Business Card/ })
+      .click();
+    await expect(page.locator('.element')).toHaveCount(0);
+  });
 });

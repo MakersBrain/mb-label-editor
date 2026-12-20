@@ -17,7 +17,15 @@
     library,
     context,
     editor,
-  }: { drive: DriveSession; library: PersonalLibrary; context: PersonalAssetContext; editor: EditorStore } = $props();
+    canInsert = true,
+  }: {
+    drive: DriveSession;
+    library: PersonalLibrary;
+    context: PersonalAssetContext;
+    editor: EditorStore;
+    /** False while the design is hidden, for example behind Home: nothing may change it unseen. */
+    canInsert?: boolean;
+  } = $props();
   let controller = $state.raw<AbortController>();
   let status = $state('');
   let error = $state(false);
@@ -303,7 +311,9 @@
             )}</small
           >
           <div class="row">
-            <button onclick={() => importPicked(file, false)}>{tr('Use once', 'Utiliser une fois')}</button>
+            {#if canInsert}<button onclick={() => importPicked(file, false)}
+                >{tr('Use once', 'Utiliser une fois')}</button
+              >{/if}
             <button onclick={() => importPicked(file, true)}>{tr('Save a copy to Assets', 'Copier dans Assets')}</button
             >
             <button onclick={() => (external = external.filter((item) => item.id !== file.id))}
@@ -366,7 +376,7 @@
         </div>
       {/if}
       {#key library.signal}
-        <DriveBrowser {library} {context} {editor} {drive} {run} {report} />
+        <DriveBrowser {library} {context} {editor} {drive} {run} {report} {canInsert} />
       {/key}
       <button
         onclick={() =>

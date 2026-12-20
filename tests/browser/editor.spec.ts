@@ -2047,7 +2047,7 @@ test('a bundled face embeds into the label and prints', async ({ page }) => {
   await input.setInputFiles({ name: 'fixture.mbs.json', mimeType: 'application/json', buffer: fixture });
   await expect(page.locator('footer')).toContainText('Opened SDK compatibility');
   const chooser = await browserAssets(page);
-  await chooser.getByRole('button', { name: 'Fonts', exact: true }).click();
+  await chooser.getByRole('tab', { name: 'Fonts', exact: true }).click();
   await chooser.getByRole('searchbox', { name: 'Search fonts' }).fill('IBM Plex Sans Bold');
   await chooser.getByRole('button', { name: /^IBM Plex Sans Bold,/ }).click();
   await chooser.getByRole('group', { name: 'Chosen asset' }).getByRole('button', { name: 'Add text' }).click();

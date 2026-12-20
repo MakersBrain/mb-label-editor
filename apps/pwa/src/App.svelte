@@ -264,7 +264,8 @@
       library: drive.library,
       open: async (file) => (await persistence.files.open(file)).document,
     });
-  const remoteSources = () => externalAssetSources(resourceManager, { online: () => online });
+  void assetLibrary.restore().catch(() => {});
+  const remoteSources = () => externalAssetSources(resourceManager, { online: () => online, favorites: assetLibrary });
   let externalSources = $state.raw(remoteSources());
   /** Bumped when a source's state changes, so an open chooser searches again. */
   let assetRevision = $state(0);
@@ -295,12 +296,20 @@
   /** Home shows the chooser as a page of its own, on the tab its button or card asked for. */
   let homeAssets = $state(false);
   let homeAssetKind = $state<AssetKind>('graphic');
+  /** The Home button that opened the chooser, which gets focus back when it closes. */
+  let homeAssetsOpener: AssetKind = 'graphic';
   function openHomeAssets(kind: AssetKind) {
     homeAssetKind = kind;
+    homeAssetsOpener = kind;
     homeAssets = true;
   }
+  async function closeHomeAssets() {
+    homeAssets = false;
+    await tick();
+    document.querySelector<HTMLElement>(`.studio-home [data-home-return="${homeAssetsOpener}"]`)?.focus();
+  }
   /** From Home, a graphic or font starts a blank design with it, and a template opens as a copy. */
-  async function insertFromHome({ item, source, content }: AssetInsertRequest) {
+  async function insertFromHome({ item, source, content, profile }: AssetInsertRequest) {
     if (content.kind === 'template') {
       editor.replace(templateDocument(content.document, item.title));
       homeAssets = false;
@@ -310,7 +319,7 @@
     }
     createDesign({ title: 'Design', width: 148, height: 105 });
     homeAssets = false;
-    if (content.kind === 'graphic') await insertGraphic(editor, content.resource, sdk);
+    if (content.kind === 'graphic') await insertGraphic(editor, content.resource, sdk, undefined, profile);
     else applyFontContent(editor, content);
     status = `Started a design with ${item.title} from ${source.label}.`;
     return status;
@@ -852,7 +861,7 @@
       registry={assetSources}
       bind:kind={homeAssetKind}
       onInsert={insertFromHome}
-      onClose={() => (homeAssets = false)}
+      onClose={closeHomeAssets}
       onSettings={() => (dialog = 'storage')}
       revision={assetRevision}
     >
@@ -1226,7 +1235,14 @@
     >
       {#snippet driveSection()}
         {#if drive?.library}
-          <DriveAssets {drive} library={drive.library} {editor} context={driveContext} />
+          <!-- Behind Home, Data or Review the design is hidden, so nothing here may insert into it. -->
+          <DriveAssets
+            {drive}
+            library={drive.library}
+            {editor}
+            context={driveContext}
+            canInsert={!browsing && !reviewing && !(home && !temporary)}
+          />
           {#if settingsService}
             <button disabled={drive.busy || !session.ready} onclick={() => (dialog = 'drive-settings')}
               >{libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}</button

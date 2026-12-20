@@ -40,9 +40,13 @@ test('manages multiple external resource connections without persisting tokens',
   expect(stored.values).not.toContain('resource-session-secret');
 });
 
-test('a failed catalogue search shows an alert whose Retry re-runs the search', async ({ page }) => {
+test('a failed catalog is one quiet line, is not asked again while typing, and Retry asks it again', async ({
+  page,
+}) => {
   let failing = true;
+  let requests = 0;
   await page.route('http://127.0.0.1:8766/**', async (route) => {
+    requests++;
     if (failing) await route.fulfill({ status: 503, contentType: 'text/plain', body: 'catalogue offline' });
     else
       await route.fulfill({
@@ -54,15 +58,44 @@ test('a failed catalogue search shows an alert whose Retry re-runs the search', 
   await page.goto('/');
   await openPanel(page, 'Assets');
   const chooser = page.locator('#sidebar-panel-assets .asset-chooser');
-  const alert = chooser.getByRole('alert');
-  await expect(alert).toContainText('Could not search MakersBrain library');
-  await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible();
+  const line = chooser.locator('.unreachable');
+  await expect(line).toContainText('Not reachable: MakersBrain library');
+  await expect(chooser.getByRole('alert')).toHaveCount(0);
+  const asked = requests;
+  const search = chooser.getByRole('searchbox', { name: 'Search graphics' });
+  await search.pressSequentially('synthetic', { delay: 30 });
+  await expect(chooser.getByRole('button', { name: /^Synthetic plus,/ })).toBeVisible();
+  expect(requests).toBe(asked);
   failing = false;
-  await alert.getByRole('button', { name: 'Retry' }).click();
-  await expect(alert).toHaveCount(0);
-  // The library answered with nothing, so only This browser's items are listed and nothing is skipped.
+  await line.getByRole('button', { name: 'Retry' }).click();
+  await expect(line).toHaveCount(0);
+  expect(requests).toBeGreaterThan(asked);
+  // The library answered with nothing, so it lists no items and nothing is skipped.
   await chooser.getByLabel('Asset source', { exact: true }).selectOption('library');
-  await expect(chooser.locator('.summary')).toContainText('0 items.');
+  await expect(chooser.locator('.summary')).toContainText('0 matches');
+});
+
+test('a catalog that never answers does not hold back local results', async ({ page }) => {
+  let requests = 0;
+  // The route is never fulfilled: the request hangs, as behind a dead proxy.
+  await page.route('http://127.0.0.1:8766/**', () => {
+    requests++;
+  });
+  await page.goto('/');
+  await openPanel(page, 'Assets');
+  const chooser = page.locator('#sidebar-panel-assets .asset-chooser');
+  await expect(chooser.getByRole('button', { name: /^Synthetic plus,/ })).toBeVisible({ timeout: 3000 });
+  await expect(chooser.locator('.summary')).toContainText('Still searching MakersBrain library.');
+  // After the timeout the catalog is named once, quietly, and no longer holds the search.
+  await expect(chooser.locator('.unreachable')).toContainText('Not reachable: MakersBrain library', {
+    timeout: 15000,
+  });
+  await expect(chooser.getByRole('alert')).toHaveCount(0);
+  const asked = requests;
+  await chooser.getByRole('searchbox', { name: 'Search graphics' }).fill('plus');
+  await expect(chooser.locator('.summary')).toContainText('in all available sources.');
+  await expect(chooser.getByRole('button', { name: /^Synthetic plus,/ })).toBeVisible();
+  expect(requests).toBe(asked);
 });
 
 test('Storage and sync sets the catalog server, and the Fonts tab searches its whole font catalog in place', async ({
@@ -120,7 +153,7 @@ test('Storage and sync sets the catalog server, and the Fonts tab searches its w
   await expect(dialog.getByRole('status')).toHaveText('MakersBrain library server saved.');
   await dialog.getByRole('button', { name: 'Close Storage and sync' }).click();
 
-  await chooser.getByRole('button', { name: 'Fonts', exact: true }).click();
+  await chooser.getByRole('tab', { name: 'Fonts', exact: true }).click();
   await chooser.getByLabel('Asset source', { exact: true }).selectOption('library');
   await expect(chooser.locator('.summary')).toContainText('of 30 items.');
   await chooser.getByRole('searchbox', { name: 'Search fonts' }).fill('workshop');
@@ -136,4 +169,20 @@ test('Storage and sync sets the catalog server, and the Fonts tab searches its w
   const stored = await page.evaluate(() => Object.values(localStorage).join('\n'));
   expect(stored).toContain('https://catalog.example.test');
   expect(stored).not.toContain('catalog-session-secret');
+
+  // Pointing the library at another server drops the token, so the new host never receives it.
+  const other: (string | undefined)[] = [];
+  await page.route('https://other.example.test/**', (route) => {
+    other.push(route.request().headers().authorization);
+    return route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 24, pages: 1, revision: 'test' } });
+  });
+  await chooser.getByRole('button', { name: 'Storage and sync' }).click();
+  await dialog.getByLabel('Server URL').fill('https://other.example.test');
+  await dialog.getByRole('button', { name: 'Save server' }).click();
+  await expect(dialog.getByRole('status')).toContainText('The token was cleared because the server changed');
+  await expect(dialog.getByRole('button', { name: 'Forget token' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close Storage and sync' }).click();
+  await chooser.getByRole('searchbox', { name: 'Search fonts' }).fill('other');
+  await expect.poll(() => other.length).toBeGreaterThan(0);
+  expect(other.every((value) => value === undefined)).toBe(true);
 });

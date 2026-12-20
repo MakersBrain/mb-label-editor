@@ -155,7 +155,7 @@
     <div class="brand">{@render brand()}</div>
     <span class="here" aria-current="page">Home</span>
     {#if onStorage}<button type="button" class="storage" onclick={onStorage}>Storage and sync</button>{/if}
-    <button type="button" class="assets" onclick={onAssets}>Assets</button>
+    <button type="button" class="assets" data-home-return="graphic" onclick={onAssets}>Assets</button>
   </header>
   <main class="home-main" aria-labelledby="home-title">
     <h1 id="home-title" tabindex="-1" bind:this={heading}>What are you making?</h1>
@@ -250,7 +250,9 @@
         <h2 id="start-template">Template</h2>
         <p>Start from a saved design in this browser, a file or My Drive.</p>
         {#if onTemplates}
-          <button type="button" class="card-action" onclick={onTemplates}>Choose template</button>
+          <button type="button" class="card-action" data-home-return="template" onclick={onTemplates}
+            >Choose template</button
+          >
         {:else}
           <button
             type="button"

@@ -20,9 +20,29 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 - The Assets page is now the Assets chooser over the real sources: This
   browser, My Drive (skipped until connected), the MakersBrain library and
   external sources. The Fonts tab searches the full font catalog in place,
-  catalog previews load with the connection's token, failing sources offer
-  Retry, items can be starred, and graphics can be dragged onto the label.
-  **Import files** sits under the chooser. Home opens the same chooser.
+  catalog previews load with the connection's token, items (catalog items
+  included) can be starred and filtered with **Favourites only**, graphics
+  take a Photo, Logo or Line art rendering, and graphics can be dragged onto
+  the label. **Import files** sits under the chooser. Home opens the same
+  chooser and gives focus back to the button that opened it. The kind
+  switcher is a tab list that follows the arrow keys.
+- A source that fails or does not answer within a few seconds no longer
+  holds back the others or raises an alert: the chooser names it once in a
+  quiet line with Retry and stops asking it until Retry or the browser
+  comes back online.
+- Removing a saved graphic or font asks first. Saved designs are no longer
+  removable from the chooser; the template manager deletes them.
+- Changing the catalog server URL clears its token, which must be entered
+  again, so a token is never sent to another host.
+- Documents, autosaves and assets kept in this browser store resource
+  origins without the Drive account, as files do; only the open document
+  keeps the full key.
+- My Drive items already cached in this browser show as offline. The cache
+  is per account and per library, keyed by file id and version.
+- Storage and sync opened from Home cannot insert into the design hidden
+  behind Home.
+- Deferred: category facets in the chooser (the older Assets panel's
+  category filter) are not ported yet.
 - **Storage and sync**, reachable from the chooser, Home and the File menu,
   holds the MakersBrain library server URL and token, the external
   connections and the My Drive library setup, which moved there from the
@@ -33,7 +53,15 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   `searchSources` also returns `skippedSources`, and `searchAssetSources`
   is built on it.
 - Deprecated: `AssetPanel` and the `personalAssets` and `personalPanel`
-  props of `LabelEditor`, which no longer have any effect.
+  props of `LabelEditor`. Until the next major release `personalPanel` still
+  renders under the chooser, headed by `personalAssets.label`.
+- `searchAssetSources` takes `timeout`, `exclude` and `onProgress` and
+  reports `excluded` and `pending`; `markUnreachable`, `isUnreachable` and
+  `forgetUnreachable` track failed sources for the session. External sources
+  take `favorites`, catalog searches and blobs take an `AbortSignal`,
+  `AssetInsertRequest` carries `profile`, and `providerSourceKind` and the
+  placement path take the connection manager so both insert paths record
+  the same origin kind.
 - New Studio documents and templates use `.mbs.json` for local exports and Drive.
 - Added optional Google Drive **Open with** support for a single Studio document.
 - Replaced the side-panel tabs and the wide-screen pinned column with one

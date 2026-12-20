@@ -56,7 +56,7 @@ for (const fail of [false, true]) {
 test('a kind change invalidates a search during and after the typing pause', async ({ page }) => {
   await chooser(page).getByRole('searchbox', { name: 'Search graphics' }).fill('stamp');
   // Changing the tab inside the typing pause searches the new kind with the terms typed so far.
-  await chooser(page).getByRole('button', { name: 'Fonts', exact: true }).click();
+  await chooser(page).getByRole('tab', { name: 'Fonts', exact: true }).click();
   await expect.poll(async () => (await requests(page)).length).toBe(4);
   expect((await requests(page)).slice(2).map(({ kind }) => kind)).toEqual(['font', 'font']);
   await page.clock.runFor(300);
