@@ -60,6 +60,8 @@ test('filter 2,400 products, select across results, edit counts and export a lab
     expect((sheet.getHeight() * 25.4) / 72).toBeCloseTo(30, 0);
   }
   await page.keyboard.press('Escape');
+  // Review and the editor each draw the workspace switch; wait until Review has closed.
+  await expect(page.getByRole('button', { name: 'Data', exact: true })).toHaveCount(1);
   await button(page, 'Data').click();
   await expect(page.getByLabel('Select row 18', { exact: true })).toBeChecked();
   await expect(page.getByLabel('Select row 211', { exact: true })).not.toBeChecked();
