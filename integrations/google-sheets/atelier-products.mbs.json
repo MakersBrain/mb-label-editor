@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "name": "Atelier · Products",
   "media": {
     "width": 30000,
@@ -62,7 +62,8 @@
       "fontSize": 1750,
       "horizontalAlign": "center",
       "verticalAlign": "middle",
-      "overflow": "shrink-to-fit"
+      "overflow": "shrink-to-fit",
+      "lineHeightPermille": 1200
     },
     {
       "id": "price",
@@ -84,7 +85,8 @@
       "fontSize": 3250,
       "horizontalAlign": "center",
       "verticalAlign": "middle",
-      "overflow": "shrink-to-fit"
+      "overflow": "shrink-to-fit",
+      "lineHeightPermille": 1200
     },
     {
       "id": "description",
@@ -106,7 +108,8 @@
       "fontSize": 2000,
       "horizontalAlign": "center",
       "verticalAlign": "middle",
-      "overflow": "word-wrap"
+      "overflow": "word-wrap",
+      "lineHeightPermille": 1200
     }
   ],
   "resources": [],
@@ -125,7 +128,31 @@
     }
   ],
   "extensions": {
+    "makersbrain.render:dither": {
+      "algorithm": "auto",
+      "threshold": 128
+    },
     "makersbrain.editor:state": {
+      "id": "479d9670-e45c-47fb-9bda-9480144127f4",
+      "createdAt": "2026-12-20T20:01:17.080Z",
+      "modifiedAt": "2026-12-20T20:01:17.080Z",
+      "template": {
+        "fields": [
+          "reference",
+          "unit_price",
+          "description"
+        ],
+        "fieldLabels": {
+          "reference": "Reference",
+          "unit_price": "Unit price",
+          "description": "Description"
+        },
+        "records": [],
+        "currentRecord": 0
+      },
+      "mediaLayout": {},
+      "fonts": [],
+      "resourceNames": {},
       "elements": {
         "qr": {
           "name": "Reference QR",
