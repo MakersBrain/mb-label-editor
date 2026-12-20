@@ -26,7 +26,7 @@ become format adapters (section 5).
 
 | Area | Current state | Where |
 | --- | --- | --- |
-| Document | `LabelDocument` v4 has one `media` and one flat element list. It has no pages. | [model.ts](../packages/studio-editor/src/lib/model.ts) |
+| Document | `LabelDocument` v4 has one `media` and one flat element list. It has no pages. | [model.ts](../packages/studio-editor/src/model/model.ts) |
 | Page and printer | `media` mixes page geometry (size, bleed, safe area) with printer facts (`dpi`, `printableBounds`, `shape: round/continuous`, `continuousSettings`). | `Media` in model.ts |
 | Units | Millimetres only (`unit: 'mm'`). | model.ts, `assertV4Document` |
 | File format | `.mbs.json` is the SDK v5 canonical projection plus editor metadata. Resources are embedded as base64. The whole document, artwork included, goes into the SDK as one JSON request, so batch PDF export has to split requests to stay under 16 MiB. | [files.ts](../packages/studio-editor/src/lib/files.ts), [sdk-document.ts](../packages/studio-editor/src/lib/sdk-document.ts), [batch-pdf.ts](../packages/studio-editor/src/lib/print/batch-pdf.ts) |
@@ -976,6 +976,8 @@ No success measures are defined for release 1.
   depend on each other. Phase 2 moves them to `mb-studio-sdk` with their
   history. Crate names are still open (C1).
 - 2026-12-20 — E0-01 done: `model.ts` is in `src/model/` and the 25 core
-  files are in `src/core/`, and a test guards the 300 runtime exports of the
-  root entry. The six model and core tests run in a `pure` Vitest project
-  in plain Node, which refuses Svelte, components and runes modules.
+  files are in `src/core/`, and tests guard the 300 runtime and 248
+  type-only exports of the root entry. The six model and core tests run in
+  a `pure` Vitest project in plain Node, which refuses Svelte, components
+  and runes modules. Git keeps no empty folders, so E0-02 and E0-03 create
+  the remaining layer folders as they fill them.

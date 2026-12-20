@@ -18,8 +18,8 @@ directly. Keep no feature flag and no second UI.
   stay in `apps/pwa`. The package exports the workspace pieces and takes
   sources and commands as props, as it does today.
 - Reuse existing state and logic: the [store](../packages/studio-editor/src/lib/store.svelte.ts),
-  [commands](../packages/studio-editor/src/lib/commands.ts),
-  [history](../packages/studio-editor/src/lib/history.ts),
+  [commands](../packages/studio-editor/src/core/commands.ts),
+  [history](../packages/studio-editor/src/core/history.ts),
   [asset library](../packages/studio-editor/src/lib/asset-library.svelte.ts)
   and the [provider contract](../packages/studio-editor/src/lib/external-resources/types.ts).
   A stage changes layout and flow. It changes the document model only when
