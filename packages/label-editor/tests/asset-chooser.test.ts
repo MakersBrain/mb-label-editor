@@ -149,8 +149,8 @@ describe('asset chooser search', () => {
     const { registry } = fixture();
     const { hits } = await searchAssetSources(registry, { kind: 'graphic', query: 'logo' });
     const [local, catalog] = hits;
-    expect(itemActions(local)).toEqual({ insert: true, saveOffline: false, remove: true });
-    expect(itemActions(catalog)).toEqual({ insert: true, saveOffline: true, remove: false });
+    expect(itemActions(local)).toEqual({ insert: true, saveOffline: false, remove: true, favorite: false });
+    expect(itemActions(catalog)).toEqual({ insert: true, saveOffline: true, remove: false, favorite: false });
   });
 
   it('lists Team assets only when a team source exists, with connection states', () => {

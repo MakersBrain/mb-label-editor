@@ -58,6 +58,8 @@ export interface SourcesSearchResult {
   results: SourceSearchResult[];
   /** Labels of disconnected sources that hold the requested kind and were not searched. */
   skipped: string[];
+  /** The same disconnected sources, so a caller can offer to connect them. */
+  skippedSources: AssetSource[];
   failed: SourceSearchFailure[];
 }
 export interface SourcesSearch extends Omit<AssetSearch, 'cursor'> {
@@ -80,7 +82,7 @@ export async function searchSources(
   const candidates = registry
     .sources()
     .filter((source) => source.kinds.includes(search.kind) && (!include || include(source)));
-  const skipped: string[] = [];
+  const skippedSources: AssetSource[] = [];
   const connected: AssetSource[] = [];
   for (const source of candidates) {
     let ready = false;
@@ -90,7 +92,7 @@ export async function searchSources(
       /* a source that cannot report its state counts as disconnected */
     }
     if (ready) connected.push(source);
-    else skipped.push(source.label);
+    else skippedSources.push(source);
   }
   const settled = await Promise.allSettled(
     connected.map((source) => source.search({ ...options, cursor: cursors?.[sourceId(source)] })),
@@ -103,7 +105,7 @@ export async function searchSources(
     if (outcome.status === 'fulfilled') results.push({ source, page: outcome.value });
     else failed.push({ source, label: source.label, error: outcome.reason });
   });
-  return { results, skipped, failed };
+  return { results, skipped: skippedSources.map((source) => source.label), skippedSources, failed };
 }
 
 /** Pages an in-memory list; the cursor is the next offset. */

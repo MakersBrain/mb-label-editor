@@ -3,7 +3,7 @@
  * The Assets chooser's logic, kept apart from its markup: which sources a search asks, which it skips,
  * how pages from several sources merge, and which actions an item offers.
  */
-import { sourceId } from './asset-sources/registry.js';
+import { searchSources, sourceId } from './asset-sources/registry.js';
 import type { AssetItem, AssetKind, AssetSource, AssetSourceKind, AssetSourceRegistry } from './asset-sources/types.js';
 
 export type SourceFilter = 'all' | AssetSourceKind;
@@ -25,8 +25,6 @@ export const searchPlaceholders: Record<AssetKind, string> = {
   font: 'Search fonts by name or style',
   template: 'Search templates',
 };
-
-/** Identifies one source instance: two Drive accounts are two sources. */
 
 export interface SourceFilterOption {
   id: SourceFilter;
@@ -96,43 +94,28 @@ export const isAbort = (error: unknown) =>
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
- * Asks every connected candidate source at once. A failing source is reported and the others still answer.
- * An aborted search rejects with the abort reason, so a newer search never sees stale hits.
+ * Asks every connected candidate source at once through `searchSources`. A failing source is reported and the
+ * others still answer. An aborted search rejects with the abort reason, so a newer search never sees stale hits.
  */
 export async function searchAssetSources(
   registry: AssetSourceRegistry,
   request: AssetSearchRequest,
 ): Promise<AssetSearchResult> {
   const { kind, query = '', filter = 'all', pageSize = 24, cursors, signal } = request;
-  let candidates = candidateSources(registry, kind, filter);
-  if (cursors) candidates = candidates.filter((source) => cursors[sourceId(source)] !== undefined);
-  const skipped = candidates.filter((source) => !source.connected());
-  const asked = candidates.filter((source) => source.connected());
-  const answers = await Promise.allSettled(
-    asked.map((source) =>
-      source.search({
-        kind,
-        query: query.trim() || undefined,
-        pageSize,
-        signal,
-        ...(cursors ? { cursor: cursors[sourceId(source)] } : {}),
-      }),
-    ),
-  );
-  if (signal?.aborted) throw signal.reason ?? new DOMException('The search was replaced.', 'AbortError');
+  const outcome = await searchSources(registry, {
+    kind,
+    query: query.trim() || undefined,
+    pageSize,
+    signal,
+    cursors,
+    include: (source) =>
+      (filter === 'all' || source.kind === filter) && (!cursors || cursors[sourceId(source)] !== undefined),
+  });
   const hits: AssetHit[] = [];
   const seen = new Set<string>();
-  const failed: SourceFailure[] = [];
   const next: Record<string, string> = {};
   let total: number | undefined = 0;
-  answers.forEach((answer, index) => {
-    const source = asked[index];
-    if (answer.status === 'rejected') {
-      if (isAbort(answer.reason)) return;
-      failed.push({ source, message: errorMessage(answer.reason) });
-      return;
-    }
-    const page = answer.value;
+  for (const { source, page } of outcome.results) {
     if (page.next !== undefined) next[sourceId(source)] = page.next;
     total = total !== undefined && page.total !== undefined ? total + page.total : undefined;
     for (const item of page.items) {
@@ -140,8 +123,17 @@ export async function searchAssetSources(
       seen.add(item.key);
       hits.push({ item, source });
     }
-  });
-  return { hits, skipped, failed, next, ...(total !== undefined && !cursors ? { total } : {}) };
+  }
+  const failed = outcome.failed
+    .filter((failure) => !isAbort(failure.error))
+    .map((failure) => ({ source: failure.source, message: errorMessage(failure.error) }));
+  return {
+    hits,
+    skipped: outcome.skippedSources,
+    failed,
+    next,
+    ...(total !== undefined && !cursors ? { total } : {}),
+  };
 }
 
 /** Appends a further page, dropping items already listed. */
@@ -159,6 +151,7 @@ export interface ItemActions {
   insert: boolean;
   saveOffline: boolean;
   remove: boolean;
+  favorite: boolean;
 }
 /** Only actions the source declares for the item and can carry out. */
 export function itemActions({ item, source }: AssetHit): ItemActions {
@@ -167,6 +160,7 @@ export function itemActions({ item, source }: AssetHit): ItemActions {
     insert: declared.includes('insert'),
     saveOffline: declared.includes('save-offline') && !!source.saveOffline && !item.offline,
     remove: declared.includes('delete') && !!source.remove,
+    favorite: declared.includes('favorite') && !!source.favorite,
   };
 }
 

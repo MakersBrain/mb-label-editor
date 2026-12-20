@@ -183,6 +183,7 @@ describe('asset source registry', () => {
     const outcome = await searchSources(registry, { kind: 'graphic', query: 'logo' });
     expect(outcome.results.map((result) => result.source.id)).toEqual(['ok']);
     expect(outcome.skipped).toEqual(['My Drive']);
+    expect(outcome.skippedSources.map((source) => source.id)).toEqual(['off']);
     expect(outcome.failed.map((failure) => failure.label)).toEqual(['Broken catalog']);
     expect((outcome.failed[0].error as Error).message).toBe('503');
     expect(slow).not.toHaveBeenCalled();
@@ -349,6 +350,8 @@ describe('catalog and external sources', () => {
     });
     await source.preview!(graphics.items[0]);
     expect(provider.fetchBlob).toHaveBeenCalledWith('/preview/a');
+    await source.preview!(fonts.items[0]);
+    expect(provider.fetchBlob).toHaveBeenLastCalledWith('/preview/inter?text=Inter&size=40');
     await expect(
       source.load({ key: 'library:default-asset-catalog:asset/unknown', kind: 'graphic', title: 'X' }),
     ).rejects.toThrow(/Search MakersBrain library again/);

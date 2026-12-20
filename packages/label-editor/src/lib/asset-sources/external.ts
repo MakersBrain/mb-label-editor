@@ -153,9 +153,14 @@ export function createExternalAssetSource(options: ExternalAssetSourceOptions): 
       const provider = required();
       return 'family' in value ? loadFont(provider, item, value, signal) : loadAsset(provider, item, value, signal);
     },
+    /** Catalog previews need the connection's token. Fonts are rendered as their family name in their own face. */
     async preview(item) {
       const value = record(item);
-      return required().fetchBlob(value.previewUrl);
+      const path =
+        'family' in value
+          ? `${value.previewUrl}${value.previewUrl.includes('?') ? '&' : '?'}text=${encodeURIComponent(value.family)}&size=40`
+          : value.previewUrl;
+      return required().fetchBlob(path);
     },
   };
 }

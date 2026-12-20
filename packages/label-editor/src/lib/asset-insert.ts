@@ -4,7 +4,7 @@ import { addFont, patchElement } from './commands.js';
 import { fromSdkDocument } from './sdk-document.js';
 import { createAssetPlacement } from './asset-placement.js';
 import { insertElement, insertPlacement } from './insert.js';
-import { uuid, type FontResource, type LabelDocument, type Resource } from './model.js';
+import { uuid, type FontResource, type LabelDocument, type Point, type Resource } from './model.js';
 import type { EditorStore } from './store.svelte.js';
 import type { PrinterSdk } from './print/types.js';
 import { visibleLabelArea } from './view.js';
@@ -40,17 +40,20 @@ export async function graphicAspect(resource: Resource): Promise<number> {
 }
 
 /**
- * Places a graphic in the visible part of the label through the same placement the Assets panel uses,
- * at most 30 mm on its longer side, and selects it.
+ * Places a graphic in the visible part of the label through `createAssetPlacement(...).insert`,
+ * at most 30 mm on its longer side, and selects it. With `at`, the graphic is centred there instead, as when
+ * it is dropped on the label.
  */
-export async function insertGraphic(editor: EditorStore, resource: Resource, sdk?: PrinterSdk) {
+export async function insertGraphic(editor: EditorStore, resource: Resource, sdk?: PrinterSdk, at?: Point) {
   const aspect = await graphicAspect(resource);
   const media = editor.document.media;
   const longest = Math.max(4, Math.min(30, media.width * 0.6, media.height * 0.6 * Math.max(1, aspect)));
   const width = Math.round((aspect >= 1 ? longest : longest * aspect) * 100) / 100;
   const height = Math.round((aspect >= 1 ? longest / aspect : longest) * 100) / 100;
   const area = visibleLabelArea(editor.view, media);
-  const corner = insertPlacement(editor.document.elements, 'image', { width, height }, area, editor.view.gridSize);
+  const corner = at
+    ? { x: at.x - width / 2, y: at.y - height / 2 }
+    : insertPlacement(editor.document.elements, 'image', { width, height }, area, editor.view.gridSize);
   const placement = createAssetPlacement({
     editor,
     sdk,
@@ -62,10 +65,11 @@ export async function insertGraphic(editor: EditorStore, resource: Resource, sdk
     refresh: async () => {},
   });
   const resourceId = editor.document.resources.some((item) => item.id === resource.id) ? uuid() : resource.id;
-  placement.place({ ...resource, id: resourceId }, width, height, {
-    x: corner.x + width / 2,
-    y: corner.y + height / 2,
-  });
+  placement.insert(
+    { kind: 'graphic', resource: { ...resource, id: resourceId } },
+    { x: corner.x + width / 2, y: corner.y + height / 2 },
+    { width, height },
+  );
   const placed = [...editor.document.elements]
     .reverse()
     .find((element) => 'resourceId' in element && element.resourceId === resourceId);
