@@ -3,7 +3,7 @@ import bundledFonts from '../../../assets/fonts/bundled-fonts.json';
 import { addFont } from '../../core/commands.js';
 import { importFont } from '../../formats/imports.js';
 import type { FontResource, LabelDocument, Resource, ResourceOrigin, TextElement, TextRun } from '../../model/model.js';
-import type { EditorStore } from '../../ui/store.svelte.js';
+import type { EditorPort } from '../../core/editor-port.js';
 
 export type BundledFont = (typeof bundledFonts)[number];
 export { bundledFonts };
@@ -57,7 +57,7 @@ export function bundledFace(family: string, weight = 400): BundledFont | undefin
 
 /** Embeds a shipped face into the document, so a label prints in it without a catalogue or a network. */
 export async function embedBundledFont(
-  editor: EditorStore,
+  editor: EditorPort,
   item: BundledFont,
   origin?: ResourceOrigin,
 ): Promise<FontResource> {

@@ -5,7 +5,7 @@ import { fromSdkDocument } from '../engine/sdk-document.js';
 import { createAssetPlacement } from './asset-placement.js';
 import { insertElement, insertPlacement } from '../core/insert.js';
 import { uuid, type FontResource, type LabelDocument, type Point, type Resource } from '../model/model.js';
-import type { EditorStore } from '../ui/store.svelte.js';
+import type { EditorPort } from '../core/editor-port.js';
 import type { PrinterSdk } from '../engine/sdk-types.js';
 import { visibleLabelArea } from '../core/view.js';
 import type { AssetContent } from './types.js';
@@ -45,7 +45,7 @@ export async function graphicAspect(resource: Resource): Promise<number> {
  * it is dropped on the label. `profile` sets how a raster graphic is dithered for the printer.
  */
 export async function insertGraphic(
-  editor: EditorStore,
+  editor: EditorPort,
   resource: Resource,
   sdk?: PrinterSdk,
   at?: Point,
@@ -87,7 +87,7 @@ export async function insertGraphic(
  * Embeds a font's faces once, then applies the regular face to the selected text. Without selected text it adds
  * a text box set in the font, named after it.
  */
-export function applyFontContent(editor: EditorStore, content: Extract<AssetContent, { kind: 'font' }>) {
+export function applyFontContent(editor: EditorPort, content: Extract<AssetContent, { kind: 'font' }>) {
   const faces: FontResource[] = content.resources.map((resource) => {
     const face = resource as Partial<FontResource> & Resource;
     return {

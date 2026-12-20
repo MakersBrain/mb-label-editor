@@ -3,7 +3,7 @@ import { addFont, patchElement } from '../../core/commands.js';
 import type { ExternalFont, ExternalResourceProvider } from '../external-resources/types.js';
 import { importFont } from '../../formats/imports.js';
 import type { FontResource } from '../../model/model.js';
-import type { EditorStore } from '../../ui/store.svelte.js';
+import type { EditorPort } from '../../core/editor-port.js';
 
 export type FontGeneric = 'sans-serif' | 'serif' | 'monospace' | 'cursive';
 export interface FontChoice {
@@ -126,7 +126,7 @@ export function pickFace(faces: LocalFontData[], weight = 400, style: 'normal' |
 // ---- Embedding: fonts print exactly only when their bytes travel with the label ----
 
 /** Puts the element on a font already in the document. */
-export function applyFont(editor: EditorStore, elementId: string, font: FontResource) {
+export function applyFont(editor: EditorPort, elementId: string, font: FontResource) {
   editor.execute(
     patchElement(elementId, {
       fontResourceId: font.id,
@@ -137,16 +137,16 @@ export function applyFont(editor: EditorStore, elementId: string, font: FontReso
   );
 }
 /** Names a family the browser may have without embedding bytes; the printer falls back to its default face. */
-export function applyFamily(editor: EditorStore, elementId: string, family: string) {
+export function applyFamily(editor: EditorPort, elementId: string, family: string) {
   editor.execute(patchElement(elementId, { fontResourceId: undefined, fontFamily: family, fontWeight: 400 }));
 }
-export function embeddedFont(editor: EditorStore, family: string, weight = 400): FontResource | undefined {
+export function embeddedFont(editor: EditorPort, family: string, weight = 400): FontResource | undefined {
   const lower = family.toLowerCase();
   const candidates = editor.document.fonts.filter((font) => font.family.toLowerCase() === lower);
   return candidates.find((font) => font.weight === weight && font.style === 'normal') ?? candidates[0];
 }
 
-export async function embedLocalFont(editor: EditorStore, face: LocalFontData): Promise<FontResource> {
+export async function embedLocalFont(editor: EditorPort, face: LocalFontData): Promise<FontResource> {
   const metrics = faceMetrics(face.style);
   const blob = await face.blob();
   const imported = await importFont(
@@ -166,7 +166,7 @@ export async function embedLocalFont(editor: EditorStore, face: LocalFontData): 
 
 /** Downloads the regular face of `family` from the catalogue and embeds it; undefined when the catalogue lacks it. */
 export async function embedProviderFont(
-  editor: EditorStore,
+  editor: EditorPort,
   provider: ExternalResourceProvider,
   family: string,
 ): Promise<FontResource | undefined> {

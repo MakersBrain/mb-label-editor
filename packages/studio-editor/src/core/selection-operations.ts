@@ -10,7 +10,7 @@ import {
 } from './commands.js';
 import { booleanElements } from './geometry/boolean-operations.js';
 import type { Bounds, Point } from '../model/model.js';
-import type { EditorStore } from '../ui/store.svelte.js';
+import type { EditorPort } from './editor-port.js';
 
 export type SelectionTransformRequest =
   | { kind: 'move'; ids: Iterable<string>; delta: Point }
@@ -37,7 +37,7 @@ export function selectionTransformCommand(request: SelectionTransformRequest): C
 }
 
 /** Selection effects are explicit; callers retain their existing ungroup policy. */
-export function executeSelectionRequest(editor: EditorStore, request: SelectionRequest): void {
+export function executeSelectionRequest(editor: EditorPort, request: SelectionRequest): void {
   if (request.kind === 'group') {
     const ids = [...request.ids];
     if (ids.length < 2) return;

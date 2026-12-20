@@ -4,7 +4,7 @@ import { fontMimeType, importAsset, importFont, type ImportedSvgElement } from '
 import { uuid, type Resource, type FontResource, type Point } from '../model/model.js';
 import type { CatalogueAsset } from './catalogue.js';
 import type { ExternalAsset, ExternalFont, ExternalResourceProvider } from './external-resources/types.js';
-import type { EditorStore } from '../ui/store.svelte.js';
+import type { EditorPort } from '../core/editor-port.js';
 import type { PrinterSdk } from '../engine/sdk-types.js';
 import { bundledFontName as bundledName, embedBundledFont, type BundledFont } from './fonts/bundled-fonts.js';
 import type { createAssetLibrary } from '../ui/assets/asset-library.svelte.js';
@@ -13,7 +13,7 @@ import { providerSourceKind } from './external-resources/settings.js';
 import type { ExternalResourceConnectionManager } from './external-resources/manager.js';
 
 export function createAssetPlacement(options: {
-  editor: EditorStore;
+  editor: EditorPort;
   readonly sdk: PrinterSdk | undefined;
   readonly provider: ExternalResourceProvider | undefined;
   readonly profile: 'photo' | 'logo' | 'line-art';

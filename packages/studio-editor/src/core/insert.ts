@@ -8,7 +8,7 @@ import {
   type PathElement,
   type Point,
 } from '../model/model.js';
-import type { EditorStore } from '../ui/store.svelte.js';
+import type { EditorPort } from './editor-port.js';
 import { visibleLabelArea } from './view.js';
 import { box3dPathCommands, spiralPathCommands } from './geometry/canvas-geometry.js';
 
@@ -188,7 +188,7 @@ const defaultSize = (type: InsertType): InsertSize => ({
 
 /** Adds a default element of the requested kind at `at` (or a sensible free spot) and selects it. */
 export function insertElement(
-  editor: EditorStore,
+  editor: EditorPort,
   type: InsertType,
   options: {
     at?: Point;
