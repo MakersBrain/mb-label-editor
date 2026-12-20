@@ -19,6 +19,13 @@ export interface RecentItem {
   kind: 'document' | 'template' | 'asset';
   openedAt: string;
 }
+/**
+ * The shape of the stored preferences, by key. Persistence does not know it: the layer that owns the preferences
+ * fills this interface in by module augmentation (src/preferences.ts declares `editor: EditorPreferences`).
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled in by module augmentation
+export interface StoredPreferences {}
+type Preferences = StoredPreferences extends { editor: infer P } ? P : unknown;
 const stores: StoreName[] = ['documents', 'autosaves', 'templates', 'assets', 'recent', 'preferences', 'jobs'];
 export class EditorDatabase {
   #database?: Promise<IDBDatabase>;
@@ -108,12 +115,12 @@ export class EditorDatabase {
       .sort((a, b) => b.openedAt.localeCompare(a.openedAt))
       .slice(0, limit);
   }
-  /** The editor's preferences, stored as one value; the app gives their shape (`EditorPreferences`). */
-  savePreferences<T>(preferences: T) {
+  /** The editor's preferences, stored as one value under the `editor` key. */
+  savePreferences(preferences: Preferences): Promise<void> {
     return this.put('preferences', 'editor', preferences);
   }
-  getPreferences<T = unknown>() {
-    return this.get<T>('preferences', 'editor');
+  getPreferences(): Promise<Preferences | undefined> {
+    return this.get<Preferences>('preferences', 'editor');
   }
 }
 const requestResult = <T>(request: IDBRequest<T>) =>

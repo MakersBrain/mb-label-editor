@@ -238,6 +238,7 @@ export type {
   SourcesSearchResult,
   StockGroup,
   StoreName,
+  StoredPreferences,
   SvgElement,
   TemplateData,
   TextEditSession,
