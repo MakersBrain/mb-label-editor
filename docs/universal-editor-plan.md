@@ -998,3 +998,10 @@ No success measures are defined for release 1.
   `store.svelte.ts` or `asset-library.svelte.ts`. The tool defaults are the
   `ToolDefaults` interface and `defaultToolDefaults()` in `core/insert.ts`, new
   root exports, and a pure test inserts a shape through a plain `EditorPort`.
+- 2026-12-21 — E0-05 done: shared types and helpers moved down to the layer
+  that owns them (`core/continuous.ts`, `core/document-settings.ts`,
+  `core/resources.ts`, the measurer types in `engine/sdk-types.ts`, the print
+  job types in `output/print-types.ts`, `EditorPreferences` in
+  `src/preferences.ts`), so the layer scan finds no violation. Every name is
+  still exported from the root. A test checks that preferences are stored
+  exactly as before.

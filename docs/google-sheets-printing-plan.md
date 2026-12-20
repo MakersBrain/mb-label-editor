@@ -211,7 +211,7 @@ The current [batch executor](../packages/studio-editor/src/output/print/batch.ts
 has one copy count and may choose `printBatch` based on route support alone.
 Add a separate ordered executor for records with individual counts. Share
 the editor's [materializer](../packages/studio-editor/src/engine/materialization.ts)
-and [print interfaces](../packages/studio-editor/src/engine/sdk-types.ts).
+and [print interfaces](../packages/studio-editor/src/output/print-types.ts).
 Leave existing CSV, continuous roll and native batch workflows intact.
 
 1. Materialize one immutable document per printable row. Validate and
