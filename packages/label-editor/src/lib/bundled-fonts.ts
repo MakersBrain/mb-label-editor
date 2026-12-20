@@ -2,7 +2,7 @@
 import bundledFonts from '../../assets/fonts/bundled-fonts.json';
 import { addFont } from './commands.js';
 import { importFont } from './imports.js';
-import type { FontResource, LabelDocument, Resource, ResourceOrigin, TextElement } from './model.js';
+import type { FontResource, LabelDocument, Resource, ResourceOrigin, TextElement, TextRun } from './model.js';
 import type { EditorStore } from './store.svelte.js';
 
 export type BundledFont = (typeof bundledFonts)[number];
@@ -126,15 +126,30 @@ export async function withThermalFallback(rows: LabelDocument[], template = rows
   const dotsPerMm = legacy?.dotsPerMm;
   const v3 = typeof dotsPerMm === 'number' && Number.isFinite(dotsPerMm) && dotsPerMm > 0;
   const styles = new Map(template.elements.filter((e) => e.type === 'text').map((e) => [e.id, e]));
+  const missing = (family: string, weight: number) =>
+    !template.fonts.some((font) => font.family === family && font.weight === weight);
+  // Text the printer's built-in face can show: ASCII, except on a v3 label, whose metrics differ.
+  const builtIn = (text: string) => !v3 && !/[^\p{ASCII}]/u.test(text);
+  // A run with a face of its own that the label does not embed, keyed so that every row's run in
+  // that face gets the same one, as every row of an element does.
+  const runKey = (id: string, run: TextRun) =>
+    run.fontFamily === undefined || run.fontResourceId
+      ? undefined
+      : `${id}\n${run.fontFamily}\n${run.fontWeight ?? 400}`;
   const ids = new Set<string>();
+  const runKeys = new Set<string>();
   for (const doc of rows)
     for (const element of doc.elements) {
-      if (element.type !== 'text' || element.fontResourceId || (!v3 && !/[^\p{ASCII}]/u.test(element.text))) continue;
+      if (element.type !== 'text') continue;
+      for (const run of element.runs ?? []) {
+        const key = runKey(element.id, run);
+        if (key && !builtIn(run.text) && missing(run.fontFamily!, run.fontWeight ?? 400)) runKeys.add(key);
+      }
+      if (element.fontResourceId || builtIn(element.text)) continue;
       const style = styles.get(element.id) ?? element;
-      if (!template.fonts.some((font) => font.family === style.fontFamily && font.weight === style.fontWeight))
-        ids.add(element.id);
+      if (missing(style.fontFamily, style.fontWeight)) ids.add(element.id);
     }
-  if (!ids.size) return rows;
+  if (!ids.size && !runKeys.size) return rows;
   const fonts = new Map<string, Resource>();
   const prepared: LabelDocument[] = [];
   // The SDK's automatic Bayer pattern breaks thin stems at 203 dpi.
@@ -145,22 +160,43 @@ export async function withThermalFallback(rows: LabelDocument[], template = rows
     !template.elements.some((e) => e.type === 'image' && e.dither);
   for (const doc of rows) {
     const resources = [...doc.resources];
-    const elements: LabelDocument['elements'] = [];
-    for (const element of doc.elements) {
-      if (element.type !== 'text' || element.fontResourceId || !ids.has(element.id)) {
-        elements.push(useThreshold && element.type === 'image' ? { ...element, dither: threshold } : element);
-        continue;
-      }
-      const style = styles.get(element.id) ?? element;
-      const weight = style.fontWeight >= 600 ? 700 : 400;
-      const face = bundledFace(style.fontFamily, weight) ?? bundledFace('DejaVu Sans', weight)!;
+    /** The bundled face nearest to a family and weight, embedded once per row. */
+    const bind = async (family: string, fontWeight: number) => {
+      const weight = fontWeight >= 600 ? 700 : 400;
+      const face = bundledFace(family, weight) ?? bundledFace('DejaVu Sans', weight)!;
       let font = [...doc.fonts, ...resources].find((resource) => resource.sha256 === face.sha256);
       if (!font) {
         font = fonts.get(face.file) ?? (await loadBundledFont(face));
         fonts.set(face.file, font);
         resources.push(font);
       }
-      const text = { ...element, fontResourceId: font.id, fontFamily: face.family, fontWeight: face.weight };
+      return { fontResourceId: font.id, fontFamily: face.family, fontWeight: face.weight };
+    };
+    const elements: LabelDocument['elements'] = [];
+    for (const element of doc.elements) {
+      const own = element.type === 'text' && !element.fontResourceId && ids.has(element.id);
+      const runs = element.type === 'text' && element.runs?.some((run) => runKeys.has(runKey(element.id, run) ?? ''));
+      if (element.type !== 'text' || (!own && !runs)) {
+        elements.push(useThreshold && element.type === 'image' ? { ...element, dither: threshold } : element);
+        continue;
+      }
+      let text: TextElement = element;
+      if (runs) {
+        const bound: TextRun[] = [];
+        for (const run of element.runs!)
+          bound.push(
+            runKeys.has(runKey(element.id, run) ?? '')
+              ? { ...run, ...(await bind(run.fontFamily!, run.fontWeight ?? 400)) }
+              : run,
+          );
+        text = { ...text, runs: bound };
+      }
+      if (!own) {
+        elements.push(text);
+        continue;
+      }
+      const style = styles.get(element.id) ?? element;
+      text = { ...text, ...(await bind(style.fontFamily, style.fontWeight)) };
       elements.push(
         v3 ? legacyText(text, dotsPerMm) : { ...text, fontSize: Math.min(text.fontSize, text.transform.height) },
       );

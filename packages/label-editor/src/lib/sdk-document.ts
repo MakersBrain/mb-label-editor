@@ -7,6 +7,8 @@ import {
   type LabelDocument,
   type LabelElement,
   type Resource,
+  type TextElement,
+  type TextRun,
   isEffectivelyLocked,
   isEffectivelyVisible,
 } from './model.js';
@@ -16,6 +18,7 @@ import {
   decodeEditorMetadata,
   ditherSetting,
   textFontId,
+  runFontId,
   completeEditorMetadata,
   restoreElementMetadata,
   restoreTemplate,
@@ -24,6 +27,8 @@ import {
 import { printsAsSvg, thermalSvgResource } from './thermal-svg.js';
 import { thermalQrResource } from './thermal-qr.js';
 import { fromSdkColour, sdkColour } from './sdk-colour.js';
+import { normalizeRuns } from './text-runs.js';
+import { runsDrawing } from './text-runs-svg.js';
 export interface SdkBounds {
   x: number;
   y: number;
@@ -123,6 +128,7 @@ const version5ElementFields = [
   'lineHeightPermille',
   'fontStyle',
   'underline',
+  'runs',
 ];
 /**
  * The same document for an SDK that only reads v4: colours, opacity and text spacing are left out,
@@ -131,18 +137,74 @@ const version5ElementFields = [
 export function downgradeSdkDocument(sdk: SdkDocument): SdkDocument {
   if (sdk.version === 4) return sdk;
   const { background: _background, ...media } = sdk.media;
+  const drawings: SdkResource[] = [];
   return {
     ...sdk,
     version: 4,
     media,
     elements: sdk.elements.map((element) => {
+      // Styled runs would collapse to one style and reflow, so they travel as a drawing of
+      // their outlines. Only text whose runs all have no embedded face falls back to plain text.
+      const drawing = element.type === 'text' && element.runs ? runsDrawing(element, sdk.resources) : undefined;
+      if (drawing) {
+        while ([...sdk.resources, ...drawings].some((resource) => resource.id === drawing.id)) drawing.id += '-runs';
+        drawings.push({
+          id: drawing.id,
+          mediaType: drawing.mimeType,
+          sha256: drawing.sha256,
+          dataBase64: drawing.data,
+        });
+        const { id, transform, zOrder, visible, locked, groupId, constraints } = element;
+        return { id, transform, zOrder, visible, locked, groupId, constraints, type: 'svg', resource: drawing.id };
+      }
       const copy = { ...element };
       for (const field of version5ElementFields) delete copy[field];
       // v4 needs a visible outline on every shape; v5 allows a fill without one.
       if (copy.fill === true && copy.strokeWidth === 0) copy.strokeWidth = 1;
       return copy;
     }),
+    resources: [...sdk.resources, ...drawings],
   };
+}
+
+/** The printable form of a text element's runs: SDK fields, faces as font resources. */
+function sdkRuns(document: Pick<LabelDocument, 'fonts'>, element: TextElement) {
+  const runs = normalizeRuns(element);
+  if (!runs) return undefined;
+  const own = textFontId(document as LabelDocument, element);
+  return runs.map((run) => {
+    // A run names its face only when it prints in another one; null is the built-in face.
+    const face = runFontId(document as LabelDocument, element, run);
+    return {
+      text: run.text,
+      ...(face !== own ? { fontResource: face ?? null } : {}),
+      ...optional('fontSize', run.fontSize !== undefined ? mm(run.fontSize) : undefined),
+      ...optional('color', sdkColour(run.color)),
+      ...optional('fontStyle', run.fontStyle),
+      ...optional('underline', run.underline),
+      ...optional('letterSpacing', run.letterSpacing !== undefined ? mm(run.letterSpacing) : undefined),
+    };
+  });
+}
+/** Editor runs from SDK runs written by another program: faces from the label's fonts. */
+function editorRuns(value: unknown, fonts: LabelDocument['fonts']): TextRun[] | undefined {
+  if (!Array.isArray(value) || !value.length) return undefined;
+  return value.map((raw: Record<string, unknown>) => {
+    const font = fonts.find((item) => item.id === raw.fontResource);
+    return {
+      text: String(raw.text ?? ''),
+      ...(font ? { fontFamily: font.family, fontWeight: font.weight, fontResourceId: font.id } : {}),
+      ...(raw.fontResource === null ? { fontFamily: 'sans-serif', fontWeight: 400 } : {}),
+      ...optional('fontSize', number(raw.fontSize) !== undefined ? fromMm(number(raw.fontSize)!) : undefined),
+      ...optional('color', fromSdkColour(raw.color)),
+      ...optional('fontStyle', raw.fontStyle === 'italic' || raw.fontStyle === 'normal' ? raw.fontStyle : undefined),
+      ...optional('underline', typeof raw.underline === 'boolean' ? raw.underline : undefined),
+      ...optional(
+        'letterSpacing',
+        number(raw.letterSpacing) !== undefined ? fromMm(number(raw.letterSpacing)!) : undefined,
+      ),
+    };
+  });
 }
 
 function sdkDocument(document: LabelDocument, thermal: boolean): SdkDocument {
@@ -191,6 +253,7 @@ function sdkDocument(document: LabelDocument, thermal: boolean): SdkDocument {
           ...optional('underline', element.underline ? true : undefined),
           ...optional('letterSpacing', element.letterSpacing ? mm(element.letterSpacing) : undefined),
           lineHeightPermille: lineHeightPermille(element.lineHeight),
+          ...optional('runs', sdkRuns(document, element)),
         };
       case 'image':
         return {
@@ -333,6 +396,21 @@ const lossless = <T>(
   decode: (value: unknown) => T | undefined,
 ): T | undefined => (sdkValue === undefined || encode(saved) === sdkValue ? saved : decode(sdkValue));
 const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+/**
+ * Saved editor runs win while they still print as the document's runs; otherwise another
+ * program changed them and the document's runs are read instead.
+ */
+function textWithRuns(
+  element: TextElement,
+  saved: TextRun[] | undefined,
+  raw: unknown,
+  fonts: LabelDocument['fonts'],
+): TextElement {
+  const same = saved && JSON.stringify(sdkRuns({ fonts }, { ...element, runs: saved })) === JSON.stringify(raw);
+  const runs = same ? saved : editorRuns(raw, fonts);
+  const normal = runs ? normalizeRuns({ ...element, runs }) : undefined;
+  return normal ? { ...element, runs: normal } : element;
+}
 export function fromSdkDocument(value: unknown): LabelDocument {
   if (!value || typeof value !== 'object') throw new Error('Document must be an object');
   const sdk = value as Partial<SdkDocument>;
@@ -378,8 +456,8 @@ export function fromSdkDocument(value: unknown): LabelDocument {
       return { ...saved.fallback, ...base };
     }
     const type = String(raw.type);
-    if (type === 'text')
-      return {
+    if (type === 'text') {
+      const text = {
         ...base,
         type: 'text',
         text: String(raw.text ?? ''),
@@ -404,7 +482,9 @@ export function fromSdkDocument(value: unknown): LabelDocument {
         ),
         textPathId: saved.textPathId,
         textPathOffset: saved.textPathOffset,
-      };
+      } as TextElement;
+      return textWithRuns(text, saved.runs, raw.runs, complete.fonts);
+    }
     if (type === 'image') {
       return {
         ...base,

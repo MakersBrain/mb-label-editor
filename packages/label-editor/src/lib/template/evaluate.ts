@@ -7,21 +7,34 @@ export interface EvaluationContext {
 }
 const LIMIT = 1_000_000;
 export function evaluateTemplate(source: string, context: EvaluationContext): string {
-  if (source.length > LIMIT) throw new Error('template limit exceeded');
   let output = '';
-  let rest = source;
+  let copied = 0;
+  for (const expression of templateExpressions(source, context)) {
+    output += source.slice(copied, expression.start) + expression.value;
+    copied = expression.end;
+  }
+  return output + source.slice(copied);
+}
+/**
+ * Every `{{...}}` expression in `source`, as its position there and its value, in order. The
+ * text between them is copied unchanged, so positions in the source (such as styled run
+ * boundaries) can be carried into the output.
+ */
+export function templateExpressions(
+  source: string,
+  context: EvaluationContext,
+): { start: number; end: number; value: string }[] {
+  if (source.length > LIMIT) throw new Error('template limit exceeded');
+  const found: { start: number; end: number; value: string }[] = [];
+  let length = 0;
+  let offset = 0;
   for (;;) {
-    const start = rest.indexOf('{{');
-    if (start < 0) {
-      output += rest;
-      break;
-    }
-    output += rest.slice(0, start);
-    const after = rest.slice(start + 2);
-    const end = after.indexOf('}}');
-    if (end < 0) throw new Error('unclosed expression');
-    const parts = after
-      .slice(0, end)
+    const start = source.indexOf('{{', offset);
+    if (start < 0) break;
+    const close = source.indexOf('}}', start + 2);
+    if (close < 0) throw new Error('unclosed expression');
+    const parts = source
+      .slice(start + 2, close)
       .split('|')
       .map((item) => item.trim());
     const field = parts[0];
@@ -32,11 +45,12 @@ export function evaluateTemplate(source: string, context: EvaluationContext): st
     else if (parts.slice(1).some((item) => item.startsWith('default:') || item.startsWith('if-empty:'))) value = '';
     else throw new Error(`unknown field: ${field}`);
     for (const transform of parts.slice(1)) value = apply(transform, value, context);
-    output += value;
-    if (output.length > LIMIT) throw new Error('template limit exceeded');
-    rest = after.slice(end + 2);
+    length += start - offset + value.length;
+    if (length > LIMIT) throw new Error('template limit exceeded');
+    found.push({ start, end: close + 2, value });
+    offset = close + 2;
   }
-  return output;
+  return found;
 }
 function apply(transform: string, value: string, context: EvaluationContext): string {
   if (transform === 'upper') return value.toUpperCase();

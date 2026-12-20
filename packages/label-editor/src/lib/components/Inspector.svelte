@@ -4,13 +4,22 @@
   import type { EditorStore } from '../store.svelte.js';
   import { patchElement, replaceElement } from '../commands.js';
   import { executeSelectionRequest } from '../selection-operations.js';
-  import { DEFAULT_QR_QUIET_ZONE, type LabelElement, type TextElement } from '../model.js';
+  import { DEFAULT_QR_QUIET_ZONE, type FontResource, type LabelElement, type TextElement } from '../model.js';
+  import {
+    MIXED,
+    boxStylePatch,
+    faceToggle,
+    rangeStyle,
+    resolveRun,
+    styleRange,
+    withText,
+    type CharacterChange,
+    type CharacterStyle,
+  } from '../text-runs.js';
   import { elementRootBounds } from '../zones.js';
   import type { ExternalResourceProvider } from '../external-resources/types.js';
   import {
     FONT_GROUPS,
-    applyFamily,
-    applyFont,
     embedLocalFont,
     embedProviderFont,
     embeddedFont,
@@ -37,6 +46,54 @@
   const number = (value: string) => (Number.isFinite(Number(value)) ? Number(value) : 0);
   const millimetres = (value: number) => Math.round(value * 100) / 100;
   const patch = (id: string, value: Record<string, unknown>) => editor.execute(patchElement(id, value));
+  /** The in-place editing session of this element, if it is being edited on the canvas. */
+  const editing = (element: TextElement) => (editor.textEdit?.id === element.id ? editor.textEdit : undefined);
+  /** What the character controls show: the selected characters while editing, else the whole text. */
+  function characters(element: TextElement) {
+    const session = editing(element);
+    return session ? rangeStyle(session.element, session.start, session.end) : rangeStyle(element);
+  }
+  /**
+   * Character settings go to the selected characters while the text is edited on the canvas, and
+   * otherwise to the whole box, whose runs then forget them (InDesign and Figma do the same).
+   */
+  function character(id: string, change: CharacterChange) {
+    const element = editor.document.elements.find((item) => item.id === id);
+    if (element?.type !== 'text') return;
+    const session = editing(element);
+    if (session) session.apply(change);
+    else if (typeof change !== 'function') patch(id, boxStylePatch(element, change));
+    // Worked out per run, so each keeps what the change is not about.
+    else if (element.runs?.length) patch(id, { runs: styleRange(element, 0, element.text.length, change) });
+    else patch(id, boxStylePatch(element, change(resolveRun(element, {}))));
+  }
+  /**
+   * Bold or Italic. A selection that agrees on family, weight and style can embed the face it
+   * needs; a mixed one changes run by run, among the faces the label already has.
+   */
+  function toggleFace(element: TextElement, kind: 'bold' | 'italic') {
+    const chars = characters(element);
+    const on =
+      kind === 'bold' ? !(chars.fontWeight !== MIXED && chars.fontWeight >= 600) : chars.fontStyle !== 'italic';
+    if (chars.fontFamily === MIXED || chars.fontWeight === MIXED || chars.fontStyle === MIXED) {
+      character(element.id, faceToggle(kind, on, editor.document.fonts));
+      return;
+    }
+    void setFace(
+      element.id,
+      chars.fontFamily,
+      kind === 'bold' ? (on ? 700 : 400) : chars.fontWeight,
+      kind === 'italic' ? (on ? 'italic' : 'normal') : chars.fontStyle,
+    );
+  }
+  const faceOf = (font: FontResource): CharacterStyle => ({
+    fontResourceId: font.id,
+    fontFamily: font.family,
+    fontWeight: font.weight,
+    fontStyle: font.style === 'italic' ? 'italic' : undefined,
+  });
+  /** Keeps the canvas selection while a style button is pressed. */
+  const keepFocus = (event: MouseEvent) => event.preventDefault();
   function updateGradientStop(
     element: Extract<
       LabelElement,
@@ -63,7 +120,12 @@
       return;
     }
     try {
-      editor.execute(replaceElement(element.id, outlineTextElement(element, font)));
+      editor.execute(
+        replaceElement(
+          element.id,
+          outlineTextElement(element, font, (id) => editor.document.fonts.find((item) => item.id === id)),
+        ),
+      );
       editor.select([element.id]);
       fontStatus = 'Text converted to editable vector outlines.';
       fontWarning = false;
@@ -126,20 +188,20 @@
   async function chooseFont(id: string, value: string) {
     fontWarning = false;
     if (value === 'sans-serif') {
-      patch(id, { fontResourceId: undefined, fontFamily: 'sans-serif', fontWeight: 400 });
+      character(id, { fontResourceId: undefined, fontFamily: 'sans-serif', fontWeight: 400 });
       fontStatus = '';
       return;
     }
     const existing = editor.document.fonts.find((item) => item.id === value);
     if (existing) {
-      applyFont(editor, id, existing);
+      character(id, faceOf(existing));
       fontStatus = '';
       return;
     }
     const family = value.replace(/^(family|local):/, '');
     const already = embeddedFont(editor, family);
     if (already) {
-      applyFont(editor, id, already);
+      character(id, faceOf(already));
       fontStatus = `${family} is embedded in this label.`;
       return;
     }
@@ -148,7 +210,7 @@
       const bundled = bundledFace(family);
       if (bundled) {
         fontStatus = `Embedding ${family}…`;
-        applyFont(editor, id, await embedBundledFont(editor, bundled));
+        character(id, faceOf(await embedBundledFont(editor, bundled)));
         fontStatus = `${family} embedded; it prints exactly.`;
         return;
       }
@@ -157,7 +219,7 @@
       );
       if (installed?.length) {
         fontStatus = `Embedding ${family} from this device…`;
-        applyFont(editor, id, await embedLocalFont(editor, pickFace(installed)));
+        character(id, faceOf(await embedLocalFont(editor, pickFace(installed))));
         fontStatus = `${family} embedded from this device; it prints exactly.`;
         return;
       }
@@ -165,12 +227,12 @@
         fontStatus = `Looking for ${family} in ${resourceProvider.displayName}…`;
         const font = await embedProviderFont(editor, resourceProvider, family);
         if (font) {
-          applyFont(editor, id, font);
+          character(id, faceOf(font));
           fontStatus = `${family} embedded from ${resourceProvider.displayName}; it prints exactly.`;
           return;
         }
       }
-      applyFamily(editor, id, family);
+      character(id, { fontResourceId: undefined, fontFamily: family, fontWeight: 400 });
       fontStatus = `${family} is not embedded, so the printer will use its default ${genericFor(family)} face. ${supportsLocalFonts() ? 'Load system fonts to embed the installed copy.' : 'Import the font file from the Assets tab to embed it.'}`;
       fontWarning = true;
     } catch (error) {
@@ -191,7 +253,7 @@
     fontWarning = false;
     const fontStyle = style === 'italic' ? ('italic' as const) : undefined;
     if (family === 'sans-serif') {
-      patch(id, { fontWeight: weight, fontStyle });
+      character(id, { fontWeight: weight, fontStyle });
       fontStatus = '';
       return;
     }
@@ -200,7 +262,7 @@
       (font) => font.family.toLowerCase() === lower && font.weight === weight && font.style === style,
     );
     if (exact) {
-      applyFont(editor, id, exact);
+      character(id, faceOf(exact));
       fontStatus = '';
       return;
     }
@@ -208,18 +270,18 @@
     try {
       const bundled = bundledFace(family, weight);
       if (bundled && bundled.weight === weight && bundled.style === style) {
-        applyFont(editor, id, await embedBundledFont(editor, bundled));
+        character(id, faceOf(await embedBundledFont(editor, bundled)));
         fontStatus = `${family} ${weight === 700 ? 'Bold' : 'Regular'} embedded; it prints exactly.`;
         return;
       }
       const installed = localFonts?.get(family);
       const face = installed?.length ? pickFace(installed, weight, style) : undefined;
       if (face && faceMetrics(face.style).weight === weight && faceMetrics(face.style).style === style) {
-        applyFont(editor, id, await embedLocalFont(editor, face));
+        character(id, faceOf(await embedLocalFont(editor, face)));
         fontStatus = `${family} ${face.style} embedded from this device; it prints exactly.`;
         return;
       }
-      patch(id, { fontWeight: weight, fontStyle });
+      character(id, { fontWeight: weight, fontStyle });
       const missing = `${weight === 700 ? 'bold' : 'regular'}${style === 'italic' ? ' italic' : ''}`;
       fontStatus =
         style === 'italic'
@@ -302,17 +364,23 @@
         >
       </div>
       {#if element.type === 'text'}
+        {@const chars = characters(element)}
         <label
-          >Text<textarea value={element.text} onchange={(e) => patch(element.id, { text: e.currentTarget.value })}
-          ></textarea></label
+          >Text<textarea
+            value={element.text}
+            onchange={(e) => patch(element.id, withText(element, e.currentTarget.value))}></textarea></label
         >
+        {#if editing(element)}<p class="hint character-scope">Character settings apply to the selected text.</p>{/if}
         <div class="grid">
           <label
             >Font<select
-              value={fontValue(element)}
+              value={chars.fontFamily === MIXED || chars.fontResourceId === MIXED
+                ? ''
+                : fontValue({ fontResourceId: chars.fontResourceId, fontFamily: chars.fontFamily })}
               disabled={fontBusy}
               onchange={(e) => void chooseFont(element.id, e.currentTarget.value)}
-              ><option value="sans-serif">System sans</option>{#if editor.document.fonts.length}<optgroup
+              >{#if chars.fontFamily === MIXED || chars.fontResourceId === MIXED}<option value="" disabled>Mixed</option
+                >{/if}<option value="sans-serif">System sans</option>{#if editor.document.fonts.length}<optgroup
                   label="In this label"
                   >{#each editor.document.fonts as font (font.id)}<option value={font.id}
                       >{font.family} {font.weight}</option
@@ -333,22 +401,24 @@
               type="number"
               min="1"
               step="0.5"
-              value={toPoints(element.fontSize)}
-              title={`${element.fontSize} mm on the label`}
-              onchange={(e) => patch(element.id, { fontSize: fromPoints(number(e.currentTarget.value)) })}
+              value={chars.fontSize === MIXED ? '' : toPoints(chars.fontSize)}
+              placeholder={chars.fontSize === MIXED ? 'Mixed' : undefined}
+              title={chars.fontSize === MIXED ? 'Mixed sizes' : `${chars.fontSize} mm on the label`}
+              onchange={(e) => character(element.id, { fontSize: fromPoints(number(e.currentTarget.value)) })}
             /></label
           ><label
-            >Text color<input
+            >Text color{#if chars.color === MIXED}<span class="hint"> (mixed)</span>{/if}<input
               type="color"
-              value={sdkColour(element.color) ?? defaultInk}
-              onchange={(e) => patch(element.id, { color: e.currentTarget.value })}
+              value={chars.color === MIXED ? defaultInk : (sdkColour(chars.color) ?? defaultInk)}
+              onchange={(e) => character(element.id, { color: e.currentTarget.value })}
             /></label
           ><label
             >Letter spacing (mm)<input
               type="number"
               step=".01"
-              value={element.letterSpacing ?? 0}
-              onchange={(e) => patch(element.id, { letterSpacing: number(e.currentTarget.value) })}
+              value={chars.letterSpacing === MIXED ? '' : chars.letterSpacing}
+              placeholder={chars.letterSpacing === MIXED ? 'Mixed' : undefined}
+              onchange={(e) => character(element.id, { letterSpacing: number(e.currentTarget.value) })}
             /></label
           ><label
             >Line height<input
@@ -390,33 +460,29 @@
           <button
             type="button"
             class="weight"
-            aria-pressed={element.fontWeight >= 600}
+            aria-pressed={chars.fontWeight === MIXED ? 'mixed' : chars.fontWeight >= 600}
             disabled={fontBusy}
             title="Bold uses the family's bold face when the label has or can embed one"
-            onclick={() =>
-              void setFace(element.id, element.fontFamily, element.fontWeight >= 600 ? 400 : 700, element.fontStyle)}
-            >Bold</button
+            onmousedown={keepFocus}
+            onclick={() => toggleFace(element, 'bold')}>Bold</button
           >
           <button
             type="button"
             class="weight italic"
-            aria-pressed={element.fontStyle === 'italic'}
+            aria-pressed={chars.fontStyle === MIXED ? 'mixed' : chars.fontStyle === 'italic'}
             disabled={fontBusy}
             title="Italic uses the family's italic face when the label has or can embed one, and slants it otherwise"
-            onclick={() =>
-              void setFace(
-                element.id,
-                element.fontFamily,
-                element.fontWeight,
-                element.fontStyle === 'italic' ? 'normal' : 'italic',
-              )}>Italic</button
+            onmousedown={keepFocus}
+            onclick={() => toggleFace(element, 'italic')}>Italic</button
           >
           <button
             type="button"
             class="weight underline"
-            aria-pressed={element.underline === true}
-            title="Underline every line of the text"
-            onclick={() => patch(element.id, { underline: element.underline ? undefined : true })}>Underline</button
+            aria-pressed={chars.underline === MIXED ? 'mixed' : chars.underline}
+            title="Underline the text"
+            onmousedown={keepFocus}
+            onclick={() => character(element.id, { underline: chars.underline === true ? undefined : true })}
+            >Underline</button
           >
           {#if supportsLocalFonts()}<button
               type="button"

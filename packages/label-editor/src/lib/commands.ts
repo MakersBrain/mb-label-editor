@@ -14,6 +14,7 @@ import {
   setPathSegmentKind,
   simplifyPath,
 } from './path-operations.js';
+import { withText } from './text-runs.js';
 import { box3dPathCommands, dipPenPathCommands, spiralPathCommands } from './canvas-geometry.js';
 
 export interface Command {
@@ -159,7 +160,11 @@ export const patchElement = (id: Id, patch: Partial<LabelElement>): Command => (
     changed(doc, (copy) => {
       if (['id', 'type', 'groupId', 'childIds'].some((key) => Object.hasOwn(patch, key)))
         throw new Error('Element identity and group links require a dedicated command');
-      Object.assign(elementById(copy, id), structuredClone(patch));
+      const element = elementById(copy, id);
+      // A new text without runs keeps the styles on what did not change, never stale runs.
+      const text = 'text' in patch && !('runs' in patch) && element.type === 'text' && element.runs?.length;
+      Object.assign(element, structuredClone(patch), text ? withText(element, String(patch.text)) : {});
+      if (element.type === 'text' && !element.runs) delete element.runs;
     }),
 });
 export const joinLineElements = (ids: Iterable<Id>): Command => {

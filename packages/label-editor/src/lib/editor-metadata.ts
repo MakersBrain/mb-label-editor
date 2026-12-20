@@ -12,6 +12,7 @@ import {
   type PathElement,
   type ShapeElement,
   type TextElement,
+  type TextRun,
   type Resource,
   type ResourceOrigin,
 } from './model.js';
@@ -52,6 +53,8 @@ export interface EditorMetadata {
       lineHeight?: number;
       textPathId?: string;
       textPathOffset?: number;
+      /** Exact editor runs (family, weight, any CSS colour, unrounded millimetres). */
+      runs?: TextRun[];
       fit?: string;
       fitToBox?: boolean;
       dither?: DitherSettings;
@@ -158,6 +161,7 @@ export function encodeEditorMetadata(document: LabelDocument, allResources: Reso
                 lineHeight: element.lineHeight,
                 textPathId: element.textPathId,
                 textPathOffset: element.textPathOffset,
+                ...(element.runs?.length ? { runs: structuredClone(element.runs) } : {}),
               }
             : {}),
           ...(element.type === 'image' ? { fit: element.fit, dither: element.dither, invert: element.invert } : {}),
@@ -270,6 +274,7 @@ export function restoreElementMetadata(
     lineHeight: saved.lineHeight,
     textPathId: saved.textPathId,
     textPathOffset: saved.textPathOffset,
+    runs: saved.runs,
     fit: saved.fit ?? 'contain',
     fitToBox: saved.fitToBox,
     dither: saved.dither ?? fallback.dither,
@@ -282,6 +287,32 @@ export function restoreElementMetadata(
   };
 }
 
+/** Every font resource a text element prints with: its own and its runs'. */
+export function textFontIds(document: LabelDocument, element: TextElement): string[] {
+  const ids = [textFontId(document, element), ...(element.runs ?? []).map((run) => runFontId(document, element, run))];
+  return [...new Set(ids.filter((id): id is string => !!id))];
+}
+/** The font resource a run prints with, by the same match as its element's. */
+export function runFontId(document: LabelDocument, element: TextElement, run: TextRun) {
+  if (run.fontFamily === undefined) {
+    // Same family and weight; a run that changes only italic takes the face of its own style.
+    const style = run.fontStyle ?? element.fontStyle ?? 'normal';
+    const own = textFontId(document, element);
+    if (style === (document.fonts.find((font) => font.id === own)?.style ?? element.fontStyle ?? 'normal')) return own;
+    return (
+      document.fonts.find(
+        (font) => font.family === element.fontFamily && font.weight === element.fontWeight && font.style === style,
+      )?.id ?? own
+    );
+  }
+  return textFontId(document, {
+    ...element,
+    fontFamily: run.fontFamily,
+    fontWeight: run.fontWeight ?? 400,
+    fontResourceId: run.fontResourceId,
+    fontStyle: run.fontStyle ?? element.fontStyle,
+  });
+}
 /** Use the same implicit font match for template pruning and SDK output. */
 export function textFontId(document: LabelDocument, element: TextElement) {
   return (
@@ -471,6 +502,7 @@ function elementMetadata(value: unknown): EditorMetadata['elements'] {
       ...(Number.isFinite(item.textPathOffset)
         ? { textPathOffset: Math.max(0, Math.min(100, Number(item.textPathOffset))) }
         : {}),
+      ...(textRuns(item.runs) ? { runs: textRuns(item.runs) } : {}),
       ...(['contain', 'cover', 'stretch'].includes(String(item.fit)) ? { fit: String(item.fit) } : {}),
       ...(item.fitToBox === true ? { fitToBox: true } : {}),
       ...(dither ? { dither } : {}),
@@ -517,6 +549,26 @@ export function patternSetting(value: unknown): FillPattern | undefined {
     background: value.background,
     scale: Math.max(0.5, Math.min(20, Number(value.scale))),
   };
+}
+/** Saved runs, field by field; anything malformed drops the runs rather than guessing. */
+export function textRuns(value: unknown): TextRun[] | undefined {
+  if (!Array.isArray(value) || !value.length) return undefined;
+  const runs: TextRun[] = [];
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.text !== 'string') return undefined;
+    runs.push({
+      text: item.text,
+      ...(typeof item.fontFamily === 'string' ? { fontFamily: item.fontFamily } : {}),
+      ...(Number.isFinite(item.fontWeight) ? { fontWeight: Number(item.fontWeight) } : {}),
+      ...(typeof item.fontResourceId === 'string' ? { fontResourceId: item.fontResourceId } : {}),
+      ...(Number.isFinite(item.fontSize) && Number(item.fontSize) > 0 ? { fontSize: Number(item.fontSize) } : {}),
+      ...(typeof item.color === 'string' ? { color: item.color } : {}),
+      ...(item.fontStyle === 'italic' || item.fontStyle === 'normal' ? { fontStyle: item.fontStyle } : {}),
+      ...(typeof item.underline === 'boolean' ? { underline: item.underline } : {}),
+      ...(Number.isFinite(item.letterSpacing) ? { letterSpacing: Number(item.letterSpacing) } : {}),
+    });
+  }
+  return runs;
 }
 function fallbackElement(value: unknown): EditableFallback | undefined {
   if (

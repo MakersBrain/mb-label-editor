@@ -10,6 +10,8 @@ import { encodeBarcode, encodeQr } from './encoders.js';
 import { elementRootBounds } from './zones.js';
 import { shapePathData, shapeVertices } from './shape-geometry.js';
 import { pathSubpaths } from './canvas-geometry.js';
+import { elementRuns, resolveRun, runLines } from './text-runs.js';
+import type { TextElement, TextRun } from './model.js';
 
 /** Builds a self-contained, physical-size SVG from an editor document. */
 export function exportSvg(document: LabelDocument, options: { templateSource?: LabelDocument } = {}): Uint8Array {
@@ -98,22 +100,30 @@ function renderElement(
       ? document.elements.find((item) => item.id === element.textPathId && item.type === 'path')
       : undefined;
     if (textPath?.type === 'path') {
-      return `<text ${preserveSpaces} opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}" font-family="${escapeXml(element.fontFamily)}" font-size="${n(element.fontSize)}" font-weight="${n(element.fontWeight)}" letter-spacing="${n(element.letterSpacing ?? 0)}"${textDecoration(element)} fill="${escapeXml(element.color ?? 'black')}"><textPath href="#mb-text-path-${escapeXml(textPath.id)}" startOffset="${n(Math.max(0, Math.min(100, element.textPathOffset ?? 0)))}%">${escapeXml(element.text)}</textPath></text>`;
+      return `<text ${preserveSpaces} opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}" font-family="${escapeXml(element.fontFamily)}" font-size="${n(element.fontSize)}" font-weight="${n(element.fontWeight)}" letter-spacing="${n(element.letterSpacing ?? 0)}"${textDecoration(element)} fill="${escapeXml(element.color ?? 'black')}"><textPath href="#mb-text-path-${escapeXml(textPath.id)}" startOffset="${n(Math.max(0, Math.min(100, element.textPathOffset ?? 0)))}%">${runSpans(element, elementRuns(element))}</textPath></text>`;
     }
     const anchor =
       element.horizontalAlign === 'center' ? 'middle' : element.horizontalAlign === 'right' ? 'end' : 'start';
     const tx =
       element.horizontalAlign === 'center' ? x + width / 2 : element.horizontalAlign === 'right' ? x + width : x;
-    const lines = element.text.split('\n');
-    const lineHeight = element.fontSize * (element.lineHeight ?? 1.2);
+    // A line is as tall as its largest run, as the printer lays it out.
+    const lines = runLines(element);
+    const sizes = lines.map((line) =>
+      Math.max(...(line.length ? line : [{ text: '' }]).map((run) => resolveRun(element, run).fontSize)),
+    );
+    const pitch = (size: number) => size * (element.lineHeight ?? 1.2);
+    const below = sizes.slice(1).reduce((sum, size) => sum + pitch(size), 0);
     const startY =
       element.verticalAlign === 'bottom'
-        ? y + height - (lines.length - 1) * lineHeight
+        ? y + height - below
         : element.verticalAlign === 'middle'
-          ? y + height / 2 - ((lines.length - 1) * lineHeight) / 2
-          : y + element.fontSize;
+          ? y + height / 2 - below / 2
+          : y + sizes[0];
     const tspans = lines
-      .map((line, index) => `<tspan x="${n(tx)}" dy="${index ? n(lineHeight) : '0'}">${escapeXml(line)}</tspan>`)
+      .map(
+        (line, index) =>
+          `<tspan x="${n(tx)}" dy="${index ? n(pitch(sizes[index])) : '0'}">${runSpans(element, line)}</tspan>`,
+      )
       .join('');
     return `<text ${transform} ${preserveSpaces} x="${n(tx)}" y="${n(startY)}" text-anchor="${anchor}" font-family="${escapeXml(element.fontFamily)}" font-size="${n(element.fontSize)}" font-weight="${n(element.fontWeight)}" letter-spacing="${n(element.letterSpacing ?? 0)}"${textDecoration(element)} fill="${escapeXml(element.color ?? 'black')}">${tspans}</text>`;
   }
@@ -159,6 +169,26 @@ function renderElement(
   return '';
 }
 
+/** Each run as a span that names only what differs from its element. */
+function runSpans(element: TextElement, runs: TextRun[]): string {
+  return runs
+    .map((run) => {
+      if (Object.keys(run).length === 1) return escapeXml(run.text);
+      const style = resolveRun(element, run);
+      const attributes = [
+        run.fontFamily !== undefined
+          ? `font-family="${escapeXml(style.fontFamily)}" font-weight="${n(style.fontWeight)}"`
+          : '',
+        run.fontSize !== undefined ? `font-size="${n(style.fontSize)}"` : '',
+        run.color !== undefined ? `fill="${escapeXml(style.color ?? 'black')}"` : '',
+        run.fontStyle !== undefined ? `font-style="${style.fontStyle}"` : '',
+        run.underline !== undefined ? `text-decoration="${style.underline ? 'underline' : 'none'}"` : '',
+        run.letterSpacing !== undefined ? `letter-spacing="${n(style.letterSpacing)}"` : '',
+      ].filter(Boolean);
+      return `<tspan ${attributes.join(' ')}>${escapeXml(run.text)}</tspan>`;
+    })
+    .join('');
+}
 function textDecoration(element: { fontStyle?: string; underline?: boolean }): string {
   return `${element.fontStyle === 'italic' ? ' font-style="italic"' : ''}${element.underline ? ' text-decoration="underline"' : ''}`;
 }

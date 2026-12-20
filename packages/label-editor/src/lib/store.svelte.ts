@@ -2,10 +2,31 @@
 import { SvelteSet } from 'svelte/reactivity';
 import type { Command } from './commands.js';
 import { DocumentHistory, type HistoryState } from './history.js';
-import { indexDocument, type Id, type LabelDocument, type LabelElement, type Point } from './model.js';
+import {
+  indexDocument,
+  type Id,
+  type LabelDocument,
+  type LabelElement,
+  type Point,
+  type TextElement,
+} from './model.js';
+import type { CharacterChange } from './text-runs.js';
 import { clampZoom, type ViewportSize } from './view.js';
 import type { InsertType } from './insert.js';
 
+/**
+ * A text element being edited in place: its draft and selected characters, so the Inspector can
+ * show and change the selection's character settings, as InDesign and Figma do.
+ */
+export interface TextEditSession {
+  id: Id;
+  /** The draft as typed, which may be ahead of the document. */
+  element: TextElement;
+  start: number;
+  end: number;
+  /** Applies character settings to the selection (or the whole draft when nothing is selected). */
+  apply(change: CharacterChange): void;
+}
 export interface ViewState {
   zoom: number;
   pan: Point;
@@ -93,6 +114,8 @@ export class EditorStore {
   nodeSelection = $state<{ pathId?: Id; keys: Set<string> }>({ keys: new Set() });
   /** Pointer position over the label in millimetres, for the status bar; undefined when the pointer is elsewhere. */
   pointer: Point | undefined = $state.raw(undefined);
+  /** Set while a text element is edited in place on the canvas. */
+  textEdit: TextEditSession | undefined = $state.raw(undefined);
   canUndo = $state(false);
   canRedo = $state(false);
   undoLabel = $state<string | undefined>(undefined);

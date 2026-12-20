@@ -25,7 +25,19 @@
   import ZoomControl from './ZoomControl.svelte';
   import type { PrinterDefinition, PrinterSdk } from '../print/types.js';
   import ThermalPreview from './ThermalPreview.svelte';
-  import type { Bounds, FontResource, LabelDocument, LabelElement, Point, Resource } from '../model.js';
+  import RichTextEditor from './RichTextEditor.svelte';
+  import { elementRuns, resolveRun, runLines } from '../text-runs.js';
+  import { mergeText } from '../template/materialize.js';
+  import type {
+    Bounds,
+    FontResource,
+    LabelDocument,
+    LabelElement,
+    Point,
+    Resource,
+    TextElement,
+    TextRun,
+  } from '../model.js';
   import { elementAncestry, isEffectivelyLocked, isEffectivelyVisible } from '../model.js';
   import { shapePathData, shapeVertices } from '../shape-geometry.js';
   import { rebasePathCommands } from '../path-operations.js';
@@ -937,6 +949,53 @@
     lineWidths.set(key, width);
     return width;
   }
+  /** The runs the canvas shows: the selected record's values merged in, each keeping its run's style. */
+  function displayRuns(element: TextElement): TextRun[] {
+    if (!currentRecord || !element.text.includes('{{')) return elementRuns(element);
+    try {
+      const merged = mergeText(element, { record: currentRecord, locale: globalThis.navigator?.language });
+      return elementRuns({ ...element, ...merged });
+    } catch {
+      return elementRuns(element);
+    }
+  }
+  /** Widest line of styled runs in pixels, each run measured in its own face and size. */
+  function runsWidth(element: TextElement, runs: TextRun[]): number {
+    if (measurer === undefined)
+      measurer = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+    if (!measurer) return 0;
+    let widest = 0;
+    for (const line of runLines(element, runs)) {
+      let width = 0;
+      for (const run of line) {
+        const style = resolveRun(element, run);
+        measurer.font = `${style.fontStyle === 'italic' ? 'italic ' : ''}${style.fontWeight} ${style.fontSize * pxPerMm}px ${style.fontFamily}`;
+        width += measurer.measureText(run.text).width + style.letterSpacing * pxPerMm * [...run.text].length;
+      }
+      widest = Math.max(widest, width);
+    }
+    return widest;
+  }
+  /** Shrink-to-fit scales every run alike, as the SDK does: the factor for the largest run. */
+  /**
+   * The body of styled text has no size of its own: with a line height in proportion, each line
+   * is then as tall as its largest run, as the printer lays it out, and never the box's size. Nor
+   * an underline: one on the body would run under every run, whatever the run says.
+   */
+  const RUNS_BODY = ';font-size:0;text-decoration:none';
+  /** `generation` changes when an embedded face finishes loading, so the fit is measured again. */
+  function runsFit(element: TextElement, runs: TextRun[], generation = 0): number {
+    void generation;
+    if (element.overflow !== 'shrink-to-fit') return 1;
+    const widest = runsWidth(element, runs);
+    const tallest = Math.max(...runs.map((run) => resolveRun(element, run).fontSize));
+    return Math.min(1, widest ? (element.transform.width * pxPerMm) / widest : 1, element.transform.height / tallest);
+  }
+  /** Each run's own settings as CSS, at the fitted scale. */
+  function runStyle(element: TextElement, run: TextRun, fit: number): string {
+    const style = resolveRun(element, run);
+    return `font-family:${fontStack(style.fontFamily)};font-weight:${style.fontWeight};font-size:${style.fontSize * fit * pxPerMm}px;letter-spacing:${style.letterSpacing * fit * pxPerMm}px;font-style:${style.fontStyle};text-decoration:${style.underline ? 'underline' : 'none'}${style.color ? `;color:${style.color}` : ''}`;
+  }
   /** Mirrors the SDK's shrink-to-fit: one linear scale down to whichever of the box's width or height binds first. */
   function fittedFontSize(element: Extract<LabelElement, { type: 'text' }>, text: string): number {
     const widest = lineWidth(element, text, element.fontSize);
@@ -956,10 +1015,16 @@
   function textStyle(element: Extract<LabelElement, { type: 'text' }>, _generation = 0): string {
     const text = merged(element.text);
     const wraps = element.overflow === 'word-wrap' || element.overflow === 'auto-height';
-    const size = element.overflow === 'shrink-to-fit' ? fittedFontSize(element, text) : element.fontSize;
+    const styled = element.runs?.length ? displayRuns(element) : undefined;
+    const fit = styled ? runsFit(element, styled) : 1;
+    const size = styled
+      ? element.fontSize * fit
+      : element.overflow === 'shrink-to-fit'
+        ? fittedFontSize(element, text)
+        : element.fontSize;
+    const width = styled ? runsWidth(element, styled) * fit : lineWidth(element, text, size);
     // The printer truncates a long line from its tail, so an overflowing line is pinned to the start rather than centred.
-    const align =
-      !wraps && lineWidth(element, text, size) > element.transform.width * pxPerMm ? 'left' : element.horizontalAlign;
+    const align = !wraps && width > element.transform.width * pxPerMm ? 'left' : element.horizontalAlign;
     return `font-family:${fontStack(element.fontFamily)};font-weight:${element.fontWeight};font-size:${size * pxPerMm}px;letter-spacing:${(element.letterSpacing ?? 0) * pxPerMm}px;line-height:${element.lineHeight ?? 1.2};text-align:${align};white-space:${wraps ? 'pre-wrap' : 'pre'};overflow-wrap:${wraps ? 'anywhere' : 'normal'}${element.color ? `;color:${element.color}` : ''}${element.fontStyle === 'italic' ? ';font-style:italic' : ''}${element.underline ? ';text-decoration:underline' : ''}`;
   }
   const registeredFonts = new Set<string>();
@@ -1092,7 +1157,6 @@
   );
   /** Text element being edited in place, with its draft. The textarea lives in the unscaled chrome layer over the element. */
   let editingText = $state<string | undefined>();
-  let textDraft = $state('');
   const editingElement = $derived(
     editingText
       ? (editor.document.elements.find((item) => item.id === editingText && item.type === 'text') as
@@ -1115,30 +1179,36 @@
   function startTextEdit(element: LabelElement) {
     if (element.type !== 'text') return;
     editingText = element.id;
-    textDraft = element.text;
     editor.select([element.id]);
-    requestAnimationFrame(() => {
-      const area = document.querySelector<HTMLTextAreaElement>('textarea.inline-edit');
-      area?.focus();
-      area?.select();
-    });
   }
-  function commitTextEdit() {
-    const id = editingText;
-    if (!id) return;
-    editingText = undefined;
-    const element = editor.document.elements.find((item) => item.id === id);
-    if (element?.type === 'text' && element.text !== textDraft) editor.execute(patchElement(id, { text: textDraft }));
+  /** The fields in-place editing changes: the text, its runs and the box's character settings. */
+  const editedFields = [
+    'text',
+    'runs',
+    'fontFamily',
+    'fontWeight',
+    'fontResourceId',
+    'fontSize',
+    'color',
+    'fontStyle',
+    'underline',
+    'letterSpacing',
+  ] as const;
+  function commitTextEdit(draft: TextElement) {
+    const element = editor.document.elements.find((item) => item.id === draft.id);
+    if (element?.type !== 'text') return;
+    const patch: Partial<TextElement> = {};
+    for (const field of editedFields)
+      if (JSON.stringify(draft[field]) !== JSON.stringify(element[field]))
+        (patch as Record<string, unknown>)[field] = structuredClone($state.snapshot(draft[field]));
+    // The draft's runs go with its text, so the command keeps them as typed.
+    if ('text' in patch) patch.runs = structuredClone($state.snapshot(draft.runs));
+    if (Object.keys(patch).length) editor.execute(patchElement(draft.id, patch));
   }
-  function textEditKeys(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      editingText = undefined;
-    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      commitTextEdit();
-    }
-  }
+  // Editing ends when the element stops being the only selection (a click elsewhere, Escape, delete).
+  $effect(() => {
+    if (editingText && !(editor.selection.size === 1 && editor.selection.has(editingText))) editingText = undefined;
+  });
   /** Double-click edits a text element that is already selectable on its own; inside a group it first selects the child. */
   function activateElement(event: MouseEvent, element: LabelElement) {
     if (element.type === 'text' && (!element.groupId || editor.selection.has(element.id))) {
@@ -1335,8 +1405,18 @@
               ondblclick={(event) => activateElement(event, element)}
               aria-label={element.name}
             >
-              {#if element.type === 'text' && !textPathFor(element)}<span style={textBoxStyle(element)}
-                  ><span class="text-body" style={textStyle(element, fontGeneration)}>{merged(element.text)}</span
+              {#if element.type === 'text' && !textPathFor(element)}<span
+                  style={textBoxStyle(element)}
+                  style:visibility={editingText === element.id ? 'hidden' : undefined}
+                  ><span
+                    class="text-body"
+                    style={textStyle(element, fontGeneration) + (element.runs?.length ? RUNS_BODY : '')}
+                    >{#if element.runs?.length}{@const runs = displayRuns(element)}{@const fit = runsFit(
+                        element,
+                        runs,
+                        fontGeneration,
+                      )}{#each runs as run, index (index)}<span style={runStyle(element, run, fit)}>{run.text}</span
+                        >{/each}{:else}{merged(element.text)}{/if}</span
                   ></span
                 >
               {:else if element.type === 'barcode'}<span class="placeholder" style:color={element.color}
@@ -1728,15 +1808,17 @@
     {#if !editor.document.elements.length}
       <p class="empty-hint">Add text or a shape from the tools on the left, or drop an asset here.</p>
     {/if}
-    {#if editingRect}
-      <textarea
-        class="inline-edit"
-        aria-label="Edit text"
-        style={`left:${editingRect.left}px;top:${editingRect.top}px;width:${editingRect.width}px;height:${editingRect.height}px;font-size:${(editingElement?.fontSize ?? 4) * PX_PER_MM * editor.view.zoom}px`}
-        value={textDraft}
-        oninput={(event) => (textDraft = event.currentTarget.value)}
-        onblur={commitTextEdit}
-        onkeydown={textEditKeys}></textarea>
+    {#if editingRect && editingElement}
+      {#key editingText}
+        <RichTextEditor
+          {editor}
+          element={editingElement}
+          rect={editingRect}
+          scale={PX_PER_MM * editor.view.zoom}
+          oncommit={commitTextEdit}
+          onclose={() => (editingText = undefined)}
+        />
+      {/key}
     {/if}
   </div>
   <ZoomControl {editor} />
@@ -2460,19 +2542,5 @@
     text-align: center;
     color: var(--mble-text-muted);
     font-size: var(--mble-text-body);
-  }
-  .inline-edit {
-    position: absolute;
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--mble-primary);
-    background: var(--mble-paper);
-    color: var(--mble-ink);
-    font-family: inherit;
-    line-height: 1.2;
-    resize: none;
-    pointer-events: auto;
-    z-index: calc(var(--mble-z-canvas-chrome) + 3);
   }
 </style>

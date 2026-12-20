@@ -113,6 +113,23 @@ export interface ElementBase {
   groupId?: Id;
   constraints?: Constraint[];
 }
+/**
+ * A piece of a text element with its own character settings, following InDesign and Figma:
+ * face, size, colour, italic, underline and letter spacing belong to text ranges; alignment,
+ * line height and overflow belong to the box. A field left out falls back to the element.
+ * The runs' texts always join to exactly the element's `text`.
+ */
+export interface TextRun {
+  text: string;
+  fontFamily?: string;
+  fontWeight?: number;
+  fontResourceId?: Id;
+  fontSize?: number;
+  color?: string;
+  fontStyle?: 'normal' | 'italic';
+  underline?: boolean;
+  letterSpacing?: number;
+}
 export interface TextElement extends ElementBase {
   type: 'text';
   text: string;
@@ -137,6 +154,8 @@ export interface TextElement extends ElementBase {
   textPathId?: Id;
   /** Start position along the assigned path as a percentage. */
   textPathOffset?: number;
+  /** Styled pieces of `text`; absent when the whole text has the element's style. */
+  runs?: TextRun[];
 }
 export interface ImageElement extends ElementBase {
   type: 'image';

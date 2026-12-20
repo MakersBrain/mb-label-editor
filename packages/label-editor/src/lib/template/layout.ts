@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { ditherSetting, gradientSetting, patternSetting, textFontId } from '../editor-metadata.js';
+import { ditherSetting, gradientSetting, patternSetting, textFontIds } from '../editor-metadata.js';
 import { uuid, type Id, type LabelDocument, type LabelElement, type PathElement, type TemplateData } from '../model.js';
 
 function pick<T extends object, K extends keyof T>(source: T, ...keys: K[]): Pick<T, K> {
@@ -101,10 +101,7 @@ export function emptyLayout(document: LabelDocument): LabelDocument {
   for (const element of document.elements) {
     if (element.type === 'image' || element.type === 'svg') used.add(element.resourceId);
     if (element.type === 'path' && element.sourceFontResourceId) used.add(element.sourceFontResourceId);
-    if (element.type === 'text') {
-      const id = textFontId(document, element);
-      if (id) used.add(id);
-    }
+    if (element.type === 'text') for (const id of textFontIds(document, element)) used.add(id);
   }
   // The SDK regenerates editor state and per-image settings from the elements.
   // Only these global rendering hints need to survive from imported extensions.

@@ -73,7 +73,7 @@ test('exports the current label as canonical JSON from the File menu', async ({ 
   const path = await exported.path();
   expect(path).not.toBeNull();
   const json = JSON.parse(await readFile(path!, 'utf8')) as { version: number; media: { unit: string } };
-  expect(json).toMatchObject({ version: 4, media: { unit: 'micrometre' } });
+  expect(json).toMatchObject({ version: 5, media: { unit: 'micrometre' } });
   await expect(page.locator('footer')).toContainText('Exported JSON.');
 });
 
@@ -2224,6 +2224,66 @@ test('canvas chrome stays unscaled, the empty label shows a hint and text edits 
     .dispatchEvent('wheel', { deltaY: 240, clientX: 400, clientY: 300 });
   const after = (await handle.boundingBox())!;
   expect(Math.abs(after.width - before.width)).toBeLessThan(1.5);
+});
+
+test('selected characters take their own style while the box keeps its own', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Drawing tools' })
+    .getByRole('button', { name: 'Text', exact: true })
+    .click();
+  const text = page.locator('.element.text');
+  await text.dblclick();
+  const area = page.getByLabel('Edit text');
+  await area.fill('Blueberry jam');
+  // Select "jam" and make it bold from the keyboard, then underline it from the Inspector.
+  await area.press('End');
+  for (let index = 0; index < 3; index += 1) await area.press('Shift+ArrowLeft');
+  await area.press('Control+b');
+  const inspector = page.locator('#inspector');
+  await expect(inspector.getByText('Character settings apply to the selected text.')).toBeVisible();
+  await expect(inspector.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
+  await inspector.getByRole('button', { name: 'Underline' }).click();
+  await area.press('Control+Enter');
+  await expect(area).toHaveCount(0);
+  const styled = text.locator('span.text-body span');
+  await expect(styled).toHaveText(['Blueberry ', 'jam']);
+  await expect(styled.nth(1)).toHaveCSS('font-weight', '700');
+  await expect(styled.nth(1)).toHaveCSS('text-decoration-line', 'underline');
+  await expect(styled.nth(0)).toHaveCSS('text-decoration-line', 'none');
+  // With the box selected the Inspector reports the mix, and a box setting reaches every run.
+  await expect(inspector.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'mixed');
+  await inspector.getByRole('button', { name: 'Underline' }).click();
+  await expect(styled.nth(0)).toHaveCSS('text-decoration-line', 'underline');
+  // Typing in the plain text keeps the bold word bold.
+  await inspector.getByLabel('Text', { exact: true }).fill('Fresh blueberry jam');
+  await inspector.getByLabel('Text', { exact: true }).blur();
+  await expect(styled).toHaveText(['Fresh blueberry ', 'jam']);
+});
+
+test('Escape drops what was typed, and the open editor follows a change made in the Inspector', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Drawing tools' })
+    .getByRole('button', { name: 'Text', exact: true })
+    .click();
+  const text = page.locator('.element.text');
+  const field = page.locator('#inspector').getByLabel('Text', { exact: true });
+  const before = await field.inputValue();
+  await text.dblclick();
+  const area = page.getByLabel('Edit text');
+  await area.pressSequentially('Typed and dropped');
+  await area.press('Escape');
+  await expect(area).toHaveCount(0);
+  await expect(field).toHaveValue(before);
+  // While editing, the Inspector's Text field wins over the draft, and a later style keeps it.
+  await text.dblclick();
+  await field.fill('From the Inspector');
+  await field.blur();
+  await page.locator('#inspector').getByLabel('Size (pt)').fill('14');
+  await page.locator('#inspector').getByLabel('Size (pt)').press('Tab');
+  await expect(field).toHaveValue('From the Inspector');
+  await expect(text.locator('span.text-body')).toHaveText('From the Inspector');
 });
 
 test('keyboard resizes and rotates the selection', async ({ page }) => {
