@@ -27,29 +27,49 @@ const TOP_MODULES = ['index', 'preferences', 'services'];
 // so a subfolder or a layer index.ts never looks like a layer; deeper files share one looser block.
 const EXACT_DEPTH = 4;
 const BROWSER_GLOBALS = ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'indexedDB', 'location'];
+// Other names for the window, banned with the list above.
+const WINDOW_ALIASES = ['self', 'top', 'parent', 'frames', 'opener'];
 // Subpaths the package publishes, read from its `exports` so that new entry points need no change here.
 const STUDIO_SUBPATHS = Object.keys(
   JSON.parse(readFileSync(new URL('./packages/studio-editor/package.json', import.meta.url), 'utf8')).exports,
 )
   .filter((key) => key !== '.')
   .map((key) => key.slice(2));
+// Known gaps, all of them visible in review and absent from the code today:
+// - paths that are not normalised, such as `.././ui/x.js`, `../core/../ui/x.js` or `../../src/ui/x.js`;
+// - files more than EXACT_DEPTH folders below their layer, where a subfolder named after a layer is flagged;
+// - `import.meta.glob(...)`, computed or concatenated `import()`, `new globalThis.URL(...)`, `require()` in .cjs
+//   and JSDoc `import()` types;
+// - browser APIs outside the lists above (`fetch`, `matchMedia`), `typeof window` in a type, and globals reached
+//   through an alias of `globalThis` or `Reflect.get`.
 
+// An optional query such as `?url`, `?raw` or `?inline`, which Vite reads after a path.
+const QUERY = '(?:\\?.*)?';
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 const anyOf = (names) => `(?:${names.map(escapeRegex).join('|')})`;
 // An `exports` key such as `data/workers/*` matches any path in place of its `*`.
 const anySubpath = (keys) => `(?:${keys.map((key) => escapeRegex(key).replaceAll('\\*', '.+')).join('|')})`;
 // A relative specifier that climbs `up` folders (`./` for 0) and then names one of `folders` or `modules`.
+// When `modules` include index, the bare end of the climb (`..`, `../`, `../.`; `.` for 0) is src/index.ts too.
 function climbTo(up, folders, modules, exact = true) {
-  const climb = up === 0 ? '\\./' : `(?:\\./)?(?:\\.\\./){${up}${exact ? '' : ','}}`;
+  const count = (n) => `{${n}${exact ? '' : ','}}`;
+  const climb = up === 0 ? '\\./' : `(?:\\./)?(?:\\.\\./)${count(up)}`;
   const targets = [];
-  if (folders.length) targets.push(`${anyOf(folders)}(?:/|$)`);
-  if (modules.length) targets.push(`${anyOf(modules)}(?:\\.[cm]?[jt]s)?$`);
-  return `^${climb}(?:${targets.join('|')})`;
+  if (folders.length) targets.push(`${anyOf(folders)}(?:[/?]|$)`);
+  if (modules.length) targets.push(`${anyOf(modules)}(?:\\.[cm]?[jt]s)?${QUERY}$`);
+  const alternatives = [`${climb}(?:${targets.join('|')})`];
+  if (modules.includes('index'))
+    alternatives.push(up === 0 ? '\\.(?:/\\.?)?$' : `(?:\\./)?(?:\\.\\./)${count(up - 1)}\\.\\.(?:/\\.?)?$`);
+  return `^(?:${alternatives.join('|')})`;
 }
 // One block for `files`. `no-restricted-imports` covers static imports, `import type` and `export ... from`;
 // `no-restricted-syntax` covers dynamic `import()` (string or template), `import('...')` types and
 // `new URL('...', import.meta.url)`, which is how workers and assets are loaded.
-function restrictImports(files, restrictions, { browserGlobals = false, componentsBanned = false } = {}) {
+function restrictImports(
+  files,
+  restrictions,
+  { browserGlobals = false, componentsBanned = false, ignores = undefined } = {},
+) {
   const syntax = restrictions.flatMap(({ regex, message }) => {
     const literal = `/${new RegExp(regex).source}/`;
     return [
@@ -74,21 +94,30 @@ function restrictImports(files, restrictions, { browserGlobals = false, componen
   };
   if (browserGlobals) {
     const message = 'model and core must not use browser globals; take the value as a parameter.';
-    rules['no-restricted-globals'] = ['error', ...BROWSER_GLOBALS.map((name) => ({ name, message }))];
+    const names = [...BROWSER_GLOBALS, ...WINDOW_ALIASES];
+    rules['no-restricted-globals'] = ['error', ...names.map((name) => ({ name, message }))];
     rules['no-restricted-properties'] = [
       'error',
-      ...BROWSER_GLOBALS.map((property) => ({ object: 'globalThis', property, message })),
+      ...[...BROWSER_GLOBALS, 'self'].map((property) => ({ object: 'globalThis', property, message })),
     ];
   }
-  return { files, rules };
+  return ignores ? { files, ignores, rules } : { files, rules };
 }
-const NO_SELF_IMPORT = {
-  regex: '^@makersbrain/studio-editor(?:/|$)',
-  message: 'Inside src/, import other modules by relative path, not through the package name.',
-};
+// Inside src/, modules import each other by relative path. The package name resolves to dist/, and
+// `packages/...` resolves through the root tsconfig's baseUrl; both would skip the layer rules.
+const NO_PACKAGE_PATHS = [
+  {
+    regex: '^@makersbrain/studio-editor(?:/|$)',
+    message: 'Inside src/, import other modules by relative path, not through the package name.',
+  },
+  { regex: '^packages/', message: 'Inside src/, import by relative path.' },
+];
 const NO_SVELTE = [
   { regex: '^svelte(?:/|$)', message: 'Only ui may import Svelte.' },
-  { regex: '\\.svelte(?:\\.[cm]?[jt]s)?$', message: 'Only ui may import a Svelte component or runes module.' },
+  {
+    regex: `\\.svelte(?:\\.[cm]?[jt]s)?${QUERY}$`,
+    message: 'Only ui may import a Svelte component or runes module.',
+  },
 ];
 const layerRules = [];
 for (const [layer, allowed] of Object.entries(MAY_IMPORT)) {
@@ -103,7 +132,7 @@ for (const [layer, allowed] of Object.entries(MAY_IMPORT)) {
     const restrictions = [
       { regex: climbTo(depth + 1, forbidden, TOP_MODULES, exact), message },
       ...NO_SVELTE,
-      NO_SELF_IMPORT,
+      ...NO_PACKAGE_PATHS,
     ];
     layerRules.push(restrictImports([`${dir}*.${CODE}`], restrictions, options));
     layerRules.push(
@@ -114,7 +143,26 @@ for (const [layer, allowed] of Object.entries(MAY_IMPORT)) {
     );
   }
 }
+// Any other code file directly in src/, or in a folder under src/ that is not a layer, gets model's rules
+// until the table names its place.
+const UNPLACED = {
+  ignores: [`${SRC}/{index,preferences,services}.${CODE}`, `${SRC}/{${LAYERS.join(',')}}/**`],
+  restrictions: [
+    {
+      regex: `^(?:(?:\\./)?(?:\\.\\./)*(?:${anyOf(LAYERS)}(?:[/?]|$)|${anyOf(TOP_MODULES)}(?:\\.[cm]?[jt]s)?${QUERY}$)|\\.{1,2}(?:/\\.{1,2})*/?$)`,
+      message: 'This file is in no layer: place it in a layer folder (docs/stories/e0-layers.md).',
+    },
+    ...NO_SVELTE,
+    ...NO_PACKAGE_PATHS,
+  ],
+};
 layerRules.push(
+  restrictImports([`${SRC}/**/*.${CODE}`], UNPLACED.restrictions, { browserGlobals: true, ignores: UNPLACED.ignores }),
+  restrictImports([`${SRC}/**/*.svelte`, `${SRC}/**/*.svelte.{ts,js}`], UNPLACED.restrictions, {
+    browserGlobals: true,
+    componentsBanned: true,
+    ignores: UNPLACED.ignores,
+  }),
   restrictImports(
     [`${SRC}/{preferences,services}.${CODE}`],
     [
@@ -123,19 +171,19 @@ layerRules.push(
         message: 'preferences.ts and services.ts may import every layer except ui.',
       },
       ...NO_SVELTE,
-      NO_SELF_IMPORT,
+      ...NO_PACKAGE_PATHS,
     ],
   ),
-  restrictImports([`${SRC}/index.ts`, `${SRC}/ui/**/*.${CODE}`], [NO_SELF_IMPORT]),
+  restrictImports([`${SRC}/index.ts`, `${SRC}/ui/**/*.${CODE}`], NO_PACKAGE_PATHS),
   restrictImports(
     [`apps/pwa/**/*.${CODE}`],
     [
       {
-        regex: '(?:^|/)packages/studio-editor/(?:src|dist)(?:/|$)',
+        regex: '(?:^|/)(?:packages/studio-editor|node_modules/@makersbrain/studio-editor)/(?:src|dist)(?:/|$)',
         message: 'apps/pwa imports @makersbrain/studio-editor through its public entry points only.',
       },
       {
-        regex: `^@makersbrain/studio-editor/(?!${anySubpath(STUDIO_SUBPATHS)}$)`,
+        regex: `^@makersbrain/studio-editor/(?!${anySubpath(STUDIO_SUBPATHS)}${QUERY}$)`,
         message: 'This path is not in the exports of @makersbrain/studio-editor.',
       },
     ],

@@ -37,10 +37,13 @@ const TOP_MODULES = ['index', 'preferences', 'services'];
 // 0 is a file directly in the layer folder; 5 is past the exactly matched depths in eslint.config.js.
 const DEPTHS = [0, 1, 2, 3, 4, 5];
 const BROWSER_GLOBALS = ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'indexedDB', 'location'];
+const WINDOW_ALIASES = ['self', 'top', 'parent', 'frames', 'opener'];
 
 const fileAt = (layer, depth, name = 'probe.ts') =>
   `${SRC}/${layer}/${['a', 'b', 'c', 'd', 'e'].slice(0, depth).join('/')}${depth ? '/' : ''}${name}`;
 const toSrc = (depth) => '../'.repeat(depth + 1);
+// Every file the generated layer blocks cover, at each depth.
+const LAYER_FILES = LOWER.flatMap((layer) => DEPTHS.map((depth) => [layer, depth, fileAt(layer, depth)]));
 const valueImport = (specifier) => `import { value } from '${specifier}';\nexport const copy = value;\n`;
 
 async function lint(file, code) {
@@ -72,7 +75,20 @@ test('each layer folder imports only the layers below it, at every folder depth'
         if (target === layer || MAY_IMPORT[layer].includes(target)) await assertAllowed(file, code);
         else await assertBlocked(file, code);
       }
-      for (const name of TOP_MODULES) await assertBlocked(file, valueImport(`${toSrc(depth)}${name}.js`));
+      await assertBlocked(file, valueImport(`./${toSrc(depth)}ui/module.js`));
+      await assertBlocked(file, valueImport(`${toSrc(depth)}ui?raw`));
+      for (const name of TOP_MODULES)
+        for (const suffix of ['.js', '.ts', '', '.ts?url'])
+          await assertBlocked(file, valueImport(`${toSrc(depth)}${name}${suffix}`));
+      // A directory import of src/ is src/index.ts, the whole UI.
+      const up = '../'.repeat(depth);
+      for (const bare of [`${up}..`, `${up}../`, `${up}../.`, `./${up}..`])
+        await assertBlocked(file, valueImport(bare));
+      // The layer's own index stays allowed. Past the exactly matched depths it looks like src/index.ts
+      // (a known gap noted in eslint.config.js), so it is checked only up to depth 4.
+      if (depth <= 4)
+        for (const own of depth === 0 ? ['.', './', './index.js'] : [`${'../'.repeat(depth - 1)}..`, `${up}index.js`])
+          await assertAllowed(file, valueImport(own));
     }
 });
 
@@ -99,8 +115,12 @@ test('every import form is checked: type, re-export, side effect, dynamic, impor
     ['no-restricted-syntax', (s) => `export const load = (name: string) => import(\`${s}\${name}\`);\n`],
     ['no-restricted-syntax', (s) => `export type Copy = import('${s}').Value;\n`],
     ['no-restricted-syntax', (s) => `export const url = new URL('${s}', import.meta.url);\n`],
+    ['no-restricted-syntax', (s) => `export const url = new URL(\`${s}\`, import.meta.url);\n`],
   ];
-  const sources = [...LOWER.map((layer) => [fileAt(layer, 0), '../ui/']), [`${SRC}/preferences.ts`, './ui/']];
+  const sources = [
+    ...LAYER_FILES.map(([, depth, file]) => [file, `${toSrc(depth)}ui/`]),
+    [`${SRC}/preferences.ts`, './ui/'],
+  ];
   for (const [file, target] of sources)
     for (const [rule, form] of forms) await assertBlocked(file, form(`${target}module.js`), rule);
 });
@@ -117,6 +137,7 @@ test('.js, .mjs, .mts and Svelte script blocks are checked too', async () => {
 test('only ui and index.ts import Svelte, a component or a runes module', async () => {
   const sources = [...LOWER.flatMap((layer) => DEPTHS.map((depth) => fileAt(layer, depth))), `${SRC}/preferences.ts`];
   const specifiers = ['svelte', 'svelte/store', '../ui/components/Probe.svelte', './probe.svelte.js', './probe.svelte'];
+  specifiers.push('./Probe.svelte?raw', './probe.svelte.ts?url');
   for (const file of sources) for (const specifier of specifiers) await assertBlocked(file, valueImport(specifier));
   for (const file of [fileAt('ui', 0), fileAt('ui', 1), `${SRC}/index.ts`])
     for (const specifier of specifiers) await assertAllowed(file, valueImport(specifier));
@@ -152,21 +173,45 @@ test('ui and index.ts import every layer, and preferences.ts every layer except 
   }
 });
 
-test('src imports itself by relative path, never through the package name', async () => {
-  for (const file of [fileAt('core', 0), fileAt('ui', 1), `${SRC}/index.ts`, `${SRC}/preferences.ts`]) {
+test('src imports itself by relative path, never through the package name or the baseUrl', async () => {
+  const files = [...LAYER_FILES.map(([, , file]) => file), fileAt('ui', 1), `${SRC}/index.ts`, `${SRC}/preferences.ts`];
+  for (const file of files) {
     await assertBlocked(file, valueImport('@makersbrain/studio-editor'));
     await assertBlocked(file, valueImport('@makersbrain/studio-editor/style.css'));
+    await assertBlocked(
+      file,
+      `import type { Value } from 'packages/studio-editor/src/engine/sdk-types.js';\nexport type Copy = Value;\n`,
+    );
   }
+});
+
+test('a code file outside the layer folders gets the strictest rules', async () => {
+  for (const file of [`${SRC}/probe.ts`, `${SRC}/probe.d.ts`, `${SRC}/workers/probe.ts`, `${SRC}/workers/a/probe.js`]) {
+    for (const target of LAYERS) await assertBlocked(file, valueImport(`../${target}/module.js`));
+    await assertBlocked(file, valueImport('svelte'));
+    await assertBlocked(file, `export const read = () => window;\n`, 'no-restricted-globals');
+  }
+  await assertBlocked(`${SRC}/probe.ts`, valueImport('./ui/module.js'));
+  await assertBlocked(`${SRC}/probe.ts`, valueImport('.'));
+  await assertBlocked(`${SRC}/probe.ts`, valueImport('./index.js'));
+  await assertBlocked(`${SRC}/workers/probe.ts`, valueImport('..'));
+  await assertBlocked(`${SRC}/workers/probe.ts`, valueImport('../preferences.js'));
+  for (const name of ['Probe.svelte', 'probe.svelte.ts', 'workers/Probe.svelte'])
+    await assertBlocked(
+      `${SRC}/${name}`,
+      name.endsWith('.ts') ? 'export const value = 1;\n' : '<p>probe</p>\n',
+      'no-restricted-syntax',
+    );
 });
 
 test('model and core use no browser globals', async () => {
   for (const layer of ['model', 'core'])
-    for (const depth of [0, 1, 5]) {
+    for (const depth of DEPTHS) {
       const file = fileAt(layer, depth);
-      for (const name of BROWSER_GLOBALS) {
+      for (const name of [...BROWSER_GLOBALS, ...WINDOW_ALIASES])
         await assertBlocked(file, `export const read = () => ${name};\n`, 'no-restricted-globals');
+      for (const name of [...BROWSER_GLOBALS, 'self'])
         await assertBlocked(file, `export const read = () => globalThis.${name};\n`, 'no-restricted-properties');
-      }
       await assertAllowed(file, 'export const id = () => globalThis.crypto.randomUUID();\n');
       await assertAllowed(file, 'export const read = (document: { title: string }) => document.title;\n');
     }
@@ -180,6 +225,12 @@ test('apps/pwa imports the package through its exports only', async () => {
     const specifier = `@makersbrain/studio-editor${key.slice(1)}`;
     await assertAllowed(file, key === '.' ? valueImport(specifier) : `import '${specifier}';\n`);
   }
+  await assertAllowed(file, valueImport('@makersbrain/studio-editor/style.css?inline'));
+  // Test fixtures read the package's shipped assets.
+  await assertAllowed(
+    file,
+    'export const font = (name: string) => new URL(`../../../../packages/studio-editor/assets/fonts/${name}`, import.meta.url);\n',
+  );
   for (const specifier of [
     '@makersbrain/studio-editor/dist/index.js',
     '@makersbrain/studio-editor/src/model/model.js',
@@ -187,6 +238,8 @@ test('apps/pwa imports the package through its exports only', async () => {
     '@makersbrain/studio-editor/style.css.map',
     '../../packages/studio-editor/src/model/model.js',
     '../../packages/studio-editor/dist/index.js',
+    '../../node_modules/@makersbrain/studio-editor/dist/index.js',
+    '../../../node_modules/@makersbrain/studio-editor/src/model/model.js',
   ])
     await assertBlocked(file, valueImport(specifier));
   await assertBlocked(file, `import type { Value } from '../../packages/studio-editor/src/model/model.js';\n`);
