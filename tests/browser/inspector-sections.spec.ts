@@ -18,14 +18,20 @@ async function strayText(page: Page) {
   });
 }
 
-test('the text and shape sections show no stray template text', async ({ page }) => {
+test('the text section shows no stray template text', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Text', exact: true }).first().click();
   await expect(page.getByRole('textbox', { name: 'Text', exact: true })).toBeVisible();
   expect(await strayText(page), 'text section').toEqual([]);
-  for (const shape of ['Rectangle', 'Ellipse', 'Star'] as const) {
+});
+
+// One shape per page: drawShape offsets each new shape by the number of elements already on the label,
+// so a fourth element would start outside a 50 mm label on a small viewport.
+for (const shape of ['Rectangle', 'Ellipse', 'Star'] as const) {
+  test(`the shape section of a ${shape.toLowerCase()} shows no stray template text`, async ({ page }) => {
+    await page.goto('/');
     await drawShape(page, shape);
     await expect(page.getByLabel('Stroke color')).toBeVisible();
     expect(await strayText(page), `${shape} section`).toEqual([]);
-  }
-});
+  });
+}
