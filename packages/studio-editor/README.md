@@ -60,7 +60,14 @@ value that changes as a getter so the editor follows it:
 
 ```svelte
 <script lang="ts">
-  import { LabelEditor, setStudioServices, type PrinterSdk } from '@makersbrain/studio-editor';
+  import {
+    LabelEditor,
+    createEditorStore,
+    defaultDocument,
+    setStudioServices,
+    type PrinterSdk,
+  } from '@makersbrain/studio-editor';
+  const editor = createEditorStore(defaultDocument());
   let sdk = $state.raw<PrinterSdk>();
   setStudioServices({
     printing: {
@@ -112,7 +119,14 @@ External assets use a provider boundary. A host may give a client directly:
 
 ```svelte
 <script lang="ts">
-  import { AssetCatalogClient, LabelEditor, setStudioServices } from '@makersbrain/studio-editor';
+  import {
+    AssetCatalogClient,
+    LabelEditor,
+    createEditorStore,
+    defaultDocument,
+    setStudioServices,
+  } from '@makersbrain/studio-editor';
+  const editor = createEditorStore(defaultDocument());
   const resourceProvider = new AssetCatalogClient({
     baseUrl: 'http://127.0.0.1:8766',
     token: () => sessionStorage.getItem('asset-catalog-token') ?? undefined
