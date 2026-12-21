@@ -1084,7 +1084,7 @@ No success measures are defined for release 1.
   groups, merge fields, nothing selected, inline text editing and edits
   through every input).
 - 2026-12-21 — E0-12 done: `LabelEditor.svelte` (1,160 to 809 lines; script
-  597 to 245 lines) only lays out the workspace. The window shortcuts and
+  596 to 245 lines) only lays out the workspace. The window shortcuts and
   the selection commands they call moved to `ui/shell/keyboard.ts` (261
   lines, plain TypeScript: `createEditorKeys` takes the editor through a
   getter, the root for the hidden-editor guard and a callback that toggles
