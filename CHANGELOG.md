@@ -107,6 +107,18 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   layers below it, without the Svelte components. `/model` and `/core` load
   in plain Node; `/output` and `/sources`, like the root entry, import JSON
   and need a bundler. The root entry keeps every export.
+- `LabelEditor` takes its services through Svelte context: the host calls
+  `setStudioServices` with a `StudioServices` object, grouped as `printing`
+  (`sdk`, `materializer`, `printers`, `printerId`, `onPrinter`), `assets`
+  (`resourceProvider`, `sources`, `library`, `revision`) and `host`
+  (`onStorageSettings`, `onOpenTemplate`, `onChooseData`, `persistData`).
+  `getStudioServices` and `resolveServices` are exported too.
+- Deprecated: the service props of `LabelEditor` (`sdk`, `materializer`,
+  `resourceProvider`, `assetSources`, `assetLibrary`, `assetRevision`,
+  `printers`, `printerId`, `onPrinter`, `onStorageSettings`,
+  `onOpenTemplate`, `onChooseData` and `persistData`). They keep working
+  until the next major release, and a prop wins over the same service given
+  through `setStudioServices`.
 
 ## 0.1.0 - 2026-08-29
 

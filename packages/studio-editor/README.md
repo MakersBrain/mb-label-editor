@@ -53,9 +53,44 @@ Each job supplies a resolved `document` and a positive integer `copies`.
 The helper renders each document once, preserves its physical dimensions
 and keeps its copies together in input order.
 
-For temporary records, pass `persistData={false}` and `initialTab="data"`
-to `LabelEditor`. The Data panel skips browser storage and Library saves
-a new template with no records. The host manages any separate autosave.
+`LabelEditor` takes its services, such as the printer SDK, the printers and
+the asset sources, as one `StudioServices` object through Svelte context.
+Call `setStudioServices` while the host component initialises, and give a
+value that changes as a getter so the editor follows it:
+
+```svelte
+<script lang="ts">
+  import { LabelEditor, setStudioServices, type PrinterSdk } from '@makersbrain/studio-editor';
+  let sdk = $state.raw<PrinterSdk>();
+  setStudioServices({
+    printing: {
+      get sdk() {
+        return sdk;
+      },
+      get materializer() {
+        return sdk;
+      },
+    },
+    host: { persistData: true },
+  });
+</script>
+
+<LabelEditor {editor} />
+```
+
+The groups are `printing` (`sdk`, `materializer`, `printers`, `printerId`,
+`onPrinter`), `assets` (`resourceProvider`, `sources`, `library`,
+`revision`) and `host` (`onStorageSettings`, `onOpenTemplate`,
+`onChooseData`, `persistData`). An absent service keeps the editor's
+default: without `assets.sources`, for example, the chooser offers This
+browser and `assets.resourceProvider`. The matching `LabelEditor` props,
+such as `sdk` and `persistData`, are deprecated but keep working until the
+next major release, and a prop wins over the same service in the context.
+
+For temporary records, give `host.persistData` as `false` and pass
+`initialTab="data"` to `LabelEditor`. The Data panel skips browser storage
+and Library saves a new template with no records. The host manages any
+separate autosave.
 
 `LabelEditor` renders a menu bar, a drawing toolbar, the canvas, and a sidebar
 holding Layers and Properties. Everything else — Media & zones, Data, Assets,
@@ -64,7 +99,7 @@ Library, Guides — opens as a modal dialog from the `Label` and `View` menus.
 Host applications extend the shell through four slots:
 
 ```svelte
-<LabelEditor {editor} {sdk}>
+<LabelEditor {editor}>
   <BrandLockup slot="brand" product="Studio"/>
   <Menu slot="menu-start" label="File">…</Menu>
   <Menu slot="menu-end" label="Print">…</Menu>
@@ -73,18 +108,19 @@ Host applications extend the shell through four slots:
 </LabelEditor>
 ```
 
-External assets use a provider boundary. A host may pass a client directly:
+External assets use a provider boundary. A host may give a client directly:
 
 ```svelte
 <script lang="ts">
-  import { AssetCatalogClient, LabelEditor } from '@makersbrain/studio-editor';
+  import { AssetCatalogClient, LabelEditor, setStudioServices } from '@makersbrain/studio-editor';
   const resourceProvider = new AssetCatalogClient({
     baseUrl: 'http://127.0.0.1:8766',
     token: () => sessionStorage.getItem('asset-catalog-token') ?? undefined
   });
+  setStudioServices({ assets: { resourceProvider } });
 </script>
 
-<LabelEditor {editor} {sdk} {resourceProvider}/>
+<LabelEditor {editor}/>
 ```
 
 `AssetCatalogClient` follows the bundled `mbprint-asset-catalog` OpenAPI
