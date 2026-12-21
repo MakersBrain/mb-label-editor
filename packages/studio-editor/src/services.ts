@@ -6,7 +6,8 @@
  * This file names no ui type, because only ui may import Svelte. The asset library and the deprecated personal asset
  * panel have ui types: `ui/services-context.ts` adds them to `StudioAssetServices` by module augmentation.
  *
- * Give a value that changes as a getter, for example `get sdk() { return sdk; }`, so the editor follows it.
+ * Give a value that changes as a getter, for example `get sdk() { return sdk; }`, or as a class field, so the editor
+ * follows it. The editor calls a function without `this`: give an arrow function or a bound one, not a method.
  */
 import type { LabelDocument } from './model/model.js';
 import type { DocumentMaterializer } from './engine/materialization.js';
@@ -60,10 +61,29 @@ export interface StudioServices {
 /** Services with every group present, as `resolveServices` returns them. */
 export type ResolvedStudioServices = Required<StudioServices>;
 
-/** One group: the context's values, then every value the props give, so a prop wins unless it is undefined. */
+/**
+ * The names a group can give: its own properties and those of its prototypes, so that the accessors of a class
+ * instance count too, Svelte's class `$state` fields among them.
+ */
+function serviceNames(group: object | undefined): string[] {
+  const names = new Set<string>();
+  for (let value = group; value && value !== Object.prototype; value = Object.getPrototypeOf(value) as object)
+    for (const name of Object.getOwnPropertyNames(value)) if (name !== 'constructor') names.add(name);
+  return [...names];
+}
+
+/**
+ * One group: every value the props give, unless it is undefined, then the context's value read by property access,
+ * so a getter or an accessor runs where the call is tracked.
+ */
 function resolveGroup<T extends object>(props: T | undefined, context: T | undefined): T {
-  const group: Record<string, unknown> = { ...context };
-  for (const [key, value] of Object.entries(props ?? {})) if (value !== undefined) group[key] = value;
+  const given = (props ?? {}) as Record<string, unknown>;
+  const fallback = context as Record<string, unknown> | undefined;
+  const group: Record<string, unknown> = {};
+  for (const name of new Set([...Object.keys(given), ...serviceNames(context)])) {
+    const value = given[name] !== undefined ? given[name] : fallback?.[name];
+    if (value !== undefined) group[name] = value;
+  }
   return group as T;
 }
 
