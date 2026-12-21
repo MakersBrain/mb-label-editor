@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import initSqlJs from 'sql.js';
-import wasm from 'sql.js/dist/sql-wasm-browser.wasm?url';
-import { fileWorker } from './file-worker.js';
+import { installFileWorker, type FileRequest, type FileRequestHandler } from './file-worker.js';
 import { maxRows, maxTables, quotedIdentifier, tableBuilder } from './table.js';
 
-fileWorker(async ({ file, table }) => {
-  const SQL = await initSqlJs({ locateFile: () => wasm });
+/** Reads a base table of a SQLite database with sql.js. */
+export async function readSqliteFile({ file, table, urls }: FileRequest): ReturnType<FileRequestHandler> {
+  // The host passes the URL of sql-wasm-browser.wasm. Without one, sql.js looks for its module itself, as in Node.
+  const wasm = urls?.wasm;
+  const SQL = await initSqlJs(wasm ? { locateFile: () => wasm } : undefined);
   const db = new SQL.Database(new Uint8Array(await file.arrayBuffer()));
   try {
     db.run('PRAGMA trusted_schema = OFF; PRAGMA query_only = ON;');
@@ -42,4 +44,6 @@ fileWorker(async ({ file, table }) => {
   } finally {
     db.close();
   }
-});
+}
+
+installFileWorker(readSqliteFile);

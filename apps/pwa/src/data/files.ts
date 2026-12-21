@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { DataSource, DataTable } from '@makersbrain/studio-editor';
-import type { FileRequest } from './file-worker.js';
+import duckdbWasm from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
+import duckdbWorker from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
+import sqliteWasm from 'sql.js/dist/sql-wasm-browser.wasm?url';
+import type { FileReaderUrls, FileRequest } from './file-worker.js';
 import { maxTables } from './table.js';
 
 export const maxDataFileBytes = 16 * 1024 * 1024;
@@ -11,6 +14,11 @@ const readers = {
   sqlite: () => new Worker(new URL('./sqlite.worker.ts', import.meta.url), { type: 'module' }),
   duckdb: () => new Worker(new URL('./duckdb.worker.ts', import.meta.url), { type: 'module' }),
   parquet: () => new Worker(new URL('./parquet.worker.ts', import.meta.url), { type: 'module' }),
+};
+// The readers load their WebAssembly from these URLs, which each request carries.
+const urls: Partial<Record<keyof typeof readers, FileReaderUrls>> = {
+  sqlite: { wasm: sqliteWasm },
+  duckdb: { wasm: duckdbWasm, worker: duckdbWorker },
 };
 
 const formats = {
@@ -63,12 +71,13 @@ export async function openDataFile(file: File, signal: AbortSignal): Promise<Dat
     signal.throwIfAborted();
     if (magic === 'DUCK') format = 'duckdb';
   }
-  const create = readers[format === 'json' ? 'text' : format];
+  const reader = format === 'json' ? 'text' : format;
+  const create = readers[reader];
   const kind = format === 'text' || format === 'json' ? format : format === 'xlsx' ? 'sheet' : 'database';
   const tables =
     kind === 'text' || format === 'parquet' || ['jsonl', 'ndjson'].includes(extension)
       ? [file.name]
-      : await request<string[]>(create, { file, options: {} }, signal);
+      : await request<string[]>(create, { file, options: {}, urls: urls[reader] }, signal);
   if (!tables.length) throw new Error('No readable tables or worksheets were found.');
   if (tables.length > maxTables || new Set(tables).size !== tables.length || tables.some((t) => !t || t.length > 1024))
     throw new Error('Choose a file with up to 256 uniquely named tables.');
@@ -78,7 +87,7 @@ export async function openDataFile(file: File, signal: AbortSignal): Promise<Dat
     tables,
     async read(table, options, signal) {
       if (!tables.includes(table)) throw new Error('Choose a table in this file.');
-      return request<DataTable>(create, { file, options, table }, signal);
+      return request<DataTable>(create, { file, options, table, urls: urls[reader] }, signal);
     },
   };
 }

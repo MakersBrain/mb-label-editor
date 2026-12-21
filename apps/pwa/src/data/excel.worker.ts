@@ -2,7 +2,7 @@
 import { Unzip, UnzipInflate } from 'fflate';
 import { SaxesParser } from 'saxes';
 import { format } from 'ssf';
-import { fileWorker } from './file-worker.js';
+import { installFileWorker, type FileRequest, type FileRequestHandler } from './file-worker.js';
 import { checkShape, maxCells, maxCellLength, maxTables, normalizeTable } from './table.js';
 
 // Count bytes while inflating. An archive's declared size is insufficient
@@ -128,7 +128,8 @@ function numberFormats(text?: string) {
   return styles;
 }
 
-fileWorker(async ({ file, table, options }) => {
+/** Reads the cached values of an .xlsx worksheet, never its formulas. */
+export async function readExcelFile({ file, table, options }: FileRequest): ReturnType<FileRequestHandler> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const book = parts(bytes, ['xl/workbook.xml', 'xl/_rels/workbook.xml.rels']);
   const paths = new Map<string, string>();
@@ -196,4 +197,6 @@ fileWorker(async ({ file, table, options }) => {
     },
   );
   return normalizeTable(rows, options.header, top);
-});
+}
+
+installFileWorker(readExcelFile);

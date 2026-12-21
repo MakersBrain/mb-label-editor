@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { AsyncDuckDB, VoidLogger } from '@duckdb/duckdb-wasm';
-import wasm from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
-import workerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
-import { fileWorker } from './file-worker.js';
+import { installFileWorker, type FileRequest, type FileRequestHandler } from './file-worker.js';
 import { maxRows, maxTables, quotedIdentifier, tableBuilder } from './table.js';
 
-fileWorker(async ({ file, table }) => {
-  const db = new AsyncDuckDB(new VoidLogger(), new Worker(workerUrl));
+/** Reads a base table of a DuckDB database with DuckDB-Wasm. */
+export async function readDuckdbFile({ file, table, urls }: FileRequest): ReturnType<FileRequestHandler> {
+  // The host passes the URLs of duckdb-eh.wasm and duckdb-browser-eh.worker.js.
+  if (!urls?.wasm || !urls.worker)
+    throw new Error('The DuckDB reader needs the URLs of its WebAssembly module and worker.');
+  const db = new AsyncDuckDB(new VoidLogger(), new Worker(urls.worker));
   try {
-    await db.instantiate(wasm);
+    await db.instantiate(urls.wasm);
     await db.registerFileBuffer('input.duckdb', new Uint8Array(await file.arrayBuffer()));
     const conn = await db.connect();
     // Only the private in-memory file and its journal probe are allowed.
@@ -57,4 +59,6 @@ fileWorker(async ({ file, table }) => {
   } finally {
     await db.terminate();
   }
-});
+}
+
+installFileWorker(readDuckdbFile);

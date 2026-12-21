@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { parquetMetadata, parquetRead, parquetSchema } from 'hyparquet';
 import { compressors } from 'hyparquet-compressors';
-import { fileWorker } from './file-worker.js';
+import { installFileWorker, type FileRequest, type FileRequestHandler } from './file-worker.js';
 import { checkShape, maxCells, tableBuilder } from './table.js';
 
 function asText(value: unknown): string {
@@ -13,7 +13,7 @@ function asText(value: unknown): string {
 
 // DuckDB-Wasm downloads a remote extension for Parquet. Use a bundled local
 // decoder instead, including the common compression codecs.
-fileWorker(async ({ file }) => {
+export async function readParquetFile({ file }: FileRequest): ReturnType<FileRequestHandler> {
   const buffer = await file.arrayBuffer();
   const metadata = parquetMetadata(buffer);
   const fields = parquetSchema(metadata).children.map((c) => c.element.name);
@@ -46,4 +46,6 @@ fileWorker(async ({ file }) => {
   });
   if (BigInt(data.result.rows.length) !== rows) throw new Error('Incomplete Parquet table.');
   return data.result;
-});
+}
+
+installFileWorker(readParquetFile);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { DataReadOptions } from '@makersbrain/studio-editor';
-import { fileWorker } from './file-worker.js';
+import { installFileWorker, type FileRequest, type FileRequestHandler } from './file-worker.js';
 import { checkShape, maxCellLength, maxCells, maxColumns, maxRows, normalizeTable, tableBuilder } from './table.js';
 
 const separators = [',', ';', '\t', '|'];
@@ -116,7 +116,8 @@ function jsonTable(records: unknown[], numbers?: number[]) {
   return table.result;
 }
 
-fileWorker(async ({ file, options, table }) => {
+/** Reads CSV, TSV, JSON and JSON lines files. */
+export async function readTextFile({ file, options, table }: FileRequest): ReturnType<FileRequestHandler> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const bom = bytes[0] * 256 + bytes[1];
   const encoding = bom === 0xfffe ? 'utf-16le' : bom === 0xfeff ? 'utf-16be' : 'utf-8';
@@ -154,4 +155,6 @@ fileWorker(async ({ file, options, table }) => {
   const rows = arrays.get(table);
   if (!rows) throw new Error('Choose a JSON array.');
   return jsonTable(rows);
-});
+}
+
+installFileWorker(readTextFile);
