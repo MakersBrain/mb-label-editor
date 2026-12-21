@@ -80,6 +80,8 @@ jobs:
       - run: npm run format:check
       - run: npm run check:workflows
       - run: npm run check:licenses
+      # Reads the schema at .github/sdk-ref from the SDK checkout above, which fetched that commit.
+      - run: npm run check:model-types
       - run: npm test
       - run: npm run build
       - name: Build the printer CLI for browser integration tests
