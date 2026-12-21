@@ -1044,7 +1044,7 @@ No success measures are defined for release 1.
   as a class instance (Svelte class `$state` fields included) keeps its
   accessors, and a test-only host (`?test-host=services`, test mode only)
   lets a browser test prove that a `LabelEditor` prop wins over the context.
-- 2026-12-21 — E0-09 done: `Canvas.svelte` (2,546 to 2,119 lines) composes
+- 2026-12-21 — E0-09 done: `Canvas.svelte` (2,550 to 2,119 lines) composes
   `ui/canvas/Viewport.svelte` (rulers, pan and zoom, wheel, viewport size,
   fit-to-view, zoom control), `PageView.svelte` (media frame, bleed, trim,
   safe area, continuous margins, cut line and asset drops) and
