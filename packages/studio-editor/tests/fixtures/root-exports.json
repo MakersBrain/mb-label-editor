@@ -235,6 +235,7 @@
   "resolveContinuousBatch",
   "resolveContinuousDocument",
   "resolveRecord",
+  "resolveServices",
   "resolvedRecords",
   "resourceConnectionsKey",
   "resultSummary",
