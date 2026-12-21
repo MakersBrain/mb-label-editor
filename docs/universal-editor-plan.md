@@ -796,7 +796,13 @@ browser suite. Commit each move separately from behaviour changes, as the
    templates such as `atelier-products.mbs.json`, the test fixtures, and any
    v5 files in the team's own Drive folders. When someone opens a v5 file
    later, Studio says that the file uses an old format and cannot be opened.
-   Then delete the converter.
+   Then delete the converter. Decided 2026-12-21: documents stored in the
+   browser (library, autosave, recent list), which hold today's editor
+   model, are not converted. Before the switch, Studio offers to download
+   them as files, then clears that storage. Users reopen what they need
+   from Drive or disk and choose Sheets library templates again, because
+   mappings saved against them stop working
+   ([Sheets template contract](../integrations/google-sheets/README.md#template-contract-for-v6-c3)).
 4. **Scene and backends.** Add the scene, native drawing of every element
    kind, RGBA rendering, the vector PDF backend with sRGB, grey and spot
    channels, and the SVG backend. Delete `svg-export.ts` and

@@ -1343,3 +1343,11 @@ the first stories.
     chosen above. Hand-written Rust types with a conformance test are the
     fallback, and the choice stays reversible because validation runs
     before the types are used.
+
+E1-19 raised one more question, which the product owner decided on
+2026-12-21: documents stored in the browser (the library, autosaves and
+the recent list) hold today's editor model, and no story converts them.
+Decided: E3 does not convert them. Before the switch, Studio offers to
+download them as files, then clears that storage. Users reopen what they
+need from Drive or disk (D6) and choose Sheets library templates again,
+since mappings saved against them stop working.
