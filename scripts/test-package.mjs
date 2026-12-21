@@ -8,6 +8,7 @@ import { build } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
 const exec = promisify(execFile);
+const LAYERS = ['model', 'core', 'engine', 'persistence', 'formats', 'output', 'sources', 'data'];
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temporary = await mkdtemp(join(root, '.package-consumer-'));
 
@@ -71,6 +72,53 @@ try {
     await readFile(join(output, name), 'utf8');
   }
 
+  // Each layer has an entry point (docs/stories/e0-layers.md, E0-07), and the tarball holds its files.
+  for (const layer of LAYERS) {
+    const entry = manifest.exports?.[`./${layer}`];
+    const expected = {
+      types: `./dist/${layer}/index.d.ts`,
+      svelte: `./dist/${layer}/index.js`,
+      default: `./dist/${layer}/index.js`,
+    };
+    if (JSON.stringify(entry) !== JSON.stringify(expected))
+      throw new Error(`packed package exports ./${layer} as ${JSON.stringify(entry)}, not ${JSON.stringify(expected)}`);
+    for (const file of new Set(Object.values(expected))) await readFile(join(output, file), 'utf8');
+  }
+  // The model and core layers are pure: plain Node loads them from the tarball, without Vite, and a resolve hook
+  // fails the import if they reach Svelte, a component or a runes module.
+  await writeFile(
+    join(temporary, 'reject-svelte.mjs'),
+    `export async function resolve(specifier, context, next) {
+  if (/^svelte(\\/|$)/.test(specifier) || /\\.svelte(\\.[cm]?[jt]s)?$/.test(specifier))
+    throw new Error(\`\${context.parentURL} imports \${specifier}, which only the ui layer may load\`);
+  return next(specifier, context);
+}
+`,
+  );
+  await writeFile(
+    join(temporary, 'register.mjs'),
+    "import{register}from'node:module';register('./reject-svelte.mjs',import.meta.url);",
+  );
+  await writeFile(
+    join(temporary, 'pure.mjs'),
+    `import { readFile } from 'node:fs/promises';
+import * as model from '@makersbrain/studio-editor/model';
+import * as core from '@makersbrain/studio-editor/core';
+const document = model.defaultDocument();
+model.assertV4Document(document);
+const history = new core.DocumentHistory(document);
+history.execute(core.updateDocument({ title: 'Pure' }));
+if (history.document.title !== 'Pure') throw new Error('core commands did not change the document');
+if (!core.encodeQr('pure', 'M').size) throw new Error('qrcode did not encode in plain Node');
+const bytes = await readFile(new URL('./node_modules/@makersbrain/studio-editor/assets/fonts/dejavu-sans-400.ttf', import.meta.url));
+const font = core.parseFont(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+if (!font.unitsPerEm) throw new Error('opentype.js did not parse a font in plain Node');
+console.log(Object.keys(model).length + ' model and ' + Object.keys(core).length + ' core exports');
+`,
+  );
+  const pure = await exec(process.execPath, ['--import', './register.mjs', 'pure.mjs'], { cwd: temporary });
+  console.log(`plain Node loaded ${pure.stdout.trim()} from the packed tarball`);
+
   await writeFile(join(temporary, 'index.html'), '<div id="app"></div><script type="module" src="/main.js"></script>');
   await writeFile(
     join(temporary, 'main.js'),
@@ -83,7 +131,7 @@ try {
     build: { outDir: join(temporary, 'consumer-dist') },
   });
   await readFile(join(temporary, 'consumer-dist', 'index.html'), 'utf8');
-  console.log('dependency-free standalone and optional MB UI package boundaries passed');
+  console.log(`dependency-free standalone, optional MB UI and ${LAYERS.length} layer entry point boundaries passed`);
 } finally {
   await rm(temporary, { recursive: true, force: true });
 }
