@@ -48,7 +48,9 @@ so the team can compare the draft with what users see today.
 - [ ] Check the Studio browser origin `https://studio.makersbrain.app`,
       the Drive Open URL `https://studio.makersbrain.app/drive-open` and
       the `mbs.json` primary and `json` secondary extensions against
-      `mb-infra/environments/studio-google-drive.json`. Check the Picker
+      `mb-infra/environments/studio-google-drive.json`. From the E3 release
+      on, check the `mbs` extension and the package media type there too
+      ([Studio packages](#studio-packages-mbs)). Check the Picker
       key restrictions and the Drive UI branding. Keep operator credentials
       and private review files out of the submission.
 
@@ -76,6 +78,48 @@ requests `spreadsheets.currentonly` and `script.container.ui`. Account for
 those permissions if the add-on shares the production project. The release
 operator's Apps Script grant belongs to deployment tooling. Keep [Marketplace
 review][marketplace] separate from this browser release.
+
+### Studio packages (`.mbs`)
+
+**Answered 21 December 2026 (story E1-20).** Epic E3 adds a second Studio
+file type: the zip package `.mbs`, with the media type
+`application/vnd.makersbrain.studio+zip`
+([plan 5.1](universal-editor-plan.md#51-native-file-a-zip-package)). The flat
+`.mbs.json` stays. Opening a package through **Open with** needs no scope
+beyond `drive.file` and `drive.install`, so the scope register above and
+the Data Access list do not change:
+
+- The media types and extensions are settings of the
+  [Drive UI integration][ui], not OAuth scopes. Adding one changes which
+  files Drive offers Studio for, not what Studio may access.
+- `drive.install` stays the grant that adds Studio to **Open with**. It
+  names no file type, so the same grant covers the new one.
+- Drive sends the Open URL the id of the chosen file whatever its type,
+  and Studio reads it with the per-file `drive.file` grant, as it does for
+  `.mbs.json` today ([`launch.ts`][launch], step 3 of the
+  [deployment guide][deploy]). Reading only the zip's directory and the
+  entries it needs with HTTP range requests is the same download of the
+  same file.
+- Saving the package and attaching its grid thumbnail as
+  `contentHints.thumbnail` are writes to a file Studio created or opened,
+  also under `drive.file`, as the [thumbnails plan][thumbnails] already
+  assumes for flat files.
+- Do not add `drive.readonly`, full Drive access or `drive.metadata`
+  to find or read packages. The Drive library keeps listing only files
+  Studio created or the user chose.
+
+This was checked against Google's documentation on 2026-12-21. The
+[scope list][drive] describes `drive.install` as "Allow apps to appear as an
+option in the 'Open with' or the 'New' menu" and `drive.file` as "Create new
+Drive files, or modify existing files, that you open with an app or that the
+user shares with an app while using the Google Picker API". Neither those
+descriptions nor the [UI integration guide][ui] tie a scope to a file type
+or extension. The one open check is the installed-user test of section 3
+once E3 ships: open a disposable `.mbs` with only `drive.file` and
+`drive.install` granted, and check that Verification Center asks for
+nothing new. The console change itself is a manual step
+for the project owner with E3's release, listed in the
+[deployment guide][deploy]; nothing is changed in the console before then.
 
 **Exit check** — Every configured permission has an owner, a user action and
 a reason. No existing product loses a grant or callback.
@@ -135,7 +179,9 @@ authorized test account. Use synthetic content and disposable files only.
       **Open with → MakersBrain Studio** on a disposable [Atelier template][label]
       and confirm that the file opens after confirmation and the launch
       query disappears. Test cancellation, explicit save, reopen, read-only
-      access and rejection of an unrelated JSON file.
+      access and rejection of an unrelated JSON file. From the E3 release
+      on, repeat with a disposable `.mbs` package, and check that an
+      unrelated zip renamed to `.mbs` is refused.
 - [ ] Choose one file through Picker. Verify that only intended files are
       handled. Exercise separate settings backup, restore and deletion.
       Disconnect and revoke access, then verify reconnect and local drafts.
@@ -197,6 +243,10 @@ deployment or login prompt alone does not establish verification.
 [guide]: user-guide.md
 [label]: ../integrations/google-sheets/atelier-products.mbs.json
 [drive]: https://developers.google.com/workspace/drive/api/guides/api-specific-auth
+[ui]: https://developers.google.com/workspace/drive/api/guides/enable-sdk
+[launch]: ../apps/pwa/src/integrations/google-drive/launch.ts
+[deploy]: ../DEPLOYMENT.md#open-with-makersbrain-studio-in-drive
+[thumbnails]: studio-drive-thumbnails-plan.md#studio-packages-mbs
 [policy]: https://developers.google.com/terms/api-services-user-data-policy
 [brand]: https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification
 [states]: https://developers.google.com/identity/protocols/oauth2/production-readiness/overview
