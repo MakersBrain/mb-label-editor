@@ -117,6 +117,7 @@
   /** The footer's status line, which the services and the routes report to. */
   const statusLine = { get: () => status, set: (value: string) => (status = value) };
   /** The PWA's services: the database, the document and Drive sessions, the asset sources, preferences, the SDK. */
+  // `editor`, `routes` and the callbacks below are declared later, so createApp must not call them synchronously.
   const app = createApp({
     editor: original,
     status: statusLine,
