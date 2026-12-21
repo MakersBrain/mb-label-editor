@@ -326,7 +326,7 @@ function shapesDrawn(): LabelDocument {
       shape(common('round-cap', box(2, 18, 24, 1), 7), 'line', { strokeWidth: 1, strokeCap: 'round' }),
       shape(common('square-cap', box(2, 21, 24, 1), 8), 'line', { strokeWidth: 1, strokeCap: 'square' }),
       shape(common('rounded', box(30, 12, 12, 8), 9), 'rectangle', { cornerRadius: 2, strokeJoin: 'miter' }),
-      shape(common('dashed-ellipse', box(44, 12, 12, 8), 10), 'ellipse', { strokeDash: 'dashed' }),
+      shape(common('dashed-ellipse', box(44, 12, 12, 8), 10, { visible: false }), 'ellipse', { strokeDash: 'dashed' }),
       shape(common('star', box(58, 12, 8, 8), 11), 'star', {
         filled: true,
         fillColor: '#000000',
@@ -399,7 +399,7 @@ function shapesDrawn(): LabelDocument {
         },
       ),
       path(
-        common('nonzero', box(58, 32, 8, 6), 17),
+        common('nonzero', box(58, 32, 8, 6), 17, { locked: true }),
         [
           { kind: 'M', values: [0, 0] },
           { kind: 'L', values: [1, 0] },
@@ -408,6 +408,25 @@ function shapesDrawn(): LabelDocument {
         ],
         { filled: true, fillRule: 'nonzero', strokeCap: 'round', strokeJoin: 'round' },
       ),
+      path(common('spiral-forward', box(2, 37, 6, 3), 18), spiralPathCommands(2, 1, 0, false), {
+        generator: { kind: 'spiral', turns: 2, divergence: 1, innerRadius: 0, reverse: false },
+      }),
+      path(common('dip-pen-plain', box(10, 37, 20, 3), 19), dipPenPathCommands(20, 45, 1, 0, false, 0.5, 2), {
+        filled: true,
+        fillColor: '#000000',
+        strokeWidth: 0,
+        generator: {
+          kind: 'dipPen',
+          widthMm: 2,
+          thinning: 20,
+          angle: 45,
+          mass: 1,
+          fixation: 0,
+          pressureSensitive: false,
+          minWidth: 0.5,
+          maxWidth: 2,
+        },
+      }),
     ],
     { media: fullMedia(70, 40), fonts: [demo] },
   );
@@ -439,6 +458,7 @@ function textDocument(): LabelDocument {
         overflow: 'shrink-to-fit',
         fontStyle: 'italic',
         underline: true,
+        runs: [{ text: 'Shrink to fit ' }, { text: 'a long line of text', underline: false }],
       }),
       text(common('auto-height', box(24, 10, 20, 5), 4), 'Auto height grows with its text', {
         overflow: 'auto-height',
@@ -544,6 +564,8 @@ function commonDocument(): LabelDocument {
           groupId: 'all',
           opacity: 0.7,
           constraints,
+          // Each kind also hidden once and locked once, so both values of `visible` and `locked` appear.
+          ...(variant === 'zone' ? { locked: true } : { visible: false }),
         }),
       );
       z += made.length;

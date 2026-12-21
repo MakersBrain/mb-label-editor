@@ -57,10 +57,11 @@ Both modes refuse to write or pass when:
   Element kinds are checked one by one, so a common field such as
   `opacityPermille` must appear on each kind. Every enum value and every
   literal of a union must appear, and so must each JSON type of a field that
-  allows more than one, such as `string` or `null`. Booleans need not appear
-  both true and false. Two enum values are exempt, with the reason in
-  `build.ts`: `version` 4, and text `fontStyle: normal`, which the editor
-  never writes.
+  allows more than one, such as `string` or `null`, and both `true` and
+  `false` of every boolean. Values the editor never writes are exempt, each
+  with its reason in `build.ts`: `version` 4, text `fontStyle: normal` and
+  `underline: false`, an SVG's `preserveAspect: false`, and `false` for the
+  editor state's `fitToBox` and the image rendering's `invert`.
 - a line of Appendix B that no type can express holds in no file
   (`checklist.ts`), such as a name longer than 256 characters, two resources
   with the same bytes or an id the v6 id pattern refuses.
@@ -69,3 +70,13 @@ The check mode then compares every file with the SDK's copy at
 `.github/sdk-ref`, byte for byte, and fails on a stale, missing or extra
 file. A change to the editor's save path therefore shows up here: regenerate
 the corpus, commit it in the SDK with its thermal records, and pin the SDK.
+
+## Lifetime
+
+This tool lives only as long as the converter. It is deleted with
+`tools/convert-v5` once E3 has converted the team's files (D6), together with
+the `generate:v5-corpus` and `check:v5-corpus` scripts, the CI step that runs
+the check, and the root `vite-node` and `typescript` devDependencies this
+tool added (the editor package keeps its own `typescript`). The check
+describes the v5 editor: once E3 changes `serializeDocument` to write v6, it
+fails, and that is the moment to delete it, not to regenerate the corpus.

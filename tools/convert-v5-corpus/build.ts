@@ -45,6 +45,19 @@ const INVENTED = {
 const EXEMPT = new Map([
   ['$.version=4', 'the corpus is v5: the editor writes version 5 (sdk-document.ts:326) and opens nothing else (:418)'],
   ['$.elements[text].fontStyle=normal', 'the editor writes fontStyle only when it is italic (sdk-document.ts:252)'],
+  ['$.elements[text].underline=false', 'the editor writes underline only when it is true (sdk-document.ts:253)'],
+  [
+    '$.elements[svg].constraints.preserveAspect=false',
+    'the editor always keeps the aspect of an SVG it prints (sdk-document.ts:98-111)',
+  ],
+  [
+    'editor:state.elements{}.fitToBox=false',
+    'the editor state holds fitToBox only when it is true (editor-metadata.ts:182)',
+  ],
+  [
+    'extensions.makersbrain.render:images{}.invert=false',
+    'the editor writes invert only when it is true (sdk-document.ts:628-631)',
+  ],
 ]);
 /**
  * Known files that today's editor changes on their first save, and the only fields it may change. Both come

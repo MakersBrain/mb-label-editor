@@ -8,7 +8,9 @@
 // - the path holds a value in some file;
 // - every value of an enum or a union of literals is used at that path, apart from the exemptions below;
 // - where the path allows values of more than one JSON type (`string` or `null`, `number` or `string`),
-//   each of those types is used. Booleans count as one type: `true` and `false` are not both required.
+//   each of those types is used;
+// - a boolean is both `true` and `false` somewhere.
+// Values the editor never writes are exempted in build.ts, each with its reason.
 // Element kinds are walked separately, so a field shared by all kinds (`opacityPermille`, `groupId`) must
 // appear on each kind. Items of the checklist that no type can express (a name longer than 256 characters,
 // two resources with the same bytes) are checked by the predicates in `checklist`.
@@ -157,7 +159,8 @@ export function observe(shape: Shape, value: unknown, path: string, file: string
   if (!entry) seen.set(path, (entry = { kinds: new Set(), literals: new Set(), files: new Set() }));
   entry.kinds.add(kindOf(value));
   entry.files.add(file);
-  if (typeof value === 'string' || typeof value === 'number') entry.literals.add(String(value));
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+    entry.literals.add(String(value));
   if (Array.isArray(value) && shape.items) {
     const items = shape.items;
     for (const item of value) {
@@ -188,6 +191,10 @@ export function gaps(shape: Shape, path: string, seen: Seen, exempt: Map<string,
   for (const literal of shape.literals)
     if (!entry.literals.has(literal) && !exempt.has(`${path}=${literal}`))
       result.push({ path, missing: `the value ${JSON.stringify(literal)}` });
+  if (shape.kinds.has('boolean'))
+    for (const literal of ['true', 'false'])
+      if (!entry.literals.has(literal) && !exempt.has(`${path}=${literal}`))
+        result.push({ path, missing: `the value ${literal}` });
   const kinds = [...shape.kinds].filter((kind) => kind !== 'any');
   if (kinds.length > 1)
     for (const kind of kinds) if (!entry.kinds.has(kind)) result.push({ path, missing: `a ${kind} value` });
