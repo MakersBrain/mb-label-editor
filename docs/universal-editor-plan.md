@@ -1044,3 +1044,14 @@ No success measures are defined for release 1.
   as a class instance (Svelte class `$state` fields included) keeps its
   accessors, and a test-only host (`?test-host=services`, test mode only)
   lets a browser test prove that a `LabelEditor` prop wins over the context.
+- 2026-12-21 — E0-09 done: `Canvas.svelte` (2,546 to 2,119 lines) composes
+  `ui/canvas/Viewport.svelte` (rulers, pan and zoom, wheel, viewport size,
+  fit-to-view, zoom control), `PageView.svelte` (media frame, bleed, trim,
+  safe area, continuous margins, cut line and asset drops) and
+  `ProofPreview.svelte` (preview scheduling and preparation around
+  `ThermalPreview`), passing state down as props and binding the viewport
+  and media elements and the prepared preview back. Markup, classes and
+  styles are unchanged: the browser and visual suites pass, and the canvas
+  DOM, computed styles and screenshots match the pre-split build. The pen
+  draft keys stay in Canvas with the interactions, and asset drops moved to
+  `PageView` with the media element they land on.
