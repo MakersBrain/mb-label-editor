@@ -107,6 +107,36 @@ to check the public pages, project-wide consent and review status.
    extension, register `json` as a secondary extension. This can offer
    Studio for unrelated JSON files. The editor checks the full suffix and
    validates the document before replacing the current draft.
+
+   Studio will have a second file type, the zip package `.mbs` with the
+   media type `application/vnd.makersbrain.studio+zip`
+   ([plan 5.1](docs/universal-editor-plan.md#51-native-file-a-zip-package)).
+   Today's editor cannot open it, so do not register it yet. With the
+   release of epic E3, which opens packages, the project owner (the Google
+   project administrator of the OAuth plan) changes the Drive UI
+   integration of each project when that project's environment gets the E3
+   build: development, then staging, then production. Registering it earlier
+   would offer Studio for files the deployed editor refuses.
+   - Default (primary) MIME types: `application/vnd.makersbrain.studio+zip`,
+     the first MIME type Studio registers.
+   - Default (primary) file extensions: `mbs` and `mbs.json`.
+   - Secondary file extensions: `json` only if still needed, as above.
+   - Do not register `application/zip`, `application/octet-stream` or
+     `zip`, which would offer Studio for every zip or binary file. A `.mbs`
+     that a user uploads may arrive with one of those types; the `mbs`
+     extension matches it, and the editor checks the package's own
+     `mimetype` entry.
+   - Keep the Open URL, the application icons and the other options as
+     they are. Google's page says "Document icons are deprecated", so only
+     application icons exist and there is no icon per file type to add. The
+     grid shows the thumbnail that each save attaches
+     ([thumbnails plan](docs/studio-drive-thumbnails-plan.md#studio-packages-mbs)).
+   - Record the same values in mb-infra's
+     `environments/studio-google-drive.json`. Then repeat step 5 with a
+     disposable `.mbs` file and an unrelated zip renamed to `.mbs`, and keep
+     the results as section 3 of the
+     [OAuth plan](docs/studio-google-oauth-verification.md) says. No scope
+     changes.
 3. Configure the `https://www.googleapis.com/auth/drive.install` scope on
    the consent screen. The **File → Add Studio to Google Drive** command
    requests this grant separately and discards the token. Regular file
