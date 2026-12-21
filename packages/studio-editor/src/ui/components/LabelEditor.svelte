@@ -28,6 +28,8 @@
   import type { AssetKind, AssetSourceRegistry } from '../../sources/types.js';
   import type { createAssetLibrary } from '../assets/asset-library.svelte.js';
   import { createDefaultServices } from '../default-services.js';
+  import { getStudioServices, servicesFromProps } from '../services-context.js';
+  import { resolveServices } from '../../services.js';
   import { assetDrag, ASSET_DRAG_TYPE } from '../assets/asset-drag.svelte.js';
   import { applyFontContent, insertGraphic, templateDocument } from '../../sources/asset-insert.js';
   import type { LabelDocument } from '../../model/model.js';
@@ -42,10 +44,17 @@
   import { MediaQuery } from 'svelte/reactivity';
   import EditorMenus from './EditorMenus.svelte';
   import Modal from './Modal.svelte';
+  /**
+   * The service and host props are deprecated: give them as `StudioServices` through `setStudioServices`. They keep
+   * working until the next major release, and a prop wins over the same service in the context.
+   */
   interface Props {
     editor: EditorStore;
+    /** @deprecated Give `printing.sdk` through `setStudioServices`. */
     sdk?: PrinterSdk;
+    /** @deprecated Give `printing.materializer` through `setStudioServices`. */
     materializer?: Pick<DocumentMaterializer, 'materializeRecord'>;
+    /** @deprecated Give `assets.resourceProvider` through `setStudioServices`. */
     resourceProvider?: ExternalResourceProvider;
     /**
      * @deprecated Offer a personal library as an asset source instead. Until the next major release, the
@@ -59,25 +68,45 @@
     /**
      * Asset sources for the Assets chooser on the Assets page, such as This browser, My Drive, the MakersBrain
      * library and external sources. Without one the chooser offers This browser and `resourceProvider`.
+     * @deprecated Give `assets.sources` through `setStudioServices`.
      */
     assetSources?: AssetSourceRegistry;
-    /** The browser asset library behind This browser; file imports on the Assets page are saved to it. */
+    /**
+     * The browser asset library behind This browser; file imports on the Assets page are saved to it.
+     * @deprecated Give `assets.library` through `setStudioServices`.
+     */
     assetLibrary?: ReturnType<typeof createAssetLibrary>;
-    /** Changing it makes the Assets chooser search again, for example after a source connected. */
+    /**
+     * Changing it makes the Assets chooser search again, for example after a source connected.
+     * @deprecated Give `assets.revision` through `setStudioServices`.
+     */
     assetRevision?: number;
-    /** Opens the host's Storage and sync settings from the Assets chooser. */
+    /**
+     * Opens the host's Storage and sync settings from the Assets chooser.
+     * @deprecated Give `host.onStorageSettings` through `setStudioServices`.
+     */
     onStorageSettings?: () => void;
     /** The chooser tab the Assets page opens on. */
     initialAssetKind?: AssetKind;
-    /** Opens a template chosen in the chooser. Without it the editor replaces its document with the copy. */
+    /**
+     * Opens a template chosen in the chooser. Without it the editor replaces its document with the copy.
+     * @deprecated Give `host.onOpenTemplate` through `setStudioServices`.
+     */
     onOpenTemplate?: (document: LabelDocument) => void;
+    /** @deprecated Give `printing.printers` through `setStudioServices`. */
     printers?: PrinterDefinition[];
+    /** @deprecated Give `printing.printerId` through `setStudioServices`. */
     printerId?: string;
+    /** @deprecated Give `printing.onPrinter` through `setStudioServices`. */
     onPrinter?: (id: string) => void;
     /** What the host knows about persistence, shown under the document title (for example "Saved"). */
     saveState?: string;
-    /** Hosts working with temporary records can opt out of browser data storage. */
+    /**
+     * Hosts working with temporary records can opt out of browser data storage.
+     * @deprecated Give `host.persistData` through `setStudioServices`.
+     */
     persistData?: boolean;
+    /** @deprecated Give `host.onChooseData` through `setStudioServices`. */
     onChooseData?: () => void;
     initialTab?: SidebarTab;
     /** Host-provided regions of the shell: brand lockup, extra menus, header actions and the printer tab. */
@@ -91,24 +120,8 @@
   }
   let {
     editor,
-    sdk,
-    materializer,
-    resourceProvider,
-    personalAssets,
-    personalPanel,
-    assetCatalog,
-    assetSources,
-    assetLibrary,
-    assetRevision = 0,
-    onStorageSettings,
     initialAssetKind = 'graphic',
-    onOpenTemplate,
-    printers = [],
-    printerId = '',
-    onPrinter = () => {},
     saveState = '',
-    persistData = true,
-    onChooseData,
     initialTab,
     brand,
     menuStart,
@@ -116,7 +129,29 @@
     actions,
     sidebar,
     workspace,
+    ...props
   }: Props = $props();
+  /** The host's services: each prop given wins over the same service from `setStudioServices`. */
+  const context = getStudioServices();
+  const services = $derived(resolveServices(servicesFromProps(props), context));
+  /** The defaults of an absent service, created once so that they keep their identity. */
+  const noPrinters: PrinterDefinition[] = [];
+  const noPrinter = () => {};
+  const sdk = $derived(services.printing.sdk);
+  const materializer = $derived(services.printing.materializer);
+  const printers = $derived(services.printing.printers ?? noPrinters);
+  const printerId = $derived(services.printing.printerId ?? '');
+  const onPrinter = $derived(services.printing.onPrinter ?? noPrinter);
+  const resourceProvider = $derived(services.assets.resourceProvider);
+  const assetSources = $derived(services.assets.sources);
+  const assetRevision = $derived(services.assets.revision ?? 0);
+  const assetCatalog = $derived(services.assets.catalog);
+  const personalAssets = $derived(services.assets.personal);
+  const personalPanel = $derived(services.assets.personalPanel);
+  const onStorageSettings = $derived(services.host.onStorageSettings);
+  const onOpenTemplate = $derived(services.host.onOpenTemplate);
+  const onChooseData = $derived(services.host.onChooseData);
+  const persistData = $derived(services.host.persistData ?? true);
   /** Below 64rem the selection bar folds its alignment tools away and the tool rail runs along the top. */
   const narrow = new MediaQuery('(max-width: 64rem)');
   /** Below 40rem the menus collapse behind one Menu button. */
@@ -156,7 +191,7 @@
   const activeResourceProvider = $derived(resourceProvider ?? assetCatalog);
   /** Without a host library or host sources, the editor's own: see `createDefaultServices`. */
   const defaults = createDefaultServices({
-    library: untrack(() => assetLibrary),
+    library: untrack(() => services.assets.library),
     resourceProvider: () => activeResourceProvider,
   });
   const library = defaults.assets.library;
