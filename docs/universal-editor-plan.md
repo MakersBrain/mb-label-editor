@@ -637,21 +637,109 @@ TypeScript reader must agree with.
 ### 5.2 Format registry
 
 Replace the ad-hoc branches in `imports.ts`, `files.ts` and the export menu
-with one registry. Each format is an adapter.
+with one registry. Each format is an adapter. The contract is
+`packages/studio-editor/src/formats/format-adapter.ts` (types only, internal
+until E5 moves the formats to it, E1-10).
 
 ```ts
-interface FormatAdapter {
-  id: string;                         // 'pdf', 'svg', 'pptx', 'png', 'zpl', ...
-  extensions: string[];
-  mimeTypes: string[];
-  open?(bytes, ctx): Promise<StudioDocument>;           // the file becomes the document
-  import?(bytes, ctx): Promise<ImportedContent>;        // placed on the current page
-  export?(doc, options, ctx): Promise<ExportResult>;    // one file or a zip
-  fidelity: 'editable' | 'placed' | 'raster';           // shown to the user before import
-  optionsSchema?: unknown;                              // drives the export dialog
-  runsIn: 'main' | 'worker' | 'render-wasm';
+type Fidelity = 'editable' | 'placed' | 'raster';           // shown to the user before import
+
+interface FormatContext extends EngineCall {                // signal and onProgress, as engine.ts
+  readonly engine: Engine;
+}
+
+interface FormatAdapterInfo {
+  readonly id: string;                      // 'mbs', 'mbs-json', 'image', 'svg', 'font', 'png', 'pdf', 'laposte', ...
+  readonly extensions: readonly string[];   // 'mbs.json' before 'json'
+  readonly mimeTypes: readonly string[];
+  sniff?(head: Uint8Array): boolean;        // chosen by extension, then content (3.7)
+  readonly explicit?: true;                 // chosen by id only, such as 'laposte'
+  readonly optionsSchema?: unknown;         // drives the export dialog
+  readonly readOptionsSchema?: unknown;
+  readonly runsIn: 'main' | 'worker' | 'render-wasm';
+  export?(document: StudioDocument, options: ExportOptions, context: FormatContext): Promise<ExportResult>; // one file or a zip
+}
+
+// The file becomes the document: its structure and its resources as blobs by hash (3.7).
+type OpenMethod = (file: File, options: ReadOptions, context: FormatContext) => Promise<OpenResult>;
+// The file's content is placed on the current page.
+type ImportMethod = (file: File, options: ReadOptions, context: FormatContext) => Promise<ImportResult>;
+
+interface ContentAdapterInfo extends FormatAdapterInfo {
+  readonly fidelity: Fidelity;
+}
+type ContentAdapter = ContentAdapterInfo &
+  ({ open: OpenMethod; import?: ImportMethod } | { open?: OpenMethod; import: ImportMethod });
+interface FontAdapter extends FormatAdapterInfo {          // adds faces, places nothing
+  readonly fidelity?: never;
+  open?: never;
+  import(file: File, options: ReadOptions, context: FormatContext): Promise<FontImportResult>;
+}
+interface ExportAdapter extends FormatAdapterInfo {        // only writes, such as 'png'
+  readonly fidelity?: never;
+  open?: never;
+  import?: never;
+  export(document: StudioDocument, options: ExportOptions, context: FormatContext): Promise<ExportResult>;
+}
+type FormatAdapter = ContentAdapter | FontAdapter | ExportAdapter;
+type ReadingAdapter = ContentAdapter | FontAdapter;
+
+interface OpenResult {
+  document: StudioDocument;                 // no dataBase64: the bytes are in blobs
+  blobs: ReadonlyMap<Sha256, Blob>;
+  fidelity: Fidelity;
+  notices: EngineError[];                   // such as the package notices P16 to P18
+}
+interface ImportResult extends ImportedContent { fidelity: Fidelity; notices: EngineError[] }    // engine.importPdf's shape
+interface FontImportResult { fonts: Font[]; resources: ImportedResource[]; notices: EngineError[] }
+interface ReadOptions { fidelity?: Fidelity; dpi?: number; pages?: number[]; settings?: Record<string, unknown> }
+interface ExportOptions extends Partial<Omit<ExportRequest, 'format'>> { settings?: Record<string, unknown> }
+interface ExportResult { name: string; mediaType: string; bytes: Uint8Array; notices: EngineError[] }
+
+interface FormatRegistry {
+  readonly adapters: readonly FormatAdapter[];
+  get(id: string): FormatAdapter | undefined;
+  match(file: File, operation: 'open'): Promise<ContentAdapter[]>;
+  match(file: File, operation: 'import'): Promise<ReadingAdapter[]>;
+  exporters(): FormatAdapter[];
+  open(file: File, options: ReadOptions, context: FormatContext, id?: string): Promise<OpenResult>;
+  import(file: File, options: ReadOptions, context: FormatContext, id?: string): Promise<ImportResult | FontImportResult>;
+  export(id: string, document: StudioDocument, options: ExportOptions, context: FormatContext): Promise<ExportResult>;
 }
 ```
+
+- [ ] **`open` returns the structure and the blobs**, not the document alone
+      (3.7): persistence stores the blobs by hash and the editor sends each to
+      `engine.putResource` once. A flat file's `dataBase64` moves to the blobs,
+      so both native formats open to the same value.
+- [ ] **Fidelity is declared, and reported.** A content adapter declares the
+      best fidelity it reads at; each result says what it achieved, so an SVG
+      outside the editable subset arrives `placed`. The font adapter and an
+      export-only adapter have none. The types refuse a content adapter
+      without a fidelity, or with neither `open` nor `import`.
+- [ ] **Errors** are the engine's `EngineError`, so a worker adapter's error
+      crosses like the engine's; the package reader uses the `package.*`
+      codes of `schema/studio-package.md`.
+- [ ] **Open for E5.** `ImportedContent` carries pages and resources but no
+      stories or fonts, so an editable PDF or SVG import with text cannot
+      return its stories yet.
+
+Today's paths and the adapter that takes each over. The file's comment gives
+the line of each.
+
+| Today | Adapter |
+| --- | --- |
+| `serializeDocument`, `parseDocument` (`formats/files.ts:15-29`), `parseDocumentStrict`, `openDocument`, `saveDocument`; Export JSON (with records); the PWA's open and save service; Drive open, Open with, template, library and save; the Sheets template file; templates from asset sources | `mbs-json` |
+| The zip package (5.1, E1-07): nothing reads or writes it yet | `mbs` |
+| `importAsset` (`formats/imports.ts:78`) for PNG, JPEG, WebP, GIF, BMP and AVIF | `image` |
+| `importAsset`'s SVG branch, `placed` with `preserveSvg`; `exportSvg` (`formats/svg-export.ts:17`) | `svg` |
+| `importFont` (`formats/imports.ts:330`) | `font` |
+| Export PNG (`App.svelte:391-392`) | `png` |
+| Export PDF (`App.svelte:391-392`), batch PDF (`exportBatchPdf`), the sheet PDF and its print window, the La Poste PDF download; `importFirstPdfPage` | `pdf` |
+| La Poste: `inspectLaPosteSheet`, `selectedDocuments` | `laposte` |
+| Data files (CSV, XLSX, SQLite, Parquet, JSON, Sheets) | none: the `data` layer |
+| Private asset collections (`.mb-assets`), Drive link files (`.mb-link.json`) | none: the `sources` layer |
+| `exportPng` for printing, the data mapping preview, the print serialisations | none: output, through `engine.renderPage` and `PrinterClient` |
 
 The File menu, drag and drop, Drive **Open with**, the Assets chooser and the
 Sheets handoff all use the registry. Adapters run in the browser and offline.
