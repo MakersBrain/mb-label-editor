@@ -183,6 +183,23 @@ describe('editor keys: guards', () => {
 });
 
 describe('editor keys: shortcuts', () => {
+  it('reads the editor on every key press, so a new editor prop takes effect', () => {
+    const first = plainEditor();
+    const second = plainEditor();
+    let current = first;
+    const keys = createEditorKeys({
+      get editor() {
+        return current;
+      },
+      root: () => undefined,
+      toggleShortcuts: () => {},
+    });
+    current = second;
+    press(keys, 'r');
+    expect(second.tool).toBe('rectangle');
+    expect(first.tool).toBeUndefined();
+  });
+
   it('undoes and redoes with Mod+Z, Mod+Shift+Z and Mod+Y', () => {
     const { editor, keys } = setup();
     expect(press(keys, 'z', { ctrlKey: true }).defaultPrevented).toBe(true);
