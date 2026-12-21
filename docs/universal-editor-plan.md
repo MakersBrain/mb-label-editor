@@ -1134,7 +1134,7 @@ No success measures are defined for release 1.
   initialises, and keeps saving the view under `mb-studio:view` as before;
   the URL only changes when `takeDriveLaunch` consumes a launch, as before.
   Inserting an asset from Home stays in `App.svelte`, which creates the
-  design. `tests/routes.test.ts` (29 tests) covers every transition.
+  design. `tests/routes.test.ts` (31 tests) covers every transition.
   Behaviour is unchanged: the browser and visual suites pass, and a probe
   of every transition from every view, reloads, back and forward, the
   Drive launch, blocked storage, the test host and the Sheets entry
