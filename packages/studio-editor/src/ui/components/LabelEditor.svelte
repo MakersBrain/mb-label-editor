@@ -25,13 +25,9 @@
   import type { PersonalAssetPanel, PersonalAssetContext } from './AssetPanel.svelte';
   import AssetChooser, { type AssetInsertRequest } from './AssetChooser.svelte';
   import AssetImport from './AssetImport.svelte';
-  import type { AssetKind, AssetSource, AssetSourceRegistry } from '../../sources/types.js';
-  import { createAssetSourceRegistry } from '../../sources/registry.js';
-  import { createBrowserAssetSource } from '../../sources/browser.js';
-  import { createExternalAssetSource } from '../../sources/external.js';
-  import { providerSourceKind } from '../../sources/external-resources/settings.js';
-  import { createAssetLibrary } from '../assets/asset-library.svelte.js';
-  import { EditorDatabase } from '../../persistence/database.js';
+  import type { AssetKind, AssetSourceRegistry } from '../../sources/types.js';
+  import type { createAssetLibrary } from '../assets/asset-library.svelte.js';
+  import { createDefaultServices } from '../default-services.js';
   import { assetDrag, ASSET_DRAG_TYPE } from '../assets/asset-drag.svelte.js';
   import { applyFontContent, insertGraphic, templateDocument } from '../../sources/asset-insert.js';
   import type { LabelDocument } from '../../model/model.js';
@@ -158,31 +154,13 @@
   }
   let previewMode = $state<'svg' | 'thermal'>('svg');
   const activeResourceProvider = $derived(resourceProvider ?? assetCatalog);
-  /** Without a host library, This browser and file imports share one of the editor's own. */
-  const library = untrack(() => assetLibrary) ?? createAssetLibrary(new EditorDatabase());
-  let fallbackSources: AssetSourceRegistry | undefined;
-  /** Without host sources: This browser and the connection passed as `resourceProvider`. */
-  function defaultSources() {
-    const browser = createBrowserAssetSource({ library, database: new EditorDatabase() });
-    let external: { provider: ExternalResourceProvider; source: AssetSource } | undefined;
-    return createAssetSourceRegistry(() => {
-      const provider = activeResourceProvider;
-      if (!provider) return [browser];
-      if (external?.provider !== provider)
-        external = {
-          provider,
-          source: createExternalAssetSource({
-            provider: () => provider,
-            kind: providerSourceKind(provider),
-            account: provider.connectionId,
-            label: provider.displayName,
-            favorites: library,
-          }),
-        };
-      return [browser, external.source];
-    });
-  }
-  const registry = $derived(assetSources ?? (fallbackSources ??= defaultSources()));
+  /** Without a host library or host sources, the editor's own: see `createDefaultServices`. */
+  const defaults = createDefaultServices({
+    library: untrack(() => assetLibrary),
+    resourceProvider: () => activeResourceProvider,
+  });
+  const library = defaults.assets.library;
+  const registry = $derived(assetSources ?? defaults.assets.sources);
   let imports = $state(0);
   const selectedPrinter = $derived(printers.find((item) => item.id === printerId));
   const dialogTitles: Record<string, string> = {
