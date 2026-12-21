@@ -185,6 +185,37 @@ test('src imports itself by relative path, never through the package name or the
   }
 });
 
+test('no file in src imports the printer SDK, whose module the host passes in', async () => {
+  const files = [
+    ...LAYER_FILES.map(([, , file]) => file),
+    fileAt('ui', 1),
+    fileAt('ui', 0, 'Probe.svelte'),
+    `${SRC}/index.ts`,
+    `${SRC}/preferences.ts`,
+    `${SRC}/services.ts`,
+    `${SRC}/probe.ts`,
+  ];
+  for (const file of files) {
+    const component = file.endsWith('.svelte');
+    for (const specifier of ['@makersbrain/printer-sdk', '@makersbrain/printer-sdk/web']) {
+      const code = valueImport(specifier);
+      await assertBlocked(file, component ? `<script lang="ts">\n  ${code}</script>\n\n<p>{copy}</p>\n` : code);
+    }
+    if (component) continue;
+    await assertBlocked(
+      file,
+      `import type * as web from '@makersbrain/printer-sdk/web';\nexport type Web = typeof web;\n`,
+    );
+    await assertBlocked(
+      file,
+      `export const load = () => import('@makersbrain/printer-sdk/web');\n`,
+      'no-restricted-syntax',
+    );
+  }
+  // The PWA loads the SDK and passes it in.
+  await assertAllowed('apps/pwa/src/app/probe.ts', valueImport('@makersbrain/printer-sdk/web'));
+});
+
 test('a code file outside the layer folders gets the strictest rules', async () => {
   for (const file of [`${SRC}/probe.ts`, `${SRC}/probe.d.ts`, `${SRC}/workers/probe.ts`, `${SRC}/workers/a/probe.js`]) {
     for (const target of LAYERS) await assertBlocked(file, valueImport(`../${target}/module.js`));

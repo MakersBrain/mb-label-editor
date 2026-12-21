@@ -105,12 +105,17 @@ function restrictImports(
 }
 // Inside src/, modules import each other by relative path. The package name resolves to dist/, and
 // `packages/...` resolves through the root tsconfig's baseUrl; both would skip the layer rules.
+// The package does not depend on the printer SDK either: the host passes its module in (E0-16).
 const NO_PACKAGE_PATHS = [
   {
     regex: '^@makersbrain/studio-editor(?:/|$)',
     message: 'Inside src/, import other modules by relative path, not through the package name.',
   },
   { regex: '^packages/', message: 'Inside src/, import by relative path.' },
+  {
+    regex: '^@makersbrain/printer-sdk(?:/|$)',
+    message: 'The package does not depend on the printer SDK: the host passes its module to createPrinterSdk.',
+  },
 ];
 const NO_SVELTE = [
   { regex: '^svelte(?:/|$)', message: 'Only ui may import Svelte.' },
