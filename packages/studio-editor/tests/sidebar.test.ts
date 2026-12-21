@@ -86,6 +86,14 @@ describe('sidebar tabs and pages', () => {
     expect(sidebar({ initialTab: 'assets' }).side.returnTab).toBe('properties');
   });
 
+  it('remembers the inspector tab chosen last as the way back from a rail page', () => {
+    const { side } = sidebar();
+    expect(side.returnTab).toBe('properties');
+    side.selectTab('layers');
+    side.openPage('data');
+    expect(side.returnTab).toBe('layers');
+  });
+
   it('goes back with Escape on a rail page only', async () => {
     const { side } = sidebar();
     const onTab = key('Escape');
