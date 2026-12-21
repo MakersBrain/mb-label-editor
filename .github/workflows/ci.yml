@@ -82,6 +82,8 @@ jobs:
       - run: npm run check:licenses
       # Reads the schema at .github/sdk-ref from the SDK checkout above, which fetched that commit.
       - run: npm run check:model-types
+      # Regenerates the v5 corpus with today's editor and compares it with the SDK's copy at .github/sdk-ref.
+      - run: npm run check:v5-corpus
       - run: npm test
       - run: npm run build
       - name: Build the printer CLI for browser integration tests
