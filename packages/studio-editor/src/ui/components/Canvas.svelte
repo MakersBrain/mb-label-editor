@@ -10,14 +10,13 @@
     spiralPathCommands,
     type ResizeHandle,
   } from '../../core/geometry/canvas-geometry.js';
-  import { assetDrag } from '../assets/asset-drag.svelte.js';
   import { evaluateTemplate } from '../../core/template/evaluate.js';
   import {
     elementRootBounds,
     elementRootOffset,
     selectionBounds as rootSelectionBounds,
   } from '../../core/geometry/zones.js';
-  import { continuousSettings, safeAreaForResizedMedia } from '../../output/continuous-media.js';
+  import { continuousSettings } from '../../output/continuous-media.js';
   import { prepareDocumentForOutput } from '../../output/output-preparation.js';
   import type { DocumentMaterializer } from '../../engine/materialization.js';
   import { onDestroy, untrack } from 'svelte';
@@ -27,6 +26,7 @@
   import { currentResolvedRecord } from '../../core/template/derived.js';
   import { deletePathNode, insertPathNode, patchElement, updateGeneratedPath } from '../../core/commands.js';
   import Viewport from '../canvas/Viewport.svelte';
+  import PageView from '../canvas/PageView.svelte';
   import type { PrinterDefinition, PrinterSdk } from '../../engine/sdk-types.js';
   import ThermalPreview from './ThermalPreview.svelte';
   import RichTextEditor from './RichTextEditor.svelte';
@@ -285,22 +285,6 @@
     if (over && event.type === 'pointerup')
       editor.setView({ manualGuides: [...editor.view.manualGuides, { axis, value }] });
     draftGuide = undefined;
-  }
-  /** Assets dragged from the browser drop at the pointer's label position. */
-  function assetDragOver(event: DragEvent) {
-    if (!assetDrag.current) return;
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-  }
-  function assetDrop(event: DragEvent) {
-    const pending = assetDrag.current;
-    if (!pending || !mediaElement) return;
-    event.preventDefault();
-    const rect = mediaElement.getBoundingClientRect();
-    const scale = pxPerMm * editor.view.zoom;
-    const at = { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
-    assetDrag.current = undefined;
-    void pending.place(at);
   }
   function cancelInteraction(event: PointerEvent) {
     interactions.cancel(event);
@@ -1096,9 +1080,6 @@
     interactions.dispose();
   });
   const displayHeight = $derived(previewDocument?.media.height ?? editor.document.media.height);
-  const mediaSafeArea = $derived(
-    safeAreaForResizedMedia(editor.document.media, editor.document.media.width, displayHeight),
-  );
   /** Text element being edited in place, with its draft. The textarea lives in the unscaled chrome layer over the element. */
   let editingText = $state<string | undefined>();
   const editingElement = $derived(
@@ -1230,45 +1211,7 @@
   onguidemove={moveGuide}
   onguideend={endGuide}
 >
-  <!-- Painted before the label so it sits behind it without a negative z-index. -->
-  {#if editor.document.media.shape === 'continuous'}<div
-      class="roll-continuation"
-      style={`top:${displayHeight * pxPerMm}px;width:${editor.document.media.width * pxPerMm}px`}
-      aria-hidden="true"
-    >
-      <span>continuous roll</span>
-    </div>{/if}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    bind:this={mediaElement}
-    class:drop-target={!!assetDrag.current}
-    ondragover={assetDragOver}
-    ondrop={assetDrop}
-    class:grid={editor.view.showGrid}
-    class:continuous={editor.document.media.shape === 'continuous'}
-    class:round={editor.document.media.shape === 'round'}
-    class:has-bleed={(editor.document.media.bleedMm ?? 0) > 0}
-    class="media"
-    style={`width:${editor.document.media.width * pxPerMm}px;height:${displayHeight * pxPerMm}px;--grid:${editor.view.gridSize * pxPerMm}px;--bleed-size:${(editor.document.media.bleedMm ?? 0) * pxPerMm}px`}
-    style:background={editor.document.media.background ?? editor.document.media.paperColor}
-  >
-    {#if (editor.document.media.bleedMm ?? 0) > 0}<div
-        class="bleed-boundary"
-        style={`inset:-${(editor.document.media.bleedMm ?? 0) * pxPerMm}px`}
-        aria-label={`Bleed ${editor.document.media.bleedMm} mm`}
-      ></div>{/if}
-    {#if editor.document.media.showCutLine}<div class="trim-boundary" aria-label="Trim line"></div>{/if}
-    <div
-      class="safe-area-boundary"
-      style={`left:${mediaSafeArea.x * pxPerMm}px;top:${mediaSafeArea.y * pxPerMm}px;width:${mediaSafeArea.width * pxPerMm}px;height:${mediaSafeArea.height * pxPerMm}px`}
-      aria-label="Safe area"
-    ></div>
-    {#if editor.document.media.shape === 'continuous'}<div
-        class="safe-margin leading"
-        style={`height:${rollSettings.leadingMarginMm * pxPerMm}px`}
-      ></div>
-      <div class="safe-margin trailing" style={`height:${rollSettings.trailingMarginMm * pxPerMm}px`}></div>
-      <div class="cut-line"><span class="visually-hidden">Cut at {displayHeight.toFixed(2)} mm</span></div>{/if}
+  <PageView {editor} {displayHeight} bind:element={mediaElement}>
     {#if previewMode === 'thermal' && sdk && previewDocument}<ThermalPreview
         {sdk}
         document={previewDocument}
@@ -1356,7 +1299,7 @@
                       d={pathDCommands(face)}
                       fill={element.generator.faceFills[faceIndex] ?? 'none'}
                       stroke="none"
-                    />{/each}{/if}<path
+                    />{/each}{/if}<!-- svelte-ignore a11y_no_static_element_interactions --><path
                   d={pathD(element)}
                   fill={element.generator?.kind === 'box3d' && element.generator.faceFills?.length
                     ? 'none'
@@ -1469,7 +1412,7 @@
           </div>{/each}
       </div>
     {/if}
-  </div>
+  </PageView>
   {#snippet chrome()}
     <div class="chrome" aria-live="polite">
       {#if activePath}<div
@@ -1725,13 +1668,7 @@
   :global(.viewport.thermal-mode) .chrome,
   :global(.viewport.thermal-mode) .selection-box,
   :global(.viewport.thermal-mode) .elements,
-  :global(.viewport.thermal-mode) .text-path-layer,
-  :global(.viewport.thermal-mode) .safe-area-boundary,
-  :global(.viewport.thermal-mode) .bleed-boundary,
-  :global(.viewport.thermal-mode) .trim-boundary,
-  :global(.viewport.thermal-mode) .safe-margin,
-  :global(.viewport.thermal-mode) .cut-line,
-  :global(.viewport.thermal-mode) .roll-continuation {
+  :global(.viewport.thermal-mode) .text-path-layer {
     display: none;
   }
   .thermal-empty {
@@ -1743,26 +1680,6 @@
     color: var(--mble-text-muted);
     text-align: center;
     pointer-events: none;
-  }
-  .media {
-    position: relative;
-    isolation: isolate;
-    border-radius: 0;
-    background: var(--mble-paper);
-    overflow: hidden;
-  }
-  .media.has-bleed {
-    overflow: visible;
-    outline: 3px dashed var(--mble-warning);
-    outline-offset: var(--bleed-size);
-    box-shadow: 0 0 0 var(--bleed-size) color-mix(in srgb, var(--mble-warning) 28%, transparent);
-  }
-  .media.grid {
-    background-image:
-      linear-gradient(var(--grid-line) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-    --grid-line: color-mix(in srgb, var(--mble-guide) 14%, transparent);
-    background-size: var(--grid) var(--grid);
   }
   /* Elements stack among themselves only; the wrapper lets pointer events reach the label behind them. */
   .elements {
@@ -1884,30 +1801,6 @@
     overflow: visible;
     pointer-events: none;
     z-index: 1;
-  }
-  .bleed-boundary,
-  .trim-boundary,
-  .safe-area-boundary {
-    position: absolute;
-    pointer-events: none;
-    z-index: calc(var(--mble-z-canvas-chrome) - 1);
-  }
-  .bleed-boundary {
-    border: 2px dashed var(--mble-warning);
-    opacity: 0.9;
-    background: repeating-linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--mble-warning) 20%, transparent) 0 5px,
-      color-mix(in srgb, var(--mble-warning) 5%, transparent) 5px 10px
-    );
-  }
-  .trim-boundary {
-    inset: 0;
-    border: 1px solid var(--mble-warning);
-  }
-  .safe-area-boundary {
-    border: 1px dashed var(--mble-guide);
-    opacity: 0.75;
   }
   .selection-box {
     position: absolute;
@@ -2132,69 +2025,6 @@
     width: 100%;
     height: 100%;
     pointer-events: none;
-  }
-  .media.drop-target {
-    outline: 2px dashed var(--mble-primary);
-    outline-offset: 2px;
-  }
-  .media.round {
-    border-radius: 50%;
-  }
-  .media.continuous {
-    border-radius: 3px 3px 0 0;
-  }
-  .safe-margin {
-    position: absolute;
-    left: 0;
-    right: 0;
-    z-index: 2;
-    pointer-events: none;
-    background: repeating-linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--mble-guide) 7%, transparent) 0 4px,
-      color-mix(in srgb, var(--mble-guide) 16%, transparent) 4px 5px
-    );
-  }
-  .safe-margin.leading {
-    top: 0;
-    border-bottom: 1px dotted var(--mble-guide);
-  }
-  .safe-margin.trailing {
-    bottom: 0;
-    border-top: 1px dotted var(--mble-guide);
-  }
-  .cut-line {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1px;
-    z-index: var(--mble-z-canvas-chrome);
-    border-bottom: 2px dashed var(--mble-danger);
-    pointer-events: none;
-  }
-  .roll-continuation {
-    position: absolute;
-    left: 0;
-    height: 56px;
-    border: 1px solid var(--mble-border-strong);
-    border-top: 0;
-    background:
-      linear-gradient(
-        color-mix(in srgb, var(--mble-paper) 80%, transparent),
-        color-mix(in srgb, var(--mble-paper) 25%, transparent)
-      ),
-      repeating-linear-gradient(90deg, transparent 0 8px, color-mix(in srgb, var(--mble-ink) 9%, transparent) 8px 9px);
-    box-sizing: border-box;
-    box-shadow: var(--mble-shadow);
-    color: var(--mble-text-muted);
-    text-align: center;
-    font-size: var(--mble-text-micro);
-    pointer-events: none;
-  }
-  .roll-continuation span {
-    display: block;
-    margin-top: 30px;
-    opacity: 0.65;
   }
   .chrome {
     position: absolute;
