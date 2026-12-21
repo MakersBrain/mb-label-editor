@@ -552,6 +552,15 @@ design.mbs (zip)
   meta.json             app version, schema version, created and modified times
 ```
 
+The contract is
+[`schema/studio-package.md`](https://github.com/MakersBrain/mb-printer-sdk/blob/main/schema/studio-package.md)
+in mb-printer-sdk (E1-07): the layout, rules P1 to P19, the limits from X3
+and X6, the reading order and the error and notice codes. The package
+fixtures in
+[`fixtures/package/`](https://github.com/MakersBrain/mb-printer-sdk/tree/main/fixtures/package)
+and the reference reader in `mb-studio-render`'s tests are the oracle E3's
+TypeScript reader must agree with.
+
 - [ ] **Content-addressed resources.** Elements refer to resources by hash.
       Duplicates are stored once, and every entry is checked against its hash
       on load.
@@ -1362,3 +1371,14 @@ the E1 stories' Appendix C.3).
   Nothing exports the types until E3; the layer entry-point test lists the
   file as internal, which the story had not foreseen. Nothing changes for
   users.
+- 2026-12-21 — E1-04 and E1-07 are done, reviewed. E1-04
+  (MakersBrain/mb-printer-sdk#25) generates the Rust types of the v6 schema
+  with typify into `mb-studio-render`'s `model` feature; serde alone still
+  accepts some invalid documents, which E1-05 rejects. E1-07 writes the
+  `.mbs` package contract in mb-printer-sdk (`schema/studio-package.md`,
+  rules P1 to P19, 27 codes) with reproducible package fixtures and a
+  reference reader; plan 5.1 links it. A writer stores any entry that would
+  deflate more than 100 times, entry names are the header bytes only, and
+  `document.json` follows I-JSON. Nothing changes for users. Next: E1-05
+  validates documents, and its `validate` replaces the reader's schema
+  check.
