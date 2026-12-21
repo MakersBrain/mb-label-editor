@@ -159,6 +159,9 @@
         "dither": "threshold",
         "threshold": 256
       },
+      "marks": {
+        "registration": "generic"
+      },
       "printer": {
         "model": "m110"
       }

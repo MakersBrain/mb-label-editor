@@ -486,7 +486,7 @@
       "unevaluatedProperties": false
     },
     "pathGenerator": {
-      "description": "Parameters that regenerate the path. Removing the generator keeps the commands as a plain path.",
+      "description": "Parameters that regenerate the path, as integers in the units below: the editor's values are rounded half away from zero. Removing the generator keeps the commands as a plain path.",
       "oneOf": [
         {
           "type": "object",
@@ -519,7 +519,7 @@
                 "properties": { "x": { "$ref": "#/$defs/boxThousandths" }, "y": { "$ref": "#/$defs/boxThousandths" } }
               }
             },
-            "depth": { "$ref": "#/$defs/permille" },
+            "depth": { "type": "integer", "minimum": 50, "maximum": 2000, "description": "The editor's depth times 1,000: from 50 to 2000, 1000 by default." },
             "faceFills": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/colorRef" } }
           }
         },

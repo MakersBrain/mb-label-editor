@@ -160,6 +160,9 @@
         "threshold": 128,
         "invert": true
       },
+      "marks": {
+        "registration": "generic"
+      },
       "printer": {
         "model": "m110"
       }

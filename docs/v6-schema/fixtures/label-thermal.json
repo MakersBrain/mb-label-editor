@@ -86,6 +86,7 @@
       "colour": { "space": "mono" },
       "dpi": 203,
       "raster": { "dither": "threshold", "threshold": 128 },
+      "marks": { "registration": "generic" },
       "printer": { "model": "m110" }
     }
   ]
