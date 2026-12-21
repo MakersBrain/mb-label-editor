@@ -55,6 +55,18 @@ try {
   if (manifest.dependencies?.['@makersbrain/ui'] || manifest.peerDependencies?.['@makersbrain/ui']) {
     throw new Error('standalone editor package must not depend on @makersbrain/ui');
   }
+  // The host passes the printer SDK's WebAssembly module to createPrinterSdk (docs/stories/e0-layers.md, E0-16).
+  const SDK = '@makersbrain/printer-sdk';
+  for (const field of ['dependencies', 'peerDependencies', 'devDependencies', 'optionalDependencies'])
+    if (manifest[field]?.[SDK]) throw new Error(`packed package lists ${SDK} in ${field}`);
+  // Comments may name the SDK; an import of it, static, dynamic or in a declaration, may not.
+  const SDK_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])@makersbrain\/printer-sdk(?:\/[^'"]*)?\1/;
+  const sdkImports = [];
+  for (const file of await readdir(join(output, 'dist'), { recursive: true })) {
+    if (!/\.(?:js|d\.ts|svelte)$/.test(file)) continue;
+    if (SDK_IMPORT.test(await readFile(join(output, 'dist', file), 'utf8'))) sdkImports.push(`dist/${file}`);
+  }
+  if (sdkImports.length) throw new Error(`packed files import ${SDK}:\n  ${sdkImports.join('\n  ')}`);
   for (const entry of ['./core.css', './themes/standalone.css', './themes/mb-ui.css']) {
     if (!manifest.exports?.[entry]) throw new Error(`packed package is missing ${entry}`);
     await readFile(join(output, manifest.exports[entry].replace('./', '')), 'utf8');
@@ -172,7 +184,9 @@ console.log(Object.keys(model).length + ' model and ' + Object.keys(core).length
     build: { outDir: join(temporary, 'consumer-dist') },
   });
   await readFile(join(temporary, 'consumer-dist', 'index.html'), 'utf8');
-  console.log(`dependency-free standalone, optional MB UI and ${LAYERS.length} layer entry point boundaries passed`);
+  console.log(
+    `dependency-free standalone, no printer SDK dependency, optional MB UI and ${LAYERS.length} layer entry point boundaries passed`,
+  );
 } finally {
   await rm(temporary, { recursive: true, force: true });
 }
