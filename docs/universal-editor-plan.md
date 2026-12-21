@@ -1322,3 +1322,11 @@ No success measures are defined for release 1.
   an empty `model` feature and a wasm32 clippy step in CI. Nothing changes
   for users, so the user guide is not touched. Next: E1-03 moves the schema
   and fixtures to mb-printer-sdk.
+- 2026-12-21 — E1-03 is done, reviewed. The v6 schema, its README and the
+  fixtures now live in mb-printer-sdk (`schema/studio-v6.schema.json`,
+  `schema/studio-v6.md`, `fixtures/v6/`, MakersBrain/mb-printer-sdk#24),
+  mirrored into `mb-studio-render`, whose tests check the metaschema, every
+  fixture, and that each invalid fixture is one change to a valid one.
+  `docs/v6-schema/` here is now a pointer, and `.github/sdk-ref` pins the
+  SDK commit that has the schema. Nothing changes for users. Next: E1-04
+  generates the Rust types.
