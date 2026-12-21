@@ -32,11 +32,12 @@ try {
   // Home is the landing page. A blank design uses design wording and exports instead of printing.
   await page.goto(file.href);
   await page.getByRole('heading', { name: 'What are you making?' }).waitFor();
-  await click('homeblank-square');
+  await click('utype-card');
+  await click('usize-square');
   assert.match(await button('media').textContent(), /100 × 100 mm/);
   assert.equal(await page.locator('[data-do=print]:visible').count(), 0);
   assert.equal(await page.locator('[data-do=preview]:visible').count(), 0);
-  await button('export').waitFor();
+  await button('uexport').waitFor();
   assert.equal(await page.locator('.panel .heading').first().textContent(), 'Page');
 
   // Search skips Drive until it is connected. Connecting asks only on an explicit press.

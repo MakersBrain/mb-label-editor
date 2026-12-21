@@ -6147,6 +6147,1025 @@
         }
       }
     </style>
+    <style>
+      /* U1 to U6: Home by type, pages, swatches, outputs, export, proof and the import notice. */
+      .mbx .u-types {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .mbx .u-type {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 14px;
+        min-height: 112px;
+        border: 1px solid var(--mb-line);
+        border-radius: 11px;
+        background: var(--mb-bg);
+        text-align: left;
+        white-space: normal;
+      }
+      .mbx .u-type:enabled:hover {
+        border-color: var(--mb-accent);
+        background: var(--mb-bg);
+      }
+      .mbx .u-type.chosen,
+      .mbx .u-type.chosen:hover {
+        border-color: var(--mb-accent);
+        background: var(--mb-highlight);
+        color: var(--mb-ink);
+      }
+      .mbx .u-type-art {
+        display: grid;
+        place-items: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 9px;
+        background: var(--mb-highlight);
+        color: var(--mb-accent);
+      }
+      .mbx .u-type.chosen .u-type-art {
+        background: var(--mb-bg);
+      }
+      .mbx .u-type-text {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .mbx .u-type-text strong {
+        font-size: 14px;
+      }
+      .mbx .u-type-text small {
+        color: var(--mb-soft);
+        font-weight: 400;
+        font-size: 12px;
+      }
+      .mbx .u-tray {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px;
+        border: 1px solid var(--mb-line);
+        border-radius: 11px;
+        background: var(--mb-faint);
+      }
+      .mbx .u-tray-sizes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .mbx .u-size {
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 6px 12px 6px 6px;
+        min-height: 54px;
+        border: 1px solid var(--mb-line);
+        background: var(--mb-bg);
+        text-align: left;
+      }
+      .mbx .u-size > span:last-child {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .mbx .u-size small {
+        color: var(--mb-soft);
+        font-weight: 400;
+        font-size: 11px;
+      }
+      .mbx .u-size.chosen {
+        border-color: var(--mb-accent);
+      }
+      .mbx .u-size-art {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 6px;
+        background: var(--mb-desk);
+        flex-shrink: 0;
+      }
+      .mbx .u-size-art span {
+        display: block;
+        background: #fff;
+        border: 1px solid #b9b2aa;
+        border-radius: 1px;
+      }
+      .mbx .u-tray-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .mbx .u-profile-note {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--mb-soft);
+        font-size: 12px;
+      }
+      .mbx .u-profile-note strong {
+        color: var(--mb-ink);
+        font-weight: 600;
+      }
+      .mbx .u-profile-note .glyph {
+        color: var(--mb-accent);
+      }
+      .mbx .studio-home .u-start-more {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .mbx .u-tpls .doc-art canvas {
+        max-height: clamp(70px, 7cqi, 100px);
+      }
+      .mbx .u-tpls {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+      /* Setup for a new design. */
+      .mbx .u-new-main {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 14px;
+        overflow: auto;
+      }
+      .mbx .u-new-main > * {
+        width: 100%;
+        max-width: 860px;
+        margin-inline: auto;
+      }
+      .mbx .u-new-main .starter-title {
+        font-size: clamp(18px, 2cqi, 24px);
+      }
+      .mbx .u-new-preview {
+        flex: 1;
+        min-height: 180px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+      }
+      .mbx .u-new-page {
+        position: relative;
+        background: #fff;
+        box-shadow: 0 1px 6px #24190928;
+      }
+      .mbx .u-new-page.back {
+        opacity: 0.6;
+      }
+      .mbx .u-bleed {
+        position: absolute;
+        border: 1px dashed #d35f34;
+        pointer-events: none;
+      }
+      .mbx .u-dims {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 76px;
+        align-items: end;
+        gap: 6px;
+      }
+      .mbx .u-out-setup .hint {
+        line-height: 1.45;
+      }
+      /* Pages panel. */
+      .mbx .u-pages-panel {
+        overflow-y: auto;
+      }
+      .mbx .u-pages {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .mbx .u-page {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        border-radius: 9px;
+        border: 1px solid transparent;
+        background: var(--mb-bg);
+      }
+      .mbx .u-page.current {
+        border-color: var(--mb-accent);
+        background: var(--mb-highlight);
+      }
+      .mbx .u-page.dragging {
+        z-index: 3;
+        box-shadow: var(--mb-elevation);
+        opacity: 0.92;
+        pointer-events: none;
+      }
+      .mbx .u-page[data-place='before']::before,
+      .mbx .u-page[data-place='after']::after {
+        content: '';
+        position: absolute;
+        left: 6px;
+        right: 6px;
+        height: 3px;
+        border-radius: 2px;
+        background: var(--mb-accent);
+      }
+      .mbx .u-page[data-place='before']::before {
+        top: -5px;
+      }
+      .mbx .u-page[data-place='after']::after {
+        bottom: -5px;
+      }
+      .mbx .u-grip {
+        display: grid;
+        place-items: center;
+        width: 22px;
+        align-self: stretch;
+        color: var(--mb-soft);
+        cursor: grab;
+        touch-action: none;
+        flex-shrink: 0;
+      }
+      .mbx.u-dragging,
+      .mbx.u-dragging * {
+        cursor: grabbing !important;
+        user-select: none;
+      }
+      .mbx .u-page-btn {
+        flex: 1;
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 6px 8px 6px 2px;
+        text-align: left;
+        border-radius: 8px;
+        touch-action: pan-y;
+      }
+      .mbx .u-page.current .u-page-btn:hover {
+        background: transparent;
+      }
+      .mbx .u-thumb {
+        display: grid;
+        place-items: center;
+        width: 100px;
+        height: 96px;
+        flex-shrink: 0;
+        border-radius: 6px;
+        background: var(--mb-desk);
+      }
+      .mbx .u-thumb canvas {
+        display: block;
+        background: #fff;
+        box-shadow: 0 1px 3px #24190930;
+      }
+      .mbx .u-page-cap {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        column-gap: 6px;
+        min-width: 0;
+      }
+      .mbx .u-page-cap strong {
+        grid-row: span 2;
+        font-size: 15px;
+      }
+      .mbx .u-page-cap span,
+      .mbx .u-page-cap small {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .mbx .u-page-cap small {
+        color: var(--mb-soft);
+        font-weight: 400;
+      }
+      .mbx .u-move .glyph.h {
+        display: none;
+      }
+      .mbx .bar:has([data-do='uexport']) .doc span {
+        max-width: 22ch;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      @container mb (max-width:1100px) {
+        .mbx .bar:has([data-do='uexport']) .doc span {
+          max-width: 13ch;
+        }
+        .mbx .bar:has([data-do='uexport']) .new-action span {
+          display: none;
+        }
+        .mbx .bar:has([data-do='uexport']) .auto-link span {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+      }
+      .mbx .u-page-tools {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .mbx .u-page-size {
+        margin-left: auto;
+        font-size: 12px;
+        padding: 0 8px;
+        border: 1px solid var(--mb-line);
+      }
+      .mbx .u-pagenav {
+        gap: 0;
+      }
+      .mbx .u-pagecount {
+        font-size: 12px;
+        padding: 0 6px;
+        font-variant-numeric: tabular-nums;
+      }
+      .mbx .u-meta {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+      }
+      .mbx .u-out-chip {
+        max-width: 22ch;
+      }
+      .mbx .u-out-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* Swatches. */
+      .mbx .u-chip {
+        position: relative;
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        border-radius: 5px;
+        background: var(--c);
+        box-shadow: inset 0 0 0 1px #0000002a;
+        flex-shrink: 0;
+      }
+      .mbx .u-chip.spot::after {
+        content: '';
+        position: absolute;
+        right: -3px;
+        bottom: -3px;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--mb-bg);
+        box-shadow: inset 0 0 0 2.5px var(--mb-ink);
+      }
+      .mbx .u-chip.none {
+        background: linear-gradient(135deg, transparent 45%, #d0402a 45%, #d0402a 55%, transparent 55%), #fff;
+      }
+      .mbx .u-chip.big {
+        width: 44px;
+        height: 44px;
+        border-radius: 9px;
+      }
+      .mbx .u-chip.tile {
+        width: 100%;
+        height: 100%;
+        border-radius: 6px;
+      }
+      .mbx .u-sw-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .mbx .u-sw {
+        width: 100%;
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 6px 8px;
+        text-align: left;
+      }
+      .mbx .u-sw-name {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        flex: 1;
+      }
+      .mbx .u-sw-name small,
+      .mbx .u-sw-out {
+        color: var(--mb-soft);
+        font-weight: 400;
+        font-size: 11px;
+      }
+      .mbx .u-sw-out {
+        max-width: 11ch;
+        white-space: normal;
+        text-align: right;
+      }
+      .mbx .u-swatches,
+      .mbx .u-swatch-edit,
+      .mbx .u-picker,
+      .mbx .u-output {
+        overflow-y: auto;
+      }
+      .mbx .u-tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(max(36px, var(--mb-target)), 1fr));
+        gap: 6px;
+      }
+      .mbx .u-swatch-tile {
+        aspect-ratio: 1;
+        padding: 3px;
+        min-height: max(36px, var(--mb-target));
+        border: 1px solid var(--mb-line);
+      }
+      .mbx .u-swatch-tile.chosen {
+        border: 2px solid var(--mb-accent);
+        background: transparent;
+      }
+      .mbx .u-hex {
+        display: flex;
+        align-items: flex-end;
+        gap: 6px;
+      }
+      .mbx .u-hex .field {
+        flex: 1;
+      }
+      .mbx .u-hex input[type='color'] {
+        width: max(40px, var(--mb-target));
+        height: max(34px, var(--mb-target));
+        padding: 2px;
+        border: 1px solid var(--mb-input);
+        border-radius: var(--mb-radius);
+        background: var(--mb-bg);
+        flex-shrink: 0;
+      }
+      .mbx .u-sw-hero {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .mbx .u-sw-hero div {
+        display: flex;
+        flex-direction: column;
+      }
+      .mbx .u-sw-hero small {
+        color: var(--mb-soft);
+      }
+      .mbx .u-cmyk {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .mbx details.u-more summary {
+        cursor: pointer;
+        min-height: var(--mb-target);
+        display: flex;
+        align-items: center;
+        font-weight: 500;
+      }
+      .mbx .u-colour {
+        justify-content: flex-start;
+        gap: 8px;
+      }
+      .mbx .u-danger {
+        color: var(--mb-warn);
+        align-self: flex-start;
+      }
+      /* Output profiles. */
+      .mbx .u-prof-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .mbx .u-prof {
+        width: 100%;
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 8px;
+        text-align: left;
+        white-space: normal;
+        border: 1px solid var(--mb-line);
+      }
+      .mbx .u-prof.chosen {
+        border-color: var(--mb-accent);
+        color: var(--mb-ink);
+      }
+      .mbx .u-kind {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: var(--mb-fill);
+        color: var(--mb-accent);
+        flex-shrink: 0;
+      }
+      .mbx .u-prof-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .mbx .u-prof-text strong {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .mbx .u-prof-text small {
+        color: var(--mb-soft);
+        font-weight: 400;
+        font-size: 12px;
+      }
+      .mbx .u-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 6px;
+        border-radius: 9px;
+        font-size: 11px;
+        font-weight: 600;
+        background: var(--mb-highlight);
+        color: var(--mb-accent);
+      }
+      .mbx .u-badge.later {
+        background: var(--mb-fill);
+        color: var(--mb-soft);
+      }
+      .mbx .u-badge.good {
+        background: light-dark(#e1f1ea, #1f3a30);
+        color: var(--mb-good);
+      }
+      .mbx .u-badge.placed {
+        background: var(--mb-fill);
+        color: var(--mb-ink);
+      }
+      .mbx .u-prof-actions .row {
+        flex-wrap: wrap;
+      }
+      .mbx .u-prof-actions .row button {
+        flex: 1;
+      }
+      .mbx .u-device {
+        padding: 12px;
+        border-radius: 9px;
+        background: var(--mb-faint);
+        border: 1px solid var(--mb-line);
+      }
+      .mbx .u-device .subhead,
+      .mbx .u-outsec .subhead {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 6px;
+      }
+      .mbx input[type='range'] {
+        accent-color: var(--mb-accent);
+      }
+      .mbx .u-src {
+        min-width: 0;
+      }
+      .mbx .u-src > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .mbx .u-outsec {
+        padding: 10px 12px;
+        border-radius: 9px;
+        background: var(--mb-faint);
+        border: 1px solid var(--mb-line);
+      }
+      .mbx .u-outsec .subhead {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .mbx .u-pagechecks {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding-top: 6px;
+      }
+      .mbx .u-pagechecks small {
+        color: var(--mb-soft);
+        margin-left: 4px;
+      }
+      /* Proof. */
+      .mbx .u-proof-art,
+      .mbx .u-print-art {
+        display: grid;
+        place-items: center;
+      }
+      .mbx .u-proof-canvas,
+      .mbx .u-print-canvas {
+        display: block;
+        background: #fff;
+        box-shadow: 0 1px 8px #2419092b;
+      }
+      .mbx canvas.dots {
+        image-rendering: pixelated;
+      }
+      .mbx .u-print-canvas.sheet {
+        cursor: pointer;
+      }
+      .mbx .u-changes {
+        margin: 0;
+        padding-left: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        line-height: 1.45;
+      }
+      .mbx .u-detail {
+        width: 100%;
+        aspect-ratio: 3 / 2;
+        image-rendering: pixelated;
+        border-radius: 6px;
+        border: 1px solid var(--mb-line);
+      }
+      .mbx .u-proof-title {
+        font-size: 14px;
+      }
+      .mbx .u-skip {
+        max-width: 30ch;
+        text-align: center;
+      }
+      /* Dialogs. */
+      .mbx .u-layer {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        display: grid;
+        place-items: center;
+        padding: 16px;
+      }
+      .mbx .u-scrim {
+        position: absolute;
+        inset: 0;
+        background: #1a14104d;
+      }
+      .mbx .u-dialog {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        width: min(920px, 100%);
+        max-height: min(840px, 100%);
+        background: var(--mb-bg);
+        border-radius: 13px;
+        box-shadow: 0 12px 40px #1a141040;
+        overflow: hidden;
+      }
+      .mbx .u-dialog-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 12px 10px 20px;
+        border-bottom: 1px solid var(--mb-line);
+      }
+      .mbx .u-dialog-head h2 {
+        margin: 0;
+        font-size: 16px;
+      }
+      .mbx .u-dialog-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+        min-height: 0;
+        flex: 1;
+        overflow: auto;
+      }
+      .mbx .u-dialog-foot {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--mb-line);
+      }
+      .mbx .u-dialog-foot .hint {
+        margin-right: auto;
+      }
+      .mbx .u-export-preview {
+        display: flex;
+        flex-direction: column;
+        background: var(--mb-desk);
+        min-height: 0;
+      }
+      .mbx .u-preview-box {
+        flex: 1;
+        min-height: 300px;
+        display: grid;
+        place-items: center;
+        padding: 12px;
+      }
+      .mbx .u-exp-canvas {
+        display: block;
+        background: #fff;
+        box-shadow: 0 1px 6px #2419092b;
+      }
+      .mbx .u-exp-canvas.checker {
+        background: repeating-conic-gradient(#e4e0db 0 25%, #fff 0 50%) 0 0 / 12px 12px;
+      }
+      .mbx .u-preview-nav {
+        justify-content: center;
+        padding: 6px;
+        font-size: 12px;
+        color: var(--mb-soft);
+      }
+      .mbx .u-export-form {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 18px;
+        overflow-y: auto;
+      }
+      .mbx .u-fmt-note {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        line-height: 1.45;
+      }
+      .mbx .u-choices button {
+        flex: 1;
+      }
+      .mbx .u-total {
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 9px;
+        background: var(--mb-faint);
+        border: 1px solid var(--mb-line);
+      }
+      .mbx .u-total strong {
+        text-align: right;
+      }
+      .mbx .u-fidelity {
+        width: min(600px, 100%);
+      }
+      .mbx .u-fid-body {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 18px 20px;
+      }
+      .mbx .u-fid-sum {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 10px;
+        align-items: center;
+      }
+      .mbx .u-fid-sum small {
+        grid-column: 2;
+        color: var(--mb-soft);
+      }
+      .mbx .u-fid h3 {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 0 4px;
+        font-size: 13px;
+      }
+      .mbx .u-fid ul {
+        margin: 0;
+        padding-left: 26px;
+        line-height: 1.5;
+      }
+      .mbx .u-fid.keep h3 .glyph {
+        color: var(--mb-good);
+      }
+      .mbx .u-fid.change h3 .glyph {
+        color: light-dark(#8a6100, #f0c060);
+      }
+      .mbx .u-fid.lose h3 .glyph {
+        color: var(--mb-warn);
+      }
+      .mbx .u-proto-row {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        padding: 8px 20px;
+        background: var(--mb-faint);
+        border-bottom: 1px dashed var(--mb-line);
+      }
+      .mbx .u-proto-row::before {
+        content: 'Prototype sample:';
+        align-self: center;
+        margin-right: 4px;
+        font-size: 12px;
+        color: var(--mb-soft);
+      }
+      .mbx .u-proto-row button {
+        font-size: 12px;
+        border: 1px solid var(--mb-line);
+      }
+      .mbx .u-proto-row button.current {
+        border-color: var(--mb-accent);
+        color: var(--mb-accent);
+      }
+      .mbx .u-proto {
+        margin-top: 10px;
+        font-size: 12px;
+        color: var(--mb-soft);
+      }
+      .mbx .u-manage {
+        align-self: flex-start;
+      }
+      .mbx .u-print-panel,
+      .mbx .u-proof-panel {
+        overflow-y: auto;
+      }
+      @container mb (max-width:1100px) {
+        .mbx .u-types {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .mbx .u-type {
+          min-height: 0;
+          flex-direction: row;
+          align-items: center;
+        }
+        .mbx .u-tpls {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .mbx .u-tpls .u-tpl:nth-child(n + 4) {
+          display: none;
+        }
+      }
+      @container mb (max-width:900px) {
+        .mbx .studio-home .u-start-more {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .mbx .u-dialog-body {
+          grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
+        }
+        .mbx .u-out-chip {
+          max-width: 15ch;
+        }
+      }
+      @container mb (max-width:700px) {
+        .mbx .u-types {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .mbx .u-type {
+          padding: 10px;
+          gap: 8px;
+        }
+        .mbx .u-type-art {
+          width: 32px;
+          height: 32px;
+        }
+        .mbx .u-type-text small {
+          display: none;
+        }
+        .mbx .u-size {
+          flex: 1 1 100%;
+        }
+        .mbx .studio-home .u-start-more,
+        .mbx .u-tpls {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .mbx .u-tpls .u-tpl:nth-child(n + 3) {
+          display: none;
+        }
+        .mbx .u-pages {
+          flex-direction: row;
+          overflow-x: auto;
+          padding: 6px 2px 8px;
+          scroll-snap-type: x proximity;
+        }
+        .mbx .u-page {
+          flex-direction: column;
+          align-items: stretch;
+          flex: 0 0 auto;
+          scroll-snap-align: start;
+        }
+        .mbx .u-grip {
+          width: auto;
+          height: 30px;
+          align-self: stretch;
+        }
+        .mbx .u-grip .glyph {
+          transform: rotate(90deg);
+        }
+        .mbx .u-page-btn {
+          flex-direction: column;
+          align-items: center;
+          padding: 4px 6px 6px;
+          touch-action: pan-x;
+        }
+        .mbx .u-thumb {
+          width: 104px;
+          height: 82px;
+        }
+        .mbx .u-page-cap {
+          max-width: 104px;
+        }
+        .mbx .u-page[data-place='before']::before,
+        .mbx .u-page[data-place='after']::after {
+          top: 6px;
+          bottom: 6px;
+          left: auto;
+          right: auto;
+          width: 3px;
+          height: auto;
+        }
+        .mbx .u-page[data-place='before']::before {
+          left: -5px;
+        }
+        .mbx .u-page[data-place='after']::after {
+          right: -5px;
+        }
+        .mbx .u-page-size {
+          margin-left: 0;
+        }
+        .mbx .u-meta .u-out-name,
+        .mbx .u-meta .divider {
+          display: none;
+        }
+        .mbx .u-out-chip {
+          max-width: none;
+        }
+        .mbx .u-layer {
+          padding: 0;
+          place-items: stretch;
+        }
+        .mbx .u-dialog {
+          max-height: none;
+          border-radius: 0;
+        }
+        .mbx .u-dialog-body {
+          display: flex;
+          flex-direction: column;
+          overflow: auto;
+        }
+        .mbx .u-dialog-body > * {
+          flex-shrink: 0;
+        }
+        .mbx .u-export-form {
+          overflow: visible;
+        }
+        .mbx .u-move .glyph.v {
+          display: none;
+        }
+        .mbx .u-move .glyph.h {
+          display: block;
+        }
+        .mbx .u-preview-box {
+          min-height: 220px;
+          height: 240px;
+          flex: none;
+        }
+        .mbx .u-dialog-foot {
+          flex-wrap: wrap;
+        }
+        .mbx .u-dialog-foot .hint {
+          flex: 1 0 100%;
+        }
+        .mbx .u-dialog-foot button {
+          flex: 1;
+        }
+        .mbx .u-new .body {
+          flex-direction: column;
+        }
+        .mbx .u-new-preview {
+          min-height: 140px;
+        }
+        .mbx .u-dims {
+          grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        }
+        .mbx .u-dims > label:last-child {
+          grid-column: span 3;
+        }
+        .mbx .u-proof .desk,
+        .mbx .u-review .desk {
+          height: clamp(300px, 80cqi, 420px);
+        }
+        .mbx .u-proof-doc {
+          display: none;
+        }
+      }
+      @media (pointer: coarse) {
+        .mbx .folds [data-do^='u'],
+        .mbx [data-do^='u'].primary,
+        .mbx .u-dialog-foot button {
+          min-height: 44px;
+        }
+        .mbx :is(.u-dialog, .u-output, .u-swatch-edit, .u-print-panel, .u-pages-panel) label.check {
+          min-height: 44px;
+          align-items: center;
+        }
+        .mbx .u-grip {
+          min-width: 44px;
+          min-height: 44px;
+        }
+        .mbx .u-thumb {
+          width: 104px;
+        }
+      }
+    </style>
     <template id="mb-ref-bolt">
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <g
@@ -6496,6 +7515,9 @@ THE SOFTWARE.
             'home',
             'chooser',
             'rows',
+            'newdesign',
+            'uproof',
+            'ureview',
           ].includes(page);
         const media = () => draft || doc;
         const dpi = () => printer().dpi;
@@ -7030,7 +8052,7 @@ THE SOFTWARE.
             nodeIndex = clamp(nodeIndex, 0, current().points.length - 1);
             return;
           }
-          if (!['layers', 'data', 'guides'].includes(page)) page = 'edit';
+          if (!['layers', 'data', 'guides', 'upages', 'uswatches', 'uoutput'].includes(page)) page = 'edit';
         }
         function startMedia() {
           origin = batching()
@@ -7041,7 +8063,9 @@ THE SOFTWARE.
                 ? page === 'print'
                   ? 'print'
                   : 'preview'
-                : 'edit';
+                : page === 'upages'
+                  ? 'upages'
+                  : 'edit';
           draft = { w: doc.w, h: doc.h, bleed: doc.bleed, fit: false };
           page = 'media';
         }
@@ -9156,13 +10180,20 @@ THE SOFTWARE.
             'path-tools',
           );
         }
+        let painting = null;
         function drawShape(ctx, o, w, h, scale) {
           if (o.type === 'line') {
             ctx.fillRect(0, 0, w, h);
             return;
           }
-          const stroke = Math.max(1, Math.min(w, h, (o.stroke || 0.35) * scale)),
+          const bare = o.stroke === 0;
+          const stroke = bare ? 0 : Math.max(1, Math.min(w, h, (o.stroke || 0.35) * scale)),
             b = stroke / 2;
+          const lineColour = colourOf(o.strokeColor, painting);
+          if (lineColour) ctx.strokeStyle = lineColour;
+          const cutLine = spotOf(o.strokeColor, painting);
+          if (special(cutLine) && ['cut', 'score', 'perforation'].includes(cutLine.role))
+            ctx.setLineDash([3 * stroke, 2 * stroke]);
           ctx.lineWidth = stroke;
           ctx.lineJoin = 'round';
           ctx.lineCap = 'round';
@@ -9195,12 +10226,17 @@ THE SOFTWARE.
             ctx.stroke();
             return;
           }
+          const fillColour =
+            typeof o.fill === 'object' || o.fill?.startsWith?.('#') ? colourOf(o.fill, painting) : null;
           if (o.fill === 'Black') ctx.fill();
           else if (o.fill === 'White') {
             ctx.fillStyle = '#fff';
             ctx.fill();
+          } else if (fillColour) {
+            ctx.fillStyle = fillColour;
+            ctx.fill();
           }
-          ctx.stroke();
+          if (!bare) ctx.stroke();
         }
         const strokeObject = () => pathShape(ink, inkWidth, nextId());
         function finishInk() {
@@ -9723,7 +10759,8 @@ THE SOFTWARE.
       <div class="duo group-actions">${btn(one ? 'ungroup' : 'group', one ? 'Ungroup' : 'Group', 'outlined', 'group')}${btn('layers', 'Layers', 'outlined', 'layers')}</div>
       ${btn('select', 'Deselect all', 'quiet foot-action')}`;
         }
-        const nextId = () => Math.max(0, ...doc.items.map((o) => o.id)) + 1;
+        const nextId = () =>
+          Math.max(0, ...doc.items.map((o) => o.id), ...(doc.pages || []).flatMap((p) => p.items.map((o) => o.id))) + 1;
         // Store a snapshot in this editor tab. Inputs retain native clipboard behavior.
         let clipboard = null,
           pastePoint = null;
@@ -9742,7 +10779,14 @@ THE SOFTWARE.
         }
         function captureSelection() {
           const items = selection().map((o) => ({ ...structuredClone(o), value: value(o) }));
-          return { items, draft: activeDraft, key: doc.key, source: doc.sourceName, offset: 1 };
+          return {
+            items,
+            draft: activeDraft,
+            key: doc.key,
+            source: doc.sourceName,
+            offset: 1,
+            pageId: doc.pages?.[doc.pageIndex]?.id,
+          };
         }
         function copySelection(cut) {
           if (!current()) return;
@@ -9778,7 +10822,9 @@ THE SOFTWARE.
             return;
           }
           const here = mode === 'pastehere' && pastePoint;
-          const delta = mode === 'paste' || duplicate ? source.offset * 1.5 : 0;
+          // On another page of the same design, paste keeps the position, as Paste in Place does.
+          const otherPage = !duplicate && source.pageId && source.pageId !== doc.pages?.[doc.pageIndex]?.id;
+          const delta = (mode === 'paste' || duplicate) && !otherPage ? source.offset * 1.5 : 0;
           const position = (axis, len) => {
             const free = Math.max(0, doc[len] - box[len] * scale);
             if (mode === 'fitpaste') return free / 2;
@@ -9815,6 +10861,7 @@ THE SOFTWARE.
           if (detached) feedback('Data fields became fixed values.');
         }
         function paint() {
+          if (uPaint()) return;
           if (page === 'sheets') {
             paintSheet();
             return;
@@ -9857,7 +10904,8 @@ THE SOFTWARE.
           codeFeedback();
         }
         function paintLabel(canvas, items, thumbnail, m = media(), sample = null, proof = null) {
-          const raster = !!proof || (thumbnail && !sample) || output();
+          const raster = proof ? !proof.colour : (thumbnail && !sample) || output();
+          painting = m;
           const pixelRatio = Math.min(2, 4096 / Math.max(canvas.clientWidth, canvas.clientHeight, 1));
           canvas.width = proof
             ? Math.round((m.w * proof.dpi) / 25.4)
@@ -9890,7 +10938,7 @@ THE SOFTWARE.
               h = Math.max(1, Math.round(o.h * scale));
             ctx.save();
             ctx.translate(x, y);
-            ctx.fillStyle = ctx.strokeStyle = '#121110';
+            ctx.fillStyle = ctx.strokeStyle = inkFor(o, m);
             if (o.angle) {
               ctx.translate(w / 2, h / 2);
               ctx.rotate((o.angle * Math.PI) / 180);
@@ -10924,6 +11972,7 @@ THE SOFTWARE.
           );
         }
         function viewOptions() {
+          if (uDoc()) return uMeta();
           const active = showBleed && doc.bleed > 0;
           const name = doc.bleed ? 'Show bleed guide' : 'Set bleed in Media size';
           const control = btn(
@@ -11245,6 +12294,7 @@ THE SOFTWARE.
               `<div class="tool-help">${o ? 'Select another object to move or align them together.' : 'Select two or more objects on the label.'}</div>` +
               btn('layers', 'Choose layers', 'outlined', 'layers')
             );
+          if (!o && uDoc()) return uPagePanel();
           if (!o && isDesign())
             return (
               `<div class="panel-title"><span class="heading">Page</span>${moreActions()}</div>` +
@@ -11285,6 +12335,7 @@ THE SOFTWARE.
               `<div class="field half">Font${btn('fonts', '<span class="quick-name">' + escape(visualName(o.font)) + '</span>' + icon('down', 'tiny'), 'control', '', 'data-tooltip="' + escape(visualName(o.font)) + '"')}</div>
       <div class="duo">${numeric('Size (pt)', 'pt', o.pt, 1, 100)}${pick('Style', 'style', ['Regular', 'Bold'], o.bold ? 'Bold' : 'Regular')}</div>
       <div class="field">Alignment<div class="align">${align}</div></div>`;
+            if (uDoc()) text += colourButton('utext', 'Colour', o.color || '#121110');
           } else if (o.type === 'image')
             text +=
               (o.origin
@@ -11298,7 +12349,11 @@ THE SOFTWARE.
           else {
             text += numeric('Stroke (mm)', 'stroke', o.stroke ?? 0.35, 0.05, 4, 0.05, 'half');
             if (o.type === 'pen') text += btn('path', 'Edit points', 'outlined', 'nodes');
-            if (o.type !== 'pen' || o.closed)
+            if (uDoc())
+              text +=
+                colourButton('ufill', 'Fill', o.fill) +
+                colourButton('ustroke', 'Stroke', o.stroke === 0 ? 'None' : o.strokeColor || 'Black');
+            else if (o.type !== 'pen' || o.closed)
               text += pick('Fill', 'fill', ['None', 'Black', 'White'], o.fill || 'None');
             if (o.type === 'rect')
               text += numeric('Corner radius (mm)', 'radius', o.radius || 0, 0, Math.min(o.w, o.h) / 2, 0.1);
@@ -12299,8 +13354,11 @@ THE SOFTWARE.
         }
         function editorPanel() {
           const o = current();
-          if (page === 'layers' || page === 'edit') {
-            const tabs = `<div class="tabs">${btn('edit', 'Properties', page === 'edit' ? 'active' : '')}${btn('layers', 'Layers', page === 'layers' ? 'active' : '')}<div class="phone-undo">${action('undo', 'undo', 'Undo', false, !undo.length)}${action('redo', 'redo', 'Redo', false, !redo.length)}</div></div>`;
+          const u = uInspector();
+          if (u && page !== 'upages') return u;
+          if (page === 'layers' || page === 'edit' || page === 'upages') {
+            const tabs = `<div class="tabs">${btn('edit', 'Properties', page === 'edit' ? 'active' : '')}${btn('layers', 'Layers', page === 'layers' ? 'active' : '')}${uDoc() ? btn('upages', 'Pages', page === 'upages' ? 'active' : '', '', 'aria-label="Pages: ' + doc.pages.length + '"') : ''}<div class="phone-undo">${action('undo', 'undo', 'Undo', false, !undo.length)}${action('redo', 'redo', 'Redo', false, !redo.length)}</div></div>`;
+            if (page === 'upages') return tabs + u;
             if (page === 'edit') return tabs + content(properties(o), otherIds.length ? 'selection-panel' : '');
             return tabs + layerPanel();
           }
@@ -12340,7 +13398,15 @@ THE SOFTWARE.
               'doc',
             ) +
             (editing()
-              ? btn('new', '<span>New</span>', 'new-action', 'plus', 'aria-label="New label" data-tooltip="New label"')
+              ? btn(
+                  'new',
+                  '<span>New</span>',
+                  'new-action',
+                  'plus',
+                  uDoc()
+                    ? 'aria-label="New design" data-tooltip="New design"'
+                    : 'aria-label="New label" data-tooltip="New label"',
+                )
               : '');
           if (draft)
             return `<div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${spacer}<span class="working">${icon('paper')}<span class="draft-size">${size()}</span></span>${sep}${btn('close', 'Cancel', 'view-btn')}${btn('apply', 'Apply size', 'primary')}</div>`;
@@ -12353,18 +13419,29 @@ THE SOFTWARE.
           );
           const edit = output()
             ? btn('edit', 'Edit', 'view-btn', 'pen')
-            : isDesign()
+            : isDesign() || uDoc()
               ? ''
               : btn('preview', 'Preview', 'view-btn', 'eye');
           const print =
             page === 'print' || page === 'simulated'
               ? btn('preview', 'Preview', 'outlined', 'eye')
-              : isDesign() && editing()
-                ? btn('export', 'Export', 'primary', 'download')
-                : btn('print', 'Print', 'primary', 'print');
+              : uDoc() && editing()
+                ? doc.records.length
+                  ? btn('review', 'Print', 'primary', 'print')
+                  : btn('uexport', 'Export', 'primary', 'download')
+                : isDesign() && editing()
+                  ? btn('export', 'Export', 'primary', 'download')
+                  : btn('print', 'Print', 'primary', 'print');
           return `<div class="bar"><div class="brand">${btn('file', mark, 'icon', '', "aria-label='Document menu'")}<span>${brandName}</span></div>${sep}${file}${editing() ? btn('recovery', `<span data-auto-state>${autoText()}</span>`, 'auto-link', 'clock') : ''}${editing() ? modeSwitch() : ''}${spacer}${history}${context}${edit}${print}</div>`;
         }
         function render() {
+          if (!uRender()) {
+            renderBase();
+            if (page === 'home') uPaint();
+          }
+          uOverlay();
+        }
+        function renderBase() {
           editId = 0;
           if (editing()) lens = null;
           pen = page === 'draw';
@@ -12628,6 +13705,7 @@ THE SOFTWARE.
             transition(id.slice(6));
             return;
           }
+          if (uniCommand(act, v, id)) return;
           if (studioCommand(act, v)) return;
           if (page === 'connection' && act !== 'retry') cancelRetry();
           if (!['pan', 'zoom', 'out', 'in', 'grid', 'bleed'].includes(act)) hand = false;
@@ -14600,7 +15678,7 @@ THE SOFTWARE.
           );
         }
         const modeSwitch = () => {
-          const now = page === 'rows' ? 'rows' : batching() ? 'review' : 'edit';
+          const now = page === 'rows' ? 'rows' : batching() || page === 'ureview' ? 'review' : 'edit';
           return `<div class="align modes" role="group" aria-label="Workspace">${[
             ['edit', 'Design'],
             ['rows', 'Data'],
@@ -14671,25 +15749,19 @@ THE SOFTWARE.
         }
         const homeDocs = () => [...(dataFirst && !doc.items.length ? [] : [doc]), ...shelf].slice(0, 4);
         function homeView() {
-          const presets = blankSizes
-            .map(([id, name, w, h]) =>
-              btn(
-                'homeblank-' + id,
-                `${name}<small>${id === 'custom' ? 'Set later' : w + ' × ' + h + ' mm'}</small>`,
-                'size-chip',
-              ),
-            )
-            .join('');
           const card = (act, sym, title, text, extra = '') =>
             `<div class="start-card">${btn(act, `<span class="start-icon">${icon(sym)}</span><span class="start-text"><strong>${title}</strong><small>${text}</small></span>`, 'start-main')}${extra}</div>`;
           return `<div class="workspace doc-home studio-home"><div class="bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>Home</strong>${spacer}${drafts.length ? btn('recovery', 'Drafts', 'view-btn', 'clock') : ''}${btn('chooser', 'Assets', 'view-btn', 'image')}</div>
       <section class="documents home-main"><h2>What are you making?</h2>
-      <div class="start-grid">
-        ${card('homeblank-postcard', 'blank', 'Blank design', 'An empty page in millimetres. Choose output when you review.', `<div class="size-chips" role="group" aria-label="Blank design size">${presets}</div>`)}
-        ${card('homelabel', 'paper', 'Label', 'Pick label stock and size. Printers come later in Review.')}
+      <div class="u-types" role="group" aria-label="New design by type">${typeTiles()}</div>
+      ${sizeTray()}
+      <div class="start-grid u-start-more">
         ${card('hometemplate', 'files', 'Template', 'Start from a sample, your saved templates, My Drive or your team.')}
         ${card('homedata', 'data', 'Start with data', 'Choose rows from a spreadsheet, then pick a design.')}
+        ${card('uopen', 'upload', 'Open a file', 'PDF, SVG, PowerPoint or an image. See what stays editable first.')}
       </div>
+      <h3>Recent templates</h3>
+      <div class="doc-tiles home-tiles u-tpls">${recentTemplates()}</div>
       <div class="spread"><h3>Recent</h3>${shelf.length ? btn('documents', 'All saved designs' + icon('right', 'tiny'), 'quiet') : ''}</div>
       <div class="doc-tiles home-tiles">${homeTiles() || '<span class="hint">Designs you open or save appear here.</span>'}</div>
       <div class="home-assets">${icon('image')}<div><strong>Assets</strong><span class="hint">Logos and artwork from this browser, My Drive, the MakersBrain library and external sources.</span></div>${btn('chooser', 'Browse assets', 'outlined', '', 'data-home-assets')}</div>
@@ -14880,6 +15952,3008 @@ THE SOFTWARE.
           },
           true,
         );
+
+        // Universal editor design items U1 to U6 (plan section 10.4). A design with `outputs` is a v6-style
+        // document: pages, swatches and output profiles. Labels without `outputs` keep the label screens.
+        Object.assign(paths, {
+          pages: 'M8 3h11v15H8zM5 6v15h11',
+          swatch:
+            'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-2 0-3 2-1 3-1h1a3 3 0 0 0 3-3c0-5-4-9-9-9M7.5 11.5h.1M10 7.5h.1M15 7.5h.1',
+          output: 'M4 14v6h16v-6M12 3v12m-4-4 4 4 4-4',
+          proof: 'M3 5h18v14H3zM3 5l18 14M12 12h9v7',
+          grip: 'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',
+          sheet: 'M5 2h14v20H5zM8 5h3v3H8zm5 0h3v3h-3zm-5 5h3v3H8zm5 0h3v3h-3zm-5 5h3v3H8zm5 0h3v3h-3z',
+          card: 'M3 6h18v12H3zM6 10h6m-6 3h4',
+          poster: 'M6 2h12v20H6zM9 6h6m-6 3h4m-4 7h6',
+          label: 'M4 6h12l4 6-4 6H4zM8 12h.1',
+          ruler: 'M3 16 16 3l5 5L8 21zM7 12l2 2m1-5 2 2m1-5 2 2',
+          cutter: 'M6 6a3 3 0 1 0 0 .1M6 18a3 3 0 1 0 0 .1M8 8l12 10M8 16 20 6',
+          thermal: 'M6 3h12v6H6zM4 9h16v7H4zM7 16v5h10v-5M8 12h.1',
+          lost: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 8l8 8',
+          changed: 'M4 12a8 8 0 0 1 14-5l2 2m0-5v5h-5M20 12a8 8 0 0 1-14 5l-2-2m0 5v-5h5',
+        });
+        const uDoc = () => Array.isArray(doc.outputs);
+        const uid = (prefix) => prefix + '_' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
+        const roles = {
+          ink: 'Ink',
+          cut: 'Cut',
+          white: 'White ink',
+          varnish: 'Varnish',
+          foil: 'Foil',
+          score: 'Score',
+          perforation: 'Perforation',
+          engrave: 'Engrave',
+        };
+        const profileKinds = {
+          thermal: { name: 'Thermal label', icon: 'thermal', text: 'A thermal label printer. Black dots only.' },
+          'label-sheet': { name: 'Label sheet', icon: 'sheet', text: 'Several copies on a sheet of labels or paper.' },
+          'page-print': { name: 'Page print', icon: 'print', text: 'An office or home printer, one design per sheet.' },
+          pdf: { name: 'PDF', icon: 'download', text: 'A PDF file for a print shop or to share.' },
+          image: { name: 'Image', icon: 'image', text: 'PNG, JPEG or WebP at a chosen resolution.' },
+          cut: { name: 'Cutter', icon: 'cutter', text: 'Print and cut, or a cut file. Release 1.1.', later: true },
+        };
+        const sheetPresets = [
+          {
+            id: 'l7160',
+            name: 'Avery L7160',
+            paper: 'A4',
+            pw: 210,
+            ph: 297,
+            w: 63.5,
+            h: 38.1,
+            cols: 3,
+            rows: 7,
+            ml: 7.2,
+            mt: 15.1,
+            gx: 2.5,
+            gy: 0,
+          },
+          {
+            id: 'l7163',
+            name: 'Avery L7163',
+            paper: 'A4',
+            pw: 210,
+            ph: 297,
+            w: 99.1,
+            h: 38.1,
+            cols: 2,
+            rows: 7,
+            ml: 4.7,
+            mt: 15.1,
+            gx: 2.5,
+            gy: 0,
+          },
+          {
+            id: 'a5160',
+            name: 'Avery 5160',
+            paper: 'Letter',
+            pw: 215.9,
+            ph: 279.4,
+            w: 66.7,
+            h: 25.4,
+            cols: 3,
+            rows: 10,
+            ml: 4.8,
+            mt: 12.7,
+            gx: 3.2,
+            gy: 0,
+          },
+          {
+            id: 'r40',
+            name: 'Round 40 mm',
+            paper: 'A4',
+            pw: 210,
+            ph: 297,
+            w: 40,
+            h: 40,
+            cols: 4,
+            rows: 6,
+            ml: 17,
+            mt: 15.5,
+            gx: 5,
+            gy: 5,
+            round: true,
+          },
+          {
+            id: 'a4n40',
+            name: 'A4, 40 × 30 mm',
+            paper: 'A4',
+            pw: 210,
+            ph: 297,
+            w: 40,
+            h: 30,
+            cols: 4,
+            rows: 8,
+            ml: 17,
+            mt: 16.5,
+            gx: 5,
+            gy: 4,
+            cut: true,
+          },
+          {
+            id: 'a4n60',
+            name: 'A4, 60 mm stickers',
+            paper: 'A4',
+            pw: 210,
+            ph: 297,
+            w: 60,
+            h: 60,
+            cols: 3,
+            rows: 4,
+            ml: 9,
+            mt: 20.5,
+            gx: 6,
+            gy: 6,
+            cut: true,
+          },
+        ];
+        const sheetById = (id) => sheetPresets.find((s) => s.id === id) || sheetPresets[0];
+        const designTypes = [
+          {
+            id: 'label',
+            name: 'Label',
+            icon: 'label',
+            text: 'Thermal label stock',
+            profile: 'Thermal label on M110S, 203 dpi',
+            sizes: [
+              ['l40', '40 × 30 mm', 40, 30],
+              ['l50', '50 × 30 mm', 50, 30],
+              ['l50s', '50 × 50 mm', 50, 50],
+            ],
+          },
+          {
+            id: 'sheet',
+            name: 'Label sheet',
+            icon: 'sheet',
+            text: 'Avery and other sheets',
+            profile: 'Label sheet, no marks',
+            sizes: sheetPresets.slice(0, 4).map((s) => [s.id, s.name, s.w, s.h, `${s.cols * s.rows} per ${s.paper}`]),
+          },
+          {
+            id: 'page',
+            name: 'Page',
+            icon: 'blank',
+            text: 'A4, Letter, A5',
+            profile: 'PDF for home or office print',
+            sizes: [
+              ['a4', 'A4', 210, 297],
+              ['letter', 'US Letter', 215.9, 279.4],
+              ['a5', 'A5', 148, 210],
+            ],
+          },
+          {
+            id: 'card',
+            name: 'Card',
+            icon: 'card',
+            text: 'Business card, postcard',
+            profile: 'PDF for a print shop: 3 mm bleed, crop marks',
+            sizes: [
+              ['business', 'Business card', 85, 55],
+              ['postcard', 'Postcard', 148, 105],
+              ['square', 'Square', 100, 100],
+            ],
+          },
+          {
+            id: 'poster',
+            name: 'Poster',
+            icon: 'poster',
+            text: 'A3, A2, 18 × 24 in',
+            profile: 'PDF for a print shop: 3 mm bleed, crop marks',
+            sizes: [
+              ['a3', 'A3', 297, 420],
+              ['a2', 'A2', 420, 594],
+              ['p1824', '18 × 24 in', 457.2, 609.6],
+            ],
+          },
+          {
+            id: 'custom',
+            name: 'Custom size',
+            icon: 'ruler',
+            text: 'Any size and unit',
+            profile: 'PDF',
+            sizes: [],
+          },
+        ];
+        const typeById = (id) => designTypes.find((t) => t.id === id) || designTypes[2];
+        function defaultProfile(type, sizeId) {
+          const base = { id: 'o_' + type, colour: { space: 'srgb', spots: 'process' } };
+          if (type === 'sheet')
+            return {
+              ...base,
+              name: sheetById(sizeId).name + ' sheet',
+              kind: 'label-sheet',
+              imposition: { sheet: { preset: sizeId || 'l7160' }, firstSlot: 0, fillOrder: 'row-major' },
+              marks: { crop: false, bleed: false, registration: 'none' },
+            };
+          if (type === 'card' || type === 'poster')
+            return {
+              ...base,
+              name: 'Print shop PDF',
+              kind: 'pdf',
+              colour: { space: 'srgb', spots: 'separate' },
+              marks: { crop: true, bleed: true, registration: 'none' },
+            };
+          if (type === 'label')
+            return {
+              ...base,
+              name: 'M110S thermal',
+              kind: 'thermal',
+              dpi: 203,
+              colour: { space: 'mono', spots: 'omit' },
+              printer: { model: 'M110S', density: 8 },
+              dither: 'auto',
+            };
+          return {
+            ...base,
+            name: type === 'page' ? 'Home or office print' : 'PDF',
+            kind: 'pdf',
+            marks: { crop: false, bleed: false, registration: 'none' },
+          };
+        }
+
+        // Sample: a two-page A6 leaflet and a round sticker with a CutContour line (workflows A and D).
+        const uSwatchList = () => [
+          { id: 'sw_copper', name: 'Kiln copper', color: '#B5562F', cmyk: [0, 620, 800, 250] },
+          { id: 'sw_fern', name: 'Fern green', color: '#3F6B4A' },
+          { id: 'sw_cream', name: 'Clay cream', color: '#F3E6D3' },
+          { id: 'sw_ink', name: 'Ink', color: '#211E1C' },
+          { id: 'sw_cut', name: 'Cut', color: '#FF00FF', spot: { name: 'CutContour', role: 'cut' } },
+          { id: 'sw_white', name: 'White ink', color: '#DCE9F2', spot: { name: 'White', role: 'white' } },
+        ];
+        const tinted = (o, swatch) => ({ ...o, color: { swatch } });
+        const leaflet = () => {
+          const pages = [
+            {
+              id: 'p_front',
+              name: 'Front',
+              w: 105,
+              h: 148,
+              bleed: 3,
+              items: [
+                {
+                  id: 1,
+                  type: 'rect',
+                  name: 'Colour band',
+                  x: 0,
+                  y: 0,
+                  w: 105,
+                  h: 64,
+                  fill: { swatch: 'sw_copper' },
+                  stroke: 0,
+                },
+                {
+                  id: 2,
+                  type: 'circle',
+                  name: 'Kiln',
+                  x: 58,
+                  y: 10,
+                  w: 40,
+                  h: 40,
+                  fill: { swatch: 'sw_cream' },
+                  stroke: 0,
+                },
+                { id: 3, type: 'image', art: 'sprig', x: 64, y: 14, w: 28, h: 32 },
+                tinted(literal(4, 'Open studio', 8, 70, 92, 16, 30, true, 'Fraunces'), 'sw_copper'),
+                tinted(literal(5, 'Fern & Kiln ceramics', 8, 87, 92, 7, 11, false, 'DM Sans'), 'sw_ink'),
+                {
+                  id: 6,
+                  type: 'rect',
+                  name: 'Rule',
+                  x: 8,
+                  y: 97,
+                  w: 40,
+                  h: 0.6,
+                  fill: { swatch: 'sw_fern' },
+                  stroke: 0,
+                },
+                tinted(literal(7, 'Sat 14 and Sun 15 March', 8, 101, 92, 6, 10, true, 'Inter'), 'sw_ink'),
+                tinted(literal(8, '10:00 to 17:00 · Free entry', 8, 108, 92, 6, 9, false, 'Inter'), 'sw_ink'),
+                {
+                  id: 9,
+                  type: 'circle',
+                  name: 'Badge',
+                  x: 68,
+                  y: 116,
+                  w: 28,
+                  h: 28,
+                  fill: { swatch: 'sw_fern' },
+                  stroke: 0,
+                },
+                tinted(literal(10, 'Pots, cups and glazes', 70, 126, 24, 8, 6.5, true, 'Inter', 'center'), 'sw_cream'),
+              ],
+            },
+            {
+              id: 'p_back',
+              name: 'Back',
+              w: 105,
+              h: 148,
+              bleed: 3,
+              items: [
+                {
+                  id: 11,
+                  type: 'rect',
+                  name: 'Frame',
+                  x: 6,
+                  y: 6,
+                  w: 93,
+                  h: 136,
+                  stroke: 0.4,
+                  strokeColor: { swatch: 'sw_fern' },
+                  radius: 3,
+                },
+                tinted(literal(12, 'Find us', 12, 14, 80, 10, 18, true, 'Fraunces'), 'sw_copper'),
+                tinted(
+                  literal(13, 'Unit 4, Mill Yard\nRiver Lane, Leeds', 12, 27, 80, 14, 10, false, 'DM Sans'),
+                  'sw_ink',
+                ),
+                tinted(
+                  literal(
+                    14,
+                    'Try the wheel, meet the makers and\ntake home a seconds bowl.',
+                    12,
+                    46,
+                    82,
+                    14,
+                    9,
+                    false,
+                    'Inter',
+                  ),
+                  'sw_ink',
+                ),
+                {
+                  id: 15,
+                  type: 'qr',
+                  value: 'https://example.org/open-studio',
+                  x: 64,
+                  y: 104,
+                  w: 30,
+                  h: 30,
+                  level: 'M',
+                },
+                tinted(literal(16, 'Map and times', 12, 124, 48, 6, 9, true, 'Inter'), 'sw_fern'),
+              ],
+            },
+            {
+              id: 'p_sticker',
+              name: 'Sticker',
+              w: 60,
+              h: 60,
+              bleed: 2,
+              items: [
+                {
+                  id: 17,
+                  type: 'circle',
+                  name: 'Sticker art',
+                  x: 4,
+                  y: 4,
+                  w: 52,
+                  h: 52,
+                  fill: { swatch: 'sw_copper' },
+                  stroke: 0,
+                },
+                { id: 18, type: 'image', art: 'sprig', x: 21, y: 9, w: 18, h: 20 },
+                tinted(literal(19, 'Fern & Kiln', 8, 32, 44, 9, 13, true, 'Fraunces', 'center'), 'sw_cream'),
+                tinted(literal(20, 'OPEN STUDIO', 8, 42, 44, 5, 6, true, 'Inter', 'center'), 'sw_cream'),
+                {
+                  id: 21,
+                  type: 'circle',
+                  name: 'Cut contour',
+                  x: 2,
+                  y: 2,
+                  w: 56,
+                  h: 56,
+                  stroke: 0.25,
+                  strokeColor: { swatch: 'sw_cut' },
+                  locked: true,
+                },
+              ],
+            },
+          ];
+          const d = {
+            name: 'Open studio leaflet',
+            kind: 'design',
+            sample: 'leaflet',
+            records: [],
+            row: 0,
+            pages,
+            pageIndex: 0,
+            swatches: uSwatchList(),
+            outputs: [
+              {
+                id: 'o_home',
+                name: 'Home print',
+                kind: 'page-print',
+                pages: ['p_front', 'p_back'],
+                colour: { space: 'srgb', spots: 'omit' },
+                marks: { crop: false, bleed: false, registration: 'none' },
+              },
+              {
+                id: 'o_shop',
+                name: 'Print shop PDF',
+                kind: 'pdf',
+                colour: { space: 'srgb', spots: 'separate' },
+                marks: { crop: true, bleed: true, registration: 'none' },
+              },
+              {
+                id: 'o_sheet',
+                name: 'Sticker sheet',
+                kind: 'label-sheet',
+                pages: ['p_sticker'],
+                colour: { space: 'srgb', spots: 'omit' },
+                imposition: { sheet: { preset: 'a4n60' }, firstSlot: 0, fillOrder: 'row-major' },
+                marks: { crop: true, bleed: false, registration: 'none' },
+              },
+              {
+                id: 'o_roll',
+                name: 'M200 sticker roll',
+                kind: 'thermal',
+                pages: ['p_sticker'],
+                dpi: 203,
+                colour: { space: 'mono', spots: 'omit' },
+                printer: { model: 'M200', density: 8 },
+                media: { preset: '60 × 60 mm', continuous: null },
+                dither: 'bayer',
+              },
+              {
+                id: 'o_cut',
+                name: 'Silhouette print and cut',
+                kind: 'cut',
+                pages: ['p_sticker'],
+                colour: { space: 'srgb', spots: 'separate' },
+                marks: { registration: 'silhouette' },
+              },
+            ],
+            defaultOutput: 'o_home',
+          };
+          Object.assign(d, { w: pages[0].w, h: pages[0].h, bleed: pages[0].bleed, items: pages[0].items });
+          return d;
+        };
+        const leafletTemplate = leaflet();
+        // The fasteners label as a v6 design: one page, inventory rows, three profiles (workflow B and labels).
+        const priceTags = () => {
+          const d = {
+            ...structuredClone(template),
+            name: 'Fasteners',
+            kind: 'label',
+            sample: 'pricetags',
+            records: structuredClone(inventory),
+            columns: Object.keys(inventory[0]),
+            sourceName: 'workshop-inventory.csv',
+            swatches: [{ id: 'sw_ink', name: 'Ink', color: '#121110' }],
+            outputs: [
+              {
+                id: 'o_m110',
+                name: 'M110S thermal',
+                kind: 'thermal',
+                dpi: 203,
+                colour: { space: 'mono', spots: 'omit' },
+                printer: { model: 'M110S', density: 8 },
+                media: { preset: '40 × 30 mm', continuous: null },
+                dither: 'auto',
+              },
+              {
+                id: 'o_a4',
+                name: 'A4 price tags',
+                kind: 'label-sheet',
+                colour: { space: 'srgb', spots: 'omit' },
+                imposition: { sheet: { preset: 'a4n40' }, firstSlot: 0, fillOrder: 'row-major' },
+                marks: { crop: true, bleed: false, registration: 'none' },
+              },
+              {
+                id: 'o_pdf',
+                name: 'Label PDF',
+                kind: 'pdf',
+                colour: { space: 'srgb', spots: 'process' },
+                marks: { crop: false, bleed: false, registration: 'none' },
+              },
+            ],
+            defaultOutput: 'o_m110',
+          };
+          d.pages = [{ id: 'p_label', name: 'Label', w: d.w, h: d.h, bleed: d.bleed, items: d.items }];
+          d.pageIndex = 0;
+          return d;
+        };
+        // Device preferences (OutputBinding, decision D4). Keyed by profile id, never saved in a design.
+        const bindings = {
+          o_home: 'System print dialog',
+          o_shop: 'Download',
+          o_sheet: 'System print dialog',
+          o_roll: 'M200 over Bluetooth',
+          o_m110: 'M110S over Bluetooth',
+          o_a4: 'System print dialog',
+          o_pdf: 'Download',
+        };
+        const routeChoices = [
+          'System print dialog',
+          'Download',
+          'M110S over Bluetooth',
+          'M200 over Bluetooth',
+          'Local service',
+          'Cloud print',
+        ];
+        const uni = {
+          homeType: '',
+          newType: 'page',
+          setup: null,
+          profile: '',
+          editing: null,
+          kindStep: false,
+          swatch: '',
+          target: 'fill',
+          custom: '#3F6B4A',
+          modal: null,
+          exp: null,
+          printTarget: '',
+          show11: false,
+          proof: '',
+          fidelity: 'pdf',
+          fidelityChoice: 'open',
+          announce: '',
+          before: 'edit',
+        };
+        // Pages: the active page lives in doc.w, doc.h, doc.bleed and doc.items, as for a label.
+        function uStore() {
+          if (!uDoc()) return;
+          const p = doc.pages[doc.pageIndex];
+          p.w = doc.w;
+          p.h = doc.h;
+          p.bleed = doc.bleed;
+          p.items = doc.items;
+        }
+        function uLoad(i) {
+          doc.pageIndex = clamp(i, 0, doc.pages.length - 1);
+          const p = doc.pages[doc.pageIndex];
+          doc.w = p.w;
+          doc.h = p.h;
+          doc.bleed = p.bleed;
+          doc.items = p.items;
+        }
+        const pageAt = (i, d = doc) =>
+          i === d.pageIndex ? { ...d.pages[i], w: d.w, h: d.h, bleed: d.bleed, items: d.items } : d.pages[i];
+        const pageName = (p, i) => p.name || 'Page ' + (i + 1);
+        function goPage(i) {
+          uStore();
+          uLoad(i);
+          single(0);
+          otherIds = [];
+          resetView();
+        }
+        function movePage(from, to) {
+          if (to < 0 || to >= doc.pages.length || from === to) return false;
+          uStore();
+          checkpoint();
+          const [p] = doc.pages.splice(from, 1);
+          doc.pages.splice(to, 0, p);
+          uLoad(to);
+          uni.announce = `${pageName(p, to)} moved to position ${to + 1} of ${doc.pages.length}.`;
+          return true;
+        }
+        function addPage(copy) {
+          uStore();
+          checkpoint();
+          const here = doc.pages[doc.pageIndex];
+          let next = nextId();
+          const items = copy ? structuredClone(here.items).map((o) => ({ ...o, id: next++ })) : [];
+          if (copy) for (const o of items) if (o.bundle) o.bundle = items[0].id;
+          const p = {
+            id: uid('p'),
+            name: copy ? here.name + ' copy' : '',
+            w: here.w,
+            h: here.h,
+            bleed: here.bleed,
+            items,
+          };
+          doc.pages.splice(doc.pageIndex + 1, 0, p);
+          uLoad(doc.pageIndex + 1);
+          single(0);
+          uni.announce = `${copy ? 'Duplicated' : 'Added'} page ${doc.pageIndex + 1} of ${doc.pages.length}.`;
+        }
+        function deletePage() {
+          if (doc.pages.length < 2) return;
+          uStore();
+          checkpoint();
+          const [gone] = doc.pages.splice(doc.pageIndex, 1);
+          for (const o of doc.outputs) if (o.pages) o.pages = o.pages.filter((id) => id !== gone.id);
+          uLoad(Math.min(doc.pageIndex, doc.pages.length - 1));
+          single(0);
+          uni.announce = `Deleted ${pageName(gone, 0)}. Undo brings it back.`;
+        }
+
+        // Colour: swatch references resolve against the painted design, then the open one.
+        const swatchesOf = (m) => m?.swatches || doc.swatches || [];
+        const swatchById = (id, m) => swatchesOf(m).find((s) => s.id === id);
+        function colourOf(ref, m) {
+          if (!ref) return null;
+          if (typeof ref === 'string') return ref.startsWith('#') ? ref : null;
+          return swatchById(ref.swatch, m)?.color || null;
+        }
+        const spotOf = (ref, m) => (ref && typeof ref === 'object' ? swatchById(ref.swatch, m)?.spot || null : null);
+        const special = (spot) => !!spot && spot.role && spot.role !== 'ink';
+        function inkFor(o, m) {
+          return colourOf(o.color, m) || '#121110';
+        }
+        const luminance = (hex) => {
+          const n = parseInt(hex.slice(1, 7), 16);
+          return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+        };
+        function onOutput(s, p) {
+          if (!p) return '';
+          const k = p.kind;
+          if (s.spot && special(s.spot)) {
+            if (k === 'cut' && s.spot.role === 'cut') return 'Cut path';
+            if (k === 'cut') return 'Separate ' + roles[s.spot.role].toLowerCase() + ' layer';
+            if (p.colour.spots === 'separate') return 'Separate channel ' + s.spot.name;
+            return 'Not printed';
+          }
+          if (k === 'thermal' || p.colour.space === 'mono') {
+            const ink = Math.round(100 - (luminance(s.color) / 255) * 100);
+            return ink > 88 ? 'Solid black' : ink < 8 ? 'Not printed' : `Dots, about ${ink}% black`;
+          }
+          if (p.colour.space === 'grey') return `Grey, ${Math.round(100 - (luminance(s.color) / 255) * 100)}%`;
+          if (s.spot && p.colour.spots === 'separate') return 'Spot ' + s.spot.name;
+          return 'As on screen';
+        }
+        const profileById = (id, d = doc) => d.outputs?.find((o) => o.id === id);
+        const defaultOut = (d = doc) => profileById(d.defaultOutput, d) || d.outputs?.[0];
+        const profileFor = (p, d = doc) => !p.pages || p.pages.includes(d.pages[d.pageIndex]?.id);
+        const activeOut = () => {
+          const chosen = profileById(uni.proof);
+          if (chosen) return chosen;
+          const def = defaultOut();
+          return profileFor(def) ? def : doc.outputs.find((o) => profileFor(o)) || def;
+        };
+        function profileSummary(p, d = doc) {
+          const parts = [profileKinds[p.kind].name];
+          if (p.kind === 'thermal') parts.push((p.printer?.model || 'Any printer') + ', ' + p.dpi + ' dpi');
+          if (p.kind === 'label-sheet') parts.push(sheetById(p.imposition?.sheet?.preset).name);
+          if (p.marks?.crop) parts.push('crop marks');
+          if (p.marks?.registration && p.marks.registration !== 'none') parts.push('registration marks');
+          if (p.pages)
+            parts.push(
+              p.pages.length === 1
+                ? 'page ' + (d.pages.findIndex((x) => x.id === p.pages[0]) + 1)
+                : p.pages.length + ' pages',
+            );
+          else parts.push('all pages');
+          return parts.join(' · ');
+        }
+        const swatchChip = (s, cls = '') =>
+          `<span class="u-chip ${cls} ${s?.spot ? 'spot' : ''}" style="--c:${s ? s.color : 'transparent'}" aria-hidden="true"></span>`;
+        function paintRef(ref) {
+          if (ref === 'Black') return { label: 'Black', color: '#121110' };
+          if (ref === 'White') return { label: 'White', color: '#ffffff' };
+          if (!ref || ref === 'None') return { label: 'None', color: '' };
+          if (typeof ref === 'string') return { label: ref.toUpperCase(), color: ref };
+          const s = swatchById(ref.swatch);
+          return { label: s?.name || 'Missing swatch', color: s?.color || '', spot: s?.spot };
+        }
+        function colourButton(id, label, ref) {
+          const p = paintRef(ref);
+          return `<div class="field half">${label}${btn(id, `<span class="u-chip ${p.spot ? 'spot' : ''} ${p.color ? '' : 'none'}" style="--c:${p.color || 'transparent'}" aria-hidden="true"></span><span class="quick-name">${escape(p.label)}</span>${icon('down', 'tiny')}`, 'control u-colour', '', `aria-label="${label}: ${escape(p.label)}. Change ${label.toLowerCase()}"`)}</div>`;
+        }
+
+        // Output rendering shared by proof, export preview and print preview.
+        function itemsFor(items, p, m) {
+          if (!p) return items;
+          const keep = p.colour.spots === 'separate' && p.kind !== 'thermal';
+          const out = [];
+          for (const o of items) {
+            if (o.hidden) continue;
+            const fs = spotOf(o.fill, m),
+              ss = spotOf(o.strokeColor, m);
+            const c = { ...o };
+            if (!keep && special(fs)) c.fill = 'None';
+            if (!keep && special(ss)) c.stroke = 0;
+            if (c.fill === 'None' && !c.stroke && ['rect', 'circle'].includes(o.type) && (special(fs) || special(ss)))
+              continue;
+            out.push(c);
+          }
+          return out;
+        }
+        function dither(ctx, w, h, mode) {
+          const im = ctx.getImageData(0, 0, w, h),
+            d = im.data,
+            grey = new Float32Array(w * h);
+          for (let i = 0; i < w * h; i++) grey[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+          const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+          for (let y = 0; y < h; y++)
+            for (let x = 0; x < w; x++) {
+              const i = y * w + x,
+                old = grey[i];
+              let v;
+              if (mode === 'auto' && (old < 64 || old > 200)) v = old < 128 ? 0 : 255;
+              else if (mode === 'bayer' || mode === 'auto')
+                v = old > ((bayer[(y % 4) * 4 + (x % 4)] + 0.5) / 16) * 255 ? 255 : 0;
+              else if (mode === 'threshold') v = old < 128 ? 0 : 255;
+              else {
+                v = old < 128 ? 0 : 255;
+                const e = old - v;
+                const spread =
+                  mode === 'atkinson'
+                    ? [
+                        [1, 0, 1 / 8],
+                        [2, 0, 1 / 8],
+                        [-1, 1, 1 / 8],
+                        [0, 1, 1 / 8],
+                        [1, 1, 1 / 8],
+                        [0, 2, 1 / 8],
+                      ]
+                    : [
+                        [1, 0, 7 / 16],
+                        [-1, 1, 3 / 16],
+                        [0, 1, 5 / 16],
+                        [1, 1, 1 / 16],
+                      ];
+                for (const [dx, dy, f] of spread)
+                  if (x + dx >= 0 && x + dx < w && y + dy < h) grey[(y + dy) * w + x + dx] += e * f;
+              }
+              d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
+              d[i * 4 + 3] = 255;
+            }
+          ctx.putImageData(im, 0, 0);
+        }
+        function cropMarks(ctx, x, y, w, h, k, gap) {
+          ctx.save();
+          ctx.strokeStyle = '#000';
+          ctx.lineWidth = Math.max(1, 0.15 * k);
+          const len = 5 * k,
+            off = gap * k;
+          for (const [cx, sx] of [
+            [x, -1],
+            [x + w, 1],
+          ])
+            for (const [cy, sy] of [
+              [y, -1],
+              [y + h, 1],
+            ]) {
+              ctx.beginPath();
+              ctx.moveTo(cx + sx * off, cy);
+              ctx.lineTo(cx + sx * (off + len), cy);
+              ctx.moveTo(cx, cy + sy * off);
+              ctx.lineTo(cx, cy + sy * (off + len));
+              ctx.stroke();
+            }
+          ctx.restore();
+        }
+        // Paint one page as the profile outputs it. Returns the drawn extent in millimetres.
+        function renderPage(canvas, pg, p, opts = {}) {
+          const m = { ...pg, swatches: opts.design?.swatches || doc.swatches };
+          const sample = opts.sample || {};
+          const bleed = p && (p.marks?.bleed || p.kind === 'pdf') ? pg.bleed || 0 : 0;
+          const margin = p?.marks?.crop || (p?.kind === 'cut' && p.marks?.registration !== 'none') ? 12 : 0;
+          const thermal = p?.kind === 'thermal' || p?.colour.space === 'mono';
+          const total = { w: pg.w + 2 * (margin + bleed), h: pg.h + 2 * (margin + bleed) };
+          const fit = opts.fit
+            ? Math.min(opts.fit.w / total.w, opts.fit.h / total.h) * 25.4 * (devicePixelRatio || 1)
+            : 0;
+          const dpiOut = thermal ? p.dpi || 203 : clamp(Math.round(fit || opts.dpi || 150), 72, 600);
+          const kmm = dpiOut / 25.4;
+          canvas.width = Math.max(1, Math.round(total.w * kmm));
+          canvas.height = Math.max(1, Math.round(total.h * kmm));
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          const art = document.createElement('canvas');
+          const items = itemsFor(pg.items, p, m).map((o) => (bleed ? { ...o, x: o.x + bleed, y: o.y + bleed } : o));
+          const area = { ...m, w: pg.w + 2 * bleed, h: pg.h + 2 * bleed };
+          // Elements that touch the trim edge run into the bleed, as print shops expect.
+          if (bleed)
+            for (const o of items) {
+              if (o.x - bleed <= 0.01) {
+                o.w += o.x;
+                o.x = 0;
+              }
+              if (o.y - bleed <= 0.01) {
+                o.h += o.y;
+                o.y = 0;
+              }
+              if (o.x + o.w >= pg.w + bleed - 0.01 && o.type === 'rect') o.w = area.w - o.x;
+            }
+          paintLabel(art, items, true, area, sample, { dpi: dpiOut, offset: [0, 0], colour: true });
+          if (opts.fade) {
+            ctx.globalAlpha = 0.35;
+          }
+          ctx.drawImage(art, Math.round(margin * kmm), Math.round(margin * kmm));
+          ctx.globalAlpha = 1;
+          if (thermal) dither(ctx, canvas.width, canvas.height, p.dither || 'auto');
+          else if (p?.colour.space === 'grey') {
+            const im = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < im.data.length; i += 4)
+              im.data[i] =
+                im.data[i + 1] =
+                im.data[i + 2] =
+                  0.299 * im.data[i] + 0.587 * im.data[i + 1] + 0.114 * im.data[i + 2];
+            ctx.putImageData(im, 0, 0);
+          }
+          const tx = (margin + bleed) * kmm,
+            ty = (margin + bleed) * kmm;
+          if (opts.showTrim && bleed) {
+            ctx.save();
+            ctx.strokeStyle = '#0a84ff';
+            ctx.setLineDash([4, 3]);
+            ctx.lineWidth = 1;
+            ctx.strokeRect(tx, ty, pg.w * kmm, pg.h * kmm);
+            ctx.restore();
+          }
+          if (p?.marks?.crop) cropMarks(ctx, tx, ty, pg.w * kmm, pg.h * kmm, kmm, bleed + 2);
+          if (p?.kind === 'cut') {
+            const cuts = pg.items.filter(
+              (o) => spotOf(o.strokeColor, m)?.role === 'cut' || spotOf(o.fill, m)?.role === 'cut',
+            );
+            ctx.save();
+            ctx.strokeStyle = '#e0007a';
+            ctx.lineWidth = Math.max(2, 0.35 * kmm);
+            ctx.translate(tx, ty);
+            if (cuts.length)
+              for (const o of cuts) {
+                ctx.beginPath();
+                if (o.type === 'circle')
+                  ctx.ellipse(
+                    (o.x + o.w / 2) * kmm,
+                    (o.y + o.h / 2) * kmm,
+                    (o.w / 2) * kmm,
+                    (o.h / 2) * kmm,
+                    0,
+                    0,
+                    Math.PI * 2,
+                  );
+                else ctx.roundRect(o.x * kmm, o.y * kmm, o.w * kmm, o.h * kmm, (o.radius || 0) * kmm);
+                ctx.stroke();
+              }
+            else {
+              ctx.setLineDash([6, 4]);
+              ctx.strokeRect(0, 0, pg.w * kmm, pg.h * kmm);
+            }
+            ctx.restore();
+            if (p.marks?.registration && p.marks.registration !== 'none') {
+              ctx.fillStyle = ctx.strokeStyle = '#000';
+              const s = 5 * kmm,
+                o = 3 * kmm;
+              ctx.fillRect(o, o, s, s);
+              ctx.lineWidth = Math.max(1.5, 0.5 * kmm);
+              for (const [x, y, sx, sy] of [
+                [canvas.width - o, o, -1, 1],
+                [o, canvas.height - o, 1, -1],
+              ]) {
+                ctx.beginPath();
+                ctx.moveTo(x + sx * s * 1.6, y);
+                ctx.lineTo(x, y);
+                ctx.lineTo(x, y + sy * s * 1.6);
+                ctx.stroke();
+              }
+            }
+          }
+          return total;
+        }
+        // A label sheet: every slot gets the page, records fill the slots in order (decision D5).
+        function renderSheet(canvas, pg, p, opts = {}) {
+          const s = sheetById(p.imposition?.sheet?.preset),
+            k = (opts.px || 900) / s.ph;
+          canvas.width = Math.round(s.pw * k);
+          canvas.height = Math.round(s.ph * k);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          const first = p.imposition.firstSlot || 0,
+            slots = s.cols * s.rows;
+          const rows = opts.records || Array(slots - first).fill(null);
+          const art = document.createElement('canvas');
+          const cache = new Map();
+          for (let i = 0; i < slots; i++) {
+            const c = p.imposition.fillOrder === 'column-major' ? Math.floor(i / s.rows) : i % s.cols,
+              r = p.imposition.fillOrder === 'column-major' ? i % s.rows : Math.floor(i / s.cols);
+            const x = (s.ml + c * (s.w + s.gx)) * k,
+              y = (s.mt + r * (s.h + s.gy)) * k;
+            ctx.save();
+            ctx.strokeStyle = '#c9c4bd';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            if (s.round)
+              ctx.ellipse(x + (s.w * k) / 2, y + (s.h * k) / 2, (s.w * k) / 2, (s.h * k) / 2, 0, 0, Math.PI * 2);
+            else ctx.roundRect(x, y, s.w * k, s.h * k, s.cut ? 0 : 1.5 * k);
+            if (!s.cut || i < first) ctx.stroke();
+            if (i < first) {
+              ctx.clip();
+              ctx.strokeStyle = '#d8d2ca';
+              for (let t = -s.h * k; t < s.w * k; t += 6) {
+                ctx.beginPath();
+                ctx.moveTo(x + t, y + s.h * k);
+                ctx.lineTo(x + t + s.h * k, y);
+                ctx.stroke();
+              }
+              ctx.restore();
+              continue;
+            }
+            ctx.restore();
+            const n = i - first;
+            if (n >= rows.length * (opts.copies || 1)) continue;
+            const rec = rows[Math.floor(n / (opts.copies || 1))];
+            const key = JSON.stringify(rec);
+            if (!cache.has(key)) {
+              const c2 = document.createElement('canvas');
+              paintLabel(
+                c2,
+                itemsFor(pg.items, p, pg),
+                true,
+                { ...pg, swatches: opts.design?.swatches || doc.swatches },
+                rec || {},
+                { dpi: 150, offset: [0, 0], colour: true },
+              );
+              cache.set(key, c2);
+            }
+            const img = cache.get(key);
+            const fw = Math.min(s.w, pg.w) * k,
+              fh = Math.min(s.h, pg.h) * k;
+            ctx.drawImage(img, x + (s.w * k - fw) / 2, y + (s.h * k - fh) / 2, fw, fh);
+          }
+          if (p.marks?.crop && s.cut) {
+            ctx.save();
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = Math.max(1, 0.15 * k);
+            const top = s.mt * k,
+              left = s.ml * k,
+              bottom = (s.mt + s.rows * s.h + (s.rows - 1) * s.gy) * k,
+              right = (s.ml + s.cols * s.w + (s.cols - 1) * s.gx) * k;
+            const len = Math.min(5, s.mt - 2, s.ml - 2) * k;
+            ctx.beginPath();
+            for (let c = 0; c < s.cols; c++)
+              for (const x of [(s.ml + c * (s.w + s.gx)) * k, (s.ml + c * (s.w + s.gx) + s.w) * k]) {
+                ctx.moveTo(x, top - 2 * k);
+                ctx.lineTo(x, top - 2 * k - len);
+                ctx.moveTo(x, bottom + 2 * k);
+                ctx.lineTo(x, bottom + 2 * k + len);
+              }
+            for (let r = 0; r < s.rows; r++)
+              for (const y of [(s.mt + r * (s.h + s.gy)) * k, (s.mt + r * (s.h + s.gy) + s.h) * k]) {
+                ctx.moveTo(left - 2 * k, y);
+                ctx.lineTo(left - 2 * k - len, y);
+                ctx.moveTo(right + 2 * k, y);
+                ctx.lineTo(right + 2 * k + len, y);
+              }
+            ctx.stroke();
+            ctx.restore();
+          }
+          void art;
+          return { slots, used: Math.min(slots - first, rows.length * (opts.copies || 1)), sheet: s };
+        }
+
+        // U1: Home "New" by type of design and output.
+        function typeTiles() {
+          return designTypes
+            .map((t) =>
+              btn(
+                'utype-' + t.id,
+                `<span class="u-type-art">${icon(t.icon)}</span><span class="u-type-text"><strong>${t.name}</strong><small>${t.text}</small></span>`,
+                'u-type' + (uni.homeType === t.id ? ' chosen' : ''),
+                '',
+                `aria-pressed="${uni.homeType === t.id}" aria-controls="u-sizes"`,
+              ),
+            )
+            .join('');
+        }
+        const sizeArt = (w, h, round = false) => {
+          const k = 34 / Math.max(w, h);
+          return `<span class="u-size-art" aria-hidden="true"><span style="width:${Math.max(6, w * k)}px;height:${Math.max(6, h * k)}px;${round ? 'border-radius:50%' : ''}"></span></span>`;
+        };
+        function sizeTray() {
+          if (!uni.homeType) return '';
+          const t = typeById(uni.homeType);
+          const sizes = t.sizes
+            .map(([id, name, w, h, note]) =>
+              btn(
+                'usize-' + id,
+                `${sizeArt(w, h, id === 'r40')}<span><strong>${name}</strong><small>${note ? round(w) + ' × ' + round(h) + ' mm · ' + note : round(w) + ' × ' + round(h) + ' mm'}</small></span>`,
+                'u-size',
+              ),
+            )
+            .join('');
+          const more =
+            t.id === 'label'
+              ? btn('homelabel', 'Label setup' + icon('right', 'tiny'), 'outlined')
+              : btn(
+                  'usetup-' + t.id,
+                  (t.id === 'custom' ? 'Set the size' : 'More options') + icon('right', 'tiny'),
+                  t.id === 'custom' ? 'primary' : 'outlined',
+                );
+          return `<section class="u-tray" id="u-sizes" aria-label="${t.name} sizes"><div class="u-tray-sizes" role="group" aria-label="${t.name} sizes">${sizes || `<p class="hint">Width and height in mm, cm, in, pt or px.</p>`}</div>
+      <div class="u-tray-foot"><span class="u-profile-note">${icon('output', 'tiny')}<span>Output: <strong>${escape(t.profile)}</strong>. Change it later in Output.</span></span>${more}</div></section>`;
+        }
+        function recentTemplates() {
+          const list = [summit, pine, ...starters.slice(2), leafletTemplate].slice(0, 5);
+          return list
+            .map(
+              (d, i) =>
+                `<article class="doc-tile u-tpl">${btn('utemplate-' + i, `<span class="doc-art"><canvas aria-hidden="true" data-utpl="${i}"></canvas></span><span class="doc-caption"><strong>${escape(d.name)}</strong><small>${size(d.pages ? d.pages[0] : d)}${d.pages ? ' · ' + d.pages.length + ' pages' : ''}</small></span>`, 'open-doc', '', `aria-label="Start from template ${escape(d.name)}"`)}</article>`,
+            )
+            .join('');
+        }
+        function newDesignFrom(type, sizeId, setup) {
+          const t = typeById(type);
+          const found = t.sizes.find(([id]) => id === sizeId);
+          const w = setup ? setup.w : found ? found[2] : 120,
+            h = setup ? setup.h : found ? found[3] : 80;
+          const count = setup ? setup.pages : 1;
+          const profile = setup?.profile ? structuredClone(setup.profile) : defaultProfile(type, sizeId);
+          const bleed = setup ? setup.bleed : type === 'card' || type === 'poster' ? 3 : 0;
+          const pages = Array.from({ length: count }, (_, i) => ({
+            id: 'p_' + (i + 1),
+            name: '',
+            w,
+            h,
+            bleed,
+            items: [],
+          }));
+          const d = {
+            name: setup?.name || 'Untitled ' + (t.id === 'custom' ? 'design' : t.name.toLowerCase()),
+            kind: 'design',
+            sample: 'new-' + type,
+            records: [],
+            row: 0,
+            pages,
+            pageIndex: 0,
+            swatches: [],
+            outputs: [profile],
+            defaultOutput: profile.id,
+            display: { unit: setup?.unit || 'mm' },
+          };
+          Object.assign(d, { w, h, bleed, items: pages[0].items });
+          openDocument(d);
+        }
+        const units = { mm: 1, cm: 10, in: 25.4, pt: 25.4 / 72, px: 25.4 / 96 };
+        function startSetup(type) {
+          const t = typeById(type),
+            [, , w, h] = t.sizes[0] || [, , 120, 80];
+          uni.newType = type;
+          uni.setup = {
+            name: '',
+            sizeId: t.sizes[0]?.[0] || 'custom',
+            w,
+            h,
+            unit: 'mm',
+            pages: 1,
+            bleed: type === 'card' || type === 'poster' ? 3 : 0,
+            profile: defaultProfile(type, t.sizes[0]?.[0]),
+          };
+          page = 'newdesign';
+        }
+        const inUnit = (mm) => round(mm / units[uni.setup.unit]);
+        function setupView() {
+          const t = typeById(uni.newType),
+            s = uni.setup;
+          const sizes = t.sizes
+            .map(([id, name, w, h]) =>
+              btn(
+                'usetsize-' + id,
+                `${sizeArt(w, h)}<span><strong>${name}</strong><small>${round(w)} × ${round(h)} mm</small></span>`,
+                'u-size' + (s.sizeId === id ? ' chosen' : ''),
+                '',
+                `aria-pressed="${s.sizeId === id}"`,
+              ),
+            )
+            .join('');
+          const kinds = Object.entries(profileKinds)
+            .filter(([k]) => k !== 'cut' || uni.show11)
+            .map(
+              ([k, v]) =>
+                `<option value="${k}" ${s.profile.kind === k ? 'selected' : ''}>${v.name}${v.later ? ' (1.1)' : ''}</option>`,
+            )
+            .join('');
+          const k = Math.min(320 / s.w, 260 / s.h);
+          return `<div class="workspace u-new">
+      <div class="bar new-bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>New ${t.id === 'custom' ? 'design' : t.name.toLowerCase()}</strong>${spacer}${btn('home', 'Home', 'view-btn', 'back')}</div>
+      <div class="body">
+        <section class="starter u-new-main"><div class="starter-title">Choose a size</div>
+          ${sizes ? `<div class="u-tray-sizes" role="group" aria-label="${t.name} sizes">${sizes}${btn('usetsize-custom', `${sizeArt(s.w, s.h)}<span><strong>Custom</strong><small>Any size</small></span>`, 'u-size' + (s.sizeId === 'custom' ? ' chosen' : ''), '', `aria-pressed="${s.sizeId === 'custom'}"`)}</div>` : ''}
+          <div class="u-new-preview" aria-hidden="true"><div class="u-new-page" style="width:${s.w * k}px;height:${s.h * k}px">${s.bleed ? `<span class="u-bleed" style="inset:-${s.bleed * k}px"></span>` : ''}</div>${s.pages > 1 ? `<div class="u-new-page back" style="width:${s.w * k}px;height:${s.h * k}px"></div>` : ''}</div>
+          <p class="hint center">${s.pages} ${s.pages === 1 ? 'page' : 'pages'} · ${inUnit(s.w)} × ${inUnit(s.h)} ${s.unit}${s.bleed ? ' · ' + s.bleed + ' mm bleed' : ''}</p>
+        </section>
+        <aside class="panel" aria-label="Design setup">${content(
+          `<div class="heading">Setup</div>
+          <label class="field">Name<input data-u="name" maxlength="64" value="${escape(s.name)}" placeholder="Untitled ${t.id === 'custom' ? 'design' : t.name.toLowerCase()}"></label>
+          <div class="u-dims"><label class="field">Width<input data-u="w" type="number" inputmode="decimal" min="1" step="0.1" value="${inUnit(s.w)}"></label>${action('uturn', 'swap', 'Swap width and height')}<label class="field">Height<input data-u="h" type="number" inputmode="decimal" min="1" step="0.1" value="${inUnit(s.h)}"></label>
+          <label class="field">Unit<select data-u="unit">${Object.keys(units)
+            .map((u) => `<option ${u === s.unit ? 'selected' : ''}>${u}</option>`)
+            .join('')}</select></label></div>
+          <div class="duo"><label class="field">Pages<input data-u="pages" type="number" min="1" max="200" step="1" value="${s.pages}"></label><label class="field">Bleed (mm)<input data-u="bleed" type="number" min="0" max="10" step="0.5" value="${s.bleed}"></label></div>
+          <div class="section u-out-setup"><div class="subhead">Output</div>
+          <label class="field">Prints or exports as<select data-u="kind">${kinds}</select></label>
+          <span class="hint">${escape(profileKinds[s.profile.kind].text)} You can add more outputs later. Printers are chosen on each device.</span></div>
+          <div class="footnote" aria-live="polite"></div>
+          ${btn('ucreate', 'Create design', 'primary wide', 'plus')}`,
+          'new-form',
+        )}</aside>
+      </div></div>`;
+        }
+
+        // U2: Pages panel. Thumbnails share one scale so different sizes show.
+        function pagesPanel() {
+          uStore();
+          const n = doc.pages.length,
+            maxW = Math.max(...doc.pages.map((p) => p.w)),
+            maxH = Math.max(...doc.pages.map((p) => p.h));
+          const k = Math.min(96 / maxW, 90 / maxH);
+          const mixed = new Set(doc.pages.map((p) => p.w + 'x' + p.h)).size > 1;
+          const list = doc.pages
+            .map((p, i) => {
+              const cur = i === doc.pageIndex,
+                name = escape(pageName(p, i));
+              return `<li class="u-page ${cur ? 'current' : ''}" data-upage="${i}">
+        <span class="u-grip" data-ugrip="${i}" aria-hidden="true">${icon('grip')}</span>
+        ${btn('upage-' + i, `<span class="u-thumb"><canvas aria-hidden="true" data-uthumb="${i}" style="width:${Math.max(14, p.w * k)}px;height:${Math.max(14, p.h * k)}px"></canvas></span><span class="u-page-cap"><strong>${i + 1}</strong><span>${name}</span><small>${size(p)}</small></span>`, 'u-page-btn', '', `aria-label="Page ${i + 1} of ${n}, ${name}, ${size(p)}" ${cur ? 'aria-current="page"' : ''} data-upagebtn="${i}"`)}</li>`;
+            })
+            .join('');
+          const i = doc.pageIndex;
+          const records = doc.records.length
+            ? `<div class="note">${icon('data')}<span>Each record prints every page: ${n} ${n === 1 ? 'page' : 'pages'} × ${doc.records.length} records = ${n * doc.records.length} pages.</span></div>`
+            : '';
+          return content(
+            `<div class="spread"><span class="subtle" role="status">${n} ${n === 1 ? 'page' : 'pages'}${mixed ? ' · mixed sizes' : ''}</span>${btn('upageadd', 'Add page', 'outlined', 'plus')}</div>
+      <ol class="u-pages" aria-label="Pages">${list}</ol>
+      <div class="u-page-tools" role="group" aria-label="Page ${i + 1} actions">${action('upagedup', 'copy', 'Duplicate page')}${action('upagedel', 'trash', 'Delete page', false, n < 2)}${moveButton('upageup', 'Move page earlier', i === 0)}${moveButton('upagedown', 'Move page later', i === n - 1)}${btn('media', size() + icon('right', 'tiny'), 'u-page-size', 'paper', `aria-label="Page ${i + 1} size, ${size()}"`)}</div>
+      <span class="hint">Drag a page, or focus it and press Alt with an arrow key. Copy objects on one page and paste them on another at the same position.</span>
+      ${records}<span class="screen-reader" role="status" aria-live="polite" data-uannounce>${escape(uni.announce)}</span>`,
+            'u-pages-panel',
+          );
+        }
+        const moveButton = (id, name, off) =>
+          `<button type="button" class="icon cursor-interaction u-move" aria-label="${name}" data-tooltip="${name}" data-do="${id}" ${off ? 'disabled' : ''}>${icon(id === 'upageup' ? 'up' : 'down').replace('glyph', 'glyph v')}${icon(id === 'upageup' ? 'left' : 'right').replace('glyph', 'glyph h')}</button>`;
+        function pageNav() {
+          const n = doc.pages.length,
+            i = doc.pageIndex;
+          return `<div class="row u-pagenav" role="group" aria-label="Pages">${action('upagego-prev', 'left', 'Previous page', false, i === 0)}${btn('upages', `Page ${i + 1} / ${n}`, 'u-pagecount', '', `aria-label="Page ${i + 1} of ${n}. Open pages"`)}${action('upagego-next', 'right', 'Next page', false, i === n - 1)}</div>`;
+        }
+        function paintThumbs() {
+          for (const c of host.querySelectorAll('[data-uthumb]')) {
+            const p = pageAt(+c.dataset.uthumb);
+            c.width = Math.round(c.clientWidth * 2) || 60;
+            paintLabel(c, p.items, true, { ...p, swatches: doc.swatches }, doc.records[doc.row] || {});
+          }
+        }
+
+        // U3: Swatches and spot channels.
+        function swatchesPanel() {
+          const p = activeOut();
+          const row = (s) =>
+            `<li>${btn('uswatch-' + s.id, `${swatchChip(s)}<span class="u-sw-name"><strong>${escape(s.name)}</strong><small>${s.spot ? escape(s.spot.name) + ' · ' + roles[s.spot.role || 'ink'] : s.color}</small></span><span class="u-sw-out">${escape(onOutput(s, p))}</span>`, 'u-sw' + (uni.swatch === s.id ? ' chosen' : ''), '', `aria-label="${escape(s.name)}, ${s.spot ? 'spot channel ' + escape(s.spot.name) + ', ' + roles[s.spot.role || 'ink'] : 'global colour ' + s.color}. On ${escape(p.name)}: ${escape(onOutput(s, p))}" aria-pressed="${uni.swatch === s.id}"`)}</li>`;
+          const colours = doc.swatches.filter((s) => !s.spot),
+            spots = doc.swatches.filter((s) => s.spot);
+          const outs = doc.outputs
+            .map((o) => `<option value="${o.id}" ${o.id === p.id ? 'selected' : ''}>${escape(o.name)}</option>`)
+            .join('');
+          return content(
+            uHead('Swatches', 'uswatchesclose') +
+              `<label class="field">Show how they print on<select data-u="swatchout">${outs}</select></label>
+      <div class="section"><div class="spread"><span class="subhead">Document colours</span>${btn('uswatchnew-colour', 'Add', 'quiet', 'plus', 'aria-label="Add a document colour"')}</div>
+      <ul class="u-sw-list" aria-label="Document colours">${colours.map(row).join('') || '<li class="hint">No colours yet.</li>'}</ul></div>
+      <div class="section"><div class="spread"><span class="subhead">Spot channels</span>${btn('uswatchnew-spot', 'Add', 'quiet', 'plus', 'aria-label="Add a spot channel"')}</div>
+      <ul class="u-sw-list" aria-label="Spot channels">${spots.map(row).join('') || '<li class="hint">None. Add CutContour for print and cut.</li>'}</ul></div>
+      <span class="hint">Changing a swatch changes every object that uses it, on every page.</span>`,
+            'u-swatches',
+          );
+        }
+        const uses = (id) => {
+          uStore();
+          let n = 0;
+          const on = new Set();
+          doc.pages.forEach((p, i) =>
+            p.items.forEach((o) => {
+              if ([o.fill, o.color, o.strokeColor].some((r) => r?.swatch === id)) {
+                n++;
+                on.add(i);
+              }
+            }),
+          );
+          return [n, on.size];
+        };
+        function swatchEditor() {
+          const s = swatchById(uni.swatch);
+          if (!s) return swatchesPanel();
+          const [n, pagesUsed] = uses(s.id);
+          const roleOptions = Object.entries(roles)
+            .map(([k, v]) => `<option value="${k}" ${s.spot?.role === k ? 'selected' : ''}>${v}</option>`)
+            .join('');
+          const outs = doc.outputs
+            .map(
+              (o) =>
+                `<div class="spread"><span>${escape(o.name)}</span><span class="subtle">${escape(onOutput(s, o))}</span></div>`,
+            )
+            .join('');
+          return content(
+            uHead(s.spot ? 'Spot channel' : 'Document colour', 'uswatchback') +
+              `<div class="u-sw-hero">${swatchChip(s, 'big')}<div><strong>${escape(s.name)}</strong><small>${n ? `Used by ${n} ${n === 1 ? 'object' : 'objects'} on ${pagesUsed} ${pagesUsed === 1 ? 'page' : 'pages'}` : 'Not used yet'}</small></div></div>
+      <label class="field">Name<input data-u="swname" maxlength="64" value="${escape(s.name)}"></label>
+      <div class="u-hex"><label class="field">${s.spot ? 'Screen and fallback colour' : 'Colour'}<input data-u="swhex" maxlength="7" value="${s.color}" spellcheck="false" autocomplete="off"></label><input type="color" data-u="swpick" value="${s.color.toLowerCase()}" aria-label="Pick ${escape(s.name)} colour"></div>
+      ${check('uspot', 'Spot channel', !!s.spot)}
+      ${
+        s.spot
+          ? `<label class="field">Channel name in PDF<input data-u="spotname" maxlength="64" value="${escape(s.spot.name)}"></label>
+      <label class="field">Purpose<select data-u="spotrole">${roleOptions}</select></label>
+      <label class="field">Colour book (optional)<input data-u="spotbook" maxlength="64" value="${escape(s.spot.book || '')}" placeholder="For example PANTONE 7621 C"></label>
+      <span class="hint">${s.spot.role === 'cut' ? 'Cutters read this channel as the cut path. Thermal and office prints leave it out.' : 'Studio ships no colour books. Name the spot and give the colour shown on screen.'}</span>`
+          : `<details class="u-more"><summary>CMYK value (optional)</summary><div class="u-cmyk">${['C', 'M', 'Y', 'K'].map((c, i) => `<label class="field">${c}<input data-u="cmyk${i}" type="number" min="0" max="100" step="1" value="${s.cmyk ? Math.round(s.cmyk[i] / 10) : ''}"></label>`).join('')}</div><span class="hint">Used by CMYK outputs, a later release.</span></details>`
+      }
+      <div class="section"><div class="subhead">On each output</div><div class="details">${outs}</div></div>
+      ${btn('uswatchdel', 'Delete swatch', 'quiet u-danger', 'trash')}`,
+            'u-swatch-edit',
+          );
+        }
+        function colourPicker() {
+          const o = current();
+          if (!o) return swatchesPanel();
+          const prop = uni.target === 'stroke' ? 'strokeColor' : uni.target === 'text' ? 'color' : 'fill';
+          const now = o[prop];
+          const chosen = (ref) => JSON.stringify(ref) === JSON.stringify(now);
+          const p = activeOut();
+          const tile = (s) =>
+            btn(
+              'upick-' + s.id,
+              swatchChip(s, 'tile'),
+              'u-swatch-tile' + (chosen({ swatch: s.id }) ? ' chosen' : ''),
+              '',
+              `aria-label="${escape(s.name)}${s.spot ? ', spot channel ' + escape(s.spot.name) : ', global colour'}" aria-pressed="${chosen({ swatch: s.id })}" data-tooltip="${escape(s.name)}"`,
+            );
+          const plain = ['#121110', '#FFFFFF', '#7A746E', '#C23B22', '#2B5DA8', '#E2B33C']
+            .map((c) =>
+              btn(
+                'upickhex-' + c.slice(1),
+                swatchChip({ color: c }, 'tile'),
+                'u-swatch-tile' + (chosen(c) ? ' chosen' : ''),
+                '',
+                `aria-label="Colour ${c}" aria-pressed="${chosen(c)}"`,
+              ),
+            )
+            .join('');
+          const s = now?.swatch ? swatchById(now.swatch) : null;
+          const effect = s
+            ? onOutput(s, p)
+            : typeof now === 'string' && now.startsWith('#')
+              ? onOutput({ color: now }, p)
+              : '';
+          const title = { fill: 'Fill', stroke: 'Stroke', text: 'Text colour' }[uni.target];
+          return content(
+            uHead(title, 'upickback') +
+              `<div class="section"><div class="subhead">Document swatches</div><div class="u-tiles" role="group" aria-label="Document swatches">${doc.swatches
+                .filter((x) => !x.spot)
+                .map(tile)
+                .join('')}</div></div>
+      <div class="section"><div class="subhead">Spot channels</div><div class="u-tiles" role="group" aria-label="Spot channels">${
+        doc.swatches
+          .filter((x) => x.spot)
+          .map(tile)
+          .join('') || '<span class="hint">None</span>'
+      }</div></div>
+      <div class="section"><div class="subhead">Other colours</div><div class="u-tiles" role="group" aria-label="Other colours">${uni.target !== 'text' ? btn('upicknone', '<span class="u-chip tile none" aria-hidden="true"></span>', 'u-swatch-tile' + (!now || now === 'None' ? ' chosen' : ''), '', `aria-label="No ${title.toLowerCase()}" aria-pressed="${!now || now === 'None'}"`) : ''}${plain}</div></div>
+      <div class="u-hex"><label class="field">Hex<input data-u="pickhex" maxlength="7" value="${uni.custom}" spellcheck="false" autocomplete="off"></label><input type="color" data-u="pickcolor" value="${uni.custom.toLowerCase()}" aria-label="Pick a colour">${btn('upickcustom', 'Apply', 'outlined')}</div>
+      ${btn('upicksave', 'Save as swatch', 'quiet', 'plus')}
+      ${effect ? `<div class="note">${icon('output')}<span>On ${escape(p.name)}: ${escape(effect)}.</span></div>` : ''}
+      <div class="folds">${line('uswatches', 'Manage swatches')}</div>`,
+            'u-picker',
+          );
+        }
+
+        // U4: Output profiles. The design keeps intent; the route stays on this device.
+        function outputPanel4() {
+          const sel = profileById(uni.profile) || defaultOut();
+          uni.profile = sel.id;
+          const rows = doc.outputs
+            .map((o) => {
+              const on = o.id === sel.id,
+                def = o.id === doc.defaultOutput;
+              return `<li>${btn('uprofile-' + o.id, `<span class="u-kind">${icon(profileKinds[o.kind].icon)}</span><span class="u-prof-text"><strong>${escape(o.name)}${def ? '<span class="u-badge">Default</span>' : ''}${profileKinds[o.kind].later ? '<span class="u-badge later">1.1</span>' : ''}</strong><small>${escape(profileSummary(o))}</small></span>`, 'u-prof' + (on ? ' chosen' : ''), '', `aria-pressed="${on}" aria-label="${escape(o.name)}${def ? ', default' : ''}. ${escape(profileSummary(o))}"`)}</li>`;
+            })
+            .join('');
+          const route = bindings[sel.id] || 'Not set on this device';
+          return content(
+            uHead('Output', 'uoutputclose') +
+              `<ul class="u-prof-list" aria-label="Outputs in this design">${rows}</ul>
+      ${btn('uprofnew', 'New output', 'outlined', 'plus')}
+      <div class="section u-prof-actions"><div class="subhead">${escape(sel.name)}</div><div class="row">${btn('uprofedit', 'Edit', 'outlined', 'pen')}${btn('uprofdefault', sel.id === doc.defaultOutput ? 'Default' : 'Make default', 'outlined', 'tick', sel.id === doc.defaultOutput ? 'disabled' : '')}${btn('uproofof-' + sel.id, 'Proof', 'outlined', 'eye')}</div></div>
+      <div class="section u-device"><div class="subhead">${icon('laptop', 'tiny')} On this device</div><label class="field">Send to<select data-u="route">${[...new Set([route, ...routeChoices])].map((r) => `<option ${r === route ? 'selected' : ''}>${escape(r)}</option>`).join('')}</select></label><span class="hint">Kept in this browser. A shared design never names a printer or an account.</span></div>`,
+            'u-output',
+          );
+        }
+        const seg = (key, values, current, label) =>
+          `<div class="field">${label}<div class="align" role="group" aria-label="${label}">${values.map(([v, t]) => btn('uset-' + key + '.' + v, t, v === current ? 'current' : '', '', `aria-pressed="${v === current}"`)).join('')}</div></div>`;
+        function profileEditor() {
+          const o = uni.editing;
+          if (uni.kindStep) {
+            const cards = Object.entries(profileKinds)
+              .filter(([k]) => k !== 'cut' || uni.show11)
+              .map(
+                ([k, v]) =>
+                  `<li>${btn('ukind-' + k, `<span class="u-kind">${icon(v.icon)}</span><span class="u-prof-text"><strong>${v.name}${v.later ? '<span class="u-badge later">1.1</span>' : ''}</strong><small>${v.text}</small></span>`, 'u-prof', '', v.later ? 'disabled' : '')}</li>`,
+              )
+              .join('');
+            return content(
+              uHead('New output', 'uprofcancel') +
+                `<p class="hint">Where will this design go?</p><ul class="u-prof-list">${cards}</ul>${uni.show11 ? '' : '<span class="hint">Cutters arrive in release 1.1.</span>'}`,
+              'u-output',
+            );
+          }
+          const k = o.kind;
+          const pages = doc.pages
+            .map(
+              (p, i) =>
+                `<label class="check"><input type="checkbox" data-u="pg" value="${p.id}" ${!o.pages || o.pages.includes(p.id) ? 'checked' : ''}>${i + 1}. ${escape(pageName(p, i))} <small>${size(p)}</small></label>`,
+            )
+            .join('');
+          let specific = '';
+          if (k === 'thermal') {
+            const model = printers.find((x) => x.name === o.printer?.model) || printers[0];
+            specific = `<div class="section"><div class="subhead">Thermal printer</div>
+        <label class="field">Printer model<select data-u="model">${printers.map((x) => `<option ${x.name === model.name ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label>
+        <div class="spread details-line"><span class="subtle">Resolution</span><span>${model.dpi} dpi, from the model</span></div>
+        <label class="field">Media preset<select data-u="mpreset">${stocks.map(([a, b]) => `<option ${o.media?.preset === a + ' × ' + b + ' mm' ? 'selected' : ''}>${a} × ${b} mm</option>`).join('')}<option ${o.media?.continuous ? 'selected' : ''}>Continuous roll</option></select></label>
+        ${o.media?.continuous ? `<div class="duo"><label class="field">Length<select data-u="lenmode"><option value="fixed" ${o.media.continuous.lengthMode === 'fixed' ? 'selected' : ''}>Fixed</option><option value="fit-content" ${o.media.continuous.lengthMode === 'fit-content' ? 'selected' : ''}>Fit content</option></select></label><label class="field">Fixed length (mm)<input data-u="fixedlen" type="number" min="10" max="1000" value="${o.media.continuous.fixedLength || 80}" ${o.media.continuous.lengthMode === 'fixed' ? '' : 'disabled'}></label></div>` : ''}
+        <label class="field">Density <span class="subtle">${o.printer?.density ?? 8} of 15</span><input type="range" data-u="density" min="1" max="15" value="${o.printer?.density ?? 8}" aria-label="Density"></label>
+        <label class="field">Dithering for photos<select data-u="dither">${[
+          ['auto', 'Automatic'],
+          ['threshold', 'Threshold'],
+          ['bayer', 'Ordered (Bayer)'],
+          ['floyd-steinberg', 'Error diffusion (Floyd–Steinberg)'],
+          ['atkinson', 'Atkinson'],
+        ]
+          .map(([v, t]) => `<option value="${v}" ${(o.dither || 'auto') === v ? 'selected' : ''}>${t}</option>`)
+          .join(
+            '',
+          )}</select></label><span class="hint">Colours print as black dots. Spot channels such as CutContour are left out.</span></div>`;
+          }
+          if (k === 'label-sheet') {
+            const s = sheetById(o.imposition.sheet.preset);
+            specific = `<div class="section"><div class="subhead">Sheet</div>
+        <label class="field">Sheet<select data-u="sheet">${sheetPresets.map((x) => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${x.name} · ${x.cols * x.rows} per ${x.paper}</option>`).join('')}</select></label>
+        <div class="duo"><label class="field">First slot<input data-u="first" type="number" min="1" max="${s.cols * s.rows}" value="${(o.imposition.firstSlot || 0) + 1}"></label><label class="field">Fill order<select data-u="order"><option value="row-major" ${o.imposition.fillOrder !== 'column-major' ? 'selected' : ''}>Across</option><option value="column-major" ${o.imposition.fillOrder === 'column-major' ? 'selected' : ''}>Down</option></select></label></div>
+        ${check('umark-crop', 'Crop marks', !!o.marks?.crop)}<span class="hint">${s.cut ? 'Plain paper: crop marks show where to cut.' : 'Pre-cut labels usually need no marks.'} Single-page designs only. No duplex.</span></div>`;
+          }
+          if (['page-print', 'pdf', 'cut', 'image'].includes(k)) {
+            const spots = doc.swatches.filter((s) => s.spot);
+            specific = `<div class="section"><div class="subhead">${k === 'image' ? 'Image' : 'Print marks and bleed'}</div>
+        ${k === 'image' ? `<label class="field">Resolution<select data-u="dpi">${[150, 300, 600].map((d) => `<option ${o.dpi === d ? 'selected' : ''}>${d}</option>`).join('')}</select></label>` : ''}
+        ${k !== 'image' ? check('umark-bleed', 'Include bleed', !!o.marks?.bleed) + check('umark-crop', 'Crop marks', !!o.marks?.crop) : ''}
+        ${
+          k === 'cut'
+            ? `<label class="field">Registration marks<select data-u="reg">${[
+                ['none', 'None'],
+                ['generic', 'Generic'],
+                ['silhouette', 'Silhouette'],
+              ]
+                .map(([v, t]) => `<option value="${v}" ${o.marks?.registration === v ? 'selected' : ''}>${t}</option>`)
+                .join(
+                  '',
+                )}</select></label><span class="hint">The cut path comes from objects painted with a Cut spot channel, otherwise from the page edge.</span>`
+            : ''
+        }</div>
+        ${
+          k !== 'image'
+            ? `<div class="section"><div class="subhead">Spot channels</div>${seg(
+                'spots',
+                [
+                  ['separate', 'Keep separate'],
+                  ['process', 'Print as colour'],
+                  ['omit', 'Leave out'],
+                ],
+                o.colour.spots || 'process',
+                'Spot channels',
+              )}<span class="hint">${spots.length ? spots.map((s) => escape(s.spot.name)).join(', ') + ' in this design.' : 'No spot channels in this design.'}</span></div>`
+            : ''
+        }`;
+          }
+          const space =
+            k === 'thermal'
+              ? ''
+              : seg(
+                  'space',
+                  [
+                    ['srgb', 'Colour'],
+                    ['grey', 'Grey'],
+                    ['mono', '1-bit'],
+                  ],
+                  o.colour.space,
+                  'Colour',
+                );
+          return content(
+            uHead(
+              uni.editing.isNew ? 'New ' + profileKinds[k].name.toLowerCase() + ' output' : 'Edit output',
+              'uprofcancel',
+            ) +
+              `<label class="field">Name<input data-u="pname" maxlength="64" value="${escape(o.name)}"></label>
+      <div class="spread details-line"><span class="subtle">Kind</span><span class="row">${icon(profileKinds[k].icon, 'tiny')}${profileKinds[k].name}</span></div>
+      ${space}${k === 'pdf' || k === 'page-print' ? '<span class="hint">CMYK and PDF/X arrive when a print shop needs them.</span>' : ''}
+      ${specific}
+      <details class="u-more" ${o.pages ? 'open' : ''}><summary>Pages: ${o.pages ? o.pages.length + ' of ' + doc.pages.length : 'all'}</summary><div class="u-pagechecks">${pages}</div></details>
+      <div class="section foot-action">${btn('uprofsave', uni.editing.isNew ? 'Add output' : 'Save output', 'primary wide', 'tick')}${uni.editing.isNew ? check('umakedefault', 'Make it the default', !!uni.editing.makeDefault) : ''}</div>`,
+            'u-output u-prof-edit',
+          );
+        }
+        // The profile decides which page settings show when nothing is selected (plan 7).
+        function outputSection() {
+          const p = defaultOut();
+          if (!p) return '';
+          const k = p.kind;
+          let lines = '';
+          if (k === 'thermal')
+            lines = `${pair('Printer model', escape(p.printer?.model || 'Any'))}${pair('Density', (p.printer?.density ?? 8) + ' of 15')}${pair('Dithering', escape({ auto: 'Automatic', bayer: 'Ordered', threshold: 'Threshold', 'floyd-steinberg': 'Error diffusion', atkinson: 'Atkinson' }[p.dither || 'auto']))}${pair('Length', p.media?.continuous ? 'Continuous' : escape(p.media?.preset || size()))}`;
+          else if (k === 'label-sheet') {
+            const s = sheetById(p.imposition.sheet.preset);
+            lines = `${pair('Sheet', escape(s.name))}${pair('Per sheet', s.cols * s.rows)}${pair('Crop marks', p.marks?.crop ? 'On' : 'Off')}`;
+          } else
+            lines = `${pair('Bleed', doc.bleed + ' mm' + (p.marks?.bleed ? '' : ', not output'))}${pair('Crop marks', p.marks?.crop ? 'On' : 'Off')}${pair('Spot channels', { separate: 'Kept separate', process: 'As colour', omit: 'Left out' }[p.colour.spots || 'process'])}`;
+          return `<div class="section u-outsec"><div class="spread"><span class="subhead">${icon(profileKinds[k].icon, 'tiny')} ${escape(p.name)}</span>${btn('uoutput', 'Output' + icon('right', 'tiny'), 'quiet', '', 'aria-label="Open output settings"')}</div><div class="details">${lines}</div></div>`;
+        }
+        function uPagePanel() {
+          const i = doc.pageIndex,
+            n = doc.pages.length;
+          return (
+            `<div class="panel-title"><span class="heading">${n > 1 ? 'Page ' + (i + 1) + ' of ' + n : 'Page'}</span>${moreActions()}</div>` +
+            (doc.items.length
+              ? ''
+              : `<div class="row page-starts">${btn('add-text', 'Add text', 'outlined', 'type')}${btn('chooser', 'Add a logo', 'outlined', 'image')}</div>`) +
+            btn(
+              'media',
+              size() + (doc.bleed ? ' · ' + doc.bleed + ' mm bleed' : '') + icon('right', 'end'),
+              'media-line',
+              'paper',
+            ) +
+            outputSection() +
+            `<div class="folds">${line('uswatches', 'Swatches')}${line('upages', 'Pages')}${line('uplace', 'Place a file')}</div>` +
+            check('grid', 'Show grid', grid)
+          );
+        }
+        function uMeta() {
+          const p = activeOut();
+          return `<div class="view-options u-meta">${btn('uoutput', `<span class="u-out-name">${escape(p.name)}</span>` + icon('down', 'tiny'), 'u-out-chip', profileKinds[p.kind].icon, `aria-label="Output: ${escape(p.name)}. Change output"`)}${btn('uproofon', 'Proof', '', 'eye', 'aria-label="Proof: show the page as this output prints it"')}${doc.pages.length > 1 ? sep + pageNav() : ''}</div>`;
+        }
+
+        // U6: Proof view. The stage shows the page as the chosen profile outputs it.
+        function proofView() {
+          const p = activeOut();
+          const outs = doc.outputs
+            .map((o) => `<option value="${o.id}" ${o.id === p.id ? 'selected' : ''}>${escape(o.name)}</option>`)
+            .join('');
+          const pg = pageAt(doc.pageIndex);
+          const skipped = !profileFor(p);
+          const onPage = new Set(
+            pg.items
+              .flatMap((o) => [o.fill, o.color, o.strokeColor])
+              .filter((r) => r?.swatch)
+              .map((r) => r.swatch),
+          );
+          const spots = doc.swatches.filter((s) => s.spot && special(s.spot) && onPage.has(s.id));
+          const thermal = p.kind === 'thermal';
+          const changes = [];
+          if (thermal)
+            changes.push(
+              `Colours become black dots at ${p.dpi} dpi, ${{ auto: 'ordered', bayer: 'ordered', threshold: 'threshold', 'floyd-steinberg': 'error diffusion', atkinson: 'Atkinson' }[p.dither || 'auto']} dithering.`,
+            );
+          if (p.colour.space === 'grey') changes.push('Colours print as grey.');
+          for (const s of spots)
+            changes.push(
+              p.kind === 'cut'
+                ? s.spot.role === 'cut'
+                  ? `${s.spot.name}: drawn as the cut path, in magenta.`
+                  : `${s.spot.name}: a separate ${roles[s.spot.role].toLowerCase()} layer.`
+                : p.colour.spots === 'separate' && !thermal
+                  ? `${s.spot.name}: kept as a separate channel.`
+                  : `${s.spot.name}: not printed.`,
+            );
+          if (p.kind === 'cut' && !spots.some((s) => s.spot.role === 'cut'))
+            changes.push('No Cut spot on this page: the page edge is cut.');
+          if (p.kind === 'label-sheet') changes.push('Shown on the whole sheet.');
+          if (p.marks?.crop)
+            changes.push(
+              p.kind === 'label-sheet'
+                ? 'Crop marks added in the sheet margin, in line with each row and column.'
+                : 'Crop marks added outside the page.',
+            );
+          if (p.marks?.bleed || p.kind === 'pdf')
+            changes.push(doc.bleed ? `Bleed of ${doc.bleed} mm included.` : 'No bleed set on this page.');
+          if (p.kind === 'cut' && p.marks?.registration !== 'none')
+            changes.push(
+              'Registration marks for ' + (p.marks.registration === 'silhouette' ? 'Silhouette' : 'any cutter') + '.',
+            );
+          return `<div class="workspace u-proof"><div class="bar"><div class="brand">${btn('file', mark, 'icon', '', "aria-label='Document menu'")}<span>${brandName}</span></div>${sep}<strong class="u-proof-title">Proof</strong><span class="subtle u-proof-doc">${escape(doc.name)}</span>${spacer}${btn('uproofoff', 'Back to design', 'primary', 'pen')}</div>
+      <div class="body"><div class="desk"><div class="artboard u-proof-art">${skipped ? `<p class="hint u-skip">${escape(p.name)} does not output this page.</p>` : `<canvas class="u-proof-canvas ${thermal ? 'dots' : ''}" role="img" aria-label="Proof of page ${doc.pageIndex + 1} on ${escape(p.name)}"></canvas>`}</div>
+      <div class="meta"><span class="tag">${icon(profileKinds[p.kind].icon, 'tiny')}${escape(profileKinds[p.kind].name)}${thermal ? ' · ' + p.dpi + ' dpi' : ''}</span>${doc.pages.length > 1 ? pageNav() : ''}</div></div>
+      <aside class="panel" aria-label="Proof">${content(
+        `<div class="panel-title"><span class="heading">Proof</span></div>
+        <label class="field">Output<select data-u="proofout">${outs}</select></label>
+        <div class="section"><div class="subhead">What changes</div><ul class="u-changes">${(skipped ? [`This output prints ${p.pages.length === 1 ? 'page ' + (doc.pages.findIndex((x) => x.id === p.pages[0]) + 1) : p.pages.length + ' pages'} only.`] : changes.length ? changes : ['Nothing: this output matches the page.']).map((c) => `<li>${escape(c)}</li>`).join('')}</ul></div>
+        ${thermal && !skipped ? `<div class="inspection"><div class="subhead"><span class="tag">${icon('inspect', 'tiny')} Print detail</span></div><canvas aria-label="Magnified printer dots" class="u-detail"></canvas></div>` : ''}
+        <span class="hint">The proof is read-only. Editing returns to the design.</span>`,
+        'u-proof-panel',
+      )}</aside></div></div>`;
+        }
+        function paintProof() {
+          const c = $('.u-proof-canvas');
+          if (!c) return;
+          const p = activeOut();
+          const pg = pageAt(doc.pageIndex);
+          const art = $('.u-proof-art');
+          let total;
+          if (p.kind === 'label-sheet') {
+            renderSheet(c, pg, p, {
+              px: Math.min(2200, art.clientHeight * (devicePixelRatio || 1)),
+              records: doc.records.length ? doc.records : null,
+            });
+            total = { w: sheetById(p.imposition.sheet.preset).pw, h: sheetById(p.imposition.sheet.preset).ph };
+          } else
+            total = renderPage(c, pg, p, {
+              showTrim: true,
+              fade: p.kind === 'cut',
+              sample: doc.records[doc.row] || {},
+              fit: { w: art.clientWidth - 40, h: art.clientHeight - 40 },
+            });
+          const k = Math.min((art.clientWidth - 40) / total.w, (art.clientHeight - 40) / total.h);
+          c.style.width = Math.max(40, total.w * k) + 'px';
+          c.style.height = Math.max(40, total.h * k) + 'px';
+          const d = $('.u-detail');
+          if (d) {
+            d.width = 120;
+            d.height = 80;
+            const x = d.getContext('2d');
+            x.imageSmoothingEnabled = false;
+            x.drawImage(c, c.width * 0.1, c.height * 0.18, 45, 30, 0, 0, 120, 80);
+          }
+        }
+
+        // U5: one export dialog. Formats come from the registry; pages, records and copies work the same for all.
+        const registry = [
+          {
+            id: 'pdf',
+            name: 'PDF',
+            ext: 'pdf',
+            fidelity: 'Vector',
+            text: 'Every page in one file. Prints at exact size.',
+            schema: [
+              ['marks', 'check', 'Crop marks'],
+              ['bleed', 'check', 'Include bleed'],
+              [
+                'spots',
+                'select',
+                'Spot channels',
+                [
+                  ['separate', 'Keep separate'],
+                  ['process', 'Print as colour'],
+                  ['omit', 'Leave out'],
+                ],
+              ],
+              [
+                'space',
+                'select',
+                'Colour',
+                [
+                  ['srgb', 'Colour (sRGB)'],
+                  ['grey', 'Grey'],
+                ],
+              ],
+              ['embed', 'check', 'Include the Studio design so it reopens editable'],
+            ],
+          },
+          {
+            id: 'png',
+            name: 'PNG',
+            ext: 'png',
+            fidelity: 'Image',
+            text: 'One image per page. Several pages download as a zip.',
+            schema: [
+              [
+                'dpi',
+                'select',
+                'Resolution',
+                [
+                  ['150', '150 dpi'],
+                  ['300', '300 dpi'],
+                  ['600', '600 dpi'],
+                ],
+              ],
+              [
+                'space',
+                'select',
+                'Colour',
+                [
+                  ['srgb', 'Colour'],
+                  ['grey', 'Grey'],
+                  ['mono', 'Black and white (1-bit)'],
+                ],
+              ],
+              ['transparent', 'check', 'Transparent background'],
+            ],
+          },
+          {
+            id: 'jpeg',
+            name: 'JPEG',
+            ext: 'jpg',
+            fidelity: 'Image',
+            text: 'Smaller photos. No transparency.',
+            schema: [
+              [
+                'dpi',
+                'select',
+                'Resolution',
+                [
+                  ['150', '150 dpi'],
+                  ['300', '300 dpi'],
+                ],
+              ],
+              [
+                'quality',
+                'select',
+                'Quality',
+                [
+                  ['high', 'High'],
+                  ['medium', 'Medium'],
+                ],
+              ],
+            ],
+          },
+          {
+            id: 'webp',
+            name: 'WebP',
+            ext: 'webp',
+            fidelity: 'Image',
+            text: 'Small images for the web.',
+            schema: [
+              [
+                'dpi',
+                'select',
+                'Resolution',
+                [
+                  ['150', '150 dpi'],
+                  ['300', '300 dpi'],
+                ],
+              ],
+            ],
+          },
+          {
+            id: 'svg',
+            name: 'SVG',
+            ext: 'svg',
+            fidelity: 'Vector',
+            text: 'Editable vector files, one per page.',
+            schema: [
+              [
+                'text',
+                'select',
+                'Text',
+                [
+                  ['text', 'Keep as text'],
+                  ['outlines', 'Convert to outlines'],
+                ],
+              ],
+            ],
+          },
+          {
+            id: 'mbs',
+            name: 'Studio package',
+            ext: 'mbs',
+            fidelity: 'Editable',
+            text: 'The whole design with its fonts and images, to open in Studio.',
+            schema: [],
+            whole: true,
+          },
+          {
+            id: 'mbsjson',
+            name: 'Studio flat file',
+            ext: 'mbs.json',
+            fidelity: 'Editable',
+            text: 'One JSON file for the Sheets add-on and scripts.',
+            schema: [],
+            whole: true,
+          },
+          {
+            id: 'cutsvg',
+            name: 'Cut file (SVG, DXF)',
+            ext: 'svg',
+            fidelity: 'Vector',
+            text: 'Paths on cut, score and engrave layers.',
+            schema: [],
+            later: true,
+          },
+        ];
+        function startExportDialog() {
+          uStore();
+          const def = defaultOut();
+          const p = ['pdf', 'page-print'].includes(def.kind) ? def : doc.outputs.find((o) => o.kind === 'pdf') || def;
+          uni.exp = {
+            format: 'pdf',
+            preset: ['pdf', 'page-print', 'cut'].includes(p.kind) ? p.id : '',
+            opts: {
+              marks: !!p.marks?.crop,
+              bleed: !!p.marks?.bleed,
+              spots: p.colour.spots || 'process',
+              space: p.colour.space === 'mono' ? 'srgb' : p.colour.space,
+              embed: true,
+              dpi: '300',
+              transparent: false,
+              quality: 'high',
+              text: 'text',
+            },
+            pages: 'all',
+            range: '1-' + doc.pages.length,
+            records: doc.records.length ? 'selected' : 'none',
+            recRange: '1-3',
+            copies: 1,
+            name: doc.name || 'Untitled design',
+            preview: doc.pageIndex,
+            done: '',
+          };
+          uni.modal = 'export';
+        }
+        function parseRange(text, max) {
+          const out = new Set();
+          for (const part of String(text).split(',')) {
+            const m = part.trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+            if (!m) return null;
+            const a = +m[1],
+              b = m[2] ? +m[2] : a;
+            if (a < 1 || b > max || a > b) return null;
+            for (let i = a; i <= b; i++) out.add(i - 1);
+          }
+          return [...out];
+        }
+        function exportCounts() {
+          const e = uni.exp,
+            f = registry.find((r) => r.id === e.format);
+          const pages = f.whole
+            ? doc.pages.map((_, i) => i)
+            : e.pages === 'all'
+              ? doc.pages.map((_, i) => i)
+              : e.pages === 'current'
+                ? [doc.pageIndex]
+                : parseRange(e.range, doc.pages.length);
+          const recs =
+            !doc.records.length || f.whole
+              ? 1
+              : e.records === 'current'
+                ? 1
+                : e.records === 'range'
+                  ? parseRange(e.recRange, doc.records.length)?.length
+                  : batch?.source === doc.records
+                    ? batch.checked.size
+                    : doc.records.length;
+          return { f, pages, recs, total: pages && recs ? pages.length * recs * (f.whole ? 1 : e.copies) : 0 };
+        }
+        const choiceRow = (key, values, current, label) =>
+          `<div class="field">${label}<div class="align u-choices" role="radiogroup" aria-label="${label}">${values.map(([v, t]) => `<button type="button" role="radio" class="cursor-interaction ${v === current ? 'current' : ''}" data-do="uexp-${key}.${v}" aria-checked="${v === current}">${t}</button>`).join('')}</div></div>`;
+        function exportDialog() {
+          const e = uni.exp,
+            { f, pages, recs, total } = exportCounts();
+          const formats = registry
+            .filter((r) => !r.later || uni.show11)
+            .map(
+              (r) =>
+                `<option value="${r.id}" ${r.id === e.format ? 'selected' : ''} ${r.later ? 'disabled' : ''}>${r.name}${r.later ? ' (release 1.1)' : ''}</option>`,
+            )
+            .join('');
+          const presets = doc.outputs
+            .filter((o) =>
+              f.id === 'pdf'
+                ? ['pdf', 'page-print', 'cut'].includes(o.kind)
+                : ['png', 'jpeg', 'webp'].includes(f.id)
+                  ? ['image', 'thermal'].includes(o.kind)
+                  : false,
+            )
+            .map((o) => `<option value="${o.id}" ${o.id === e.preset ? 'selected' : ''}>${escape(o.name)}</option>`)
+            .join('');
+          const opts = f.schema
+            .map(([key, type, label, values]) =>
+              type === 'check'
+                ? `<label class="check"><input type="checkbox" data-u="eopt-${key}" ${e.opts[key] ? 'checked' : ''}>${label}</label>`
+                : `<label class="field">${label}<select data-u="eopt-${key}">${values.map(([v, t]) => `<option value="${v}" ${String(e.opts[key]) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`,
+            )
+            .join('');
+          const many = pages && pages.length * recs > 1;
+          const fileNote = f.whole
+            ? 'One file with every page' + (doc.records.length ? ' and the data' : '')
+            : f.id === 'pdf'
+              ? `${total} ${total === 1 ? 'page' : 'pages'} in one PDF`
+              : `${total} ${f.name} ${total === 1 ? 'file' : 'files'}${many ? ' in a zip' : ''}`;
+          const range = !pages
+            ? `<span class="hint warn" role="alert">Use page numbers from 1 to ${doc.pages.length}, for example 1-2.</span>`
+            : '';
+          const pv = pages?.includes(e.preview) ? e.preview : (pages?.[0] ?? 0);
+          return `<div class="u-scrim" data-do="uexpclose" aria-hidden="true"></div><div class="u-dialog u-export" role="dialog" aria-modal="true" aria-labelledby="u-export-title">
+      <div class="u-dialog-head"><h2 id="u-export-title">Export</h2>${tool('uexpclose', 'Close export', 'close')}</div>
+      <div class="u-dialog-body"><section class="u-export-preview" aria-label="Preview"><div class="u-preview-box"><canvas class="u-exp-canvas" role="img" aria-label="Preview of page ${pv + 1} as ${f.name}"></canvas></div>
+        <div class="row u-preview-nav">${action('uexpprev', 'left', 'Previous page in export', false, !pages || pages.indexOf(pv) <= 0)}<span>Page ${pv + 1}${pages ? ' · ' + (pages.indexOf(pv) + 1) + ' of ' + pages.length + ' exported' : ''}</span>${action('uexpnext', 'right', 'Next page in export', false, !pages || pages.indexOf(pv) >= pages.length - 1)}</div></section>
+      <section class="u-export-form">
+        <label class="field">Format<select data-u="eformat">${formats}</select></label>
+        <span class="hint u-fmt-note"><span class="u-badge">${f.fidelity}</span>${escape(f.text)}</span>
+        ${presets ? `<label class="field">Settings from<select data-u="epreset"><option value="">This export only</option>${presets}</select></label>` : ''}
+        ${opts ? `<div class="section u-opts"><div class="subhead">${f.name} options</div>${opts}</div>` : ''}
+        ${
+          f.whole
+            ? ''
+            : `<div class="section u-what"><div class="subhead">What to export</div>
+        ${choiceRow(
+          'pages',
+          [
+            ['all', `All ${doc.pages.length}`],
+            ['current', 'This page'],
+            ['range', 'Range'],
+          ],
+          e.pages,
+          'Pages',
+        )}
+        ${e.pages === 'range' ? `<label class="field">Page range<input data-u="erange" value="${escape(e.range)}" inputmode="numeric" aria-describedby="u-range-help"></label><span class="hint" id="u-range-help">For example 1-2, 4</span>` : ''}${range}
+        ${
+          doc.records.length
+            ? choiceRow(
+                'records',
+                [
+                  ['selected', `Selected ${batch?.source === doc.records ? batch.checked.size : doc.records.length}`],
+                  ['current', 'This record'],
+                  ['range', 'Range'],
+                ],
+                e.records,
+                'Records',
+              )
+            : ''
+        }
+        ${doc.records.length && e.records === 'range' ? `<label class="field">Record range<input data-u="erecrange" value="${escape(e.recRange)}" inputmode="numeric"></label>` : ''}
+        <div class="spread"><span>Copies</span><div class="row counter">${action('uexpcopies-less', 'minus', 'Fewer copies', false, e.copies === 1)}<span aria-live="polite">${e.copies}</span>${action('uexpcopies-more', 'plus', 'More copies', false, e.copies === 99)}</div></div></div>`
+        }
+        <label class="field">File name<span class="file-stem"><input data-u="ename" maxlength="70" value="${escape(e.name)}"><span>.${f.ext}${many && !['pdf'].includes(f.id) && !f.whole ? '.zip' : ''}</span></span></label>
+        <div class="spread u-total" role="status"><span>${doc.records.length && !f.whole ? `${pages?.length || 0} ${pages?.length === 1 ? 'page' : 'pages'} × ${recs} ${recs === 1 ? 'record' : 'records'}${e.copies > 1 ? ' × ' + e.copies : ''}` : ''}</span><strong>${escape(fileNote)}</strong></div>
+        ${e.done ? `<div class="note good" role="status">${icon('saved')}<span>${escape(e.done)}</span></div>` : ''}
+      </section></div>
+      <div class="u-dialog-foot">${btn('uexpclose', 'Cancel', 'outlined')}${btn('uexpgo', 'Export ' + f.name, 'primary', 'download', !pages || !total || !e.name.trim() ? 'disabled' : '')}</div></div>`;
+        }
+        function exportProfile() {
+          const e = uni.exp,
+            base = profileById(e.preset) || {};
+          const f = e.format;
+          if (['png', 'jpeg', 'webp'].includes(f))
+            return {
+              kind: e.opts.space === 'mono' ? 'thermal' : 'image',
+              dpi: e.opts.space === 'mono' ? +e.opts.dpi : +e.opts.dpi,
+              colour: { space: e.opts.space || 'srgb', spots: 'omit' },
+              dither: base.dither || 'auto',
+            };
+          if (f === 'pdf')
+            return {
+              kind: 'pdf',
+              colour: { space: e.opts.space, spots: e.opts.spots },
+              marks: { crop: e.opts.marks, bleed: e.opts.bleed },
+            };
+          return { kind: 'pdf', colour: { space: 'srgb', spots: 'separate' }, marks: {} };
+        }
+        function paintExport() {
+          const c = $('.u-exp-canvas');
+          if (!c) return;
+          const { pages } = exportCounts();
+          const pv = pages?.includes(uni.exp.preview) ? uni.exp.preview : (pages?.[0] ?? 0);
+          const p = exportProfile();
+          if (p.kind === 'thermal') p.dpi = 150;
+          const box = $('.u-preview-box');
+          const total = renderPage(c, pageAt(pv), p, {
+            sample: doc.records[doc.row] || {},
+            fit: p.kind === 'thermal' ? null : { w: box.clientWidth - 24, h: box.clientHeight - 24 },
+          });
+          const k = Math.min((box.clientWidth - 24) / total.w, (box.clientHeight - 24) / total.h);
+          c.style.width = total.w * k + 'px';
+          c.style.height = total.h * k + 'px';
+          c.classList.toggle('dots', p.colour.space === 'mono');
+          if (uni.exp.opts.transparent && uni.exp.format === 'png') c.classList.add('checker');
+        }
+
+        // U5: Review's print tab. Several kinds of target; records and copies are chosen as in Export.
+        function printTargets() {
+          const list = doc.outputs
+            .filter((o) => o.kind !== 'image' && (o.kind !== 'cut' || uni.show11))
+            .map((o) => ({ id: o.id, p: o, kind: o.kind === 'pdf' || o.kind === 'page-print' ? 'system' : o.kind }));
+          if (!list.some((t) => t.kind === 'system'))
+            list.push({
+              id: 'system',
+              p: {
+                id: 'system',
+                name: 'System print',
+                kind: 'page-print',
+                colour: { space: 'srgb', spots: 'omit' },
+                marks: {},
+              },
+              kind: 'system',
+            });
+          if (uni.show11 && !list.some((t) => t.kind === 'cut'))
+            list.push({
+              id: 'cutter',
+              p: {
+                id: 'cutter',
+                name: 'Silhouette print and cut',
+                kind: 'cut',
+                colour: { space: 'srgb', spots: 'separate' },
+                marks: { registration: 'silhouette' },
+              },
+              kind: 'cut',
+            });
+          return list;
+        }
+        const targetText = {
+          system: ['print', 'System print dialog', 'Any printer this computer can use. A vector PDF at exact size.'],
+          thermal: ['thermal', 'Thermal printer', 'Black dots on label stock.'],
+          'label-sheet': ['sheet', 'Label sheet', 'Labels n-up on a sheet, through the print dialog.'],
+          cut: ['cutter', 'Cutter', 'Print with registration marks, then cut.'],
+        };
+        function reviewPrintView() {
+          ensureBatch();
+          const targets = printTargets();
+          const t = targets.find((x) => x.id === uni.printTarget) || targets[0];
+          uni.printTarget = t.id;
+          const n = batch.checked.size,
+            labels = n * copies;
+          const picked = [...batch.checked].sort((a, b) => a - b);
+          if (!batch.checked.has(batch.row)) batch.row = picked[0] ?? 0;
+          const rows = targets
+            .map((x) => {
+              const [ic, kindName, text] = targetText[x.kind];
+              const later = x.kind === 'cut';
+              const route = x.kind === 'system' ? 'Vector PDF' : bindings[x.p.id] || 'Not set on this device';
+              return `<li>${btn('utarget-' + x.id, `<span class="u-kind">${icon(ic)}</span><span class="u-prof-text"><strong>${escape(x.p.name === kindName ? kindName : x.p.name)}${later ? '<span class="u-badge later">1.1</span>' : ''}</strong><small>${escape(kindName)} · ${escape(route)}</small></span>`, 'u-prof' + (x.id === t.id ? ' chosen' : ''), '', `role="radio" aria-checked="${x.id === t.id}" ${later ? 'aria-disabled="true"' : ''}`)}</li>`;
+            })
+            .join('');
+          let settings = '',
+            go = '';
+          if (t.kind === 'thermal') {
+            settings = `${pair('Printer', escape(bindings[t.p.id] || 'Choose a printer'))}${pair('Density', (t.p.printer?.density ?? 8) + ' of 15')}${pair('Media', size())}`;
+            go = btn(
+              'uprintgo',
+              `Print ${labels} ${labels === 1 ? 'label' : 'labels'}`,
+              'primary wide',
+              'print',
+              labels ? '' : 'disabled',
+            );
+          } else if (t.kind === 'label-sheet') {
+            const s = sheetById(t.p.imposition.sheet.preset),
+              per = s.cols * s.rows - (t.p.imposition.firstSlot || 0);
+            const sheets = Math.max(1, Math.ceil(labels / per));
+            settings = `${pair('Sheet', escape(s.name))}<div class="spread"><span>First slot</span><div class="row counter">${action('uslot-less', 'minus', 'Earlier first slot', false, !t.p.imposition.firstSlot)}<span aria-live="polite">${(t.p.imposition.firstSlot || 0) + 1}</span>${action('uslot-more', 'plus', 'Later first slot', false, t.p.imposition.firstSlot >= s.cols * s.rows - 1)}</div></div>${check('uprintcrop', 'Crop marks', !!t.p.marks?.crop)}<span class="hint">Tap a slot on the sheet to start there, to use up a part-used sheet.</span>`;
+            go = btn(
+              'uprintgo',
+              `Print ${sheets} ${sheets === 1 ? 'sheet' : 'sheets'}`,
+              'primary wide',
+              'print',
+              labels ? '' : 'disabled',
+            );
+          } else if (t.kind === 'cut') {
+            settings = `<div class="note">${icon('alert')}<span>Cutters arrive in release 1.1. Export a PDF with the CutContour channel meanwhile.</span></div>`;
+            go = btn('uprintgo', 'Print and cut', 'primary wide', 'cutter', 'disabled');
+          } else {
+            settings = `${pair('Paper', doc.w > 100 ? size() : 'A4, one design per page')}${pair('Scale', '100%')}<span class="hint">Opens the browser's print dialog with a vector PDF. Keep the scale at 100%.</span>`;
+            go = btn('uprintgo', 'Open print dialog', 'primary wide', 'print', labels ? '' : 'disabled');
+          }
+          const source = escape(doc.sourceName || 'records');
+          return `<div class="workspace u-review"><div class="bar"><div class="brand">${btn('file', mark, 'icon', '', "aria-label='Document menu'")}<span>${brandName}</span></div>${sep}<strong class="rows-doc">${escape(doc.name)}</strong>${modeSwitch()}${spacer}</div>
+      <div class="body"><div class="desk"><div class="artboard u-print-art">${t.kind === 'label-sheet' ? '<canvas class="u-print-canvas sheet" role="img" aria-label="Sheet preview"></canvas>' : `<canvas class="u-print-canvas ${t.kind === 'thermal' ? 'dots' : ''}" role="img" aria-label="Preview of record ${batch.row + 1}"></canvas>`}</div>
+      <div class="meta"><span class="row u-src">${icon('data', 'tiny')}<span>${source} · ${n} of ${doc.records.length}</span>${btn('rows', 'Choose', 'quiet', '', 'aria-label="Choose records in Data"')}</span>${t.kind === 'label-sheet' ? '' : `<div class="row u-pagenav">${action('urec-prev', 'left', 'Previous record', false, picked.indexOf(batch.row) <= 0)}<span aria-live="polite">Record ${picked.indexOf(batch.row) + 1} of ${picked.length}</span>${action('urec-next', 'right', 'Next record', false, picked.indexOf(batch.row) >= picked.length - 1)}</div>`}</div></div>
+      <aside class="panel" aria-label="Review">
+      <div class="tabs" role="tablist">${btn('ureviewtab-print', 'Print', 'active', '', 'role="tab" aria-selected="true"')}${btn('ureviewtab-export', 'Export', '', '', 'role="tab" aria-selected="false"')}</div>
+      ${content(
+        `<ul class="u-prof-list" role="radiogroup" aria-label="Print to">${rows}</ul>
+        ${btn('uoutput', 'Manage outputs' + icon('right', 'tiny'), 'quiet u-manage')}
+        <div class="section u-target-set"><div class="subhead">${escape(targetText[t.kind][2])}</div>${settings}</div>
+        <div class="section u-what"><div class="spread"><span>Records</span><span>${n} selected</span></div><div class="spread"><span>Copies per record</span><div class="row counter">${action('minus', 'minus', 'Fewer copies', false, copies === 1)}<span aria-live="polite">${copies}</span>${action('plus', 'plus', 'More copies', false, copies === 99)}</div></div>
+        <div class="spread run-total" role="status"><span>${n} × ${copies}</span><strong>${labels} ${labels === 1 ? 'label' : 'labels'}</strong></div></div>
+        ${uni.printed ? `<div class="note good" role="status">${icon('saved')}<span>${escape(uni.printed)}</span></div>` : ''}
+        <div class="section foot-action">${go}<label class="check u-proto">${`<input type="checkbox" data-u="show11" ${uni.show11 ? 'checked' : ''}>`}Prototype: show release 1.1 targets</label></div>`,
+        'u-print-panel',
+      )}</aside></div></div>`;
+        }
+        function paintReviewPrint() {
+          const c = $('.u-print-canvas');
+          if (!c) return;
+          const t = printTargets().find((x) => x.id === uni.printTarget);
+          const art = $('.u-print-art');
+          let total;
+          if (t.kind === 'label-sheet') {
+            const recs = [...batch.checked].sort((a, b) => a - b).map((i) => doc.records[i]);
+            renderSheet(c, pageAt(0), t.p, { px: 1000, records: recs, copies });
+            const s = sheetById(t.p.imposition.sheet.preset);
+            total = { w: s.pw, h: s.ph };
+          } else
+            total = renderPage(c, pageAt(doc.pageIndex), t.kind === 'system' ? { ...t.p, marks: {} } : t.p, {
+              sample: doc.records[batch.row] || {},
+              fade: t.kind === 'cut',
+              fit: { w: art.clientWidth - 40, h: art.clientHeight - 40 },
+            });
+          const k = Math.min((art.clientWidth - 40) / total.w, (art.clientHeight - 40) / total.h);
+          c.style.width = total.w * k + 'px';
+          c.style.height = total.h * k + 'px';
+        }
+
+        // U6: fidelity notice before an import, per format of the registry.
+        const fidelity = {
+          pdf: {
+            file: 'spring-menu.pdf',
+            level: 'Editable',
+            summary: 'PDF pages become Studio pages you can edit.',
+            meta: '4 pages · A4',
+            keep: [
+              'Vector shapes, lines and fills',
+              'Images, at their original resolution',
+              'Text in embedded fonts stays editable',
+              'Page sizes, one Studio page per PDF page',
+            ],
+            change: [
+              '2 fonts may not be embedded by their licence: their text becomes outlines',
+              'Spot colour PANTONE 7621 C becomes a spot channel swatch',
+              'Transparency groups and blend modes are flattened',
+            ],
+            lose: [
+              '3 form fields',
+              '2 comments and the page links',
+              'Optional content layers: hidden layers are left out',
+            ],
+            place: true,
+          },
+          svg: {
+            file: 'badge.svg',
+            level: 'Editable',
+            summary: 'Shapes and Inkscape layers become groups you can edit.',
+            meta: '1 drawing · 80 × 80 mm',
+            keep: ['Paths, shapes, strokes and gradients', 'Inkscape layers, as groups', 'Embedded images'],
+            change: [
+              'Text on a path keeps its path; other text keeps its font if available',
+              'CSS styles are copied onto each object',
+            ],
+            lose: [
+              'Scripts and links to other files are never loaded',
+              'Blur and shadow filters',
+              'Masks and patterns that use filters',
+            ],
+            place: true,
+          },
+          pptx: {
+            file: 'workshop-slides.pptx',
+            level: 'Editable',
+            summary: 'Each slide becomes a page.',
+            meta: '12 slides · 254 × 143 mm',
+            keep: ['Text boxes, shapes and pictures', 'Slide sizes and backgrounds', 'Theme colours, as swatches'],
+            change: [
+              'SmartArt becomes grouped shapes',
+              'Charts become pictures',
+              'Missing theme fonts are replaced: you choose the font',
+            ],
+            lose: ['Animations and transitions', 'Speaker notes', 'Video and sound'],
+            place: false,
+          },
+          ai: {
+            file: 'logo-master.ai',
+            level: 'Editable',
+            summary: 'Opened through its PDF content.',
+            meta: '1 artboard',
+            keep: ['Artwork saved with PDF compatibility'],
+            change: ['Artboards become pages'],
+            lose: ['Illustrator-only effects, appearances and symbols as live objects'],
+            place: true,
+          },
+          png: {
+            file: 'product-photo.png',
+            level: 'Placed',
+            summary: 'Placed on this page as an image. The original file is kept.',
+            meta: '3000 × 2000 px',
+            keep: ['The original file, byte for byte'],
+            change: [],
+            lose: [],
+            place: true,
+          },
+        };
+        function fidelityDialog() {
+          const f = fidelity[uni.fidelity];
+          const list = (items, cls, sym, title) =>
+            items.length
+              ? `<div class="u-fid ${cls}"><h3>${icon(sym, 'tiny')}${title}</h3><ul>${items.map((x) => `<li>${escape(x)}</li>`).join('')}</ul></div>`
+              : '';
+          const inDesign = uni.fidelityFrom === 'edit';
+          const choose =
+            f.level === 'Placed' || !inDesign || !f.place
+              ? ''
+              : choiceRow(
+                  'fid',
+                  [
+                    ['open', 'Open as a new design'],
+                    ['place', 'Place on this page'],
+                  ],
+                  uni.fidelityChoice,
+                  'How to bring it in',
+                );
+          const placed = inDesign && uni.fidelityChoice === 'place' && f.level !== 'Placed';
+          return `<div class="u-scrim" data-do="ufidclose" aria-hidden="true"></div><div class="u-dialog u-fidelity" role="dialog" aria-modal="true" aria-labelledby="u-fid-title" aria-describedby="u-fid-sum">
+      <div class="u-dialog-head"><h2 id="u-fid-title">${placed || (inDesign && f.level === 'Placed') ? 'Place' : 'Open'} ${escape(f.file)}</h2>${tool('ufidclose', 'Close', 'close')}</div>
+      <div class="u-proto-row" role="group" aria-label="Prototype: sample file">${Object.keys(fidelity)
+        .map((k) =>
+          btn(
+            'ufid-' + k,
+            k.toUpperCase(),
+            k === uni.fidelity ? 'current' : '',
+            '',
+            `aria-pressed="${k === uni.fidelity}"`,
+          ),
+        )
+        .join('')}</div>
+      <div class="u-dialog-body u-fid-body"><div class="u-fid-sum" id="u-fid-sum"><span class="u-badge ${placed ? 'placed' : f.level === 'Editable' ? 'good' : 'placed'}">${placed ? 'Placed' : f.level}</span><span>${escape(placed ? 'Placed on this page as one graphic. Its contents are not edited one by one.' : f.level === 'Placed' && !inDesign ? 'Opens as a new design with one page the size of the image.' : f.summary)}</span><small>${escape(f.meta)}</small></div>
+      ${choose}
+      ${placed ? '' : list(f.keep, 'keep', 'tick', 'Stays editable') + list(f.change, 'change', 'changed', 'Changes') + list(f.lose, 'lose', 'lost', 'Is left out')}
+      </div>
+      <div class="u-dialog-foot"><span class="hint">Nothing is uploaded. The file is read in this browser.</span>${btn('ufidclose', 'Cancel', 'outlined')}${btn('ufidgo', placed || (inDesign && f.level === 'Placed') ? 'Place' : 'Open', 'primary')}</div></div>`;
+        }
+
+        // Shared pieces.
+        const uHead = (name, back) =>
+          `<div class="panel-title"><span class="heading">${name}</span>${tool(back, 'Go back', 'back')}</div>`;
+        function uInspector() {
+          if (page === 'upages') return pagesPanel();
+          if (page === 'uswatches') return uni.swatch ? swatchEditor() : swatchesPanel();
+          if (page === 'ucolour') return colourPicker();
+          if (page === 'uoutput') return uni.editing ? profileEditor() : outputPanel4();
+          return null;
+        }
+        function uRender() {
+          if (page === 'newdesign') {
+            host.innerHTML = setupView();
+            return true;
+          }
+          if (page === 'uproof') {
+            host.innerHTML = proofView();
+            paintProof();
+            return true;
+          }
+          if (page === 'ureview') {
+            host.innerHTML = reviewPrintView();
+            paintReviewPrint();
+            return true;
+          }
+          return false;
+        }
+        function uOverlay() {
+          if (!uni.modal) return;
+          host.insertAdjacentHTML(
+            'beforeend',
+            `<div class="u-layer">${uni.modal === 'export' ? exportDialog() : fidelityDialog()}</div>`,
+          );
+          if (uni.modal === 'export') paintExport();
+          if (uni.modal === 'export' && !host.contains(document.activeElement?.closest?.('.u-dialog') || null))
+            $('.u-dialog [data-u=eformat]')?.focus({ preventScroll: true });
+          if (uni.modal === 'fidelity' && !host.contains(document.activeElement?.closest?.('.u-dialog') || null))
+            $('.u-dialog .primary')?.focus({ preventScroll: true });
+        }
+        function uPaint() {
+          if (page === 'uproof') {
+            paintProof();
+            return true;
+          }
+          if (page === 'ureview') {
+            paintReviewPrint();
+            return true;
+          }
+          if (page === 'upages') paintThumbs();
+          if (page === 'home') {
+            const list = [summit, pine, ...starters.slice(2), leafletTemplate];
+            for (const c of host.querySelectorAll('[data-utpl]')) {
+              const d = list[+c.dataset.utpl];
+              if (d) paintLabel(c, d.items, true, d, d.records?.[d.row] || {});
+            }
+          }
+          if (uni.modal === 'export') paintExport();
+          return false;
+        }
+        function closeModal(focusId) {
+          uni.modal = null;
+          render();
+          if (focusId) $(`[data-do="${focusId}"]`)?.focus({ preventScroll: true });
+        }
+        function editProfile(o, isNew = false) {
+          uni.editing = { ...structuredClone(o), isNew, makeDefault: false };
+          uni.kindStep = false;
+        }
+        function uniCommand(act, v, id) {
+          if (uni.modal === 'export') {
+            const e = uni.exp;
+            if (act === 'uexpclose') return (closeModal('export'), true);
+            if (act === 'uexp') {
+              const [key, val] = id.slice(5).split('.');
+              e[key] = val;
+            } else if (act === 'uexpcopies') e.copies = clamp(e.copies + (v === 'more' ? 1 : -1), 1, 99);
+            else if (act === 'uexpprev' || act === 'uexpnext') {
+              const { pages } = exportCounts();
+              const at = pages.indexOf(e.preview);
+              e.preview = pages[clamp((at < 0 ? 0 : at) + (act === 'uexpnext' ? 1 : -1), 0, pages.length - 1)];
+            } else if (act === 'uexpgo') {
+              const { f, total } = exportCounts();
+              e.done = `Export simulated: ${e.name.trim()}.${f.ext}, ${f.whole ? 'the whole design' : total + (f.id === 'pdf' ? (total === 1 ? ' page' : ' pages') : total === 1 ? ' file' : ' files')}. No file was written.`;
+            } else return true;
+            render();
+            const again = $(`[data-do="${id}"]`) || $(`.u-dialog [data-do^="${act}"]`);
+            again?.focus({ preventScroll: true });
+            return true;
+          }
+          if (uni.modal === 'fidelity') {
+            if (act === 'ufidclose') return (closeModal(uni.fidelityFrom === 'edit' ? 'uplace' : 'uopen'), true);
+            if (act === 'ufid') uni.fidelity = v;
+            else if (act === 'uexp' && id.startsWith('uexp-fid.')) uni.fidelityChoice = id.split('.')[1];
+            else if (act === 'ufidgo') {
+              const f = fidelity[uni.fidelity];
+              uni.modal = null;
+              if (uni.fidelityFrom === 'edit' && (uni.fidelityChoice === 'place' || f.level === 'Placed'))
+                feedback(`${f.file} placed on this page.`);
+              else {
+                const d = leaflet();
+                d.name = f.file.replace(/\.[a-z]+$/, '');
+                d.sample = 'imported';
+                openDocument(d);
+                feedback(
+                  `Opened ${f.file}. ${f.change.length + f.lose.length} notes from the import are in the document menu.`,
+                );
+              }
+            } else return true;
+            render();
+            $(`[data-do="${id}"]`)?.focus({ preventScroll: true });
+            return true;
+          }
+          if (uDoc() && act === 'new') {
+            goHome();
+            render();
+            return true;
+          }
+          if (uDoc() && (act === 'review' || (act === 'print' && doc.records.length))) {
+            if (doc.records.length && doc.items.length) {
+              ensureBatch();
+              uni.printed = '';
+              page = 'ureview';
+            } else startExportDialog();
+            render();
+            return true;
+          }
+          if (!act.startsWith('u')) return false;
+          switch (act) {
+            case 'utype':
+              uni.homeType = uni.homeType === v ? '' : v;
+              render();
+              $(`[data-do="utype-${v}"]`)?.focus({ preventScroll: true });
+              return true;
+            case 'usize':
+              if (uni.homeType === 'label') {
+                const [, , w, h] = typeById('label').sizes.find(([x]) => x === v);
+                homePage = 'home';
+                fromData = carryData = false;
+                start = { ...draftFor(0), w, h };
+                page = 'new';
+              } else newDesignFrom(uni.homeType, v);
+              render();
+              return true;
+            case 'usetup':
+              startSetup(v);
+              render();
+              $('[data-u=name]')?.focus({ preventScroll: true });
+              return true;
+            case 'usetsize': {
+              const s = uni.setup,
+                hit = typeById(uni.newType).sizes.find(([x]) => x === v);
+              s.sizeId = v;
+              if (hit) [s.w, s.h] = [hit[2], hit[3]];
+              if (uni.newType === 'sheet' && hit) s.profile = defaultProfile('sheet', v);
+              render();
+              $(`[data-do="usetsize-${v}"]`)?.focus({ preventScroll: true });
+              return true;
+            }
+            case 'uturn':
+              [uni.setup.w, uni.setup.h] = [uni.setup.h, uni.setup.w];
+              render();
+              $('[data-do=uturn]')?.focus({ preventScroll: true });
+              return true;
+            case 'ucreate':
+              newDesignFrom(uni.newType, uni.setup.sizeId, uni.setup);
+              render();
+              return true;
+            case 'utemplate': {
+              const d = [summit, pine, ...starters.slice(2), leafletTemplate][+v];
+              openDocument({ ...structuredClone(d), name: d.name + ' copy' });
+              render();
+              return true;
+            }
+            case 'uopen':
+            case 'uplace':
+              uni.fidelity = act === 'uplace' ? 'svg' : 'pdf';
+              uni.fidelityChoice = act === 'uplace' ? 'place' : 'open';
+              uni.fidelityFrom = act === 'uplace' ? 'edit' : 'home';
+              uni.modal = 'fidelity';
+              render();
+              return true;
+          }
+          if (!uDoc()) return false;
+          switch (act) {
+            case 'upages':
+              page = 'upages';
+              break;
+            case 'upage':
+              goPage(+v);
+              page = 'upages';
+              render();
+              $(`[data-upagebtn="${v}"]`)?.focus({ preventScroll: true });
+              return true;
+            case 'upagego': {
+              goPage(doc.pageIndex + (v === 'next' ? 1 : -1));
+              render();
+              const b = $(`[data-do="upagego-${v}"]`);
+              (b && !b.disabled ? b : $('[data-do=upages]'))?.focus({ preventScroll: true });
+              return true;
+            }
+            case 'upageadd':
+              addPage(false);
+              page = 'upages';
+              break;
+            case 'upagedup':
+              addPage(true);
+              page = 'upages';
+              break;
+            case 'upagedel':
+              deletePage();
+              page = 'upages';
+              break;
+            case 'upageup':
+            case 'upagedown':
+              movePage(doc.pageIndex, doc.pageIndex + (act === 'upageup' ? -1 : 1));
+              page = 'upages';
+              render();
+              ($(`[data-do="${act}"]:not(:disabled)`) || $(`[data-upagebtn="${doc.pageIndex}"]`))?.focus({
+                preventScroll: true,
+              });
+              return true;
+            case 'uswatches':
+              uni.before = page === 'ucolour' ? 'ucolour' : page === 'uswatches' ? uni.before : 'edit';
+              uni.swatch = '';
+              page = 'uswatches';
+              break;
+            case 'uswatchesclose':
+              page = uni.before === 'ucolour' && current() ? 'ucolour' : 'edit';
+              break;
+            case 'uswatch':
+              uni.swatch = v;
+              page = 'uswatches';
+              render();
+              $('[data-u=swname]')?.focus({ preventScroll: true });
+              return true;
+            case 'uswatchback':
+              {
+                const was = uni.swatch;
+                uni.swatch = '';
+                render();
+                $(`[data-do="uswatch-${was}"]`)?.focus({ preventScroll: true });
+              }
+              return true;
+            case 'uswatchnew': {
+              checkpoint();
+              const s =
+                v === 'spot'
+                  ? {
+                      id: uid('sw'),
+                      name: 'Cut',
+                      color: '#FF00FF',
+                      spot: {
+                        name: doc.swatches.some((x) => x.spot?.name === 'CutContour')
+                          ? 'Spot ' + (doc.swatches.length + 1)
+                          : 'CutContour',
+                        role: 'cut',
+                      },
+                    }
+                  : { id: uid('sw'), name: 'Colour ' + (doc.swatches.length + 1), color: '#6E8FB5' };
+              doc.swatches.push(s);
+              uni.swatch = s.id;
+              page = 'uswatches';
+              render();
+              $('[data-u=swname]')?.select();
+              return true;
+            }
+            case 'uswatchdel': {
+              const s = swatchById(uni.swatch);
+              checkpoint();
+              uStore();
+              for (const p of doc.pages)
+                for (const o of p.items)
+                  for (const k of ['fill', 'color', 'strokeColor']) if (o[k]?.swatch === s.id) o[k] = s.color;
+              doc.swatches = doc.swatches.filter((x) => x !== s);
+              uni.swatch = '';
+              feedback(`Deleted ${s.name}. Objects keep its colour as a plain colour.`);
+              break;
+            }
+            case 'ufill':
+            case 'ustroke':
+            case 'utext':
+              uni.target = act.slice(1);
+              page = 'ucolour';
+              break;
+            case 'upickback':
+              page = 'edit';
+              render();
+              $(`[data-do="u${uni.target}"]`)?.focus({ preventScroll: true });
+              return true;
+            case 'upick':
+            case 'upickhex':
+            case 'upicknone':
+            case 'upickcustom': {
+              const o = current();
+              if (!o) return true;
+              checkpoint();
+              const prop = uni.target === 'stroke' ? 'strokeColor' : uni.target === 'text' ? 'color' : 'fill';
+              o[prop] =
+                act === 'upick'
+                  ? { swatch: v }
+                  : act === 'upickhex'
+                    ? '#' + v
+                    : act === 'upickcustom'
+                      ? uni.custom.toUpperCase()
+                      : 'None';
+              if (prop === 'strokeColor' && act !== 'upicknone' && !o.stroke) o.stroke = 0.35;
+              if (prop === 'strokeColor' && act === 'upicknone') o.stroke = 0;
+              render();
+              $(`[data-do="${id}"]`)?.focus({ preventScroll: true });
+              return true;
+            }
+            case 'upicksave': {
+              checkpoint();
+              const s = { id: uid('sw'), name: 'Colour ' + (doc.swatches.length + 1), color: uni.custom.toUpperCase() };
+              doc.swatches.push(s);
+              const o = current();
+              if (o)
+                o[uni.target === 'stroke' ? 'strokeColor' : uni.target === 'text' ? 'color' : 'fill'] = {
+                  swatch: s.id,
+                };
+              break;
+            }
+            case 'uoutput':
+              if (!['uoutput'].includes(page)) uni.before = ['ureview', 'uproof'].includes(page) ? page : 'edit';
+              uni.editing = null;
+              page = 'uoutput';
+              if (uni.before === 'ureview' || uni.before === 'uproof') {
+                page = 'uoutput';
+              }
+              break;
+            case 'uoutputclose':
+              page = uni.before === 'ureview' ? 'ureview' : uni.before === 'uproof' ? 'uproof' : 'edit';
+              break;
+            case 'uprofile':
+              uni.profile = v;
+              render();
+              $(`[data-do="uprofile-${v}"]`)?.focus({ preventScroll: true });
+              return true;
+            case 'uprofdefault':
+              checkpoint();
+              doc.defaultOutput = uni.profile;
+              uni.proof = '';
+              break;
+            case 'uprofedit':
+              editProfile(profileById(uni.profile));
+              render();
+              $('[data-u=pname]')?.focus({ preventScroll: true });
+              return true;
+            case 'uprofnew':
+              uni.editing = { isNew: true };
+              uni.kindStep = true;
+              break;
+            case 'ukind': {
+              const id2 = uid('o');
+              const base = {
+                id: id2,
+                kind: v,
+                name: {
+                  thermal: 'Thermal labels',
+                  'label-sheet': 'Label sheet',
+                  'page-print': 'Office print',
+                  pdf: 'PDF',
+                  image: 'Images',
+                  cut: 'Print and cut',
+                }[v],
+                colour: {
+                  space: v === 'thermal' ? 'mono' : 'srgb',
+                  spots: v === 'cut' || v === 'pdf' ? 'separate' : 'omit',
+                },
+                marks: { crop: false, bleed: false, registration: v === 'cut' ? 'silhouette' : 'none' },
+              };
+              if (v === 'thermal')
+                Object.assign(base, {
+                  dpi: 203,
+                  printer: { model: 'M110S', density: 8 },
+                  media: { preset: stocks[0].join(' × ') + ' mm', continuous: null },
+                  dither: 'auto',
+                });
+              if (v === 'label-sheet')
+                base.imposition = { sheet: { preset: 'l7160' }, firstSlot: 0, fillOrder: 'row-major' };
+              if (v === 'image') base.dpi = 300;
+              editProfile(base, true);
+              render();
+              $('[data-u=pname]')?.select();
+              return true;
+            }
+            case 'uprofcancel':
+              uni.editing = null;
+              uni.kindStep = false;
+              break;
+            case 'uset': {
+              const [key, val] = id.slice(5).split('.');
+              if (key === 'space') uni.editing.colour.space = val;
+              if (key === 'spots') uni.editing.colour.spots = val;
+              render();
+              $(`[data-do="${id}"]`)?.focus({ preventScroll: true });
+              return true;
+            }
+            case 'uprofsave': {
+              const o = uni.editing;
+              const name = o.name.trim();
+              if (!name) return true;
+              checkpoint();
+              const { isNew, makeDefault, ...clean } = o;
+              clean.name = name;
+              if (isNew) doc.outputs.push(clean);
+              else doc.outputs[doc.outputs.findIndex((x) => x.id === clean.id)] = clean;
+              if (makeDefault) doc.defaultOutput = clean.id;
+              uni.profile = clean.id;
+              uni.editing = null;
+              uni.announce = `${isNew ? 'Added' : 'Saved'} output ${name}.`;
+              break;
+            }
+            case 'uproofon':
+              uni.proof = uni.proof || doc.defaultOutput;
+              page = 'uproof';
+              break;
+            case 'uproofof':
+              uni.proof = v;
+              page = 'uproof';
+              break;
+            case 'uproofoff':
+              page = 'edit';
+              render();
+              $('[data-do=uproofon]')?.focus({ preventScroll: true });
+              return true;
+            case 'uexport':
+              startExportDialog();
+              break;
+            case 'ureviewtab':
+              if (v === 'export') startExportDialog();
+              break;
+            case 'urec': {
+              const picked = [...batch.checked].sort((a, b) => a - b);
+              batch.row = picked[clamp(picked.indexOf(batch.row) + (v === 'next' ? 1 : -1), 0, picked.length - 1)];
+              render();
+              ($(`[data-do="${id}"]:not(:disabled)`) || $('[data-do^=urec]:not(:disabled)'))?.focus({
+                preventScroll: true,
+              });
+              return true;
+            }
+            case 'utarget':
+              if (printTargets().find((x) => x.id === v)?.kind === 'cut' && uni.printTarget !== v) uni.printed = '';
+              uni.printTarget = v;
+              uni.printed = '';
+              render();
+              $(`[data-do="utarget-${v}"]`)?.focus({ preventScroll: true });
+              return true;
+            case 'uslot': {
+              const t = printTargets().find((x) => x.id === uni.printTarget).p,
+                s = sheetById(t.imposition.sheet.preset);
+              t.imposition.firstSlot = clamp(
+                (t.imposition.firstSlot || 0) + (v === 'more' ? 1 : -1),
+                0,
+                s.cols * s.rows - 1,
+              );
+              render();
+              $(`[data-do="${id}"]:not(:disabled)`)?.focus({ preventScroll: true });
+              return true;
+            }
+            case 'uprintgo': {
+              const t = printTargets().find((x) => x.id === uni.printTarget);
+              const n = batch.checked.size * copies;
+              uni.printed =
+                t.kind === 'thermal'
+                  ? `${n} ${n === 1 ? 'label' : 'labels'} simulated on ${bindings[t.p.id] || 'the thermal printer'}. No printer was contacted.`
+                  : t.kind === 'label-sheet'
+                    ? `Print dialog simulated with a ${sheetById(t.p.imposition.sheet.preset).paper} PDF of ${n} labels.`
+                    : 'Print dialog simulated with a vector PDF at 100%.';
+              break;
+            }
+            default:
+              return false;
+          }
+          render();
+          return true;
+        }
+        // Inputs of the new views use data-u so the existing handlers leave them alone.
+        function uniInput(el, final) {
+          const k = el.dataset.u;
+          const s = uni.setup;
+          if (page === 'newdesign' && s) {
+            if (k === 'name') s.name = el.value;
+            if (['w', 'h'].includes(k) && el.valueAsNumber > 0) {
+              s[k] = round(el.valueAsNumber * units[s.unit]);
+              s.sizeId = 'custom';
+            }
+            if (k === 'unit') s.unit = el.value;
+            if (k === 'pages' && el.valueAsNumber >= 1) s.pages = clamp(Math.round(el.valueAsNumber), 1, 200);
+            if (k === 'bleed' && el.valueAsNumber >= 0) s.bleed = clamp(el.valueAsNumber, 0, 10);
+            if (k === 'kind') {
+              const keep = s.profile.id;
+              s.profile = {
+                ...defaultProfile(
+                  el.value === 'label-sheet' ? 'sheet' : el.value === 'thermal' ? 'label' : uni.newType,
+                ),
+                id: keep,
+              };
+              if (el.value === 'page-print') Object.assign(s.profile, { kind: 'page-print', name: 'Office print' });
+              if (el.value === 'image') Object.assign(s.profile, { kind: 'image', name: 'Images', dpi: 300 });
+              if (el.value === 'cut')
+                Object.assign(s.profile, {
+                  kind: 'cut',
+                  name: 'Print and cut',
+                  colour: { space: 'srgb', spots: 'separate' },
+                  marks: { registration: 'silhouette' },
+                });
+            }
+            if (['unit', 'kind'].includes(k)) return true;
+            // Text fields only refresh the preview, so focus and typing stay where they are.
+            const fresh = document.createElement('div');
+            fresh.innerHTML = setupView();
+            $('.u-new-main')?.replaceWith(fresh.querySelector('.u-new-main'));
+            const bad = !(s.w >= 1 && s.h >= 1 && s.w <= 5000 && s.h <= 5000);
+            $('[data-do=ucreate]').disabled = bad;
+            $('.new-form .footnote').textContent = bad ? 'Use a width and height from 1 to 5000 mm.' : '';
+            $('.new-form .footnote').classList.toggle('warn', bad);
+            return false;
+          }
+          const sw = swatchById(uni.swatch);
+          if (page === 'uswatches' && sw) {
+            if (k === 'swname' && el.value.trim()) sw.name = el.value.trim();
+            if ((k === 'swhex' && /^#[0-9a-f]{6}$/i.test(el.value)) || k === 'swpick')
+              sw.color = el.value.toUpperCase();
+            if (k === 'spotname' && el.value.trim()) sw.spot.name = el.value.trim();
+            if (k === 'spotrole') sw.spot.role = el.value;
+            if (k === 'spotbook') sw.spot.book = el.value;
+            if (k.startsWith('cmyk')) {
+              sw.cmyk ??= [0, 0, 0, 0];
+              sw.cmyk[+k.slice(4)] = clamp(Math.round((el.valueAsNumber || 0) * 10), 0, 1000);
+            }
+            if (k === 'swatchout') uni.proof = el.value;
+            if (k === 'swpick' || k === 'spotrole' || k === 'swatchout' || final) return true;
+            if (k === 'swhex') {
+              $('.u-sw-hero .u-chip').style.setProperty('--c', sw.color);
+              paint();
+            }
+            return false;
+          }
+          if (page === 'uswatches' && k === 'swatchout') {
+            uni.proof = el.value;
+            return true;
+          }
+          if (page === 'ucolour') {
+            if ((k === 'pickhex' && /^#[0-9a-f]{6}$/i.test(el.value)) || k === 'pickcolor')
+              uni.custom = el.value.toUpperCase();
+            return k === 'pickcolor';
+          }
+          if (page === 'uoutput' && !uni.editing && k === 'route') {
+            bindings[uni.profile] = el.value;
+            uni.announce = `${profileById(uni.profile).name} sends to ${el.value} on this device.`;
+            return true;
+          }
+          const o = uni.editing;
+          if (page === 'uoutput' && o) {
+            if (k === 'pname') o.name = el.value;
+            if (k === 'model') {
+              const m = printers.find((x) => x.name === el.value);
+              o.printer = { ...o.printer, model: m.name };
+              o.dpi = m.dpi;
+            }
+            if (k === 'mpreset')
+              o.media = {
+                ...o.media,
+                preset: el.value === 'Continuous roll' ? '' : el.value,
+                continuous: el.value === 'Continuous roll' ? { lengthMode: 'fit-content' } : null,
+              };
+            if (k === 'lenmode')
+              o.media.continuous = {
+                ...o.media.continuous,
+                lengthMode: el.value,
+                fixedLength: o.media.continuous.fixedLength || 80,
+              };
+            if (k === 'fixedlen' && el.valueAsNumber > 0) o.media.continuous.fixedLength = el.valueAsNumber;
+            if (k === 'density') o.printer = { ...o.printer, density: +el.value };
+            if (k === 'dither') o.dither = el.value;
+            if (k === 'sheet') o.imposition = { ...o.imposition, sheet: { preset: el.value }, firstSlot: 0 };
+            if (k === 'first' && el.valueAsNumber >= 1) o.imposition.firstSlot = el.valueAsNumber - 1;
+            if (k === 'order') o.imposition.fillOrder = el.value;
+            if (k === 'dpi') o.dpi = +el.value;
+            if (k === 'reg') o.marks = { ...o.marks, registration: el.value };
+            if (k === 'pg') {
+              const all = [...host.querySelectorAll('[data-u=pg]')];
+              const on = all.filter((x) => x.checked).map((x) => x.value);
+              o.pages = on.length === all.length ? undefined : on;
+            }
+            if (k === 'pname' && !final) {
+              $('[data-do=uprofsave]').disabled = !el.value.trim();
+              return false;
+            }
+            return final || ['model', 'mpreset', 'lenmode', 'sheet', 'pg', 'density'].includes(k);
+          }
+          if (page === 'uproof' && k === 'proofout') {
+            uni.proof = el.value;
+            return true;
+          }
+          if (page === 'ureview' && k === 'show11') {
+            uni.show11 = el.checked;
+            return true;
+          }
+          if (uni.modal === 'export') {
+            const e = uni.exp;
+            if (k === 'eformat') {
+              e.format = el.value;
+              const f = registry.find((r) => r.id === e.format);
+              if (['png', 'jpeg', 'webp'].includes(f.id))
+                e.preset = doc.outputs.find((x) => ['image', 'thermal'].includes(x.kind))?.id || '';
+              if (f.id === 'pdf') e.preset = doc.outputs.find((x) => x.kind === 'pdf')?.id || '';
+              e.done = '';
+            }
+            if (k === 'epreset') {
+              e.preset = el.value;
+              const p = profileById(el.value);
+              if (p) {
+                e.opts.marks = !!p.marks?.crop;
+                e.opts.bleed = !!p.marks?.bleed;
+                e.opts.spots = p.colour.spots || 'process';
+                e.opts.space = p.colour.space;
+                if (p.dpi) e.opts.dpi = String(p.dpi >= 300 ? 300 : 150);
+              }
+            }
+            if (k.startsWith('eopt-')) e.opts[k.slice(5)] = el.type === 'checkbox' ? el.checked : el.value;
+            if (k === 'erange') e.range = el.value;
+            if (k === 'erecrange') e.recRange = el.value;
+            if (k === 'ename') e.name = el.value;
+            if (['erange', 'erecrange', 'ename'].includes(k) && !final) {
+              const { total, pages } = exportCounts();
+              $('[data-do=uexpgo]').disabled = !pages || !total || !e.name.trim();
+              return false;
+            }
+            return true;
+          }
+          return false;
+        }
+        host.addEventListener(
+          'input',
+          (e) => {
+            const el = e.target;
+            if (!el.dataset?.u) return;
+            e.stopPropagation();
+            if (['checkbox', 'radio'].includes(el.type) || el.tagName === 'SELECT') return;
+            if (uniInput(el, false)) {
+              const sel = '[data-u="' + el.dataset.u + '"]';
+              render();
+              $(sel)?.focus({ preventScroll: true });
+            }
+          },
+          true,
+        );
+        host.addEventListener(
+          'change',
+          (e) => {
+            const el = e.target;
+            const k = el.dataset?.u || el.dataset?.change;
+            if (el.dataset?.u) {
+              e.stopPropagation();
+              if (uniInput(el, true)) {
+                const sel =
+                  el.type === 'checkbox' && el.value && el.value !== 'on'
+                    ? `[data-u="${el.dataset.u}"][value="${el.value}"]`
+                    : `[data-u="${el.dataset.u}"]`;
+                if (el.type === 'checkbox' || el.tagName === 'SELECT') {
+                  render();
+                  $(sel)?.focus({ preventScroll: true });
+                  return;
+                }
+                // A text field commits when focus leaves it: render after focus has moved, and
+                // keep it on the field or button it moved to. A pressed button renders itself.
+                setTimeout(() => {
+                  const now = document.activeElement;
+                  if (now?.tagName === 'BUTTON' && now !== el && host.contains(now)) return;
+                  const key = now === el ? sel : now?.dataset?.u ? `[data-u="${now.dataset.u}"]` : '';
+                  render();
+                  if (key) $(key)?.focus({ preventScroll: true });
+                });
+              }
+              return;
+            }
+            if (!uDoc() || !['uspot', 'umark-crop', 'umark-bleed', 'umakedefault', 'uprintcrop'].includes(k)) return;
+            e.stopPropagation();
+            if (k === 'uspot') {
+              const sw = swatchById(uni.swatch);
+              checkpoint();
+              if (el.checked) sw.spot = { name: sw.name, role: 'ink' };
+              else delete sw.spot;
+            }
+            if (k === 'umark-crop') uni.editing.marks = { ...uni.editing.marks, crop: el.checked };
+            if (k === 'umark-bleed') uni.editing.marks = { ...uni.editing.marks, bleed: el.checked };
+            if (k === 'umakedefault') uni.editing.makeDefault = el.checked;
+            if (k === 'uprintcrop') {
+              const t = printTargets().find((x) => x.id === uni.printTarget).p;
+              t.marks = { ...t.marks, crop: el.checked };
+            }
+            render();
+            $(`[data-change="${k}"]`)?.focus({ preventScroll: true });
+          },
+          true,
+        );
+        // Keyboard: Alt with an arrow key moves the focused page; Escape closes dialogs and panels.
+        document.addEventListener(
+          'keydown',
+          (e) => {
+            if (!(e.target instanceof Element) || (!host.contains(e.target) && e.target !== document.body)) return;
+            if (uni.modal && e.key === 'Escape') {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              closeModal(
+                uni.modal === 'export'
+                  ? page === 'ureview'
+                    ? 'ureviewtab-export'
+                    : 'uexport'
+                  : uni.fidelityFrom === 'edit'
+                    ? 'uplace'
+                    : 'uopen',
+              );
+              return;
+            }
+            if (uni.modal && e.key === 'Tab') {
+              const items = [...host.querySelectorAll('.u-dialog :is(button, input, select):not(:disabled)')].filter(
+                (x) => x.offsetParent,
+              );
+              if (!items.length) return;
+              const at = items.indexOf(e.target);
+              if (e.shiftKey && at <= 0) {
+                e.preventDefault();
+                items.at(-1).focus();
+              } else if (!e.shiftKey && (at === items.length - 1 || at < 0)) {
+                e.preventDefault();
+                items[0].focus();
+              }
+              e.stopImmediatePropagation();
+              return;
+            }
+            if (uni.modal) {
+              e.stopImmediatePropagation();
+              return;
+            }
+            const thumb = e.target.closest?.('[data-upagebtn]');
+            if (thumb && e.altKey && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              const i = +thumb.dataset.upagebtn;
+              if (i !== doc.pageIndex) goPage(i);
+              if (movePage(i, i + (['ArrowUp', 'ArrowLeft'].includes(e.key) ? -1 : 1))) {
+                render();
+                $(`[data-upagebtn="${doc.pageIndex}"]`)?.focus({ preventScroll: true });
+              }
+              return;
+            }
+            if (
+              thumb &&
+              !e.altKey &&
+              ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)
+            ) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              const i = +thumb.dataset.upagebtn,
+                n = doc.pages.length;
+              const to =
+                e.key === 'Home'
+                  ? 0
+                  : e.key === 'End'
+                    ? n - 1
+                    : clamp(i + (['ArrowUp', 'ArrowLeft'].includes(e.key) ? -1 : 1), 0, n - 1);
+              $(`[data-upagebtn="${to}"]`)?.focus({ preventScroll: true });
+              return;
+            }
+            if (
+              e.key === 'Escape' &&
+              ['upages', 'uswatches', 'ucolour', 'uoutput', 'uproof'].includes(page) &&
+              !e.target.matches('input, select, textarea')
+            ) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              if (page === 'uswatches' && uni.swatch) transition('uswatchback');
+              else if (page === 'uoutput' && uni.editing) transition('uprofcancel');
+              else
+                transition(
+                  page === 'uproof'
+                    ? 'uproofoff'
+                    : page === 'ucolour'
+                      ? 'upickback'
+                      : page === 'uoutput'
+                        ? 'uoutputclose'
+                        : page === 'uswatches'
+                          ? 'uswatchesclose'
+                          : 'edit',
+                );
+            }
+          },
+          true,
+        );
+        // Reorder pages by pointer: mouse drags the thumbnail; touch drags the grip, which does not scroll.
+        let pageDrag = null;
+        host.addEventListener('pointerdown', (e) => {
+          const row = e.target.closest('[data-upage]');
+          if (!row || page !== 'upages' || e.button > 0) return;
+          const grip = e.target.closest('[data-ugrip]');
+          if (e.pointerType !== 'mouse' && !grip) return;
+          pageDrag = {
+            from: +row.dataset.upage,
+            id: e.pointerId,
+            x: e.clientX,
+            y: e.clientY,
+            live: false,
+            row,
+            to: +row.dataset.upage,
+          };
+          if (grip) e.preventDefault();
+        });
+        host.addEventListener('pointermove', (e) => {
+          if (!pageDrag || e.pointerId !== pageDrag.id) return;
+          const dx = e.clientX - pageDrag.x,
+            dy = e.clientY - pageDrag.y;
+          if (!pageDrag.live) {
+            if (Math.hypot(dx, dy) < 6) return;
+            pageDrag.live = true;
+            try {
+              host.setPointerCapture(e.pointerId);
+            } catch {}
+            pageDrag.row.classList.add('dragging');
+            host.classList.add('u-dragging');
+          }
+          e.preventDefault();
+          pageDrag.row.style.transform = `translate(${dx}px, ${dy}px)`;
+          const rows = [...host.querySelectorAll('[data-upage]')];
+          const across = getComputedStyle($('.u-pages')).flexDirection === 'row';
+          let to = rows.length - 1;
+          for (const [i, r] of rows.entries()) {
+            const b = r.getBoundingClientRect();
+            const pos = across ? e.clientX < b.left + b.width / 2 : e.clientY < b.top + b.height / 2;
+            if (r !== pageDrag.row && pos) {
+              to = i > pageDrag.from ? i - 1 : i;
+              break;
+            }
+          }
+          pageDrag.to = to;
+          for (const r of rows) r.removeAttribute('data-place');
+          if (to !== pageDrag.from)
+            rows[to > pageDrag.from ? to : to]?.setAttribute('data-place', to > pageDrag.from ? 'after' : 'before');
+        });
+        const endPageDrag = (e) => {
+          if (!pageDrag || e.pointerId !== pageDrag.id) return;
+          const d = pageDrag;
+          pageDrag = null;
+          host.classList.remove('u-dragging');
+          if (!d.live) return;
+          e.preventDefault();
+          const suppress = (ev) => {
+            ev.stopPropagation();
+            ev.preventDefault();
+          };
+          host.addEventListener('click', suppress, { capture: true, once: true });
+          setTimeout(() => host.removeEventListener('click', suppress, { capture: true }), 0);
+          if (e.type === 'pointercancel' || !movePage(d.from, d.to)) {
+            if (d.from !== doc.pageIndex) goPage(d.from);
+          }
+          render();
+          $(`[data-upagebtn="${doc.pageIndex}"]`)?.focus({ preventScroll: true });
+        };
+        host.addEventListener('pointerup', endPageDrag);
+        host.addEventListener('pointercancel', endPageDrag);
+        // Sheet slots in Review are buttons on the canvas: a click picks the first slot.
+        host.addEventListener('click', (e) => {
+          const c = e.target.closest?.('.u-print-canvas.sheet');
+          if (!c) return;
+          const t = printTargets().find((x) => x.id === uni.printTarget).p,
+            s = sheetById(t.imposition.sheet.preset);
+          const b = c.getBoundingClientRect(),
+            x = ((e.clientX - b.left) / b.width) * s.pw,
+            y = ((e.clientY - b.top) / b.height) * s.ph;
+          const col = Math.floor((x - s.ml) / (s.w + s.gx)),
+            row = Math.floor((y - s.mt) / (s.h + s.gy));
+          if (col < 0 || row < 0 || col >= s.cols || row >= s.rows) return;
+          t.imposition.firstSlot = row * s.cols + col;
+          render();
+        });
         function persist() {
           if (localApp) {
             try {
@@ -14960,6 +19034,134 @@ THE SOFTWARE.
           if (['Direct browser', 'Cloud', 'Local service'].includes(s.route)) route = s.route;
           render();
         }
+        const uViews = [
+          '#home-new',
+          '#new-page',
+          '#new-sheet',
+          '#new-card',
+          '#new-poster',
+          '#new-custom',
+          '#pages',
+          '#pages-size',
+          '#swatches',
+          '#swatch-pick',
+          '#spot',
+          '#output',
+          '#output-new',
+          '#output-thermal',
+          '#output-sheet',
+          '#export-dialog',
+          '#review-print',
+          '#review-sheet',
+          '#proof',
+          '#proof-thermal',
+          '#proof-sheet',
+          '#proof-cut',
+          '#import-pdf',
+          '#import-svg',
+          '#import-pptx',
+        ];
+        function openUniView(hash, initial) {
+          uni.modal = null;
+          uni.editing = null;
+          uni.kindStep = false;
+          uni.swatch = '';
+          uni.announce = '';
+          uni.printed = '';
+          if (hash === '#home-new') {
+            uni.homeType = 'page';
+            page = 'home';
+            return;
+          }
+          if (hash.startsWith('#new-')) {
+            startSetup(hash.slice(5));
+            return;
+          }
+          if (hash.startsWith('#import-')) {
+            uni.fidelity = hash.slice(8);
+            uni.fidelityFrom = hash === '#import-svg' ? 'edit' : 'home';
+            uni.fidelityChoice = hash === '#import-svg' ? 'place' : 'open';
+            if (hash === '#import-svg') {
+              if (doc.sample !== 'leaflet') openDocument(leaflet(), !initial);
+              goPage(0);
+              page = 'edit';
+            } else page = 'home';
+            uni.modal = 'fidelity';
+            return;
+          }
+          const label = ['#output-thermal', '#review-print', '#review-sheet', '#proof-thermal'].includes(hash);
+          if (label ? doc.sample !== 'pricetags' : doc.sample !== 'leaflet')
+            openDocument(label ? priceTags() : leaflet(), !initial);
+          page = 'edit';
+          uni.proof = '';
+          if (hash === '#pages') {
+            goPage(0);
+            page = 'upages';
+          }
+          if (hash === '#pages-size') {
+            goPage(2);
+            page = 'upages';
+          }
+          if (hash === '#swatches') {
+            goPage(0);
+            page = 'uswatches';
+          }
+          if (hash === '#swatch-pick') {
+            goPage(0);
+            single(9);
+            uni.target = 'fill';
+            page = 'ucolour';
+          }
+          if (hash === '#spot') {
+            goPage(2);
+            single(21);
+            uni.swatch = 'sw_cut';
+            uni.proof = 'o_cut';
+            page = 'uswatches';
+          }
+          if (hash === '#output' || hash === '#output-new') {
+            goPage(0);
+            uni.profile = doc.defaultOutput;
+            page = 'uoutput';
+            if (hash === '#output-new') {
+              uni.editing = { isNew: true };
+              uni.kindStep = true;
+            }
+          }
+          if (hash === '#output-thermal') {
+            uni.profile = 'o_m110';
+            editProfile(profileById('o_m110'));
+            page = 'uoutput';
+          }
+          if (hash === '#output-sheet') {
+            goPage(2);
+            uni.profile = 'o_sheet';
+            editProfile(profileById('o_sheet'));
+            page = 'uoutput';
+          }
+          if (hash === '#export-dialog') {
+            goPage(0);
+            startExportDialog();
+          }
+          if (hash === '#review-print' || hash === '#review-sheet') {
+            ensureBatch();
+            batch.checked = new Set([0, 1, 3, 4, 7]);
+            batch.row = 0;
+            uni.printTarget = hash === '#review-sheet' ? 'o_a4' : 'o_m110';
+            page = 'ureview';
+          }
+          if (hash.startsWith('#proof')) {
+            uni.proof = {
+              '#proof': 'o_shop',
+              '#proof-thermal': 'o_m110',
+              '#proof-sheet': 'o_sheet',
+              '#proof-cut': 'o_cut',
+            }[hash];
+            if (['#proof-sheet', '#proof-cut'].includes(hash)) goPage(2);
+            else if (hash === '#proof') goPage(0);
+            page = 'uproof';
+          }
+        }
         function openView(initial = false) {
           const hash = localApp ? location.hash : '#measure';
           if (
@@ -15008,6 +19210,7 @@ THE SOFTWARE.
               '#rows',
               '#review',
               '#datafirst',
+              ...uViews,
             ].includes(hash) ||
             intake?.saving
           )
@@ -15176,6 +19379,7 @@ THE SOFTWARE.
               studio.notice = '';
             }
           }
+          if (uViews.includes(hash)) openUniView(hash, initial);
           if (hash === '#mbs-assets' || hash === '#import') {
             lib.returnTo = 'assets';
             browse('graphics', 'mbs');
