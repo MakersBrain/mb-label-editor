@@ -32,13 +32,18 @@
       ? editor.selectedElements[0]
       : undefined,
   );
-  let selectedNodeKeys = $state<Set<string>>(new Set());
+  /**
+   * The selected nodes are the editor's node selection, the one the keyboard clears, deletes and nudges,
+   * so Escape and Delete act on what the canvas highlights.
+   */
+  const selectedNodeKeys: ReadonlySet<string> = $derived(
+    activePath && editor.nodeSelection.pathId === activePath.id ? editor.nodeSelection.keys : new Set<string>(),
+  );
   let selectedNodePathId = $state<string | undefined>();
   $effect(() => {
     const pathId = activePath?.id;
     if (pathId === selectedNodePathId) return;
     selectedNodePathId = pathId;
-    selectedNodeKeys = new Set();
     editor.clearNodeSelection();
   });
   const pathEditorStyle = (element: PathElement) => {
@@ -90,15 +95,15 @@
     event.preventDefault();
     event.stopPropagation();
     if (event.shiftKey) {
-      const next = new Set(selectedNodeKeys);
-      if (next.has(node.key)) next.delete(node.key);
-      else next.add(node.key);
-      selectedNodeKeys = next;
-      editor.setNodeSelection(activePath.id, next);
+      editor.setNodeSelection(
+        activePath.id,
+        selectedNodeKeys.has(node.key)
+          ? [...selectedNodeKeys].filter((key) => key !== node.key)
+          : [...selectedNodeKeys, node.key],
+      );
       return;
     }
-    selectedNodeKeys = new Set([node.key]);
-    editor.setNodeSelection(activePath.id, selectedNodeKeys);
+    editor.setNodeSelection(activePath.id, [node.key]);
     if (event.altKey && !node.control) {
       editor.execute(deletePathNode(activePath.id, node.commandIndex));
       return;
@@ -189,9 +194,7 @@
         return x >= left && x <= right && y >= top && y <= bottom;
       })
       .map((node) => node.key);
-    const next = nodeMarquee.additive ? new Set([...selectedNodeKeys, ...keys]) : new Set(keys);
-    selectedNodeKeys = next;
-    editor.setNodeSelection(activePath.id, next);
+    editor.setNodeSelection(activePath.id, nodeMarquee.additive ? [...selectedNodeKeys, ...keys] : keys);
     nodeMarquee = undefined;
   }
   /**

@@ -32,6 +32,14 @@ async function editSquarePath(page: Page) {
   return { path, editor, at };
 }
 
+/** Drags a node marquee with the real pointer from one unit-box point to another. */
+async function marquee(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+}
+
 test('a node marquee keeps the path selected and selects the nodes inside it', async ({ page }) => {
   const { path, editor, at } = await editSquarePath(page);
   // Drag from inside the path past its bottom-right corner: only the anchor at (1, 1) is inside.
@@ -86,4 +94,38 @@ test('a double-click on a path segment inserts a node there', async ({ page }) =
   await page.mouse.dblclick(centre.x, centre.y);
   await expect(editor.locator('circle.anchor')).toHaveCount(5);
   await expect(pathData).toHaveValue(before);
+});
+
+test('Escape clears the marqueed nodes and Delete removes them', async ({ page }) => {
+  const { path, editor, at } = await editSquarePath(page);
+  const pathData = page.getByLabel('Path data');
+  const corner = editor.getByLabel('Anchor point 2:0');
+  await marquee(page, at(0.5, 0.5), at(1.1, 1.1));
+  await expect(corner).toHaveClass(/selected/);
+  // Escape clears the node selection the canvas shows; the path and the Nodes tool stay.
+  await page.keyboard.press('Escape');
+  await expect(editor.locator('circle.selected')).toHaveCount(0);
+  await expect(path).toHaveClass(/selected/);
+  await expect(editor).toBeVisible();
+  // With nothing selected, Delete removes no node.
+  await page.keyboard.press('Delete');
+  await expect(editor.locator('circle.anchor')).toHaveCount(4);
+  await expect(pathData).toHaveValue('M0 0 L1 0 L1 1 L0 1 Z');
+
+  await marquee(page, at(0.5, 0.5), at(1.1, 1.1));
+  await expect(corner).toHaveClass(/selected/);
+  await page.keyboard.press('Delete');
+  await expect(editor.locator('circle.anchor')).toHaveCount(3);
+  await expect(pathData).toHaveValue('M0 0 L1 0 L0 1 Z');
+  await expect(editor.locator('circle.selected')).toHaveCount(0);
+  await expect(path).toHaveClass(/selected/);
+
+  // A Shift-click selects a node the same way, and Escape clears it too.
+  const first = (await editor.getByLabel('Anchor point 1:0').boundingBox())!;
+  await page.keyboard.down('Shift');
+  await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
+  await page.keyboard.up('Shift');
+  await expect(editor.getByLabel('Anchor point 1:0')).toHaveClass(/selected/);
+  await page.keyboard.press('Escape');
+  await expect(editor.locator('circle.selected')).toHaveCount(0);
 });
