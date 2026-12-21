@@ -268,8 +268,13 @@ page language.
 
 Rendering rules:
 
-- [ ] Render each page to **RGBA** at any DPI. Thermal output must stay
-      byte-identical: check it against the SDK's shared packed-raster fixtures.
+- [ ] Render each page to **RGBA** at any DPI. Thermal output stays
+      byte-identical for text in the bitmap face (`bitmap-8x8`) and for every
+      element that is not text: check it against the SDK's shared
+      packed-raster fixtures. Text in an outline font is laid out by the new
+      engine (spike S2), which changes line breaks and no longer rounds font
+      sizes to whole dots, so its fixtures are re-baselined once, in phase 4,
+      and stay byte-identical from then on (decided 2026-12-21).
       `dither` on an image becomes a per-element hint for `raster::prepare`.
 - [ ] Add a **vector PDF backend**, for example krilla (MIT/Apache-2.0). It
       must support multiple pages, physical page sizes, selectable text with
@@ -746,7 +751,8 @@ browser suite. Commit each move separately from behaviour changes, as the
 4. **Scene and backends.** Add the scene, native drawing of every element
    kind, RGBA rendering, the vector PDF backend with sRGB, grey and spot
    channels, and the SVG backend. Delete `svg-export.ts` and
-   `text-runs-svg.ts`. Move dithering to `mb-printer-core`.
+   `text-runs-svg.ts`. Move dithering to `mb-printer-core`. Re-baseline,
+   once, the thermal fixtures that hold outline-font text (3.2).
 5. **Registries.** Add the element kind registry. Move the current imports
    and exports into format adapters. Then add a full SVG tree import, keep
    original image bytes, add raster export at a chosen DPI, cut files and
@@ -806,6 +812,9 @@ answers to the twelve E1 questions
   `application/vnd.makersbrain.studio+zip` with the `.mbs` extension,
   registered with Drive only. Document limits follow X3, with 10,000 elements
   per document and flat files capped at 16 MiB.
+- Thermal output stays byte-identical for the bitmap face and for elements
+  that are not text. Outline-font text follows the new layout engine, so
+  its thermal fixtures are re-baselined once in phase 4 (spike S2).
 
 Proposed in section 3, to confirm:
 
@@ -925,7 +934,8 @@ No success measures are defined for release 1.
   "labels unchanged"), acceptance criteria using the numbers in 10.6, its
   test level (unit, browser, emulator, hardware) and its English copy.
   French copy is added in one batch before each release (D7).
-- Done means: the browser suite passes, thermal fixtures stay byte-identical,
+- Done means: the browser suite passes, thermal fixtures stay byte-identical
+  (apart from phase 4's one re-baseline of outline-font text, 3.2),
   the user guide is updated and the plan has a new handoff line.
 
 ## Handoff
@@ -1293,3 +1303,8 @@ No success measures are defined for release 1.
   special channels do not knock out the artwork. Open for the product
   owner: thermal output cannot stay byte-identical for outline-font text
   (3.2). The spike code is on local branches of mb-printer-sdk.
+- 2026-12-21 — The product owner dropped thermal byte identity for text in
+  an outline font, as spike S2 recommended. The bitmap face and every
+  element that is not text stay byte-identical; phase 4 re-baselines the
+  outline-text fixtures once (3.2, 8, 9, 10.7). The spike branches are
+  pushed to mb-printer-sdk.
