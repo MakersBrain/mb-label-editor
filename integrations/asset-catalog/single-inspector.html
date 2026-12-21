@@ -6399,7 +6399,7 @@
         padding: 6px 8px 6px 2px;
         text-align: left;
         border-radius: 8px;
-        touch-action: pan-y;
+        touch-action: manipulation;
       }
       .mbx .u-page.current .u-page-btn:hover {
         background: transparent;
@@ -6440,6 +6440,56 @@
       }
       .mbx .u-move .glyph.h {
         display: none;
+      }
+      .mbx .u-move[aria-disabled='true'],
+      .mbx .u-prof[aria-disabled='true'] {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .mbx .u-nowrap {
+        white-space: nowrap;
+      }
+      .mbx .u-review-tabs .u-tab-now {
+        flex: 1;
+        height: 100%;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--mb-ink);
+      }
+      .mbx .u-review-tabs .u-tab-now:after {
+        content: '';
+        position: absolute;
+        bottom: -1px;
+        left: 14px;
+        right: 14px;
+        height: 2px;
+        background: var(--mb-accent);
+      }
+      .mbx .u-prof-actions .row > button {
+        white-space: normal;
+        min-width: 0;
+      }
+      .mbx fieldset.u-pagechecks {
+        border: 0;
+        margin: 0;
+        padding: 0;
+        min-width: 0;
+      }
+      .mbx fieldset.u-pagechecks legend {
+        padding: 0;
+        margin-bottom: 6px;
+      }
+      .mbx .u-new-page .back {
+        position: absolute;
+        inset: 0;
+        transform: translate(8px, 8px);
+        z-index: -1;
       }
       .mbx .bar:has([data-do='uexport']) .doc span {
         max-width: 22ch;
@@ -7005,6 +7055,9 @@
         }
       }
       @container mb (max-width:700px) {
+        .mbx .u-src-name {
+          display: none;
+        }
         .mbx .u-types {
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 8px;
@@ -7054,7 +7107,7 @@
           flex-direction: column;
           align-items: center;
           padding: 4px 6px 6px;
-          touch-action: pan-x;
+          touch-action: manipulation;
         }
         .mbx .u-thumb {
           width: 104px;
@@ -14875,7 +14928,13 @@ THE SOFTWARE.
           if (control) {
             const id = control.dataset.do;
             transition(id);
-            if (e.detail === 0 && id !== 'actions')
+            // A U1 to U6 command that moved focus on purpose (into a dialog, to a new row) keeps it there.
+            const moved =
+              (id.startsWith('u') || uni.modal) &&
+              document.activeElement &&
+              document.activeElement !== document.body &&
+              host.contains(document.activeElement);
+            if (e.detail === 0 && id !== 'actions' && !moved)
               host.querySelector(`[data-do="${id}"]`)?.focus({ preventScroll: true });
           } else if (e.detail === 0 && e.target.dataset.layer) {
             const id = +e.target.dataset.layer;
@@ -16088,6 +16147,33 @@ THE SOFTWARE.
           },
         ];
         const sheetById = (id) => sheetPresets.find((s) => s.id === id) || sheetPresets[0];
+        // Printer models by catalogue id (mb-printer-core printers.json); media presets by id (media.rs).
+        const uModels = [
+          { id: 'm110s', name: 'M110S', dpi: 203 },
+          { id: 'm110', name: 'M110 / M120', dpi: 203 },
+          { id: 'm200', name: 'M200', dpi: 203 },
+          { id: 'm220', name: 'M220', dpi: 203 },
+          { id: 'ql-1110nwb', name: 'Brother QL-1110NWB', dpi: 300 },
+        ];
+        const modelById = (id) => uModels.find((m) => m.id === id);
+        const modelName = (p) => modelById(p.printer?.model)?.name || 'No model';
+        const presetName = (id) => (id ? id.replace('x', ' × ') + ' mm' : '');
+        const ditherNames = {
+          auto: 'Automatic',
+          threshold: 'Threshold',
+          bayer: 'Ordered (Bayer)',
+          'floyd-steinberg': 'Error diffusion (Floyd–Steinberg)',
+          atkinson: 'Atkinson',
+        };
+        const rasterOf = (p) => ({ dither: p?.raster?.dither || 'auto', threshold: p?.raster?.threshold ?? 128 });
+        const mono = (p) => p?.kind === 'thermal' || p?.colour?.space === 'mono';
+        // A label sheet prints one page in every slot, so the page must be the slot size (D5).
+        const fitsSlot = (pg, sheet) => Math.abs(pg.w - sheet.w) < 0.6 && Math.abs(pg.h - sheet.h) < 0.6;
+        const sheetPageOf = (p, d = doc) => {
+          const s = sheetById(p.imposition?.sheet?.preset);
+          const chosen = d.pages.find((x) => x.id === p.pages?.[0]);
+          return chosen && fitsSlot(chosen, s) ? chosen : d.pages.find((x) => fitsSlot(x, s)) || null;
+        };
         const designTypes = [
           {
             id: 'label',
@@ -16180,8 +16266,13 @@ THE SOFTWARE.
               kind: 'thermal',
               dpi: 203,
               colour: { space: 'mono', spots: 'omit' },
-              printer: { model: 'M110S', density: 8 },
-              dither: 'auto',
+              printer: { model: 'm110s', density: 8 },
+              media: {
+                preset: (([, , w, h]) => w + 'x' + h)(
+                  typeById('label').sizes.find(([x]) => x === sizeId) || [, , 40, 30],
+                ),
+              },
+              raster: { dither: 'auto', threshold: 128 },
             };
           return {
             ...base,
@@ -16390,9 +16481,8 @@ THE SOFTWARE.
                 pages: ['p_sticker'],
                 dpi: 203,
                 colour: { space: 'mono', spots: 'omit' },
-                printer: { model: 'M200', density: 8 },
-                media: { preset: '60 × 60 mm', continuous: null },
-                dither: 'bayer',
+                printer: { model: 'm200', density: 8 },
+                raster: { dither: 'bayer', threshold: 128 },
               },
               {
                 id: 'o_cut',
@@ -16427,14 +16517,15 @@ THE SOFTWARE.
                 kind: 'thermal',
                 dpi: 203,
                 colour: { space: 'mono', spots: 'omit' },
-                printer: { model: 'M110S', density: 8 },
-                media: { preset: '40 × 30 mm', continuous: null },
-                dither: 'auto',
+                printer: { model: 'm110s', density: 8 },
+                media: { preset: '40x30' },
+                raster: { dither: 'auto', threshold: 128 },
               },
               {
                 id: 'o_a4',
                 name: 'A4 price tags',
                 kind: 'label-sheet',
+                pages: ['p_label'],
                 colour: { space: 'srgb', spots: 'omit' },
                 imposition: { sheet: { preset: 'a4n40' }, firstSlot: 0, fillOrder: 'row-major' },
                 marks: { crop: true, bleed: false, registration: 'none' },
@@ -16453,16 +16544,19 @@ THE SOFTWARE.
           d.pageIndex = 0;
           return d;
         };
-        // Device preferences (OutputBinding, decision D4). Keyed by profile id, never saved in a design.
+        // Device preferences (OutputBinding, decision D4): keyed by document and profile (E1-08,
+        // E1 question 6), kept on this device and never saved in a design.
         const bindings = {
-          o_home: 'System print dialog',
-          o_shop: 'Download',
-          o_sheet: 'System print dialog',
-          o_roll: 'M200 over Bluetooth',
-          o_m110: 'M110S over Bluetooth',
-          o_a4: 'System print dialog',
-          o_pdf: 'Download',
+          'leaflet:o_home': 'System print dialog',
+          'leaflet:o_shop': 'Download',
+          'leaflet:o_sheet': 'System print dialog',
+          'leaflet:o_roll': 'M200 over Bluetooth',
+          'pricetags:o_m110': 'M110S over Bluetooth',
+          'pricetags:o_a4': 'System print dialog',
+          'pricetags:o_pdf': 'Download',
         };
+        const bindKey = (id) => (doc.sample || doc.name) + ':' + id;
+        const routeOf = (id) => bindings[bindKey(id)];
         const routeChoices = [
           'System print dialog',
           'Download',
@@ -16485,6 +16579,7 @@ THE SOFTWARE.
           exp: null,
           printTarget: '',
           show11: false,
+          opener: '',
           proof: '',
           fidelity: 'pdf',
           fidelityChoice: 'open',
@@ -16596,15 +16691,18 @@ THE SOFTWARE.
         const profileById = (id, d = doc) => d.outputs?.find((o) => o.id === id);
         const defaultOut = (d = doc) => profileById(d.defaultOutput, d) || d.outputs?.[0];
         const profileFor = (p, d = doc) => !p.pages || p.pages.includes(d.pages[d.pageIndex]?.id);
+        const shownOutputs = (d = doc) => (d.outputs || []).filter((o) => o.kind !== 'cut' || uni.show11);
         const activeOut = () => {
-          const chosen = profileById(uni.proof);
+          const chosen = shownOutputs().find((o) => o.id === uni.proof);
           if (chosen) return chosen;
           const def = defaultOut();
-          return profileFor(def) ? def : doc.outputs.find((o) => profileFor(o)) || def;
+          return profileFor(def) ? def : shownOutputs().find((o) => profileFor(o)) || def;
         };
+        const protoSwitch = () =>
+          `<label class="check u-proto"><input type="checkbox" data-u="show11" ${uni.show11 ? 'checked' : ''}>Prototype: show release 1.1 outputs</label>`;
         function profileSummary(p, d = doc) {
           const parts = [profileKinds[p.kind].name];
-          if (p.kind === 'thermal') parts.push((p.printer?.model || 'Any printer') + ', ' + p.dpi + ' dpi');
+          if (p.kind === 'thermal') parts.push(modelName(p) + ', ' + p.dpi + ' dpi');
           if (p.kind === 'label-sheet') parts.push(sheetById(p.imposition?.sheet?.preset).name);
           if (p.marks?.crop) parts.push('crop marks');
           if (p.marks?.registration && p.marks.registration !== 'none') parts.push('registration marks');
@@ -16650,7 +16748,7 @@ THE SOFTWARE.
           }
           return out;
         }
-        function dither(ctx, w, h, mode) {
+        function dither(ctx, w, h, mode, threshold = 128) {
           const im = ctx.getImageData(0, 0, w, h),
             d = im.data,
             grey = new Float32Array(w * h);
@@ -16664,7 +16762,7 @@ THE SOFTWARE.
               if (mode === 'auto' && (old < 64 || old > 200)) v = old < 128 ? 0 : 255;
               else if (mode === 'bayer' || mode === 'auto')
                 v = old > ((bayer[(y % 4) * 4 + (x % 4)] + 0.5) / 16) * 255 ? 255 : 0;
-              else if (mode === 'threshold') v = old < 128 ? 0 : 255;
+              else if (mode === 'threshold') v = old < threshold ? 0 : 255;
               else {
                 v = old < 128 ? 0 : 255;
                 const e = old - v;
@@ -16755,7 +16853,7 @@ THE SOFTWARE.
           }
           ctx.drawImage(art, Math.round(margin * kmm), Math.round(margin * kmm));
           ctx.globalAlpha = 1;
-          if (thermal) dither(ctx, canvas.width, canvas.height, p.dither || 'auto');
+          if (thermal) dither(ctx, canvas.width, canvas.height, rasterOf(p).dither, rasterOf(p).threshold);
           else if (p?.colour.space === 'grey') {
             const im = ctx.getImageData(0, 0, canvas.width, canvas.height);
             for (let i = 0; i < im.data.length; i += 4)
@@ -16972,8 +17070,8 @@ THE SOFTWARE.
           const found = t.sizes.find(([id]) => id === sizeId);
           const w = setup ? setup.w : found ? found[2] : 120,
             h = setup ? setup.h : found ? found[3] : 80;
-          const count = setup ? setup.pages : 1;
           const profile = setup?.profile ? structuredClone(setup.profile) : defaultProfile(type, sizeId);
+          const count = setup && profile.kind !== 'label-sheet' ? setup.pages : 1;
           const bleed = setup ? setup.bleed : type === 'card' || type === 'poster' ? 3 : 0;
           const pages = Array.from({ length: count }, (_, i) => ({
             id: 'p_' + (i + 1),
@@ -16996,6 +17094,7 @@ THE SOFTWARE.
             defaultOutput: profile.id,
             display: { unit: setup?.unit || 'mm' },
           };
+          if (profile.kind === 'label-sheet') profile.pages = [pages[0].id];
           Object.assign(d, { w, h, bleed, items: pages[0].items });
           openDocument(d);
         }
@@ -17017,6 +17116,14 @@ THE SOFTWARE.
           page = 'newdesign';
         }
         const inUnit = (mm) => round(mm / units[uni.setup.unit]);
+        function setupProblem(s) {
+          if (!(s.w >= 1 && s.h >= 1 && s.w <= 5000 && s.h <= 5000)) return 'Use a width and height from 1 to 5000 mm.';
+          if (s.profile.kind !== 'label-sheet') return '';
+          const sheet = sheetById(s.profile.imposition.sheet.preset);
+          return fitsSlot(s, sheet)
+            ? ''
+            : `${sheet.name} slots are ${round(sheet.w)} × ${round(sheet.h)} mm. Choose that size, or another output.`;
+        }
         function setupView() {
           const t = typeById(uni.newType),
             s = uni.setup;
@@ -17038,14 +17145,15 @@ THE SOFTWARE.
                 `<option value="${k}" ${s.profile.kind === k ? 'selected' : ''}>${v.name}${v.later ? ' (1.1)' : ''}</option>`,
             )
             .join('');
-          const k = Math.min(320 / s.w, 260 / s.h);
+          const box = Math.round(Math.min(520, (420 * s.w) / s.h));
+          const problem = setupProblem(s);
           return `<div class="workspace u-new">
       <div class="bar new-bar"><div class="brand">${mark}<span>${brandName}</span></div>${sep}<strong>New ${t.id === 'custom' ? 'design' : t.name.toLowerCase()}</strong>${spacer}${btn('home', 'Home', 'view-btn', 'back')}</div>
       <div class="body">
-        <section class="starter u-new-main"><div class="starter-title">Choose a size</div>
+        <section class="starter u-new-main"><div class="starter-title">${sizes ? 'Choose a size' : 'Your page'}</div>
           ${sizes ? `<div class="u-tray-sizes" role="group" aria-label="${t.name} sizes">${sizes}${btn('usetsize-custom', `${sizeArt(s.w, s.h)}<span><strong>Custom</strong><small>Any size</small></span>`, 'u-size' + (s.sizeId === 'custom' ? ' chosen' : ''), '', `aria-pressed="${s.sizeId === 'custom'}"`)}</div>` : ''}
-          <div class="u-new-preview" aria-hidden="true"><div class="u-new-page" style="width:${s.w * k}px;height:${s.h * k}px">${s.bleed ? `<span class="u-bleed" style="inset:-${s.bleed * k}px"></span>` : ''}</div>${s.pages > 1 ? `<div class="u-new-page back" style="width:${s.w * k}px;height:${s.h * k}px"></div>` : ''}</div>
-          <p class="hint center">${s.pages} ${s.pages === 1 ? 'page' : 'pages'} · ${inUnit(s.w)} × ${inUnit(s.h)} ${s.unit}${s.bleed ? ' · ' + s.bleed + ' mm bleed' : ''}</p>
+          <div class="u-new-preview" aria-hidden="true"><div class="u-new-page" style="width:min(100%, ${box}px);aspect-ratio:${s.w} / ${s.h}">${s.bleed ? `<span class="u-bleed" style="inset:-${(s.bleed / s.h) * 100}% -${(s.bleed / s.w) * 100}%"></span>` : ''}${s.pages > 1 ? '<span class="u-new-page back"></span>' : ''}</div></div>
+          <p class="hint center">${s.pages} ${s.pages === 1 ? 'page' : 'pages'} · ${inUnit(s.w)} × ${inUnit(s.h)} ${s.unit}${s.bleed ? ' · ' + inUnit(s.bleed) + ' ' + s.unit + ' bleed' : ''}</p>
         </section>
         <aside class="panel" aria-label="Design setup">${content(
           `<div class="heading">Setup</div>
@@ -17054,12 +17162,12 @@ THE SOFTWARE.
           <label class="field">Unit<select data-u="unit">${Object.keys(units)
             .map((u) => `<option ${u === s.unit ? 'selected' : ''}>${u}</option>`)
             .join('')}</select></label></div>
-          <div class="duo"><label class="field">Pages<input data-u="pages" type="number" min="1" max="200" step="1" value="${s.pages}"></label><label class="field">Bleed (mm)<input data-u="bleed" type="number" min="0" max="10" step="0.5" value="${s.bleed}"></label></div>
+          <div class="duo"><label class="field">Pages<input data-u="pages" type="number" min="1" max="200" step="1" value="${s.pages}" ${s.profile.kind === 'label-sheet' ? 'disabled aria-describedby="u-one-page"' : ''}></label><label class="field">Bleed (${s.unit})<input data-u="bleed" type="number" min="0" max="${inUnit(10)}" step="${s.unit === 'mm' ? 0.5 : s.unit === 'cm' ? 0.05 : 0.01}" value="${inUnit(s.bleed)}"></label></div>${s.profile.kind === 'label-sheet' ? '<span class="hint" id="u-one-page">A label sheet prints one page in every slot, so the design has one page.</span>' : ''}
           <div class="section u-out-setup"><div class="subhead">Output</div>
           <label class="field">Prints or exports as<select data-u="kind">${kinds}</select></label>
           <span class="hint">${escape(profileKinds[s.profile.kind].text)} You can add more outputs later. Printers are chosen on each device.</span></div>
-          <div class="footnote" aria-live="polite"></div>
-          ${btn('ucreate', 'Create design', 'primary wide', 'plus')}`,
+          <div class="footnote ${problem ? 'warn' : ''}" aria-live="polite">${escape(problem)}</div>
+          ${btn('ucreate', 'Create design', 'primary wide', 'plus', problem ? 'disabled' : '')}`,
           'new-form',
         )}</aside>
       </div></div>`;
@@ -17096,7 +17204,7 @@ THE SOFTWARE.
           );
         }
         const moveButton = (id, name, off) =>
-          `<button type="button" class="icon cursor-interaction u-move" aria-label="${name}" data-tooltip="${name}" data-do="${id}" ${off ? 'disabled' : ''}>${icon(id === 'upageup' ? 'up' : 'down').replace('glyph', 'glyph v')}${icon(id === 'upageup' ? 'left' : 'right').replace('glyph', 'glyph h')}</button>`;
+          `<button type="button" class="icon cursor-interaction u-move" aria-label="${name}" data-tooltip="${name}" data-do="${id}" ${off ? 'aria-disabled="true"' : ''}>${icon(id === 'upageup' ? 'up' : 'down').replace('glyph', 'glyph v')}${icon(id === 'upageup' ? 'left' : 'right').replace('glyph', 'glyph h')}</button>`;
         function pageNav() {
           const n = doc.pages.length,
             i = doc.pageIndex;
@@ -17117,7 +17225,7 @@ THE SOFTWARE.
             `<li>${btn('uswatch-' + s.id, `${swatchChip(s)}<span class="u-sw-name"><strong>${escape(s.name)}</strong><small>${s.spot ? escape(s.spot.name) + ' · ' + roles[s.spot.role || 'ink'] : s.color}</small></span><span class="u-sw-out">${escape(onOutput(s, p))}</span>`, 'u-sw' + (uni.swatch === s.id ? ' chosen' : ''), '', `aria-label="${escape(s.name)}, ${s.spot ? 'spot channel ' + escape(s.spot.name) + ', ' + roles[s.spot.role || 'ink'] : 'global colour ' + s.color}. On ${escape(p.name)}: ${escape(onOutput(s, p))}" aria-pressed="${uni.swatch === s.id}"`)}</li>`;
           const colours = doc.swatches.filter((s) => !s.spot),
             spots = doc.swatches.filter((s) => s.spot);
-          const outs = doc.outputs
+          const outs = shownOutputs()
             .map((o) => `<option value="${o.id}" ${o.id === p.id ? 'selected' : ''}>${escape(o.name)}</option>`)
             .join('');
           return content(
@@ -17152,7 +17260,7 @@ THE SOFTWARE.
           const roleOptions = Object.entries(roles)
             .map(([k, v]) => `<option value="${k}" ${s.spot?.role === k ? 'selected' : ''}>${v}</option>`)
             .join('');
-          const outs = doc.outputs
+          const outs = shownOutputs()
             .map(
               (o) =>
                 `<div class="spread"><span>${escape(o.name)}</span><span class="subtle">${escape(onOutput(s, o))}</span></div>`,
@@ -17233,22 +17341,22 @@ THE SOFTWARE.
 
         // U4: Output profiles. The design keeps intent; the route stays on this device.
         function outputPanel4() {
-          const sel = profileById(uni.profile) || defaultOut();
+          const sel = shownOutputs().find((o) => o.id === uni.profile) || defaultOut();
           uni.profile = sel.id;
-          const rows = doc.outputs
+          const rows = shownOutputs()
             .map((o) => {
               const on = o.id === sel.id,
                 def = o.id === doc.defaultOutput;
               return `<li>${btn('uprofile-' + o.id, `<span class="u-kind">${icon(profileKinds[o.kind].icon)}</span><span class="u-prof-text"><strong>${escape(o.name)}${def ? '<span class="u-badge">Default</span>' : ''}${profileKinds[o.kind].later ? '<span class="u-badge later">1.1</span>' : ''}</strong><small>${escape(profileSummary(o))}</small></span>`, 'u-prof' + (on ? ' chosen' : ''), '', `aria-pressed="${on}" aria-label="${escape(o.name)}${def ? ', default' : ''}. ${escape(profileSummary(o))}"`)}</li>`;
             })
             .join('');
-          const route = bindings[sel.id] || 'Not set on this device';
+          const route = routeOf(sel.id) || 'Not set on this device';
           return content(
             uHead('Output', 'uoutputclose') +
               `<ul class="u-prof-list" aria-label="Outputs in this design">${rows}</ul>
       ${btn('uprofnew', 'New output', 'outlined', 'plus')}
-      <div class="section u-prof-actions"><div class="subhead">${escape(sel.name)}</div><div class="row">${btn('uprofedit', 'Edit', 'outlined', 'pen')}${btn('uprofdefault', sel.id === doc.defaultOutput ? 'Default' : 'Make default', 'outlined', 'tick', sel.id === doc.defaultOutput ? 'disabled' : '')}${btn('uproofof-' + sel.id, 'Proof', 'outlined', 'eye')}</div></div>
-      <div class="section u-device"><div class="subhead">${icon('laptop', 'tiny')} On this device</div><label class="field">Send to<select data-u="route">${[...new Set([route, ...routeChoices])].map((r) => `<option ${r === route ? 'selected' : ''}>${escape(r)}</option>`).join('')}</select></label><span class="hint">Kept in this browser. A shared design never names a printer or an account.</span></div>`,
+      <div class="section u-prof-actions"><div class="subhead">${escape(sel.name)}</div><div class="row">${btn('uprofedit', 'Edit', 'outlined', 'pen')}${btn('uprofdefault', sel.id === doc.defaultOutput ? 'Default' : 'Set default', 'outlined', 'tick', sel.id === doc.defaultOutput ? 'disabled' : '')}${btn('uproofof-' + sel.id, 'Proof', 'outlined', 'eye')}</div></div>
+      <div class="section u-device"><div class="subhead">${icon('laptop', 'tiny')} On this device</div><label class="field">Send to<select data-u="route">${[...new Set([route, ...routeChoices])].map((r) => `<option ${r === route ? 'selected' : ''}>${escape(r)}</option>`).join('')}</select></label><span class="hint">Kept in this browser for this design. A shared design never names a printer or an account.</span></div>${protoSwitch()}`,
             'u-output',
           );
         }
@@ -17261,7 +17369,7 @@ THE SOFTWARE.
               .filter(([k]) => k !== 'cut' || uni.show11)
               .map(
                 ([k, v]) =>
-                  `<li>${btn('ukind-' + k, `<span class="u-kind">${icon(v.icon)}</span><span class="u-prof-text"><strong>${v.name}${v.later ? '<span class="u-badge later">1.1</span>' : ''}</strong><small>${v.text}</small></span>`, 'u-prof', '', v.later ? 'disabled' : '')}</li>`,
+                  `<li>${btn('ukind-' + k, `<span class="u-kind">${icon(v.icon)}</span><span class="u-prof-text"><strong>${v.name}${v.later ? '<span class="u-badge later">1.1</span>' : ''}</strong><small>${v.text}</small></span>`, 'u-prof', '', v.later ? 'aria-disabled="true"' : '')}</li>`,
               )
               .join('');
             return content(
@@ -17279,31 +17387,33 @@ THE SOFTWARE.
             .join('');
           let specific = '';
           if (k === 'thermal') {
-            const model = printers.find((x) => x.name === o.printer?.model) || printers[0];
+            const model = modelById(o.printer?.model);
+            const cont = o.media?.continuous;
             specific = `<div class="section"><div class="subhead">Thermal printer</div>
-        <label class="field">Printer model<select data-u="model">${printers.map((x) => `<option ${x.name === model.name ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label>
-        <div class="spread details-line"><span class="subtle">Resolution</span><span>${model.dpi} dpi, from the model</span></div>
-        <label class="field">Media preset<select data-u="mpreset">${stocks.map(([a, b]) => `<option ${o.media?.preset === a + ' × ' + b + ' mm' ? 'selected' : ''}>${a} × ${b} mm</option>`).join('')}<option ${o.media?.continuous ? 'selected' : ''}>Continuous roll</option></select></label>
-        ${o.media?.continuous ? `<div class="duo"><label class="field">Length<select data-u="lenmode"><option value="fixed" ${o.media.continuous.lengthMode === 'fixed' ? 'selected' : ''}>Fixed</option><option value="fit-content" ${o.media.continuous.lengthMode === 'fit-content' ? 'selected' : ''}>Fit content</option></select></label><label class="field">Fixed length (mm)<input data-u="fixedlen" type="number" min="10" max="1000" value="${o.media.continuous.fixedLength || 80}" ${o.media.continuous.lengthMode === 'fixed' ? '' : 'disabled'}></label></div>` : ''}
-        <label class="field">Density <span class="subtle">${o.printer?.density ?? 8} of 15</span><input type="range" data-u="density" min="1" max="15" value="${o.printer?.density ?? 8}" aria-label="Density"></label>
-        <label class="field">Dithering for photos<select data-u="dither">${[
-          ['auto', 'Automatic'],
-          ['threshold', 'Threshold'],
-          ['bayer', 'Ordered (Bayer)'],
-          ['floyd-steinberg', 'Error diffusion (Floyd–Steinberg)'],
-          ['atkinson', 'Atkinson'],
-        ]
-          .map(([v, t]) => `<option value="${v}" ${(o.dither || 'auto') === v ? 'selected' : ''}>${t}</option>`)
-          .join(
-            '',
-          )}</select></label><span class="hint">Colours print as black dots. Spot channels such as CutContour are left out.</span></div>`;
+        <label class="field">Printer model<select data-u="model"><option value="" ${model ? '' : 'selected'}>No model</option>${uModels.map((x) => `<option value="${x.id}" ${x === model ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label>
+        <label class="field">Resolution (dpi)<input data-u="pdpi" type="number" min="72" max="600" step="1" value="${o.dpi || 203}" ${model ? 'disabled aria-describedby="u-dpi-help"' : ''}></label>${model ? `<span class="hint" id="u-dpi-help">From the ${escape(model.name)}.</span>` : '<span class="hint">No model is named, as in a converted label. The printer is chosen on each device.</span>'}
+        <label class="field">Label size<select data-u="mpreset"><option value="" ${!o.media?.preset && !cont ? 'selected' : ''}>The page size</option>${model ? stocks.map(([a, b]) => `<option value="${a}x${b}" ${o.media?.preset === a + 'x' + b ? 'selected' : ''}>${a} × ${b} mm</option>`).join('') : ''}<option value="continuous" ${cont ? 'selected' : ''}>Continuous roll</option></select></label>
+        ${cont ? `<div class="duo"><label class="field">Length<select data-u="lenmode"><option value="fixed" ${cont.lengthMode === 'fixed' ? 'selected' : ''}>Fixed</option><option value="fit-content" ${cont.lengthMode === 'fit-content' ? 'selected' : ''}>Fit content</option></select></label><label class="field">Fixed length (mm)<input data-u="fixedlen" type="number" min="10" max="1000" value="${cont.fixedLength || 80}" ${cont.lengthMode === 'fixed' ? '' : 'disabled'}></label></div>` : ''}
+        ${model ? `<label class="field">Density <span class="subtle">${o.printer?.density ?? 8} of 15</span><input type="range" data-u="density" min="1" max="15" value="${o.printer?.density ?? 8}" aria-label="Density"></label>` : '<span class="hint">Density stays with the printer until a model is named.</span>'}
+        <span class="hint">Colours print as black dots. Spot channels such as CutContour are left out.</span></div>`;
           }
+          let pagePick = '';
           if (k === 'label-sheet') {
             const s = sheetById(o.imposition.sheet.preset);
+            const fit = sheetPageOf(o);
+            if (fit && o.pages?.[0] !== fit.id) o.pages = [fit.id];
+            pagePick = `<fieldset class="section u-pagechecks"><legend class="subhead">Page on the sheet</legend>${doc.pages
+              .map((p, i) => {
+                const ok = fitsSlot(p, s);
+                return `<label class="check"><input type="radio" name="u-sheet-page" data-u="pg1" value="${p.id}" ${fit?.id === p.id ? 'checked' : ''} ${ok ? '' : 'disabled'}>${i + 1}. ${escape(pageName(p, i))} <small>${size(p)}${ok ? '' : ', not the slot size'}</small></label>`;
+              })
+              .join(
+                '',
+              )}<span class="hint ${fit ? '' : 'warn'}" ${fit ? '' : 'role="alert"'}>${fit ? `Every slot prints this page. Slots are ${round(s.w)} × ${round(s.h)} mm.` : `No page is ${round(s.w)} × ${round(s.h)} mm. Choose another sheet, or make a page that size.`}</span></fieldset>`;
             specific = `<div class="section"><div class="subhead">Sheet</div>
         <label class="field">Sheet<select data-u="sheet">${sheetPresets.map((x) => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${x.name} · ${x.cols * x.rows} per ${x.paper}</option>`).join('')}</select></label>
         <div class="duo"><label class="field">First slot<input data-u="first" type="number" min="1" max="${s.cols * s.rows}" value="${(o.imposition.firstSlot || 0) + 1}"></label><label class="field">Fill order<select data-u="order"><option value="row-major" ${o.imposition.fillOrder !== 'column-major' ? 'selected' : ''}>Across</option><option value="column-major" ${o.imposition.fillOrder === 'column-major' ? 'selected' : ''}>Down</option></select></label></div>
-        ${check('umark-crop', 'Crop marks', !!o.marks?.crop)}<span class="hint">${s.cut ? 'Plain paper: crop marks show where to cut.' : 'Pre-cut labels usually need no marks.'} Single-page designs only. No duplex.</span></div>`;
+        ${check('umark-crop', 'Crop marks', !!o.marks?.crop)}<span class="hint">${s.cut ? 'Plain paper: crop marks show where to cut.' : 'Pre-cut labels usually need no marks.'} One page per slot, no duplex.</span></div>`;
           }
           if (['page-print', 'pdf', 'cut', 'image'].includes(k)) {
             const spots = doc.swatches.filter((s) => s.spot);
@@ -17341,16 +17451,23 @@ THE SOFTWARE.
           const space =
             k === 'thermal'
               ? ''
-              : seg(
-                  'space',
-                  [
-                    ['srgb', 'Colour'],
-                    ['grey', 'Grey'],
-                    ['mono', '1-bit'],
-                  ],
-                  o.colour.space,
-                  'Colour',
-                );
+              : `<label class="field">Colour<select data-u="space">${[
+                  ['srgb', 'Colour'],
+                  ['grey', 'Grey'],
+                  ['mono', 'Black and white'],
+                ]
+                  .map(([v, t]) => `<option value="${v}" ${o.colour.space === v ? 'selected' : ''}>${t}</option>`)
+                  .join('')}</select></label>`;
+          const r = rasterOf(o);
+          const raster = mono(o)
+            ? `<div class="section"><div class="subhead">Black and white</div>
+        <label class="field">Dithering<select data-u="dither">${Object.entries(ditherNames)
+          .map(([v, t]) => `<option value="${v}" ${r.dither === v ? 'selected' : ''}>${t}</option>`)
+          .join('')}</select></label>
+        <label class="field">Threshold <span class="subtle">${r.threshold} of 255</span><input type="range" data-u="threshold" min="0" max="255" value="${r.threshold}" aria-label="Threshold"></label>
+        <span class="hint">The default for every page of this output. An image can set its own.</span></div>`
+            : '';
+          const fitPage = k !== 'label-sheet' || sheetPageOf(o);
           return content(
             uHead(
               uni.editing.isNew ? 'New ' + profileKinds[k].name.toLowerCase() + ' output' : 'Edit output',
@@ -17359,9 +17476,9 @@ THE SOFTWARE.
               `<label class="field">Name<input data-u="pname" maxlength="64" value="${escape(o.name)}"></label>
       <div class="spread details-line"><span class="subtle">Kind</span><span class="row">${icon(profileKinds[k].icon, 'tiny')}${profileKinds[k].name}</span></div>
       ${space}${k === 'pdf' || k === 'page-print' ? '<span class="hint">CMYK and PDF/X arrive when a print shop needs them.</span>' : ''}
-      ${specific}
-      <details class="u-more" ${o.pages ? 'open' : ''}><summary>Pages: ${o.pages ? o.pages.length + ' of ' + doc.pages.length : 'all'}</summary><div class="u-pagechecks">${pages}</div></details>
-      <div class="section foot-action">${btn('uprofsave', uni.editing.isNew ? 'Add output' : 'Save output', 'primary wide', 'tick')}${uni.editing.isNew ? check('umakedefault', 'Make it the default', !!uni.editing.makeDefault) : ''}</div>`,
+      ${specific}${raster}
+      ${k === 'label-sheet' ? pagePick : `<details class="u-more" ${o.pages ? 'open' : ''}><summary>Pages: ${o.pages ? o.pages.length + ' of ' + doc.pages.length : 'all'}</summary><div class="u-pagechecks">${pages}</div></details>`}
+      <div class="section foot-action">${btn('uprofsave', uni.editing.isNew ? 'Add output' : 'Save output', 'primary wide', 'tick', fitPage && o.name.trim() ? '' : 'disabled')}${uni.editing.isNew ? check('umakedefault', 'Make it the default', !!uni.editing.makeDefault) : ''}</div>`,
             'u-output u-prof-edit',
           );
         }
@@ -17372,12 +17489,12 @@ THE SOFTWARE.
           const k = p.kind;
           let lines = '';
           if (k === 'thermal')
-            lines = `${pair('Printer model', escape(p.printer?.model || 'Any'))}${pair('Density', (p.printer?.density ?? 8) + ' of 15')}${pair('Dithering', escape({ auto: 'Automatic', bayer: 'Ordered', threshold: 'Threshold', 'floyd-steinberg': 'Error diffusion', atkinson: 'Atkinson' }[p.dither || 'auto']))}${pair('Length', p.media?.continuous ? 'Continuous' : escape(p.media?.preset || size()))}`;
+            lines = `${pair('Printer model', escape(modelName(p)))}${pair('Resolution', p.dpi + ' dpi')}${p.printer?.density ? pair('Density', p.printer.density + ' of 15') : ''}${pair('Dithering', escape(ditherNames[rasterOf(p).dither].replace(/ \(.*/, '')))}${pair('Length', p.media?.continuous ? 'Continuous' : escape(presetName(p.media?.preset) || size()))}`;
           else if (k === 'label-sheet') {
             const s = sheetById(p.imposition.sheet.preset);
-            lines = `${pair('Sheet', escape(s.name))}${pair('Per sheet', s.cols * s.rows)}${pair('Crop marks', p.marks?.crop ? 'On' : 'Off')}`;
+            lines = `${pair('Sheet', escape(s.name))}${pair('Per sheet', s.cols * s.rows)}${pair('Crop marks', p.marks?.crop ? 'On' : 'Off')}${mono(p) ? pair('Dithering', escape(ditherNames[rasterOf(p).dither].replace(/ \(.*/, ''))) : ''}`;
           } else
-            lines = `${pair('Bleed', doc.bleed + ' mm' + (p.marks?.bleed ? '' : ', not output'))}${pair('Crop marks', p.marks?.crop ? 'On' : 'Off')}${pair('Spot channels', { separate: 'Kept separate', process: 'As colour', omit: 'Left out' }[p.colour.spots || 'process'])}`;
+            lines = `${pair('Bleed', doc.bleed + ' mm' + (p.marks?.bleed ? '' : ', not output'))}${pair('Crop marks', p.marks?.crop ? 'On' : 'Off')}${pair('Spot channels', { separate: 'Kept separate', process: 'As colour', omit: 'Left out' }[p.colour.spots || 'process'])}${mono(p) ? pair('Dithering', escape(ditherNames[rasterOf(p).dither].replace(/ \(.*/, ''))) : ''}`;
           return `<div class="section u-outsec"><div class="spread"><span class="subhead">${icon(profileKinds[k].icon, 'tiny')} ${escape(p.name)}</span>${btn('uoutput', 'Output' + icon('right', 'tiny'), 'quiet', '', 'aria-label="Open output settings"')}</div><div class="details">${lines}</div></div>`;
         }
         function uPagePanel() {
@@ -17407,7 +17524,7 @@ THE SOFTWARE.
         // U6: Proof view. The stage shows the page as the chosen profile outputs it.
         function proofView() {
           const p = activeOut();
-          const outs = doc.outputs
+          const outs = shownOutputs()
             .map((o) => `<option value="${o.id}" ${o.id === p.id ? 'selected' : ''}>${escape(o.name)}</option>`)
             .join('');
           const pg = pageAt(doc.pageIndex);
@@ -17423,7 +17540,7 @@ THE SOFTWARE.
           const changes = [];
           if (thermal)
             changes.push(
-              `Colours become black dots at ${p.dpi} dpi, ${{ auto: 'ordered', bayer: 'ordered', threshold: 'threshold', 'floyd-steinberg': 'error diffusion', atkinson: 'Atkinson' }[p.dither || 'auto']} dithering.`,
+              `Colours become black dots at ${p.dpi || 300} dpi, ${{ auto: 'automatic', bayer: 'ordered', threshold: 'threshold ' + rasterOf(p).threshold, 'floyd-steinberg': 'error diffusion', atkinson: 'Atkinson' }[rasterOf(p).dither]} dithering.`,
             );
           if (p.colour.space === 'grey') changes.push('Colours print as grey.');
           for (const s of spots)
@@ -17471,7 +17588,7 @@ THE SOFTWARE.
           const art = $('.u-proof-art');
           let total;
           if (p.kind === 'label-sheet') {
-            renderSheet(c, pg, p, {
+            renderSheet(c, sheetPageOf(p) || pg, p, {
               px: Math.min(2200, art.clientHeight * (devicePixelRatio || 1)),
               records: doc.records.length ? doc.records : null,
             });
@@ -17553,7 +17670,7 @@ THE SOFTWARE.
                 [
                   ['srgb', 'Colour'],
                   ['grey', 'Grey'],
-                  ['mono', 'Black and white (1-bit)'],
+                  ['mono', 'Black and white'],
                 ],
               ],
               ['transparent', 'check', 'Transparent background'],
@@ -17714,7 +17831,7 @@ THE SOFTWARE.
           return { f, pages, recs, total: pages && recs ? pages.length * recs * (f.whole ? 1 : e.copies) : 0 };
         }
         const choiceRow = (key, values, current, label) =>
-          `<div class="field">${label}<div class="align u-choices" role="radiogroup" aria-label="${label}">${values.map(([v, t]) => `<button type="button" role="radio" class="cursor-interaction ${v === current ? 'current' : ''}" data-do="uexp-${key}.${v}" aria-checked="${v === current}">${t}</button>`).join('')}</div></div>`;
+          `<div class="field">${label}<div class="align u-choices" role="radiogroup" aria-label="${label}">${values.map(([v, t]) => `<button type="button" role="radio" class="cursor-interaction ${v === current ? 'current' : ''}" data-do="uexp-${key}.${v}" aria-checked="${v === current}" tabindex="${v === current ? 0 : -1}">${t}</button>`).join('')}</div></div>`;
         function exportDialog() {
           const e = uni.exp,
             { f, pages, recs, total } = exportCounts();
@@ -17725,7 +17842,7 @@ THE SOFTWARE.
                 `<option value="${r.id}" ${r.id === e.format ? 'selected' : ''} ${r.later ? 'disabled' : ''}>${r.name}${r.later ? ' (release 1.1)' : ''}</option>`,
             )
             .join('');
-          const presets = doc.outputs
+          const presets = shownOutputs()
             .filter((o) =>
               f.id === 'pdf'
                 ? ['pdf', 'page-print', 'cut'].includes(o.kind)
@@ -17805,10 +17922,10 @@ THE SOFTWARE.
           const f = e.format;
           if (['png', 'jpeg', 'webp'].includes(f))
             return {
-              kind: e.opts.space === 'mono' ? 'thermal' : 'image',
-              dpi: e.opts.space === 'mono' ? +e.opts.dpi : +e.opts.dpi,
+              kind: 'image',
+              dpi: +e.opts.dpi,
               colour: { space: e.opts.space || 'srgb', spots: 'omit' },
-              dither: base.dither || 'auto',
+              raster: rasterOf(base),
             };
           if (f === 'pdf')
             return {
@@ -17840,7 +17957,7 @@ THE SOFTWARE.
         // U5: Review's print tab. Several kinds of target; records and copies are chosen as in Export.
         function printTargets() {
           const list = doc.outputs
-            .filter((o) => o.kind !== 'image' && (o.kind !== 'cut' || uni.show11))
+            .filter((o) => o.kind !== 'image' && shownOutputs().includes(o))
             .map((o) => ({ id: o.id, p: o, kind: o.kind === 'pdf' || o.kind === 'page-print' ? 'system' : o.kind }));
           if (!list.some((t) => t.kind === 'system'))
             list.push({
@@ -17887,14 +18004,17 @@ THE SOFTWARE.
             .map((x) => {
               const [ic, kindName, text] = targetText[x.kind];
               const later = x.kind === 'cut';
-              const route = x.kind === 'system' ? 'Vector PDF' : bindings[x.p.id] || 'Not set on this device';
-              return `<li>${btn('utarget-' + x.id, `<span class="u-kind">${icon(ic)}</span><span class="u-prof-text"><strong>${escape(x.p.name === kindName ? kindName : x.p.name)}${later ? '<span class="u-badge later">1.1</span>' : ''}</strong><small>${escape(kindName)} · ${escape(route)}</small></span>`, 'u-prof' + (x.id === t.id ? ' chosen' : ''), '', `role="radio" aria-checked="${x.id === t.id}" ${later ? 'aria-disabled="true"' : ''}`)}</li>`;
+              const route = x.kind === 'system' ? 'Vector PDF' : routeOf(x.p.id) || 'Not set on this device';
+              return `<li>${btn('utarget-' + x.id, `<span class="u-kind">${icon(ic)}</span><span class="u-prof-text"><strong>${escape(x.p.name === kindName ? kindName : x.p.name)}${later ? '<span class="u-badge later">1.1</span>' : ''}</strong><small>${escape(kindName)} · ${escape(route)}</small></span>`, 'u-prof' + (x.id === t.id ? ' chosen' : ''), '', `role="radio" aria-checked="${x.id === t.id}" tabindex="${x.id === t.id ? 0 : -1}"`)}</li>`.replace(
+                '<li>',
+                '<li role="none">',
+              );
             })
             .join('');
           let settings = '',
             go = '';
           if (t.kind === 'thermal') {
-            settings = `${pair('Printer', escape(bindings[t.p.id] || 'Choose a printer'))}${pair('Density', (t.p.printer?.density ?? 8) + ' of 15')}${pair('Media', size())}`;
+            settings = `${pair('Printer', escape(routeOf(t.p.id) || 'Choose a printer'))}${pair('Density', (t.p.printer?.density ?? 8) + ' of 15')}${pair('Media', size())}`;
             go = btn(
               'uprintgo',
               `Print ${labels} ${labels === 1 ? 'label' : 'labels'}`,
@@ -17924,9 +18044,9 @@ THE SOFTWARE.
           const source = escape(doc.sourceName || 'records');
           return `<div class="workspace u-review"><div class="bar"><div class="brand">${btn('file', mark, 'icon', '', "aria-label='Document menu'")}<span>${brandName}</span></div>${sep}<strong class="rows-doc">${escape(doc.name)}</strong>${modeSwitch()}${spacer}</div>
       <div class="body"><div class="desk"><div class="artboard u-print-art">${t.kind === 'label-sheet' ? '<canvas class="u-print-canvas sheet" role="img" aria-label="Sheet preview"></canvas>' : `<canvas class="u-print-canvas ${t.kind === 'thermal' ? 'dots' : ''}" role="img" aria-label="Preview of record ${batch.row + 1}"></canvas>`}</div>
-      <div class="meta"><span class="row u-src">${icon('data', 'tiny')}<span>${source} · ${n} of ${doc.records.length}</span>${btn('rows', 'Choose', 'quiet', '', 'aria-label="Choose records in Data"')}</span>${t.kind === 'label-sheet' ? '' : `<div class="row u-pagenav">${action('urec-prev', 'left', 'Previous record', false, picked.indexOf(batch.row) <= 0)}<span aria-live="polite">Record ${picked.indexOf(batch.row) + 1} of ${picked.length}</span>${action('urec-next', 'right', 'Next record', false, picked.indexOf(batch.row) >= picked.length - 1)}</div>`}</div></div>
-      <aside class="panel" aria-label="Review">
-      <div class="tabs" role="tablist">${btn('ureviewtab-print', 'Print', 'active', '', 'role="tab" aria-selected="true"')}${btn('ureviewtab-export', 'Export', '', '', 'role="tab" aria-selected="false"')}</div>
+      <div class="meta"><span class="row u-src">${icon('data', 'tiny')}<span><span class="u-src-name">${source} · </span>${n} of ${doc.records.length}</span>${btn('rows', 'Choose', 'quiet', '', 'aria-label="Choose records in Data"')}</span>${t.kind === 'label-sheet' ? '' : `<div class="row u-pagenav">${action('urec-prev', 'left', 'Previous record', false, picked.indexOf(batch.row) <= 0)}<span class="u-nowrap" aria-live="polite">Record ${picked.indexOf(batch.row) + 1} of ${picked.length}</span>${action('urec-next', 'right', 'Next record', false, picked.indexOf(batch.row) >= picked.length - 1)}</div>`}</div></div>
+      <aside class="panel" aria-labelledby="u-print-title">
+      <div class="tabs u-review-tabs"><h2 class="active u-tab-now" id="u-print-title">Print</h2>${btn('ureviewtab-export', 'Export', '', '', 'aria-haspopup="dialog"')}</div>
       ${content(
         `<ul class="u-prof-list" role="radiogroup" aria-label="Print to">${rows}</ul>
         ${btn('uoutput', 'Manage outputs' + icon('right', 'tiny'), 'quiet u-manage')}
@@ -17934,7 +18054,7 @@ THE SOFTWARE.
         <div class="section u-what"><div class="spread"><span>Records</span><span>${n} selected</span></div><div class="spread"><span>Copies per record</span><div class="row counter">${action('minus', 'minus', 'Fewer copies', false, copies === 1)}<span aria-live="polite">${copies}</span>${action('plus', 'plus', 'More copies', false, copies === 99)}</div></div>
         <div class="spread run-total" role="status"><span>${n} × ${copies}</span><strong>${labels} ${labels === 1 ? 'label' : 'labels'}</strong></div></div>
         ${uni.printed ? `<div class="note good" role="status">${icon('saved')}<span>${escape(uni.printed)}</span></div>` : ''}
-        <div class="section foot-action">${go}<label class="check u-proto">${`<input type="checkbox" data-u="show11" ${uni.show11 ? 'checked' : ''}>`}Prototype: show release 1.1 targets</label></div>`,
+        <div class="section foot-action">${go}${protoSwitch()}</div>`,
         'u-print-panel',
       )}</aside></div></div>`;
         }
@@ -17946,7 +18066,7 @@ THE SOFTWARE.
           let total;
           if (t.kind === 'label-sheet') {
             const recs = [...batch.checked].sort((a, b) => a - b).map((i) => doc.records[i]);
-            renderSheet(c, pageAt(0), t.p, { px: 1000, records: recs, copies });
+            renderSheet(c, sheetPageOf(t.p) || pageAt(0), t.p, { px: 1000, records: recs, copies });
             const s = sheetById(t.p.imposition.sheet.preset);
             total = { w: s.pw, h: s.ph };
           } else
@@ -18136,10 +18256,49 @@ THE SOFTWARE.
           if (uni.modal === 'export') paintExport();
           return false;
         }
-        function closeModal(focusId) {
+        // Every way out of a dialog (Close, Cancel, the scrim, Escape) returns focus to its opener.
+        function closeModal() {
           uni.modal = null;
           render();
-          if (focusId) $(`[data-do="${focusId}"]`)?.focus({ preventScroll: true });
+          (
+            $(`[data-do="${uni.opener}"]`) ||
+            $('[data-do=uexport], [data-do=ureviewtab-export], [data-do=uopen], [data-do=uplace]')
+          )?.focus({ preventScroll: true });
+        }
+        // After a panel changes, focus goes to the row or field the change is about.
+        function uFocusAfter(act, v) {
+          const sel = {
+            upages: `[data-upagebtn="${doc.pageIndex}"]`,
+            upageadd: `[data-upagebtn="${doc.pageIndex}"]`,
+            upagedup: `[data-upagebtn="${doc.pageIndex}"]`,
+            upagedel: `[data-upagebtn="${doc.pageIndex}"]`,
+            uswatches: '.u-swatches .panel-title .heading',
+            uswatchesclose: '[data-do=uswatches] | [data-do=ufill]',
+            uswatchdel: '.u-swatches .panel-title .heading',
+            ufill: '.u-swatch-tile.chosen | .u-swatch-tile',
+            ustroke: '.u-swatch-tile.chosen | .u-swatch-tile',
+            utext: '.u-swatch-tile.chosen | .u-swatch-tile',
+            upicksave: '.u-swatch-tile.chosen',
+            uoutput: '.u-prof.chosen',
+            uoutputclose: '[data-do=uoutput]',
+            uprofdefault: `[data-do="uprofile-${uni.profile}"]`,
+            uprofnew: '[data-do^="ukind-"]',
+            uprofcancel: uni.cancelled ? `[data-do="uprofile-${uni.cancelled}"]` : '[data-do=uprofnew]',
+            uprofsave: `[data-do="uprofile-${uni.profile}"]`,
+            uproofon: '[data-u=proofout]',
+            uproofof: '[data-u=proofout]',
+            uprintgo: '[data-do=uprintgo]',
+          }[act];
+          const el =
+            sel &&
+            sel
+              .split(' | ')
+              .map((x) => $(x))
+              .find(Boolean);
+          if (el) {
+            if (el.matches('.heading')) el.setAttribute('tabindex', '-1');
+            el.focus({ preventScroll: true });
+          }
         }
         function editProfile(o, isNew = false) {
           uni.editing = { ...structuredClone(o), isNew, makeDefault: false };
@@ -18148,7 +18307,7 @@ THE SOFTWARE.
         function uniCommand(act, v, id) {
           if (uni.modal === 'export') {
             const e = uni.exp;
-            if (act === 'uexpclose') return (closeModal('export'), true);
+            if (act === 'uexpclose') return (closeModal(), true);
             if (act === 'uexp') {
               const [key, val] = id.slice(5).split('.');
               e[key] = val;
@@ -18167,7 +18326,7 @@ THE SOFTWARE.
             return true;
           }
           if (uni.modal === 'fidelity') {
-            if (act === 'ufidclose') return (closeModal(uni.fidelityFrom === 'edit' ? 'uplace' : 'uopen'), true);
+            if (act === 'ufidclose') return (closeModal(), true);
             if (act === 'ufid') uni.fidelity = v;
             else if (act === 'uexp' && id.startsWith('uexp-fid.')) uni.fidelityChoice = id.split('.')[1];
             else if (act === 'ufidgo') {
@@ -18252,6 +18411,7 @@ THE SOFTWARE.
             }
             case 'uopen':
             case 'uplace':
+              uni.opener = act;
               uni.fidelity = act === 'uplace' ? 'svg' : 'pdf';
               uni.fidelityChoice = act === 'uplace' ? 'place' : 'open';
               uni.fidelityFrom = act === 'uplace' ? 'edit' : 'home';
@@ -18291,12 +18451,15 @@ THE SOFTWARE.
               break;
             case 'upageup':
             case 'upagedown':
+              if (
+                (act === 'upageup' && doc.pageIndex === 0) ||
+                (act === 'upagedown' && doc.pageIndex === doc.pages.length - 1)
+              )
+                return true;
               movePage(doc.pageIndex, doc.pageIndex + (act === 'upageup' ? -1 : 1));
               page = 'upages';
               render();
-              ($(`[data-do="${act}"]:not(:disabled)`) || $(`[data-upagebtn="${doc.pageIndex}"]`))?.focus({
-                preventScroll: true,
-              });
+              $(`[data-do="${act}"]`)?.focus({ preventScroll: true });
               return true;
             case 'uswatches':
               uni.before = page === 'ucolour' ? 'ucolour' : page === 'uswatches' ? uni.before : 'edit';
@@ -18430,6 +18593,7 @@ THE SOFTWARE.
               uni.kindStep = true;
               break;
             case 'ukind': {
+              if (profileKinds[v]?.later) return true;
               const id2 = uid('o');
               const base = {
                 id: id2,
@@ -18451,12 +18615,16 @@ THE SOFTWARE.
               if (v === 'thermal')
                 Object.assign(base, {
                   dpi: 203,
-                  printer: { model: 'M110S', density: 8 },
-                  media: { preset: stocks[0].join(' × ') + ' mm', continuous: null },
-                  dither: 'auto',
+                  printer: { model: 'm110s', density: 8 },
+                  raster: { dither: 'auto', threshold: 128 },
                 });
-              if (v === 'label-sheet')
-                base.imposition = { sheet: { preset: 'l7160' }, firstSlot: 0, fillOrder: 'row-major' };
+              if (v === 'label-sheet') {
+                // Start from a sheet whose slots fit the current page, and print that page.
+                const here = pageAt(doc.pageIndex);
+                const sheet = sheetPresets.find((x) => fitsSlot(here, x)) || sheetPresets[0];
+                base.imposition = { sheet: { preset: sheet.id }, firstSlot: 0, fillOrder: 'row-major' };
+                if (fitsSlot(here, sheet)) base.pages = [here.id];
+              }
               if (v === 'image') base.dpi = 300;
               editProfile(base, true);
               render();
@@ -18464,6 +18632,7 @@ THE SOFTWARE.
               return true;
             }
             case 'uprofcancel':
+              uni.cancelled = uni.editing?.isNew ? '' : uni.editing?.id;
               uni.editing = null;
               uni.kindStep = false;
               break;
@@ -18504,9 +18673,11 @@ THE SOFTWARE.
               $('[data-do=uproofon]')?.focus({ preventScroll: true });
               return true;
             case 'uexport':
+              uni.opener = id;
               startExportDialog();
               break;
             case 'ureviewtab':
+              uni.opener = id;
               if (v === 'export') startExportDialog();
               break;
             case 'urec': {
@@ -18542,7 +18713,7 @@ THE SOFTWARE.
               const n = batch.checked.size * copies;
               uni.printed =
                 t.kind === 'thermal'
-                  ? `${n} ${n === 1 ? 'label' : 'labels'} simulated on ${bindings[t.p.id] || 'the thermal printer'}. No printer was contacted.`
+                  ? `${n} ${n === 1 ? 'label' : 'labels'} simulated on ${routeOf(t.p.id) || 'the thermal printer'}. No printer was contacted.`
                   : t.kind === 'label-sheet'
                     ? `Print dialog simulated with a ${sheetById(t.p.imposition.sheet.preset).paper} PDF of ${n} labels.`
                     : 'Print dialog simulated with a vector PDF at 100%.';
@@ -18552,6 +18723,7 @@ THE SOFTWARE.
               return false;
           }
           render();
+          uFocusAfter(act, v);
           return true;
         }
         // Inputs of the new views use data-u so the existing handlers leave them alone.
@@ -18566,15 +18738,24 @@ THE SOFTWARE.
             }
             if (k === 'unit') s.unit = el.value;
             if (k === 'pages' && el.valueAsNumber >= 1) s.pages = clamp(Math.round(el.valueAsNumber), 1, 200);
-            if (k === 'bleed' && el.valueAsNumber >= 0) s.bleed = clamp(el.valueAsNumber, 0, 10);
+            if (k === 'bleed' && el.valueAsNumber >= 0) s.bleed = clamp(round(el.valueAsNumber * units[s.unit]), 0, 10);
             if (k === 'kind') {
               const keep = s.profile.id;
+              const sheet = sheetPresets.find((x) => fitsSlot(s, x));
               s.profile = {
                 ...defaultProfile(
-                  el.value === 'label-sheet' ? 'sheet' : el.value === 'thermal' ? 'label' : uni.newType,
+                  el.value === 'label-sheet'
+                    ? 'sheet'
+                    : el.value === 'thermal'
+                      ? 'label'
+                      : ['sheet', 'label'].includes(uni.newType)
+                        ? 'custom'
+                        : uni.newType,
+                  el.value === 'label-sheet' ? sheet?.id : undefined,
                 ),
                 id: keep,
               };
+              if (el.value === 'label-sheet') s.pages = 1;
               if (el.value === 'page-print') Object.assign(s.profile, { kind: 'page-print', name: 'Office print' });
               if (el.value === 'image') Object.assign(s.profile, { kind: 'image', name: 'Images', dpi: 300 });
               if (el.value === 'cut')
@@ -18590,10 +18771,10 @@ THE SOFTWARE.
             const fresh = document.createElement('div');
             fresh.innerHTML = setupView();
             $('.u-new-main')?.replaceWith(fresh.querySelector('.u-new-main'));
-            const bad = !(s.w >= 1 && s.h >= 1 && s.w <= 5000 && s.h <= 5000);
-            $('[data-do=ucreate]').disabled = bad;
-            $('.new-form .footnote').textContent = bad ? 'Use a width and height from 1 to 5000 mm.' : '';
-            $('.new-form .footnote').classList.toggle('warn', bad);
+            const problem = setupProblem(s);
+            $('[data-do=ucreate]').disabled = !!problem;
+            $('.new-form .footnote').textContent = problem;
+            $('.new-form .footnote').classList.toggle('warn', !!problem);
             return false;
           }
           const sw = swatchById(uni.swatch);
@@ -18626,7 +18807,7 @@ THE SOFTWARE.
             return k === 'pickcolor';
           }
           if (page === 'uoutput' && !uni.editing && k === 'route') {
-            bindings[uni.profile] = el.value;
+            bindings[bindKey(uni.profile)] = el.value;
             uni.announce = `${profileById(uni.profile).name} sends to ${el.value} on this device.`;
             return true;
           }
@@ -18634,16 +18815,27 @@ THE SOFTWARE.
           if (page === 'uoutput' && o) {
             if (k === 'pname') o.name = el.value;
             if (k === 'model') {
-              const m = printers.find((x) => x.name === el.value);
-              o.printer = { ...o.printer, model: m.name };
-              o.dpi = m.dpi;
+              const m = modelById(el.value);
+              if (m) {
+                o.printer = { density: 8, ...o.printer, model: m.id };
+                o.dpi = m.dpi;
+              } else {
+                delete o.printer;
+                if (o.media) delete o.media.preset;
+              }
             }
-            if (k === 'mpreset')
+            if (k === 'pdpi' && el.valueAsNumber >= 72 && el.valueAsNumber <= 600) o.dpi = Math.round(el.valueAsNumber);
+            if (k === 'mpreset') {
+              const { preset: _preset, continuous: _continuous, ...rest } = o.media || {};
               o.media = {
-                ...o.media,
-                preset: el.value === 'Continuous roll' ? '' : el.value,
-                continuous: el.value === 'Continuous roll' ? { lengthMode: 'fit-content' } : null,
+                ...rest,
+                ...(el.value === 'continuous'
+                  ? { continuous: { lengthMode: 'fit-content' } }
+                  : el.value
+                    ? { preset: el.value }
+                    : {}),
               };
+            }
             if (k === 'lenmode')
               o.media.continuous = {
                 ...o.media.continuous,
@@ -18652,8 +18844,25 @@ THE SOFTWARE.
               };
             if (k === 'fixedlen' && el.valueAsNumber > 0) o.media.continuous.fixedLength = el.valueAsNumber;
             if (k === 'density') o.printer = { ...o.printer, density: +el.value };
-            if (k === 'dither') o.dither = el.value;
-            if (k === 'sheet') o.imposition = { ...o.imposition, sheet: { preset: el.value }, firstSlot: 0 };
+            if (k === 'density' && !final) {
+              const label = el.closest('label')?.querySelector('.subtle');
+              if (label) label.textContent = el.value + ' of 15';
+              return false;
+            }
+            if (k === 'dither') o.raster = { ...rasterOf(o), dither: el.value };
+            if (k === 'threshold') {
+              o.raster = { ...rasterOf(o), threshold: +el.value };
+              const label = el.closest('label')?.querySelector('.subtle');
+              if (label) label.textContent = el.value + ' of 255';
+              if (!final) return false;
+            }
+            if (k === 'pg1') o.pages = [el.value];
+            if (k === 'space') o.colour = { ...o.colour, space: el.value };
+            if (k === 'sheet') {
+              o.imposition = { ...o.imposition, sheet: { preset: el.value }, firstSlot: 0 };
+              const fit = sheetPageOf(o);
+              o.pages = fit ? [fit.id] : o.pages;
+            }
             if (k === 'first' && el.valueAsNumber >= 1) o.imposition.firstSlot = el.valueAsNumber - 1;
             if (k === 'order') o.imposition.fillOrder = el.value;
             if (k === 'dpi') o.dpi = +el.value;
@@ -18664,16 +18873,16 @@ THE SOFTWARE.
               o.pages = on.length === all.length ? undefined : on;
             }
             if (k === 'pname' && !final) {
-              $('[data-do=uprofsave]').disabled = !el.value.trim();
+              $('[data-do=uprofsave]').disabled = !el.value.trim() || (o.kind === 'label-sheet' && !sheetPageOf(o));
               return false;
             }
-            return final || ['model', 'mpreset', 'lenmode', 'sheet', 'pg', 'density'].includes(k);
+            return final || ['model', 'mpreset', 'lenmode', 'sheet', 'pg', 'pg1', 'density', 'dither'].includes(k);
           }
           if (page === 'uproof' && k === 'proofout') {
             uni.proof = el.value;
             return true;
           }
-          if (page === 'ureview' && k === 'show11') {
+          if (k === 'show11') {
             uni.show11 = el.checked;
             return true;
           }
@@ -18781,17 +18990,10 @@ THE SOFTWARE.
           (e) => {
             if (!(e.target instanceof Element) || (!host.contains(e.target) && e.target !== document.body)) return;
             if (uni.modal && e.key === 'Escape') {
+              // Inside the dialog's own radios Escape still closes it.
               e.preventDefault();
               e.stopImmediatePropagation();
-              closeModal(
-                uni.modal === 'export'
-                  ? page === 'ureview'
-                    ? 'ureviewtab-export'
-                    : 'uexport'
-                  : uni.fidelityFrom === 'edit'
-                    ? 'uplace'
-                    : 'uopen',
-              );
+              closeModal();
               return;
             }
             if (uni.modal && e.key === 'Tab') {
@@ -18810,7 +19012,7 @@ THE SOFTWARE.
               e.stopImmediatePropagation();
               return;
             }
-            if (uni.modal) {
+            if (uni.modal && !(e.target.closest?.('[role=radio]') && e.key.startsWith('Arrow'))) {
               e.stopImmediatePropagation();
               return;
             }
@@ -18844,11 +19046,27 @@ THE SOFTWARE.
               $(`[data-upagebtn="${to}"]`)?.focus({ preventScroll: true });
               return;
             }
-            if (
-              e.key === 'Escape' &&
-              ['upages', 'uswatches', 'ucolour', 'uoutput', 'uproof'].includes(page) &&
-              !e.target.matches('input, select, textarea')
-            ) {
+            const radio = e.target.closest?.('[role=radio]');
+            const group = radio?.closest('[role=radiogroup]');
+            if (group && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              const all = [...group.querySelectorAll('[role=radio]')].filter(
+                (x) => x.getAttribute('aria-disabled') !== 'true' && !x.disabled,
+              );
+              const at = all.indexOf(radio);
+              const to =
+                e.key === 'Home'
+                  ? 0
+                  : e.key === 'End'
+                    ? all.length - 1
+                    : (at + (['ArrowUp', 'ArrowLeft'].includes(e.key) ? -1 : 1) + all.length) % all.length;
+              const next = all[to].dataset.do;
+              transition(next);
+              $(`[data-do="${next}"]`)?.focus({ preventScroll: true });
+              return;
+            }
+            if (e.key === 'Escape' && ['upages', 'uswatches', 'ucolour', 'uoutput', 'uproof'].includes(page)) {
               e.preventDefault();
               e.stopImmediatePropagation();
               if (page === 'uswatches' && uni.swatch) transition('uswatchback');
@@ -19050,6 +19268,7 @@ THE SOFTWARE.
           '#output-new',
           '#output-thermal',
           '#output-sheet',
+          '#output-converted',
           '#export-dialog',
           '#review-print',
           '#review-sheet',
@@ -19068,6 +19287,8 @@ THE SOFTWARE.
           uni.swatch = '';
           uni.announce = '';
           uni.printed = '';
+          uni.show11 = ['#spot', '#proof-cut'].includes(hash);
+          uni.opener = hash === '#export-dialog' ? 'uexport' : hash === '#import-svg' ? 'uplace' : 'uopen';
           if (hash === '#home-new') {
             uni.homeType = 'page';
             page = 'home';
@@ -19131,6 +19352,30 @@ THE SOFTWARE.
           if (hash === '#output-thermal') {
             uni.profile = 'o_m110';
             editProfile(profileById('o_m110'));
+            page = 'uoutput';
+          }
+          if (hash === '#output-converted') {
+            // A label converted from v5 has one thermal profile with the file's dpi and no printer
+            // model: nothing is guessed (E1-17).
+            if (doc.sample !== 'converted') {
+              const d = priceTags();
+              d.sample = 'converted';
+              d.outputs = [
+                {
+                  id: 'o_conv',
+                  name: 'Thermal 40 × 30 mm, 203 dpi',
+                  kind: 'thermal',
+                  dpi: 203,
+                  colour: { space: 'mono', spots: 'omit' },
+                  marks: { registration: 'generic' },
+                  raster: { dither: 'auto', threshold: 128 },
+                },
+              ];
+              d.defaultOutput = 'o_conv';
+              openDocument(d, !initial);
+            }
+            uni.profile = 'o_conv';
+            editProfile(profileById('o_conv'));
             page = 'uoutput';
           }
           if (hash === '#output-sheet') {
