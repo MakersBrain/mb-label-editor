@@ -286,10 +286,23 @@ if (JSON.stringify(table.rows) !== '[["0018","Mug"]]') throw new Error('the text
     build: { outDir: join(temporary, 'consumer-dist') },
   });
   await readFile(join(temporary, 'consumer-dist', 'index.html'), 'utf8');
+  // Vite names a worker chunk after its entry, with an 8-character hash, and the entry chunk starts it by that name.
   const chunks = await readdir(join(temporary, 'consumer-dist', 'assets'));
-  for (const name of Object.keys(WORKERS))
-    if (!chunks.some((chunk) => chunk.startsWith(`${name}-`) && chunk.endsWith('.js')))
-      throw new Error(`the consumer build emitted no worker chunk for /data/workers/${name}: ${chunks.join(', ')}`);
+  const page = await readFile(join(temporary, 'consumer-dist', 'index.html'), 'utf8');
+  const entryChunk = /<script type="module"[^>]*src="\/assets\/(index-[\w-]{8}\.js)"/.exec(page)?.[1];
+  if (!entryChunk || !chunks.includes(entryChunk))
+    throw new Error(`the consumer build has no entry chunk: index.html loads ${entryChunk}, assets are ${chunks}`);
+  const entryCode = await readFile(join(temporary, 'consumer-dist', 'assets', entryChunk), 'utf8');
+  for (const name of Object.keys(WORKERS)) {
+    const matches = chunks.filter((chunk) => new RegExp(`^${name}-[\\w-]{8}\\.js$`).test(chunk));
+    if (matches.length !== 1)
+      throw new Error(
+        `the consumer build emitted ${matches.length} worker chunks for /data/workers/${name}: ${chunks}`,
+      );
+    // As a string, `"/assets/<chunk>"` with the default base or `"<chunk>"` with a relative one.
+    if (!new RegExp(`["/]${escapeRegex(matches[0])}["']`).test(entryCode))
+      throw new Error(`the consumer entry chunk ${entryChunk} does not start the worker chunk ${matches[0]}`);
+  }
   console.log(
     `dependency-free standalone, no printer SDK dependency, optional MB UI, ${LAYERS.length} layer entry point ` +
       `boundaries and ${Object.keys(WORKERS).length} data worker entries with optional readers passed`,
