@@ -1019,3 +1019,10 @@ No success measures are defined for release 1.
   `npm test`) proves every layer block at every folder depth with
   `ESLint#lintText`, and plain `npm run lint` passes again because ESLint
   ignores `.claude/`. The known gaps are listed in `eslint.config.js`.
+- 2026-12-21 — E0-07 done: each layer folder has an `index.ts`, published as
+  `@makersbrain/studio-editor/model`, `/core`, `/engine`, `/persistence`,
+  `/formats`, `/output`, `/sources` and `/data`; a name is exported only from
+  the layer that declares it, and `tests/layer-entry-points.test.ts` guards
+  that. `npm run test:package` checks the 8 subpaths in the tarball and loads
+  `/model` and `/core` in plain Node, which needed `text-outline.ts` to parse
+  fonts through the Node-safe `core/text/opentype.ts` wrapper.
