@@ -24,6 +24,18 @@
         "height": 194000
       },
       "paperColor": "#FBF8F3",
+      "zones": [
+        {
+          "id": "z-footer",
+          "name": "Footer",
+          "bounds": {
+            "x": 8000,
+            "y": 150000,
+            "width": 132000,
+            "height": 52000
+          }
+        }
+      ],
       "guides": [
         {
           "axis": "x",
@@ -105,6 +117,170 @@
           },
           "story": "s-subtitle",
           "overflow": "word-wrap"
+        },
+        {
+          "id": "kiln",
+          "type": "path",
+          "name": "Kiln box",
+          "transform": {
+            "x": 12000,
+            "y": 5000,
+            "width": 36000,
+            "height": 36000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": {
+                "swatch": "sw-ink"
+              }
+            },
+            "width": 600,
+            "join": "round"
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0.2,
+                0.25
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.8,
+                0.25
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.8,
+                0.75
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.2,
+                0.75
+              ]
+            },
+            {
+              "kind": "Z"
+            },
+            {
+              "kind": "M",
+              "values": [
+                0.2,
+                0.25
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.5,
+                0.05
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.5,
+                0.05
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.8,
+                0.25
+              ]
+            },
+            {
+              "kind": "M",
+              "values": [
+                0.8,
+                0.25
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.5,
+                0.05
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.5,
+                0.05
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.2,
+                0.25
+              ]
+            }
+          ],
+          "generator": {
+            "kind": "box3d",
+            "perspective": "one-point",
+            "vanishing": [
+              {
+                "x": 500,
+                "y": 50
+              }
+            ],
+            "depth": 1000,
+            "faceFills": [
+              "#ffffff",
+              "#e8e8e8",
+              "#d0d0d0",
+              "#b8b8b8"
+            ]
+          }
+        },
+        {
+          "id": "kiln-shadow",
+          "type": "ellipse",
+          "name": "Kiln shadow",
+          "transform": {
+            "x": 12000,
+            "y": 41000,
+            "width": 36000,
+            "height": 4000
+          },
+          "constraints": {
+            "zone": "z-footer"
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#2B211833"
+          }
+        },
+        {
+          "id": "kiln-group",
+          "type": "group",
+          "name": "Kiln",
+          "transform": {
+            "x": 12000,
+            "y": 5000,
+            "width": 36000,
+            "height": 40000
+          },
+          "opacity": 800,
+          "constraints": {
+            "zone": "z-footer"
+          },
+          "children": [
+            "kiln",
+            "kiln-shadow"
+          ]
         }
       ]
     },

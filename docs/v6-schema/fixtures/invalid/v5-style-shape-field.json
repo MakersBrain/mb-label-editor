@@ -54,6 +54,12 @@
             "height": 5000
           },
           "resource": "e9d97f0607ac9c11dc93eedaca183e7a4ec1fe76668b551cb3f709f2ac008dec",
+          "crop": {
+            "x": 125,
+            "y": 125,
+            "width": 750,
+            "height": 750
+          },
           "rasterHint": {
             "dither": "floyd-steinberg"
           }
@@ -150,6 +156,13 @@
         "space": "mono"
       },
       "dpi": 203,
+      "raster": {
+        "dither": "threshold",
+        "threshold": 128
+      },
+      "marks": {
+        "registration": "generic"
+      },
       "printer": {
         "model": "m110"
       }
