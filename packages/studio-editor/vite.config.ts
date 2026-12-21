@@ -48,6 +48,10 @@ export default defineConfig({
               find: /^@makersbrain\/studio-editor\/(model|core|engine|persistence|formats|output|sources|data)$/,
               replacement: fileURLToPath(new URL('./src/$1/index.ts', import.meta.url)),
             },
+            {
+              find: /^@makersbrain\/studio-editor\/data\/workers\/(duckdb|excel|parquet|sqlite|text)$/,
+              replacement: fileURLToPath(new URL('./src/data/workers/$1.ts', import.meta.url)),
+            },
           ],
           environment: 'node',
           include: ['tests/**/*.test.ts'],

@@ -6,6 +6,7 @@
     "baseUrl": ".",
     "paths": {
       "@makersbrain/studio-editor": ["packages/studio-editor/src/index.ts"],
+      "@makersbrain/studio-editor/data/workers/*": ["packages/studio-editor/src/data/workers/*.ts"],
       "@makersbrain/studio-editor/*": ["packages/studio-editor/src/*/index.ts"]
     },
     "strict": true,
