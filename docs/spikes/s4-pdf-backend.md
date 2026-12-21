@@ -272,7 +272,11 @@ apply).
 
 - Fork krilla, apply `patches/krilla-0.8.2-overprint.diff`, and offer it
   upstream; join issue #407 for a custom OutputIntent and PDF/X identification,
-  and #523 for a release.
+  and #523 for a release. Before offering the patch: register a validation
+  error for overprint with `OPM 1` under an ICCBased CMYK colour space, which
+  PDF/A-2 and PDF/A-3 forbid (clause 6.2.4.2); give the pop its own
+  `PushInstruction` instead of reusing `BlendMode`; and say that overprint
+  inside an isolated group (opacity, masks) still knocks out.
 - Before E6b: check with the S10 cutter software how it reads an overprinting
   `CutContour`.
 - subsetter 0.2.6 keeps the Unicode `name` records 0 to 9 and 11 to 14 on
