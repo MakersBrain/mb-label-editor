@@ -10,10 +10,19 @@ import { expect, test } from '@playwright/test';
 const budget = {
   /** Longest task while the pointer is down: the drag must never stall a frame. */
   dragTaskMs: 50,
-  /** Longest task after release: the debounced SDK preview rasterises once through synchronous WASM. Drops when rendering moves to a Worker. */
+  /**
+   * Longest task in the 2.5 s after release. The drag happens in the SVG editor, which draws the label
+   * itself: only the debounced output preparation and the autosave run, and no task above 50 ms has been
+   * measured (0 ms). The thermal preview, which rasterises through synchronous WASM, is off during the drag.
+   */
   settleTaskMs: 150,
   idbWriteTransactions: 1,
+  /**
+   * SDK renders during the drag and settle. The drag is in the SVG editor, where 0 are measured because
+   * only the thermal preview renders through the SDK; the warm-up proves that the counter counts.
+   */
   sdkRenders: 2,
+  /** SDK measures during the drag and settle: 0 measured, since only continuous labels are measured. */
   sdkMeasures: 2,
 };
 
