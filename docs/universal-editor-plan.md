@@ -275,7 +275,9 @@ Rendering rules:
       engine (spike S2), which changes line breaks and no longer rounds font
       sizes to whole dots, so its fixtures are re-baselined once, in phase 4,
       and stay byte-identical from then on (decided 2026-12-21).
-      `dither` on an image becomes a per-element hint for `raster::prepare`.
+      Each output profile has a page `raster` default (`dither`, `threshold`)
+      for `raster::prepare`; an image's `rasterHint` overrides it for that
+      image.
 - [ ] Add a **vector PDF backend**, for example krilla (MIT/Apache-2.0). It
       must support multiple pages, physical page sizes, selectable text with
       embedded font subsets, paths, gradients, images, spot colours and output
@@ -883,7 +885,7 @@ No success measures are defined for release 1.
 
 | # | Question | Done when | Blocks |
 | --- | --- | --- | --- |
-| S1 | v6 schema workshop: pages, stories, swatches, profiles, every element kind, units (the SDK stores integers in micrometres, the editor uses millimetre floats), ids unique across pages. Draft ready: [v6-schema/](v6-schema/README.md). W1 to W14 are decided; the README lists the follow-ups. | A draft `studio-v6.schema.json` with fixtures for a label, a two-page leaflet and a batch | E1 and everything after it |
+| S1 | v6 schema workshop: pages, stories, swatches, profiles, every element kind, units (the SDK stores integers in micrometres, the editor uses millimetre floats), ids unique across pages. Done: [v6-schema/](v6-schema/README.md). W1 to W14 are decided, and E1-01 applied the review changes S1 to S8 of the E1 stories' Appendix C with the decisions on questions 2 to 4 and 11, so the schema is no longer a draft. E1-03 moves it to mb-printer-sdk. | A `studio-v6.schema.json` with fixtures for a label, a two-page leaflet and a batch | E1 and everything after it |
 | S2 | Text layout: can the canvas use the engine's line breaks for every text element at editing speed? Parley, cosmic-text, or rustybuzz with our own line breaker? | Measured on a phone with 200 text elements, with the same line breaks on the canvas, in the PDF and in thermal output. Done on throttled desktop Chromium; a phone run is still a gate before E4: [record](spikes/s2-text-layout.md). | E4, E10 |
 | S3 | Render WASM size and start-up. Can the inline host be the full module, or does it need a small build (templates and text metrics only)? | Size, cold and warm start time, offline cache behaviour. Done: [record](spikes/s3-wasm-size.md). | E2 |
 | S4 | PDF backend: krilla or pdf-writer. Check font subsetting, spot colours, embedded files (the Studio package), PDF/X readiness and WASM size. | A two-page PDF with text, a gradient, an image, a spot colour and the embedded package, checked in two PDF readers. Done: [record](spikes/s4-pdf-backend.md). | E4 |
@@ -1308,3 +1310,15 @@ No success measures are defined for release 1.
   element that is not text stay byte-identical; phase 4 re-baselines the
   outline-text fixtures once (3.2, 8, 9, 10.7). The spike branches are
   pushed to mb-printer-sdk.
+- 2026-12-21 — E1-01 and E1-02 are done, each reviewed. E1-01: the v6
+  schema is no longer a draft. Each output profile has a page `raster`
+  default, `lineHeight` left out means the v4 layout, `crop` is permille of
+  the source, generator values are stored in the editor's units without
+  loss, and groups pass visibility, lock, opacity and zone to their
+  children. There are 4 valid and 22 invalid fixtures, which
+  check-jsonschema and jsonschema agree on, and the README maps every v5
+  and editor metadata field. E1-02 (mb-printer-sdk): `docs/studio-sdk-names.md`
+  records the C1 names, and the unpublished `mb-studio-render` crate has
+  an empty `model` feature and a wasm32 clippy step in CI. Nothing changes
+  for users, so the user guide is not touched. Next: E1-03 moves the schema
+  and fixtures to mb-printer-sdk.
