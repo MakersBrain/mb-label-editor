@@ -226,7 +226,9 @@ export function createApp(config: AppConfig) {
       await preferences.restore();
       await session.start();
       void ensureSdk().catch((error) => status(message(error)));
-      // Destroyed while starting: drop the save the restored preferences may have scheduled.
+      // Kept from App.svelte as a safeguard; no save can be pending here. Only a view change after the preference
+      // effect's first ready run schedules one, which cannot happen before this line, and once App.svelte is
+      // destroyed its effects no longer run.
       if (disposed) preferences.dispose();
     },
     dispose() {

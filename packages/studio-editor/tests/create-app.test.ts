@@ -205,6 +205,26 @@ describe('createApp', () => {
     expect(unsaved).not.toHaveBeenCalled();
   });
 
+  it('stores no preferences after it is disposed while starting, as when App.svelte unmounts', async () => {
+    const { app, state, dispose } = fixture();
+    let restore!: (value: EditorPreferences) => void;
+    vi.spyOn(app.database, 'getPreferences').mockReturnValue(new Promise((resolve) => (restore = resolve)));
+    const save = vi.spyOn(app.database, 'savePreferences');
+    const starting = app.start();
+    // The component is destroyed before the stored preferences arrive: its effects end, then App.svelte disposes.
+    // This holds without the `disposed` check in start() too: the effects ending is what prevents the save.
+    dispose();
+    app.dispose();
+    restore(preferences);
+    await starting;
+    flushSync();
+    state.gridSize = 7;
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(app.session.ready).toBe(true);
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('offers This browser and the external connections, and searches again when they change', () => {
     const { app, state } = fixture();
     expect(app.drive).toBeUndefined();
