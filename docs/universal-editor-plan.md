@@ -797,11 +797,11 @@ browser suite. Commit each move separately from behaviour changes, as the
    v5 files in the team's own Drive folders. When someone opens a v5 file
    later, Studio says that the file uses an old format and cannot be opened.
    Then delete the converter. Decided 2026-12-21: documents stored in the
-   browser (library, autosave, recent list), which hold today's editor
-   model, are not converted. Before the switch, Studio offers to download
-   them as files, then clears that storage. Users reopen what they need
-   from Drive or disk and choose Sheets library templates again, because
-   mappings saved against them stop working
+   browser (library, autosaves, recent list and the
+   `makersbrain.sheets.layout` key) are not migrated, converted or
+   exported. Studio v6 clears that storage, since it does not open v5
+   content (D6). Users start from their v6 files and choose Sheets library
+   templates again, because mappings saved against them stop working
    ([Sheets template contract](../integrations/google-sheets/README.md#template-contract-for-v6-c3)).
 4. **Scene and backends.** Add the scene, native drawing of every element
    kind, RGBA rendering, the vector PDF backend with sRGB, grey and spot

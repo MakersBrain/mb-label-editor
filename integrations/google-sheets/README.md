@@ -357,9 +357,9 @@ offered, and the refusal in `readLayout` is the real guard.
   by `validTemplate` in the PWA. A v6 document whose inputs break it is
   refused as a Sheets template, as a v5 document is today.
 - The reference format does not change: the same four keys, the same rules,
-  the same 9 KiB cap on a stored mapping and the same storage key. Saved mappings keep working as long as the
-  reference's `source` and `id` still lead to the template and its inputs
-  are the same set of names.
+  the same 9 KiB cap on a stored mapping and the same storage key. Saved
+  mappings keep working as long as the reference's `source` and `id` still
+  lead to the template and its inputs are the same set of names.
 
 ### Work for E3
 
@@ -390,14 +390,15 @@ offered, and the refusal in `readLayout` is the real guard.
   templates of users outside the team are not converted; their saved
   references fail in Review with "Invalid template. Choose a Studio file
   (.mbs.json)." until the user converts or replaces the file.
-- Documents stored in the browser are not converted (decided by the
-  product owner on 2026-12-21). The library, the autosaves and the recent
-  list hold today's editor model, not v5 files. Before the switch, Studio
-  offers to download them as files, then clears that storage, including
-  the `makersbrain.sheets.layout` key. Users reopen what they need from
-  Drive or disk. Mappings saved against `library` templates stop working:
-  Review says "Template unavailable in this browser. Choose it again in
-  Sheets." (`Review.svelte:150-153`), and users choose the template again.
+- Documents stored in the browser are not migrated (decided by the
+  product owner on 2026-12-21). The library, the autosaves, the recent
+  list and the `makersbrain.sheets.layout` key hold today's editor model or
+  point at it. At the switch they are not converted or exported, and no
+  download is offered: Studio v6 clears that storage, since it does not
+  open v5 content (D6). Users start from their v6 files and choose Sheets
+  library templates again. Mappings saved against `library` templates stop
+  working: Review says "Template unavailable in this browser. Choose it
+  again in Sheets." (`Review.svelte:150-153`).
 - Update the user-facing copy that calls a template a "document v5"
   (line 173 of this file).
 
