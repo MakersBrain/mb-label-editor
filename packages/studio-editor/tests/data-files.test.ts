@@ -134,6 +134,24 @@ describe('openDataFile', () => {
     expect(broken.started.text[0].terminated).toBe(true);
   });
 
+  it('gives up on a worker that does not answer within 60 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      const { workers, started } = fakeWorkers({ text: 'hang' });
+      const source = await openDataFile(new File(['x'], 'a.csv'), signal(), workers);
+      const read = source.read('a.csv', {}, signal());
+      const outcome = expect(read).rejects.toThrow('Reading took too long. Try a smaller file.');
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(started.text[0].terminated).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await outcome;
+      expect(started.text[0].terminated).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stops the worker when the read is cancelled', async () => {
     const { workers, started } = fakeWorkers({ text: 'hang' });
     const source = await openDataFile(new File(['x'], 'a.csv'), signal(), workers);
