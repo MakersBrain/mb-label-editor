@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Studio document v6: draft for the schema workshop
+# Studio document v6
 
-This is the input to spike S1 of the [universal editor plan](../universal-editor-plan.md#103-spikes).
-It is a proposal, not a contract. After the workshop it moves to
-`mb-printer-sdk/schema/` (phase 1), then to `mb-studio-sdk` (phase 2). Rust
-and TypeScript types are then generated from it.
+The v6 document schema. Spike S1 of the
+[universal editor plan](../universal-editor-plan.md#103-spikes) drafted it,
+and story E1-01 of the [E1 stories](../stories/e1-v6-schema.md) settled the
+review changes of their Appendix C with the decisions of 2026-12-21, so it
+is now the contract. It moves to `mb-printer-sdk/schema/` (E1-03), then to
+`mb-studio-sdk` (phase 2). Rust and TypeScript types are generated from it.
 
 - [studio-v6.schema.json](studio-v6.schema.json): JSON Schema 2020-12.
 - [fixtures/](fixtures/): a thermal label, a two-page A5 leaflet, a price-tag
@@ -16,13 +18,17 @@ and TypeScript types are then generated from it.
   resource is a printable-ASCII subset of Studio's bundled face (19,864
   bytes), with the font's copyright and licence strings kept. Studio embeds
   the whole face. The leaflet has saved guides (W12), and the price-tag
-  batch keeps an extension written by another program (W14).
+  batch keeps an extension written by another program (W14). The thermal
+  label sets its profile's page raster and crops its logo, the sticker has
+  a dip-pen path and the leaflet a 3D box path, with the editor's default
+  generator values.
 - [fixtures/invalid/](fixtures/invalid/): documents the schema must reject.
   Each one is a valid fixture with one change.
 
-Checked on 2026-12-20 with `check-jsonschema` 0.37.2: the schema passes the
-2020-12 metaschema, the four fixtures validate, and all 14 invalid
-documents are rejected.
+Checked on 2026-12-21 with `check-jsonschema` 0.37.2 and the Rust
+`jsonschema` crate 0.33, which agree: the schema passes the 2020-12
+metaschema, the four fixtures validate, and all 21 invalid documents are
+rejected, each for the constraint it breaks.
 
 ```sh
 nix shell nixpkgs#check-jsonschema -c check-jsonschema --schemafile studio-v6.schema.json fixtures/*.json
@@ -47,35 +53,62 @@ nix shell nixpkgs#check-jsonschema -c check-jsonschema --schemafile studio-v6.sc
 
 ## From today's model to v6
 
+Every field of the SDK's `mb-label-v5.schema.json` and of the editor state
+that v5 files carry in `makersbrain.editor:state` (`EditorMetadata` in
+`engine/editor-metadata.ts`) has a row. The converter's exact rules and
+notices are in Appendix C of the [E1 stories](../stories/e1-v6-schema.md),
+and the questions cited here are the decisions recorded there.
+
 | Today (editor v4, SDK v5) | v6 |
 | --- | --- |
+| `version` 4 or 5 | `format: makersbrain.studio` and `version: 6` |
+| `name` | `title`, cut to 256 characters |
+| editor state `id`, `createdAt`, `modifiedAt` | `id`, kept when it matches the v6 id pattern and otherwise derived from the file, `createdAt`, `modifiedAt` |
 | `media.width`, `media.height` (editor in mm, SDK in µm) | `pages[].size` in µm |
+| `media.unit`, `coordinateSystem` `unit`, `origin`, `rounding`, `media.orientation` | dropped: the schema fixes micrometres and the top-left origin, and the size implies the orientation. Rounding half away from zero stays the converter's rule. |
 | `media.dpi`, `media.printableBounds` | `outputs[].dpi`, `outputs[].media.printableBounds` |
 | `media.shape: rectangle / round` | `pages[].trim.shape` (W1) |
-| `media.shape: continuous`, `continuousSettings` | `outputs[].media.continuous` |
-| `media.bleedMm`, `safeArea`, `zones`, `background`, `paperColor` | the same fields on each page |
-| `media.registrationMarks` | `outputs[].marks.registration` |
-| `media.showCutLine` | editor view state, no longer in the document |
+| `media.shape: continuous` (SDK `media.continuous`), `continuousSettings` | `outputs[].media.continuous` |
+| `media.bleedMm`, `safeArea`, `zones`, `background`, `paperColor` (editor state `mediaLayout` for bleed, safe area and paper colour) | the same fields on each page, `background` as a solid paint |
+| media zone `id`, `bounds`, `cloneOf` | the same fields on the page's zone |
+| `media.registrationMarks` (editor state `mediaLayout`) | `outputs[].marks.registration`. A thermal output draws no marks: only SVG export ever drew them (question 11). |
+| `media.showCutLine` (editor state `mediaLayout`) | editor view state, no longer in the document |
 | `view.manualGuides`, never saved today | `pages[].guides` in µm (W12) |
-| `media.orientation`, `coordinateSystem` | dropped: implied by the size and fixed by the schema |
-| `elements` with `zIndex` / `zOrder` and `groupId` | `pages[].elements` in paint order, groups own `children` (W2) |
-| `TextElement` text, runs and character settings | a `story` (W3). The frame keeps the box, overflow, vertical alignment and text path. |
-| `horizontalAlign`, `lineHeight` on the box | story `defaults`, overridable per paragraph |
-| `fontFamily` + `fontWeight` + `fontResourceId` | `fonts[]` and a font id |
+| `elements` with `zIndex` / `zOrder` | `pages[].elements` in paint order (W2) |
+| `groupId`, group `childIds` (SDK `children`) | groups own `children`, and elements carry no `groupId` (W2) |
+| element `id`, `type` | `id`, replaced with every reference when it does not match the v6 pattern; `type`, with `qr` as `qr-code` (W9) |
+| element `name`, `visible`, `locked` (editor state for the SDK file) | `name`, cut to 256 characters; the element's own `visible` and `locked`. A hidden or locked group hides or locks its children (question 11). |
+| `transform` `x`, `y`, `width`, `height` (editor in mm, SDK in µm), `rotation` in degrees (SDK `rotationMillidegrees`) | `transform` in µm, `rotation` in millidegrees |
+| `opacity` from 0 to 1 (SDK `opacityPermille`) | `opacity` in permille. Opacities multiply down the chain of groups (question 11). |
+| constraint kinds `aspect`, `zone`, `min-size`, `inside-media` (SDK `constraints` `preserveAspect`, `zone`) | `preserveAspect`, `zone`. `min-size` and `inside-media` are dropped (W8). A child without a zone takes its group's (question 11). |
+| `TextElement` `text`, `runs` and character settings | a `story` (W3). The frame keeps the box, overflow, vertical alignment and text path. |
+| text `fontSize`, `color`, `fontStyle`, `underline`, `letterSpacing` | story `defaults` `size` and `letterSpacing` in µm, `color` in hex, `italic` for an italic `fontStyle`, `underline` |
+| text `verticalAlign`, `overflow` | the frame's `verticalAlign`, `overflow` |
+| SDK text run `text`, `fontResource`, `fontSize`, `color`, `fontStyle`, `underline`, `letterSpacing` (editor state `runs`, with families) | story `runs[]` `text`, `font`, `size`, `color`, `italic`, `underline`, `letterSpacing` |
+| text `horizontalAlign`, `lineHeight` on the box (SDK `lineHeightPermille`) | story `defaults` `align` and `lineHeight` in permille, overridable per paragraph |
+| text `lineHeightPermille` left out | `lineHeight` left out: the v4 layout, lines one font size apart with the first baseline one font size below the top, so converted labels print the same. Studio writes `lineHeight` for new text, 1200 (question 3). |
+| `fontFamily` + `fontWeight` + `fontResourceId` (SDK `fontResource`), editor state `fonts` | `fonts[]` and a font id |
 | text with no embedded face (SDK `fontResource: null`) | a font with `builtin: bitmap-8x8`, the SDK's 8x8 face (W7) |
-| `filled`, `fillColor`, `fillGradient`, `fillPattern` | `fill`: one paint (solid, linear, radial, pattern) |
+| `textPathId`, `textPathOffset` in percent | the frame's `path.element`, and `path.offset` in permille |
+| `filled` (SDK `fill`), `fillColor`, `fillGradient`, `fillPattern` | `fill`: one paint (solid, linear, radial, pattern) |
 | gradient stop `opacity` | the alpha of the stop's colour (`#RRGGBBAA`, W4) |
 | `strokeWidth`, `strokeColor`, `strokeDash`, `strokeCap`, `strokeJoin` | `stroke` |
-| shapes the SDK cannot draw, printed through `thermal-svg.ts` | ordinary elements, drawn natively by the renderer |
+| editor state `paint` (colours, dash, caps, joins and `cornerRadius` of shapes the SDK carries only as a stroke width and a fill flag) | `fill`, `stroke`, rectangle `cornerRadius` in µm |
+| polygon and star `sides`, `innerRadius`, `rounded`, `randomAmount`, `randomSeed` | the same fields, star `sides` as `points`, fractions in permille |
+| shapes the SDK cannot draw, printed through `engine/thermal-svg.ts`, and their editor state `fallback` | ordinary elements, drawn natively by the renderer |
 | `sourceText`, `sourceFontResourceId` on paths | `outlinedText` |
-| path `generator` in mm | `generator` in µm and thousandths |
-| image `dither`, `invert` | `rasterHint` |
-| barcode `value`, `showText`, `upca` | `data`, `humanReadable`, `upc-a` (W9) |
-| `qr` element with `value` | `qr-code` with `data` (W9) |
-| `resources[]` with an id and base64 data | keyed by `sha256` (W6), with `byteLength` and `origin` |
-| `template` (fields, labels, derived, quantity, records, current record) | `data` with `previewRecord` |
-| constraint kinds `aspect`, `zone`, `min-size`, `inside-media` | `preserveAspect`, `zone`. `min-size` and `inside-media` are dropped (W8). |
-| `extensions` `makersbrain.editor:state`, `makersbrain.render:dither`, `makersbrain.render:images` | ordinary fields. Dither and invert become `rasterHint`. The `makersbrain` namespace is reserved (W14). |
+| path `generator`: spiral `turns`, `divergence`, `innerRadius`; box3d `vanishingX`, `vanishingY`, `secondVanishingX`, `secondVanishingY`, `depth`, `faceFills`; dipPen `widthMm`, `thinning` in percent, `angle`, `mass`, `fixation` in degrees, `pressureSensitive`, `minWidth`, `maxWidth` in mm | `generator` (question 11): turns, divergence and box depth in thousandths, inner radius in permille; vanishing points in thousandths of the element box, from -1000 to 2000 since they may lie outside it; widths in µm; `thinning` in permille (the percentage times 10); `mass` in thousandths without the 1,000 cap; `angle` and `fixation` in millidegrees |
+| document dither `makersbrain.render:dither` | the profile's `raster`, the page default of a monochrome output: the setting the editor's print path uses, or `auto` and 128 when the file has none (question 2) |
+| image `dither` (editor state `dither`) | `rasterHint.dither` and `threshold`, which take precedence over the profile's `raster`, kept only where they printed: when they equal the profile's setting. Otherwise dropped, because v5 never printed them (question 2). |
+| image `invert` (editor state `invert`, and `makersbrain.render:images` for the SDK) | `rasterHint.invert` |
+| image `resourceId` (SDK `resource`), `fit` (editor state `fit`) | `resource` by SHA-256, `fit` |
+| image `crop` | `crop` in permille of the source image, as the editor shows it. v5 files hold the editor's fractions times 1,000, which the SDK read as pixels (question 4). |
+| svg `resourceId` (SDK `resource`) | `resource` by SHA-256 |
+| barcode `value`, `showText`, `upca`, `color` (SDK `data`, `symbology`, `humanReadable`, `color`) | `data`, `symbology` with `upc-a`, `humanReadable`, written every time because v5 defaults to false and v6 to true, `color` in hex (W9) |
+| `qr` element with `value`, `errorCorrection`, `quietZone`, `fitToBox` (editor state `fitToBox`), `color` (SDK `qr-code` with `data`) | `qr-code` with `data`, `errorCorrection`, `quietZone`, `fitToBox`, `color` in hex (W9) |
+| `resources[]` with an `id`, `mediaType`, `sha256` and `dataBase64`; editor state `resourceNames`, `resourceOrigins` | keyed by `sha256` (W6), with `mediaType`, `byteLength`, `name`, `origin`, and `dataBase64` in a flat file |
+| `template` (fields, labels, derived, quantity, records, current record; editor state `template`) and SDK `fields` with `key` and `label` | `data` with `fields` (`key`, `label`), `derived`, `quantityField`, `records` and `previewRecord` |
+| `extensions` `makersbrain.editor:state`, `makersbrain.render:dither`, `makersbrain.render:images` | ordinary fields: the document dither becomes the profile's `raster`, and image dithers and inversion become `rasterHint`. Other programs' extensions are kept. The `makersbrain` namespace is reserved (W14). |
 
 ## Rules beyond JSON Schema
 
@@ -116,10 +149,13 @@ and no font without its file (W7), a thermal profile for every converted
 document (W10), and the reserved namespace (W14). The schema and fixtures
 follow every decision.
 
-In the evidence below, a bare file name is in
-`packages/studio-editor/src/lib/`, `pwa/` is `apps/pwa/src/`, and `core/` is
-`crates/mb-printer-core/src/` in the sibling `mb-printer-sdk` repository.
-Other paths start at the root of `mb-label-editor`.
+In the evidence below, a path that starts with one of the editor's layer
+folders (`core/`, `engine/`, `model/`, `output/`, `persistence/`, `sources/`,
+`ui/`) or is `preferences.ts` is in `packages/studio-editor/src/`, `pwa/` is
+`apps/pwa/src/`, and `printer-core/` is `crates/mb-printer-core/src/` in the
+sibling `mb-printer-sdk` repository. Other paths start at the root of
+`mb-studio`. The paths and line numbers were checked on 2026-12-21 against
+mb-studio at `828d308` and mb-printer-sdk at `fc43cf6`.
 
 | # | Question | Decision |
 | --- | --- | --- |
@@ -128,15 +164,15 @@ Other paths start at the root of `mb-label-editor`.
 | W3 | Stories for every text box, even on a label? | **Decided.** Always a story. It costs one lookup per text box and avoids a format change for flow mode. |
 | W4 | Colour values | **Decided.** A literal `#RRGGBB` or `#RRGGBBAA` (straight alpha), or a swatch reference. Swatches and paper colours stay opaque `#RRGGBB`. Gradient stops lose their separate opacity: transparency comes from the colour's alpha. The v5 converter turns today's free CSS colours into hex. Wide-gamut values can be added later as new value forms. |
 | W5 | Path coordinates as fractions of the element box | **Decided.** Keep them, as the editor does today, so resizing a path changes only its transform. They are the only floating-point numbers in the format. |
-| W6 | Resources keyed by SHA-256, with no separate id | **Decided (agent review, 2026-12-20).** Yes, as proposed: a resource has no id besides its hash, and the same bytes inserted twice share one entry, with the name and origin of the first insert. No code needs two entries for the same bytes: the only stated reason for separate ids is that references are by id (`commands.ts:999-1001`), which hash references remove; fonts already merge by hash (`commands.ts:1014`), each use keeps its own element name (`asset-placement.ts:36`), and origins are only carried through a save (`editor-metadata.ts:229-235`). |
-| W7 | Built-in fonts | **Decided (agent review, 2026-12-20).** Changed: `builtin` names the one face the SDK really has, its 8x8 ASCII bitmap face (`bitmap-8x8`), not DejaVu Sans. DejaVu Sans is embedded as a resource like Studio's other bundled fonts, and every story names its font. The SDK compiles in no outline font, only `font8x8` (`core/render.rs:12`, `core/render/runs.rs:187`), and DejaVu reaches the printer only as an embedded resource (`bundled-fonts.ts:16-17`, `bundled-fonts.ts:124`). Today's text with `fontResource: null`, as in `integrations/google-sheets/example-label.json:60`, prints in the bitmap face, and thermal output must stay byte-identical (plan 3.2), so converted labels need a way to name that face. **Confirmed by the product owner (2026-12-20):** a new text box embeds DejaVu Sans, so the canvas, PDF and print match; only converted v5 labels use `bitmap-8x8`. A font is never named without its file: picking a family Studio cannot load asks for the file or keeps the current font, and `applyFamily` (`fonts.ts:139-142`) goes. |
-| W8 | Constraint kinds | **Decided (agent review, 2026-12-20).** Changed: keep `preserveAspect` and `zone`, and drop `minWidth` and `minHeight` as well as `inside-media`. Only aspect and zone have behaviour: the canvas keeps the ratio on resize (`canvas-interaction.svelte.ts:241`) and zones place elements (`zones.ts:39-41`, `components/Inspector.svelte:895-900`), while `min-size`, like `inside-media`, appears only in the type and the decoder's list (`model.ts:85`, `editor-metadata.ts:586`), and the SDK has neither (`core/document.rs:112-117`). |
-| W9 | Type and value names | **Decided (agent review, 2026-12-20).** Yes, as proposed: use the v5 names `qr-code`, `upc-a`, `data` and `humanReadable`. The SDK model already uses them (`core/document.rs:220-235`, `core/document.rs:335`), as do the Sheets templates, and the editor's names exist only to be translated (`sdk-document.ts:293-295`, `sdk-document.ts:504-516`); the rename touches about 68 lines in 20 editor and PWA files, in the change that replaces `model.ts` with types generated from the one schema (plan 3.1). |
-| W10 | Must a document have an output profile? | **Decided (agent review, 2026-12-20).** Yes, as proposed: at least one. Home creates a `pdf` profile (sRGB, no DPI) for a blank design, and a `thermal` profile (mono, the form's DPI, and the printer model when the size came from a printer's stock) for a label. Blank designs carry no printer settings (`pwa/home/StudioHome.svelte:17`) and export instead of printing (`docs/mb-studio-ui-port-plan.md:45`), which is what `pdf` means; today v4 forces a placeholder DPI on them (`pwa/App.svelte:478`), and a `pdf` profile needs none. **Confirmed by the product owner (2026-12-20):** the v5 converter gives every converted document a thermal profile from its DPI and printer settings, without guessing; a converted blank design can add a `pdf` profile by hand. |
+| W6 | Resources keyed by SHA-256, with no separate id | **Decided (agent review, 2026-12-20).** Yes, as proposed: a resource has no id besides its hash, and the same bytes inserted twice share one entry, with the name and origin of the first insert. No code needs two entries for the same bytes: the only stated reason for separate ids is that references are by id (`core/commands.ts:1008-1010`), which hash references remove; fonts already merge by hash (`core/commands.ts:1023`), each use keeps its own element name (`sources/asset-placement.ts:36`), and origins are only carried through a save (`engine/editor-metadata.ts:212-226`). |
+| W7 | Built-in fonts | **Decided (agent review, 2026-12-20).** Changed: `builtin` names the one face the SDK really has, its 8x8 ASCII bitmap face (`bitmap-8x8`), not DejaVu Sans. DejaVu Sans is embedded as a resource like Studio's other bundled fonts, and every story names its font. The SDK compiles in no outline font, only `font8x8` (`printer-core/render.rs:12`, `printer-core/render/runs.rs:187`), and DejaVu reaches the printer only as an embedded resource (`sources/fonts/bundled-fonts.ts:16-17`, `:124`). Today's text with `fontResource: null`, as in `integrations/google-sheets/example-label.json:60`, prints in the bitmap face, and thermal output must stay byte-identical (plan 3.2), so converted labels need a way to name that face. **Confirmed by the product owner (2026-12-20):** a new text box embeds DejaVu Sans, so the canvas, PDF and print match; only converted v5 labels use `bitmap-8x8`. A font is never named without its file: picking a family Studio cannot load asks for the file or keeps the current font, and `applyFamily` (`sources/fonts/fonts.ts:139-142`) goes. |
+| W8 | Constraint kinds | **Decided (agent review, 2026-12-20).** Changed: keep `preserveAspect` and `zone`, and drop `minWidth` and `minHeight` as well as `inside-media`. Only aspect and zone have behaviour: the canvas keeps the ratio on resize (`ui/canvas/interaction.svelte.ts:241`) and zones place elements (`core/geometry/zones.ts:39-41`, `ui/components/Inspector.svelte:52-60`), while `min-size`, like `inside-media`, appears only in the type and the decoder's list (`model/model.ts:85`, `engine/editor-metadata.ts:473`), and the SDK has neither (`printer-core/document.rs:112-117`). |
+| W9 | Type and value names | **Decided (agent review, 2026-12-20).** Yes, as proposed: use the v5 names `qr-code`, `upc-a`, `data` and `humanReadable`. The SDK model already uses them (`printer-core/document.rs:220-235`, `:335`), as do the Sheets templates, and the editor's names exist only to be translated (`engine/sdk-document.ts:293-295`, `:504-516`); the rename touches about 68 lines in 20 editor and PWA files, in the change that replaces `model/model.ts` with types generated from the one schema (plan 3.1). |
+| W10 | Must a document have an output profile? | **Decided (agent review, 2026-12-20).** Yes, as proposed: at least one. Home creates a `pdf` profile (sRGB, no DPI) for a blank design, and a `thermal` profile (mono, the form's DPI, and the printer model when the size came from a printer's stock) for a label. Blank designs carry no printer settings (`pwa/home/StudioHome.svelte:17`) and export instead of printing (`docs/mb-studio-ui-port-plan.md:45`), which is what `pdf` means; today v4 forces a placeholder DPI on them (`pwa/App.svelte:289`), and a `pdf` profile needs none. **Confirmed by the product owner (2026-12-20):** the v5 converter gives every converted document a thermal profile from its DPI and printer settings, without guessing; a converted blank design can add a `pdf` profile by hand. |
 | W11 | Where does the cut path come from (workflow D)? | **Decided.** Both: elements painted with a `cut` spot swatch, as in the sticker fixture, and otherwise the page trim when a cut profile finds no such element. |
-| W12 | Guides | **Decided (agent review, 2026-12-20).** Yes, as proposed: manual guides are saved on their page, in micrometres. Snapping guides stay view state. Today manual guides are not saved anywhere: they live in `ViewState.manualGuides` (`store.svelte.ts:40`), the saved preferences keep the grid, rulers and snapping but no guides (`persistence/database.ts:24-34`, `pwa/App.svelte:383`), `mb-studio:view` only remembers Home or the editor (`viewKey` in `apps/pwa/src/app/routes.svelte.ts`), and opening another design keeps the old guides (`store.svelte.ts:149-154`) although their positions belong to the page they were placed on. |
-| W13 | Records in the document | **Decided (agent review, 2026-12-20).** Changed: records are saved with the design whenever it holds them, and the schema has no 1,000 cap. Today a design's records go into every save and autosave (`editor-metadata.ts:132`, `pwa/document-session.svelte.ts:25`, `pwa/document-session.svelte.ts:86-93`); only a data working copy asks (`pwa/App.svelte:148-154`) and a Drive library save confirms (`pwa/integrations/google-drive/session.svelte.ts:251-262`), which stay app behaviour. The 1,000 limit counts labels per job, not stored rows (`print/quantities.ts:3`, `pwa/integrations/google-sheets/inventory.ts:88`, plan 10.6 X3). |
-| W14 | Extensions | **Decided (agent review, 2026-12-20).** Yes, document level only and namespaced as in v5, and the `makersbrain` namespace is now reserved, so v5 keys cannot ride along. In v6 nothing writes an extension: the editor's three keys (`sdk-document.ts:356-361`) become fields and `rasterHint`, and the SDK's `makersbrain:legacy-v3` (`core/importer.rs:60`) goes with the v3 import (D6). What remains is keeping other programs' keys (`sdk-document.ts:549-555`), and even per-element data such as `makersbrain.render:images` sat at document level (`core/render.rs:477`), so no element-level form is needed. **Confirmed by the product owner (2026-12-20):** the `makersbrain` namespace stays reserved; Studio data is always a schema field. |
+| W12 | Guides | **Decided (agent review, 2026-12-20).** Yes, as proposed: manual guides are saved on their page, in micrometres. Snapping guides stay view state. Today manual guides are not saved anywhere: they live in `ViewState.manualGuides` (`ui/store.svelte.ts:41`), the saved preferences keep the grid, rulers and snapping but no guides (`preferences.ts:10-20`, `pwa/App.svelte:239-245`), `mb-studio:view` only remembers Home or the editor (`viewKey` in `pwa/app/routes.svelte.ts:29`), and opening another design keeps the old guides (`ui/store.svelte.ts:118-123`) although their positions belong to the page they were placed on. |
+| W13 | Records in the document | **Decided (agent review, 2026-12-20).** Changed: records are saved with the design whenever it holds them, and the schema has no 1,000 cap. Today a design's records go into every save and autosave (`engine/editor-metadata.ts:146`, `pwa/app/document-session.svelte.ts:25`, `:86-93`); only a data working copy asks (`pwa/app/routes.svelte.ts:138`) and a Drive library save confirms (`pwa/integrations/google-drive/session.svelte.ts:252-263`), which stay app behaviour. The 1,000 limit counts labels per job, not stored rows (`output/print/quantities.ts:3`, `pwa/integrations/google-sheets/inventory.ts:88`, plan 10.6 X3). |
+| W14 | Extensions | **Decided (agent review, 2026-12-20).** Yes, document level only and namespaced as in v5, and the `makersbrain` namespace is now reserved, so v5 keys cannot ride along. In v6 nothing writes an extension: the editor's three keys (`engine/sdk-document.ts:356-361`) become fields, the profile's `raster` and `rasterHint`, and the SDK's `makersbrain:legacy-v3` (`printer-core/importer.rs:60`) goes with the v3 import (D6). What remains is keeping other programs' keys (`engine/sdk-document.ts:549-555`), and even per-element data such as `makersbrain.render:images` sat at document level (`printer-core/render.rs:477`), so no element-level form is needed. **Confirmed by the product owner (2026-12-20):** the `makersbrain` namespace stays reserved; Studio data is always a schema field. |
 
 Not in v6.0: master pages, named paragraph and character styles, tables,
 form fields and signatures (E8), CMYK or ICC-tagged images (images are
@@ -151,7 +187,10 @@ and wide-gamut colours.
    (DejaVu Sans embedded for new text, no font without its file, saved
    guides, Home's profiles) belongs to phase 3 of the plan, and the
    thermal profile for converted documents to the v5 converter.
-2. Move the schema into `mb-printer-sdk/schema/` with the fixtures, then
+2. Done on 2026-12-21: story E1-01 applied the review changes S1 to S8 of
+   the E1 stories' Appendix C, with the decisions on their questions 2 to 4
+   and 11, and the schema is no longer a draft.
+3. Move the schema into `mb-printer-sdk/schema/` with the fixtures, then
    generate the Rust and TypeScript types (plan 3.2).
-3. Write the rule checks above in the model feature, and the one-time v5
+4. Write the rule checks above in the model feature, and the one-time v5
    converter (D6).
