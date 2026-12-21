@@ -2,8 +2,10 @@
 /**
  * The package types the printer SDK's WebAssembly module with its own interface, `PrinterSdkWasm`, so that it does not
  * depend on `@makersbrain/printer-sdk`. The PWA, which does, passes the real module to `createPrinterSdk`. This file
- * has no runtime part: `npm run check` fails here when the real web module stops fitting the interface. The SDK is
- * resolved through the workspace, where the PWA installs it.
+ * has no runtime part: `npm run check` fails here when the real web module stops fitting the interface.
+ *
+ * The package does not list the SDK. This file (types) and print.test.ts, batch-pdf.test.ts and text-runs.test.ts
+ * (the node build, at runtime) get it through the PWA's workspace dependency, which npm hoists to the root.
  */
 import type * as web from '@makersbrain/printer-sdk/web';
 import type { PrinterSdkWasm } from '../src/engine/printer-sdk-adapter.js';
