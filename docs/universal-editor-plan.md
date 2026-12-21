@@ -1165,3 +1165,20 @@ No success measures are defined for release 1.
   service, cloud printing, Drive with and without a service, the Drive
   launch, direct printing and the Sheets review and editor (100 states)
   matches the earlier build.
+- 2026-12-21 — E0-16 done: the adapter from the WebAssembly printer SDK
+  moved from `apps/pwa/src/sdk.ts` (538 lines) to
+  `engine/printer-sdk-adapter.ts` (565 lines), exported from `/engine`.
+  `createPrinterSdk(wasm, { diagnostics, onCall })` adapts the module the
+  host passes in, typed by the package's own `PrinterSdkWasm`, with the
+  build information, the eight-stamp La Poste cache and the PNG helpers;
+  `onCall` is the performance hook. The PWA keeps `loadPrinterSdk` in
+  `app/printer-sdk.ts` (28 lines), which runs `init()`, passes the module
+  in and counts `window.__mbPerf` in test mode. To keep engine inside its
+  layer, `assertDocumentReadyForOutput` moved to `core/continuous.ts` and
+  the SDK sheet contract (`isSheetPlan`, `SheetPlan`, `SheetExporter`,
+  `SheetDiagnostic` and the layout types) to `engine/sdk-types.ts`; their
+  old modules re-export them, so the root entry is unchanged. The package
+  no longer lists `@makersbrain/printer-sdk`: ESLint rejects it in `src/`,
+  `test:package` checks the packed manifest and files, 17 unit tests run
+  the adapter on a stand-in module, and `tests/printer-sdk-wasm-types.ts`
+  checks the real module against the interface.
