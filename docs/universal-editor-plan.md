@@ -1485,6 +1485,17 @@ the E1 stories' Appendix C.3).
   preset catalogue (E7, E6a), Phomemo preset ids that repeat within a model
   (mb-printer-core, before E6a), and `colour.icc` (E9). Nothing changes for
   users.
+- 2026-12-21 — E1-05 is done, reviewed. `mb-studio-render`'s
+  `model::validate` (MakersBrain/mb-printer-sdk#28) checks a v6 document in
+  order: size, I-JSON parse, limits, the schema, the types, then the rules
+  of `studio-v6.md`, now with rule 11 (bounds inside the page, at most
+  1,000 sheet slots, a media preset only with a printer model). Errors are
+  fixed codes with no user data, at most 100, and the steps are bounded in
+  time and memory. The product owner kept `jsonschema` out of WebAssembly:
+  the schema step is a checker written for the v6 schema, checked against
+  `jsonschema` natively, and validation adds about 47 KB brotli. The `.mbs`
+  reference reader uses the same code. The stories record the review
+  findings (C.4: density capped at 8). Nothing changes for users.
 - 2026-12-21 — E1-20 is done, reviewed. Plan 5.1 settles the package's
   media type, `application/vnd.makersbrain.studio+zip`, and extension
   `.mbs`; the flat file keeps `.mbs.json` and `application/json`.
