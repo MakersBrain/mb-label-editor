@@ -1,37 +1,46 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * What an integration may add to the app and use from it. The local agent and cloud printing each export a
- * `register(app)` that `App.svelte` calls once while it initialises; `App.svelte` then renders what they added and
+ * What an integration may add to the app and use from it. Google Drive, the local agent and cloud printing each export
+ * a `register(app)` that `App.svelte` calls once while it initialises; `App.svelte` then renders what they added and
  * knows nothing else about them.
  *
  * An integration adds:
  * - print routes, which the route select offers in the order they registered, with their recovery of interrupted
  *   jobs;
- * - parts, components that `App.svelte` renders in a slot (a menu, the app's dialogs);
- * - props for a page the app shows (the printer panel).
+ * - parts, components that `App.svelte` renders in a slot (a menu, its dialogs, a section of Storage and sync);
+ * - props for a page the app shows (Studio Home, the Data page, the printer panel);
+ * - the launch the routes open with, and how the save state reads.
  *
  * The integrations use runes, so call `createIntegrationHost` and every `register` while a component initialises: their
  * effects then belong to that component and end with it.
  */
 import type { Component, ComponentProps } from 'svelte';
 import type {
+  DataView,
   DirectPrintPanel,
+  EditorPreferences,
   EditorStore,
   PersistedJob,
   PrinterDefinition,
   PrintProgress,
   PrintRoute,
 } from '@makersbrain/studio-editor';
+import type StudioHome from '../home/StudioHome.svelte';
 import type { StudioApp } from './create-app.svelte.js';
+import type { RoutesConfig, StudioRoutes } from './routes.svelte.js';
 
 /** Where `App.svelte` renders the parts integrations add, each slot in the order they registered. */
 export type IntegrationSlot =
+  /** The File menu, after Export JSON, while the original label is open. */
+  | 'file-menu'
   /** The File menu, after Theme. */
   | 'file-settings'
   /** The Print menu, before Recover print jobs. */
   | 'print-menu'
   /** The app's dialogs. */
-  | 'dialogs';
+  | 'dialogs'
+  /** The My Drive section of Storage and sync. */
+  | 'storage';
 
 /** A component and its props, which `App.svelte` renders in a slot. Give a value that changes as a getter. */
 export interface IntegrationPart {
@@ -67,13 +76,20 @@ export interface PrintTarget {
 
 /** Props an integration adds to a page the app shows. */
 export interface IntegrationProps {
+  home: Partial<ComponentProps<typeof StudioHome>>;
+  data: Partial<ComponentProps<typeof DataView>>;
   printPanel: Partial<ComponentProps<typeof DirectPrintPanel>>;
 }
+
+/** The file the page was launched with and the session that opens it; the routes show its dialog first. */
+export type IntegrationLaunch = Pick<RoutesConfig, 'drive' | 'launch'>;
 
 /** What `App.svelte` gives the integrations. Every function is called without `this`. */
 export interface IntegrationHostConfig {
   /** The services `createApp` built. */
   studio: StudioApp;
+  /** The routes. `App.svelte` creates them after the integrations registered, so read them only later. */
+  routes(): StudioRoutes;
   /** The store the pages edit. */
   editor(): EditorStore;
   /** The status line in the footer. */
@@ -86,15 +102,21 @@ export interface IntegrationHostConfig {
   progress(value: PrintProgress | undefined): void;
   /** The open dialog, '' when none is, and how to close it. */
   dialog: { get(): string; set(name: string): void; close(): void };
+  /** Why the current label cannot be saved or exported for the selected printer, '' when it can. */
+  outputError(): string;
   /** Stores the route chosen last as the default route, with the other preferences. */
   rememberRoute(id: string): void;
+  /** The preferences the app stores, and how to restore a portable copy of them. */
+  preferences: { read(): EditorPreferences; restore(preferences: EditorPreferences): Promise<void> };
 }
 
 export function createIntegrationHost(config: IntegrationHostConfig) {
   const targets: PrintTarget[] = [];
   /** Registration happens once, while the app initialises, so the lists need no reactivity. */
   const parts: Partial<Record<IntegrationSlot, IntegrationPart[]>> = {};
-  const props: IntegrationProps = { printPanel: {} };
+  const props: IntegrationProps = { home: {}, data: {}, printPanel: {} };
+  const saveStates: Array<(saveState: string) => string> = [];
+  let launch: IntegrationLaunch = { drive: undefined, launch: undefined };
   /** The route chosen last; until one is, the first route the select offers. */
   let selected = $state.raw<PrintRoute>();
 
@@ -107,6 +129,9 @@ export function createIntegrationHost(config: IntegrationHostConfig) {
   return {
     /** The services `createApp` built. */
     studio: config.studio,
+    get routes() {
+      return config.routes();
+    },
     get editor() {
       return config.editor();
     },
@@ -124,6 +149,10 @@ export function createIntegrationHost(config: IntegrationHostConfig) {
       config.dialog.set(name);
     },
     closeDialog: () => config.dialog.close(),
+    get outputError() {
+      return config.outputError();
+    },
+    preferences: config.preferences,
 
     /** Adds a print route. The route select offers them in this order. */
     addPrintTarget(target: PrintTarget) {
@@ -162,6 +191,24 @@ export function createIntegrationHost(config: IntegrationHostConfig) {
     },
     /** The props integrations add to each page; spread them on the page's component. */
     props,
+
+    /** Sets the launch the routes open with. */
+    setLaunch(value: IntegrationLaunch) {
+      launch = value;
+    },
+    /** The launch the routes open with; nothing unless an integration set one. */
+    get launch() {
+      return launch;
+    },
+
+    /** Changes how the save state reads; `describe` gets the document session's own. */
+    describeSaveState(describe: (saveState: string) => string) {
+      saveStates.push(describe);
+    },
+    /** The save state, as the integrations describe it. */
+    get saveState() {
+      return saveStates.reduce((value, describe) => describe(value), config.studio.session.saveState);
+    },
   };
 }
 

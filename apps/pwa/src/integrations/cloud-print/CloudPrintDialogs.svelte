@@ -44,7 +44,7 @@
     color: var(--mb-text-muted);
     font-size: 0.8125rem;
   }
-  /* The same rules as .cloud-connect in App.svelte, whose Drive dialogs share this layout. */
+  /* The same rules as .cloud-connect in google-drive/DriveDialogs.svelte, whose dialogs share this layout. */
   .cloud-connect {
     display: flex;
     flex-direction: column;

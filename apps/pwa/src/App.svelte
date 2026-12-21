@@ -31,7 +31,6 @@
     validateContinuousMedia,
     continuousLimitsForPrinter,
     type EditorPreferences,
-    type PersonalAssetContext,
     type ContinuousPrintOptions,
     type ExternalResourceConnection,
     type PersistedJob,
@@ -53,15 +52,12 @@
   import { createRoutes } from './app/routes.svelte.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
   import { register as registerCloudPrint } from './integrations/cloud-print/cloud-print.svelte.js';
-  import { takeDriveLaunch } from './integrations/google-drive/launch.js';
+  import { register as registerGoogleDrive } from './integrations/google-drive/register.js';
   import { register as registerLocalAgent } from './integrations/local-agent/local-agent.svelte.js';
   import StudioHome, { type NewDesign } from './home/StudioHome.svelte';
   import HomeAssets from './home/HomeAssets.svelte';
   import ReviewView from './review/ReviewView.svelte';
-  import DriveAssets from './integrations/google-drive/DriveAssets.svelte';
-  import DriveSettings from './integrations/google-drive/DriveSettings.svelte';
   import StorageSync from './storage/StorageSync.svelte';
-  import { libraryText } from './locale.js';
   import { sdkBuildLabel } from './sdk.js';
   const original = createEditorStore(defaultDocument());
   function changeCount(row: number, value: string) {
@@ -125,35 +121,28 @@
     },
   });
   setStudioServices(app.services);
-  const {
-    database,
-    files,
-    session,
-    drive,
-    driveService,
-    driveSettings,
-    resourceSettings,
-    assetLibrary,
-    ensureSdk,
-    refreshExternalSources,
-  } = app;
+  const { database, files, session, resourceSettings, ensureSdk, refreshExternalSources } = app;
   /**
-   * The local agent and cloud printing add their print routes, menu items, dialogs and recovery here. Like createApp,
-   * the host and the integrations must not call what is declared later synchronously.
+   * Google Drive, the local agent and cloud printing add their print routes, menu items, dialogs and recovery here.
+   * Like createApp, the host and the integrations must not call what is declared later synchronously.
    */
   const integrations = createIntegrationHost({
     studio: app,
+    routes: () => routes,
     editor: () => editor,
     status: (value) => (status = value),
     printer: () => selectedPrinterDefinition,
     usePrinter: (id) => (printerId = id),
     progress: (value) => (progress = value),
     dialog: { get: () => dialog, set: (name) => (dialog = name), close: () => closeDialog() },
+    outputError: () => outputSettingsError,
     rememberRoute: (id) => {
       defaultRoute = id;
       persistPreferences();
     },
+    preferences: { read: preferences, restore: restorePortable },
   });
+  registerGoogleDrive(integrations);
   registerLocalAgent(integrations);
   // Direct browser printing, which the printer panel connects, comes between the local service and the cloud.
   integrations.addPrintTarget({
@@ -169,14 +158,8 @@
   registerCloudPrint(integrations);
   // Until the preferences name another, the default route is the one a new session prints through.
   defaultRoute = integrations.selectedRoute.id;
-  /** Home, Design, Data, Review, the working copy and the Drive launch dialog. */
-  const routes = createRoutes({
-    original,
-    database,
-    drive,
-    status: statusLine,
-    launch: takeDriveLaunch(),
-  });
+  /** Home, Design, Data, Review, the working copy and the launch dialog. */
+  const routes = createRoutes({ original, database, status: statusLine, ...integrations.launch });
   /** The store the pages edit: the working copy while one is open, otherwise the original. */
   const editor = $derived(routes.editor);
   const quantityField = $derived(editor.document.template?.quantityField);
@@ -248,17 +231,6 @@
     };
   });
   let dialog = $state('');
-  /** What the My Drive section of Storage and sync shares with This browser. */
-  const driveContext = $derived<PersonalAssetContext>({
-    active: dialog === 'storage',
-    saved: assetLibrary.savedResources,
-    keep: async (item) => {
-      await assetLibrary.importCollection([item]);
-    },
-    useBrowser: () => closeDialog(),
-    drag: () => {},
-    endDrag: () => {},
-  });
   function closeDialog() {
     if (dialog === 'storage') app.searchAssetsAgain();
     dialog = '';
@@ -299,9 +271,7 @@
   function persistPreferences() {
     void app.savePreferences();
   }
-  const saveState = $derived(
-    drive?.saveState || (drive?.connected ? 'Local · ' + session.saveState : session.saveState),
-  );
+  const saveState = $derived(integrations.saveState);
   async function open(event?: Event) {
     await session.open((event?.currentTarget as HTMLInputElement)?.files?.[0]);
   }
@@ -593,11 +563,10 @@
         current={editor.document}
         accept={dataFileAccept}
         openFile={openDataFile}
-        openDrive={drive?.openData}
-        pickTemplate={drive?.pickTemplate}
         openTemplate={async (file) => (await files.open(file)).document}
         onCancel={routes.returnToDesign}
         onApply={routes.useData}
+        {...integrations.props.data}
       />
     </div>
   {/if}
@@ -630,16 +599,12 @@
       onOpenFile={async (file) => {
         if (await session.open(file)) routes.leaveHome();
       }}
-      onOpenDrive={drive?.connected
-        ? async () => {
-            if (await drive.open()) routes.leaveHome();
-          }
-        : undefined}
       onData={routes.chooseData}
       onStorage={() => (dialog = 'storage')}
       onAssets={() => (assetSources ? routes.openHomeAssets('graphic') : routes.leaveHome('assets'))}
       onTemplates={assetSources ? () => routes.openHomeAssets('template') : undefined}
       loadStock={async () => loadStockGroups(await ensureSdk(), printers, printerId)}
+      {...integrations.props.home}
     >
       {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
     </StudioHome>
@@ -677,67 +642,7 @@
                 <button onclick={exportJson} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
                   >Export JSON</button
                 >
-                {#if drive}
-                  <hr />
-                  {#if drive.connected}
-                    <button disabled={drive.busy} onclick={() => drive.open()}>Ouvrir depuis Drive</button>
-                    <button
-                      disabled={drive.busy || drive.readOnly || !!outputSettingsError}
-                      onclick={() => drive.save('save')}>Enregistrer dans Drive</button
-                    >
-                    <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('copy')}
-                      >Enregistrer une copie Drive</button
-                    >
-                    <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('template')}
-                      >Créer un modèle Drive sans données</button
-                    >
-                    {#if drive.library?.current}
-                      {#if !drive.linked}
-                        <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('save', true)}
-                          >{libraryText(
-                            'Save label in another folder',
-                            'Enregistrer l’étiquette dans un autre dossier',
-                          )}</button
-                        >
-                      {/if}
-                      <button disabled={drive.busy || !!outputSettingsError} onclick={() => drive.save('copy', true)}
-                        >{libraryText(
-                          'Save a copy in another folder',
-                          'Enregistrer une copie dans un autre dossier',
-                        )}</button
-                      >
-                      <button
-                        disabled={drive.busy || !!outputSettingsError}
-                        onclick={() => drive.save('template', true)}
-                        >{libraryText(
-                          'Save template in another folder',
-                          'Enregistrer un modèle dans un autre dossier',
-                        )}</button
-                      >
-                    {/if}
-                    <button disabled={drive.busy} onclick={drive.logo}>Importer un logo Drive</button>
-                  {:else if !drive.busy}
-                    <button disabled={!session.ready} onclick={() => drive.connect()}>Connecter Google Drive</button>
-                  {/if}
-                  {#if drive.connected || drive.busy}
-                    <button
-                      onclick={() => {
-                        drive.disconnect();
-                        status = 'Drive déconnecté.';
-                      }}>Déconnecter Drive</button
-                    >
-                  {/if}
-                  {#if driveService?.install}
-                    <button disabled={drive.busy || !session.ready} onclick={drive.install}
-                      >{libraryText('Add Studio to Google Drive', 'Ajouter Studio à Google Drive')}</button
-                    >
-                  {/if}
-                  {#if driveSettings}
-                    <button disabled={drive.busy || !session.ready} onclick={() => (dialog = 'drive-settings')}
-                      >{libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}</button
-                    >
-                  {/if}
-                {/if}
+                {@render parts('file-menu')}
               {/if}
               <hr />
               <button onclick={preview} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
@@ -878,66 +783,6 @@
   <Modal open={!!printFailure} title="Print problem" onClose={() => (printFailure = '')}>
     <p class="pending" role="alert">{printFailure}</p>
   </Modal>
-  {#if routes.launch}
-    <Modal
-      open
-      title={libraryText('Open from Google Drive', 'Ouvrir depuis Google Drive')}
-      onClose={routes.cancelDriveLaunch}
-    >
-      <section class="cloud-connect">
-        {#if routes.launch === 'invalid'}
-          <p role="alert">
-            {libraryText(
-              'Select a single .mbs.json file in Drive and try again.',
-              'Sélectionnez un seul fichier .mbs.json dans Drive et réessayez.',
-            )}
-          </p>
-        {:else if !drive}
-          <p role="alert">
-            {libraryText('Google Drive is disabled in this editor.', 'Google Drive est désactivé dans cet éditeur.')}
-          </p>
-        {:else}
-          <p>
-            {libraryText(
-              'Open the selected Studio file in this tab? Changes are saved to Drive only when you choose Save to Drive.',
-              'Ouvrir le fichier Studio sélectionné dans cet onglet ? Utilisez « Enregistrer dans Drive » pour y enregistrer les modifications.',
-            )}
-          </p>
-          {#if routes.launchError}<p role="alert">{routes.launchError}</p>{/if}
-          <button disabled={!session.ready || drive.busy} onclick={routes.openDriveLaunch}>
-            {drive.busy
-              ? libraryText('Opening…', 'Ouverture…')
-              : libraryText('Open Studio file', 'Ouvrir le fichier Studio')}
-          </button>
-        {/if}
-        <button onclick={routes.cancelDriveLaunch}>{libraryText('Cancel', 'Annuler')}</button>
-      </section>
-    </Modal>
-  {/if}
-  {#if drive}
-    {#if driveSettings && dialog === 'drive-settings'}
-      <Modal
-        open
-        title={libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}
-        onClose={() => (dialog = '')}
-      >
-        <DriveSettings {drive} service={driveSettings} {preferences} apply={restorePortable} />
-      </Modal>
-    {/if}
-    <Modal open={drive.conflict} title="Fichier modifié dans Drive" onClose={drive.dismiss}>
-      <section class="cloud-connect">
-        <p>La version dans Drive a changé. Recharger remplacera vos modifications locales.</p>
-        <button onclick={drive.reload}>Confirmer le rechargement</button>
-        <button
-          onclick={() => {
-            drive.dismiss();
-            return drive.save('copy');
-          }}>Enregistrer une copie Drive</button
-        >
-        <button onclick={drive.dismiss}>Garder les modifications locales</button>
-      </section>
-    </Modal>
-  {/if}
   {@render parts('dialogs')}
   <Modal open={dialog === 'storage'} title="Storage and sync" size="lg" onClose={closeDialog}
     ><StorageSync
@@ -945,27 +790,7 @@
       onChange={refreshExternalSources}
       onExternalSources={() => (dialog = 'external-resources')}
     >
-      {#snippet driveSection()}
-        {#if drive?.library}
-          <!-- Behind Home, Data or Review the design is hidden, so nothing here may insert into it. -->
-          <DriveAssets
-            {drive}
-            library={drive.library}
-            {editor}
-            context={driveContext}
-            canInsert={!routes.browsing && !routes.reviewing && !(routes.home && !routes.workingCopy)}
-          />
-          {#if driveSettings}
-            <button disabled={drive.busy || !session.ready} onclick={() => (dialog = 'drive-settings')}
-              >{libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}</button
-            >
-          {/if}
-        {:else}
-          <p class="pending">
-            {libraryText('Google Drive is disabled in this editor.', 'Google Drive est désactivé dans cet éditeur.')}
-          </p>
-        {/if}
-      {/snippet}
+      {#snippet driveSection()}{@render parts('storage')}{/snippet}
     </StorageSync></Modal
   >
   <Modal open={dialog === 'external-resources'} title="External resources" size="lg" onClose={() => (dialog = '')}
@@ -1099,23 +924,12 @@
     opacity: 0.45;
     cursor: default;
   }
-  /* Copied to cloud-print/CloudPrintDialogs.svelte, whose notice moved there. */
+  /* Copied to cloud-print/CloudPrintDialogs.svelte and google-drive/DriveStorage.svelte, whose notices moved there. */
   .pending {
     margin: 0;
     padding: 0.9rem;
     color: var(--mb-text-muted);
     font-size: 0.8125rem;
-  }
-  /* Copied to cloud-print/CloudPrintDialogs.svelte, whose dialog moved there; the Drive dialogs here keep this layout. */
-  .cloud-connect {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    padding: 0.8rem;
-  }
-  .cloud-connect p {
-    font-size: 0.75rem;
-    color: var(--mb-text-muted);
   }
   footer {
     display: flex;
