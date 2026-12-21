@@ -16,6 +16,46 @@
       "svelte": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./model": {
+      "types": "./dist/model/index.d.ts",
+      "svelte": "./dist/model/index.js",
+      "default": "./dist/model/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "svelte": "./dist/core/index.js",
+      "default": "./dist/core/index.js"
+    },
+    "./engine": {
+      "types": "./dist/engine/index.d.ts",
+      "svelte": "./dist/engine/index.js",
+      "default": "./dist/engine/index.js"
+    },
+    "./persistence": {
+      "types": "./dist/persistence/index.d.ts",
+      "svelte": "./dist/persistence/index.js",
+      "default": "./dist/persistence/index.js"
+    },
+    "./formats": {
+      "types": "./dist/formats/index.d.ts",
+      "svelte": "./dist/formats/index.js",
+      "default": "./dist/formats/index.js"
+    },
+    "./output": {
+      "types": "./dist/output/index.d.ts",
+      "svelte": "./dist/output/index.js",
+      "default": "./dist/output/index.js"
+    },
+    "./sources": {
+      "types": "./dist/sources/index.d.ts",
+      "svelte": "./dist/sources/index.js",
+      "default": "./dist/sources/index.js"
+    },
+    "./data": {
+      "types": "./dist/data/index.d.ts",
+      "svelte": "./dist/data/index.js",
+      "default": "./dist/data/index.js"
+    },
     "./style.css": "./dist/style.css",
     "./core.css": "./dist/core.css",
     "./themes/standalone.css": "./dist/themes/standalone.css",
