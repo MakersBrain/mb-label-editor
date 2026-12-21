@@ -1120,3 +1120,22 @@ No success measures are defined for release 1.
   Behaviour is unchanged: the browser and visual suites pass, and a probe
   of start-up, autosave and restore, preferences, the Drive and Sheets
   entry points and the asset chooser (27 states) matches the earlier build.
+- 2026-12-21 — E0-14 done: the view switching moved from `App.svelte`
+  (1,395 to 1,290 lines; script 706 to 592) to `createRoutes` in
+  `apps/pwa/src/app/routes.svelte.ts` (263 lines, a runes module). It owns
+  which page shows (Home and its Assets page, Design, Data, Review), the
+  working copy that applying data opens, Home's recent designs, the start
+  tab handed to the editor and the Drive launch dialog, with their
+  transitions (`chooseData`, `returnToDesign`, `useData`, `endData`,
+  `openReview`, `leaveReview`, `openHome`, `leaveHome`, `openHomeAssets`,
+  `closeHomeAssets`, `openRecent`, `openDriveLaunch`, `cancelDriveLaunch`).
+  It takes the original store, the database, the Drive session, the status
+  line and the launch from `App.svelte`, which calls it while it
+  initialises, and keeps saving the view under `mb-studio:view` as before;
+  the URL only changes when `takeDriveLaunch` consumes a launch, as before.
+  Inserting an asset from Home stays in `App.svelte`, which creates the
+  design. `tests/routes.test.ts` (29 tests) covers every transition.
+  Behaviour is unchanged: the browser and visual suites pass, and a probe
+  of every transition from every view, reloads, back and forward, the
+  Drive launch, blocked storage, the test host and the Sheets entry
+  (81 states) matches the earlier build.
