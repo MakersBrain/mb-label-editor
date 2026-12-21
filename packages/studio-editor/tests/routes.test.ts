@@ -214,6 +214,17 @@ describe('createRoutes', () => {
       expect(routes.startTab).toBeUndefined();
     });
 
+    it('forgets an earlier start tab when the editor is shown without one', async () => {
+      const { routes } = fixture();
+      routes.leaveHome('assets');
+      routes.leaveHome();
+      expect(routes.startTab).toBeUndefined();
+      flushSync();
+      await settle();
+      expect(routes.startTab).toBeUndefined();
+      expect(routes.home).toBe(false);
+    });
+
     it('opens the asset chooser on a tab and returns focus to the button that opened it', async () => {
       const { routes, elements } = fixture();
       routes.openHomeAssets('template');
@@ -240,20 +251,32 @@ describe('createRoutes', () => {
       expect(elements.graphic.focus).not.toHaveBeenCalled();
     });
 
-    it('opens a recent design as a copy in the original store and records it as opened', async () => {
+    it('opens a recent design in the original store and records it as opened', async () => {
       const { routes, original, status, database } = fixture();
       const document = savedDocument('Shelf label');
       await routes.openRecent(document);
       expect(routes.home).toBe(false);
       expect(routes.editor).toBe(original);
       expect(original.document).toEqual(document);
-      expect(original.document).not.toBe(document);
       expect(status.value).toBe('Opened Shelf label from this browser.');
       expect(database.saveRecent).toHaveBeenCalledWith({
         id: document.id,
         kind: 'document',
         openedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
       });
+    });
+
+    it('reports the opened design before recording it finishes', async () => {
+      const { routes, original, status, database } = fixture();
+      let recorded!: () => void;
+      database.saveRecent.mockReturnValueOnce(new Promise<void>((resolve) => (recorded = resolve)));
+      const opening = routes.openRecent(savedDocument('Crate'));
+      expect(database.saveRecent).toHaveBeenCalledTimes(1);
+      expect(status.value).toBe('Opened Crate from this browser.');
+      expect(routes.home).toBe(false);
+      expect(original.document.title).toBe('Crate');
+      recorded();
+      await opening;
     });
 
     it('opens a recent design even when recording it fails', async () => {
