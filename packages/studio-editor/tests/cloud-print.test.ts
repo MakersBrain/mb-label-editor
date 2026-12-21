@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
-import { CloudPrintClient, type CloudPrintJob, type CloudPrinter } from '../src/lib/cloud-print/client.js';
-import { CloudPrintJobController, CloudPrintRoute, isCloudJobDetails } from '../src/lib/print/cloud.js';
-import type { PrinterDefinition } from '../src/lib/print/types.js';
-import { EditorDatabase } from '../src/lib/persistence/database.js';
-import { JobJournal } from '../src/lib/jobs.js';
-import { defaultDocument } from '../src/lib/model.js';
+import { CloudPrintClient, type CloudPrintJob, type CloudPrinter } from '../src/output/cloud-print/client.js';
+import { CloudPrintJobController, CloudPrintRoute, isCloudJobDetails } from '../src/output/print/cloud.js';
+import type { PrinterDefinition } from '../src/engine/sdk-types.js';
+import { EditorDatabase } from '../src/persistence/database.js';
+import { JobJournal } from '../src/output/jobs.js';
+import { defaultDocument } from '../src/model/model.js';
 
 const printer: CloudPrinter = {
   id: '4b066d0c-1f58-4149-a802-018714a606dd',

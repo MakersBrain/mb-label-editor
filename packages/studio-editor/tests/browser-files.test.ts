@@ -8,7 +8,7 @@ import {
   type BrowserDownloadAnchor,
   type BrowserFilePort,
   type BrowserPdfWindow,
-} from '../src/lib/browser-files.js';
+} from '../src/formats/browser-files.js';
 
 function fixture(options: { blocked?: boolean; clickError?: Error; navigationError?: Error } = {}) {
   const revoked: string[] = [];
@@ -108,12 +108,12 @@ describe('font import', () => {
   const file = (bytes: number[], name: string, type: string) => new File([new Uint8Array(bytes)], name, { type });
   const ttf = [0x00, 0x01, 0x00, 0x00];
   it('accepts a face a catalogue served as application/octet-stream', async () => {
-    const { importFont } = await import('../src/lib/imports.js');
+    const { importFont } = await import('../src/formats/imports.js');
     const imported = await importFont(file(ttf, 'Inter-Regular.ttf', 'application/octet-stream'));
     expect(imported).toMatchObject({ mimeType: 'font/ttf', family: 'Inter-Regular', weight: 400 });
   });
   it('recognises a face by its signature when neither the type nor the name says so', async () => {
-    const { fontMimeType, importFont } = await import('../src/lib/imports.js');
+    const { fontMimeType, importFont } = await import('../src/formats/imports.js');
     expect(fontMimeType(new Uint8Array([0x4f, 0x54, 0x54, 0x4f]), 'download', '')).toBe('font/otf');
     expect(fontMimeType(new Uint8Array([0x77, 0x4f, 0x46, 0x46]), 'download', '')).toBe('font/woff');
     expect(fontMimeType(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), 'download', '')).toBeUndefined();

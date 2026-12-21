@@ -16,6 +16,66 @@
       "svelte": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./model": {
+      "types": "./dist/model/index.d.ts",
+      "svelte": "./dist/model/index.js",
+      "default": "./dist/model/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "svelte": "./dist/core/index.js",
+      "default": "./dist/core/index.js"
+    },
+    "./engine": {
+      "types": "./dist/engine/index.d.ts",
+      "svelte": "./dist/engine/index.js",
+      "default": "./dist/engine/index.js"
+    },
+    "./persistence": {
+      "types": "./dist/persistence/index.d.ts",
+      "svelte": "./dist/persistence/index.js",
+      "default": "./dist/persistence/index.js"
+    },
+    "./formats": {
+      "types": "./dist/formats/index.d.ts",
+      "svelte": "./dist/formats/index.js",
+      "default": "./dist/formats/index.js"
+    },
+    "./output": {
+      "types": "./dist/output/index.d.ts",
+      "svelte": "./dist/output/index.js",
+      "default": "./dist/output/index.js"
+    },
+    "./sources": {
+      "types": "./dist/sources/index.d.ts",
+      "svelte": "./dist/sources/index.js",
+      "default": "./dist/sources/index.js"
+    },
+    "./data": {
+      "types": "./dist/data/index.d.ts",
+      "svelte": "./dist/data/index.js",
+      "default": "./dist/data/index.js"
+    },
+    "./data/workers/duckdb": {
+      "types": "./dist/data/workers/duckdb.d.ts",
+      "default": "./dist/data/workers/duckdb.js"
+    },
+    "./data/workers/excel": {
+      "types": "./dist/data/workers/excel.d.ts",
+      "default": "./dist/data/workers/excel.js"
+    },
+    "./data/workers/parquet": {
+      "types": "./dist/data/workers/parquet.d.ts",
+      "default": "./dist/data/workers/parquet.js"
+    },
+    "./data/workers/sqlite": {
+      "types": "./dist/data/workers/sqlite.d.ts",
+      "default": "./dist/data/workers/sqlite.js"
+    },
+    "./data/workers/text": {
+      "types": "./dist/data/workers/text.d.ts",
+      "default": "./dist/data/workers/text.js"
+    },
     "./style.css": "./dist/style.css",
     "./core.css": "./dist/core.css",
     "./themes/standalone.css": "./dist/themes/standalone.css",
@@ -36,15 +96,47 @@
     "test": "vitest run"
   },
   "peerDependencies": {
+    "@duckdb/duckdb-wasm": "^1.33.1-dev57.0",
+    "fflate": "^0.8.4",
+    "hyparquet": "^1.35.2",
+    "hyparquet-compressors": "^1.1.5",
+    "sql.js": "^1.17.0",
+    "ssf": "^0.11.2",
     "svelte": "^5.0.0"
   },
+  "peerDependenciesMeta": {
+    "@duckdb/duckdb-wasm": {
+      "optional": true
+    },
+    "fflate": {
+      "optional": true
+    },
+    "hyparquet": {
+      "optional": true
+    },
+    "hyparquet-compressors": {
+      "optional": true
+    },
+    "sql.js": {
+      "optional": true
+    },
+    "ssf": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "@makersbrain/printer-sdk": "file:../../../mb-printer-sdk/crates/mb-printer-wasm",
+    "@duckdb/duckdb-wasm": "^1.33.1-dev57.0",
     "@sveltejs/package": "^2.5.8",
     "@sveltejs/vite-plugin-svelte": "^6.2.0",
+    "@types/sql.js": "^1.16.1",
     "ajv": "^8.20.0",
     "fake-indexeddb": "^6.2.4",
+    "fflate": "^0.8.4",
+    "hyparquet": "^1.35.2",
+    "hyparquet-compressors": "^1.1.5",
     "openapi-typescript": "^7.13.0",
+    "sql.js": "^1.17.0",
+    "ssf": "^0.11.2",
     "svelte": "^5.56.1",
     "svelte-check": "^4.6.0",
     "typescript": "^5.9.3",

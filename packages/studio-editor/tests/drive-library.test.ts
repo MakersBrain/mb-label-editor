@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /// <reference types="vite/client" />
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { driveConfig } from '../../../apps/pwa/src/google-drive/config.js';
-import * as google from '../../../apps/pwa/src/google-drive/google.js';
-import { createDrive } from '../../../apps/pwa/src/google-drive/index.js';
-import { discover, checkFolder } from '../../../apps/pwa/src/google-drive/folders.js';
-import { parseSettings, serializeSettings } from '../../../apps/pwa/src/google-drive/settings.js';
-import { kindOf, parseLink, validateAsset } from '../../../apps/pwa/src/google-drive/assets.js';
+import { driveConfig } from '../../../apps/pwa/src/integrations/google-drive/config.js';
+import * as google from '../../../apps/pwa/src/integrations/google-drive/google.js';
+import { createDrive } from '../../../apps/pwa/src/integrations/google-drive/index.js';
+import { discover, checkFolder } from '../../../apps/pwa/src/integrations/google-drive/folders.js';
+import { parseSettings, serializeSettings } from '../../../apps/pwa/src/integrations/google-drive/settings.js';
+import { kindOf, parseLink, validateAsset } from '../../../apps/pwa/src/integrations/google-drive/assets.js';
 
 async function connection() {
   vi.spyOn(google, 'authorize').mockResolvedValue({ token: 'synthetic', until: Date.now() + 3600000 });

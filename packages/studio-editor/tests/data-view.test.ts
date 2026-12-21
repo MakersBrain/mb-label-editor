@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { defaultDocument } from '../src/lib/model.js';
-import { emptyQuery, queryTable, type Condition } from '../src/lib/data/query.js';
-import { recordsFor, suggestMapping, prepareDraft, starterBindings } from '../src/lib/data/mapping.js';
-import { materializeRecord } from '../src/lib/template/materialize.js';
-import { parseDocument, serializeDocument } from '../src/lib/files.js';
+import { defaultDocument } from '../src/model/model.js';
+import { emptyQuery, queryTable, type Condition } from '../src/data/query.js';
+import { recordsFor, suggestMapping, prepareDraft, starterBindings } from '../src/data/mapping.js';
+import { materializeRecord } from '../src/core/template/materialize.js';
+import { parseDocument, serializeDocument } from '../src/formats/files.js';
 
 const fields = ['SKU', 'Price', 'Date', 'Copies'];
 const table = {

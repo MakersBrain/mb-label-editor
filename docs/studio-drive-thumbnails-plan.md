@@ -88,11 +88,11 @@ cannot change the version Studio just saved.
 [template]: ../integrations/google-sheets/atelier-products.mbs.json
 [hints]: https://developers.google.com/workspace/drive/api/guides/file-metadata#upload-thumbnails
 [uploads]: https://developers.google.com/workspace/drive/api/guides/manage-uploads
-[session]: ../apps/pwa/src/google-drive/session.svelte.ts
-[sdk]: ../apps/pwa/src/sdk.ts
-[files]: ../apps/pwa/src/google-drive/index.ts
-[library]: ../apps/pwa/src/google-drive/library.svelte.ts
-[storage]: ../apps/pwa/src/google-drive/storage.ts
+[session]: ../apps/pwa/src/integrations/google-drive/session.svelte.ts
+[sdk]: ../packages/studio-editor/src/engine/printer-sdk-adapter.ts
+[files]: ../apps/pwa/src/integrations/google-drive/index.ts
+[library]: ../apps/pwa/src/integrations/google-drive/library.svelte.ts
+[storage]: ../apps/pwa/src/integrations/google-drive/storage.ts
 [tests]: ../tests/browser/google-drive.spec.ts
 [library-tests]: ../tests/browser/google-drive-library.spec.ts
 [mock]: ../tests/browser/mock-drive.ts

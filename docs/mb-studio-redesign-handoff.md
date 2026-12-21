@@ -130,12 +130,12 @@ existing sources, is the first implementation milestone** in the roadmap.
    Keep local assets usable offline. Connect Drive on explicit request
    and skip searches against disconnected sources.
 
-Start S1 by tracing one local logo through [AssetPanel](../packages/studio-editor/src/lib/components/AssetPanel.svelte)
-and [asset placement](../packages/studio-editor/src/lib/asset-placement.ts),
-then one Drive logo through [DriveBrowser](../apps/pwa/src/google-drive/DriveBrowser.svelte)
-and [placeAsset](../apps/pwa/src/google-drive/assets.ts). Reuse the
-[provider contract](../packages/studio-editor/src/lib/external-resources/types.ts)
-and [library state](../packages/studio-editor/src/lib/asset-library.svelte.ts).
+Start S1 by tracing one local logo through [AssetPanel](../packages/studio-editor/src/ui/components/AssetPanel.svelte)
+and [asset placement](../packages/studio-editor/src/sources/asset-placement.ts),
+then one Drive logo through [DriveBrowser](../apps/pwa/src/integrations/google-drive/DriveBrowser.svelte)
+and [placeAsset](../apps/pwa/src/integrations/google-drive/assets.ts). Reuse the
+[provider contract](../packages/studio-editor/src/sources/external-resources/types.ts)
+and [library state](../packages/studio-editor/src/ui/assets/asset-library.svelte.ts).
 Test both logos in the same chooser with a synthetic account, including
 identical item IDs from different sources. Disconnect Drive and verify
 local insertion still works. S1 requires no S3 setup.

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /// <reference types="vite/client" />
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { driveConfig, runtimeDriveConfig } from '../../../apps/pwa/src/google-drive/config.js';
-import * as google from '../../../apps/pwa/src/google-drive/google.js';
-import { createDrive, DriveExpired } from '../../../apps/pwa/src/google-drive/index.js';
+import { driveConfig, runtimeDriveConfig } from '../../../apps/pwa/src/integrations/google-drive/config.js';
+import * as google from '../../../apps/pwa/src/integrations/google-drive/google.js';
+import { createDrive, DriveExpired } from '../../../apps/pwa/src/integrations/google-drive/index.js';
 
 const env = {
   VITE_GOOGLE_CLIENT_ID: '123456789012-demo.apps.googleusercontent.com',

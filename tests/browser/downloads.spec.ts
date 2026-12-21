@@ -9,8 +9,8 @@ test('document fallback preserves serialized UTF-8 bytes and filename', async ({
   await page.goto('/');
   const download = page.waitForEvent('download');
   const expected = await page.evaluate(async (root) => {
-    const { defaultDocument } = await import(`${root}packages/studio-editor/src/lib/model.ts`);
-    const { saveDocument, serializeDocument } = await import(`${root}packages/studio-editor/src/lib/files.ts`);
+    const { defaultDocument } = await import(`${root}packages/studio-editor/src/model/model.ts`);
+    const { saveDocument, serializeDocument } = await import(`${root}packages/studio-editor/src/formats/files.ts`);
     const document = defaultDocument();
     document.title = 'Étiquettes';
     Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: undefined });
@@ -65,7 +65,7 @@ test('La Poste download preserves the SDK PDF bytes and filename', async ({ page
   await page.goto('/');
   await page.evaluate(async (root) => {
     const { mount } = await import('/node_modules/.vite/deps/svelte.js');
-    const { default: Panel } = await import(`${root}packages/studio-editor/src/lib/components/LaPostePanel.svelte`);
+    const { default: Panel } = await import(`${root}packages/studio-editor/src/ui/components/LaPostePanel.svelte`);
     const target = document.createElement('div');
     target.id = 'postage-test';
     document.body.prepend(target);

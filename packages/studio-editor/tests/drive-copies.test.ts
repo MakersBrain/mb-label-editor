@@ -2,8 +2,8 @@
 /// <reference types="vite/client" />
 import 'fake-indexeddb/auto';
 import { expect, it, vi } from 'vitest';
-import { createDriveSession } from '../../../apps/pwa/src/google-drive/session.svelte.js';
-import type { DriveFile, GoogleDriveService } from '../../../apps/pwa/src/google-drive/index.js';
+import { createDriveSession } from '../../../apps/pwa/src/integrations/google-drive/session.svelte.js';
+import type { DriveFile, GoogleDriveService } from '../../../apps/pwa/src/integrations/google-drive/index.js';
 import {
   createAutosaver,
   createEditorStore,

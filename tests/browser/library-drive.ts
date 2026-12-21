@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import type { BrowserContext } from '@playwright/test';
 import { mockDrive, testToken } from './mock-drive.js';
-import type { StorageFile } from '../../apps/pwa/src/google-drive/storage.js';
+import type { StorageFile } from '../../apps/pwa/src/integrations/google-drive/storage.js';
 
 const folderType = 'application/vnd.google-apps.folder';
 export function libraryStore() {

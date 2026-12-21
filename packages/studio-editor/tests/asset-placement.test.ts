@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { expect, it, vi } from 'vitest';
-import { createAssetPlacement } from '../src/lib/asset-placement.js';
+import { createAssetPlacement } from '../src/sources/asset-placement.js';
 import { createEditorStore, defaultDocument, exportSvg, importAsset, type Resource } from '../src/index.js';
 
 it('places resources at explicit drop coordinates with the selected image profile', () => {

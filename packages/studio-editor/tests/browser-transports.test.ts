@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WebBluetoothTransport, WebUsbTransport } from '../src/lib/print/browser-transports.js';
+import { WebBluetoothTransport, WebUsbTransport } from '../src/output/transports/browser-transports.js';
 
 beforeEach(() => vi.stubGlobal('isSecureContext', true));
 afterEach(() => {

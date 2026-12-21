@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { flushSync, mount, tick, unmount } from 'svelte';
-import AssetChooser from '../../src/lib/components/AssetChooser.svelte';
-import { createAssetSourceRegistry } from '../../src/lib/asset-sources/registry.js';
-import { assetKey, type AssetPage, type AssetSource, type AssetSourceKind } from '../../src/lib/asset-sources/types.js';
+import AssetChooser from '../../src/ui/components/AssetChooser.svelte';
+import { createAssetSourceRegistry } from '../../src/sources/registry.js';
+import { assetKey, type AssetPage, type AssetSource, type AssetSourceKind } from '../../src/sources/types.js';
 
 /**
  * Mounts the Assets chooser over This browser and a catalog whose searches answer only when the test settles

@@ -32,13 +32,13 @@ account and two sample logos.
       still opens Review and **Edit labels** preserves the template and rows.
 
 **Progress (20 December 2026).** The sources are in place without UI
-changes. [asset-sources](../packages/studio-editor/src/lib/asset-sources/)
+changes. [asset-sources](../packages/studio-editor/src/sources/)
 holds the contract, the registry with `searchSources`, and adapters for
 This browser (IndexedDB library, shipped artwork and fonts, saved designs as
 templates) and for each external resource connection: the default catalog
 connection is the MakersBrain library, with graphics and the full font
 catalog searched in place, and other connections are external sources. The
-[Drive adapter](../apps/pwa/src/google-drive/asset-source.ts) stays in the
+[Drive adapter](../apps/pwa/src/integrations/google-drive/asset-source.ts) stays in the
 PWA; it connects only through `connect()`, and Save offline writes the
 verified file to the Drive cache. Inserted resources record `origin`
 (`{ key, source }`), saved in `.mbs.json` as the optional `resourceOrigins`
@@ -112,6 +112,8 @@ Review, Home and blank designs, then the Assets chooser with step 1.
 Build the stages in order. Each one can ship on its own. Work in the
 browser and offline, without a conversion service. Start from the current
 [file import][imports] and the [pdf-lib output][pdfout]. EPS is out of scope.
+The [universal editor plan](universal-editor-plan.md) now covers **Add pages**
+and **Export and edit PDFs**, and builds the other stages as format adapters.
 
 Before writing new parsers, evaluate the Rust crates from ArtCraft.
 [PdfCraft][pdfcraft] covers PDF objects, editing, page organization, forms,
@@ -176,15 +178,15 @@ what passed and the next task. Keep credentials and user files out of it.
   for grid previews. Production needs its initial Toxora setup before
   the Studio-only migration can run.
 
-[library]: ../packages/studio-editor/src/lib/asset-library.svelte.ts
-[drive]: ../apps/pwa/src/google-drive/
+[library]: ../packages/studio-editor/src/ui/assets/asset-library.svelte.ts
+[drive]: ../apps/pwa/src/integrations/google-drive/
 [test]: ../tests/browser/google-drive-library.spec.ts
-[provider]: ../packages/studio-editor/src/lib/external-resources/types.ts
+[provider]: ../packages/studio-editor/src/sources/external-resources/types.ts
 [changes]: ../CHANGELOG.md
 [sheets]: ../tests/browser/google-sheets.spec.ts
 [launch]: ../DEPLOYMENT.md#open-with-makersbrain-studio-in-drive
 [deploy]: ../DEPLOYMENT.md#independent-github-release
-[imports]: ../packages/studio-editor/src/lib/imports.ts
-[pdfout]: ../packages/studio-editor/src/lib/print/batch-pdf.ts
+[imports]: ../packages/studio-editor/src/formats/imports.ts
+[pdfout]: ../packages/studio-editor/src/output/print/batch-pdf.ts
 [pdfcraft]: https://github.com/storytold/pdfcraft
 [vectorcraft]: https://github.com/storytold/vectorcraft

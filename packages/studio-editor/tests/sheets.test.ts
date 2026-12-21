@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { defaultDocument } from '../src/lib/model.js';
-import { sheetLayoutPreset, sheetLayoutPresets } from '../src/lib/sheets/catalogue.js';
-import { materializeSheetJob } from '../src/lib/sheets/job.js';
-import { millimetresToMicrometres, presetToDefinition, sheetPlanInput } from '../src/lib/sheets/normalize.js';
+import { defaultDocument } from '../src/model/model.js';
+import { sheetLayoutPreset, sheetLayoutPresets } from '../src/output/sheets/catalogue.js';
+import { materializeSheetJob } from '../src/output/sheets/job.js';
+import { millimetresToMicrometres, presetToDefinition, sheetPlanInput } from '../src/output/sheets/normalize.js';
 import {
   isSheetLayoutPreset,
   isSheetPlan,
   isSheetPlanForRequest,
   type SheetDefinition,
   type SheetLayoutPreset,
-} from '../src/lib/sheets/types.js';
+} from '../src/output/sheets/types.js';
 
 describe('classic sheet domain', () => {
   it('normalizes physical dimensions to exact integer micrometres', () => {

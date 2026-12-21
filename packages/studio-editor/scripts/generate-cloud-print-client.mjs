@@ -5,8 +5,16 @@ import { dirname, resolve } from 'node:path';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const source = process.argv[2] ?? process.env.MB_PRINT_CLOUD_OPENAPI ?? resolve(root, 'openapi/mb-print-cloud.json');
-const output = resolve(root, 'src/lib/cloud-print/schema.ts');
-const command = resolve(root, '../../node_modules/.bin/openapi-typescript');
-const result = spawnSync(command, [source, '--output', output], { stdio: 'inherit' });
-if (result.error) throw result.error;
-process.exitCode = result.status ?? 1;
+const output = resolve(root, 'src/output/cloud-print/schema.ts');
+const bin = resolve(root, '../../node_modules/.bin');
+// Format with the repository's Prettier config, so regenerating an unchanged spec leaves the committed file as it is.
+const steps = [
+  [resolve(bin, 'openapi-typescript'), [source, '--output', output]],
+  [resolve(bin, 'prettier'), ['--write', '--log-level', 'warn', output]],
+];
+for (const [command, args] of steps) {
+  const result = spawnSync(command, args, { stdio: 'inherit' });
+  if (result.error) throw result.error;
+  process.exitCode = result.status ?? 1;
+  if (process.exitCode !== 0) break;
+}

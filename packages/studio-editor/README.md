@@ -17,6 +17,83 @@ import '@makersbrain/studio-editor/themes/standalone.css';
 The legacy `@makersbrain/studio-editor/style.css` export combines those two
 stylesheets for backwards compatibility.
 
+## Layer entry points
+
+The root entry exports the editor and its components. Each layer of the
+package also has an entry point of its own, which loads that layer and the
+layers below it, never the Svelte components:
+
+| Entry point | Contents |
+| --- | --- |
+| `@makersbrain/studio-editor/model` | label document types and document helpers |
+| `@makersbrain/studio-editor/core` | commands, history, geometry, text runs, templates, codes, `EditorPort` |
+| `@makersbrain/studio-editor/engine` | printer SDK boundary: document translation, materialization, plan execution, `createPrinterSdk` and the `PrinterSdkWasm` module interface |
+| `@makersbrain/studio-editor/persistence` | `EditorDatabase` (IndexedDB) and the autosaver |
+| `@makersbrain/studio-editor/formats` | Studio files, asset imports, SVG export, browser file helpers |
+| `@makersbrain/studio-editor/output` | print routes and jobs, continuous media, batches, sheets, La Poste, device transports |
+| `@makersbrain/studio-editor/sources` | asset sources and registry, asset catalog client, external resources, fonts, `AssetLibrary` |
+| `@makersbrain/studio-editor/data` | data sources, queries and field mapping, data table limits, `openDataFile` and the data file worker protocol |
+| `@makersbrain/studio-editor/data/workers/text`, `/excel`, `/parquet`, `/sqlite`, `/duckdb` | the data file readers, one worker entry each, which the host starts (see [Data files](#data-files)) |
+
+```ts
+import { defaultDocument } from '@makersbrain/studio-editor/model';
+import { DocumentHistory, updateDocument } from '@makersbrain/studio-editor/core';
+```
+
+Each name comes from the layer that declares it: `ContinuousMediaError`, for
+example, is exported by `/core`, not by `/output`. `/model` and `/core` load
+in plain Node, without a bundler or Svelte. `/output` and `/sources`, like the
+root entry, import JSON files and need a bundler. Importing only
+`/persistence` leaves the stored preferences untyped; the root entry declares
+their type.
+
+## Data files
+
+`openDataFile(file, signal, workers)` from `/data` opens a CSV, TSV, JSON,
+JSON lines, XLSX, SQLite, DuckDB or Parquet file as a `DataSource`. Each
+listing and each read runs in a new worker that the host starts, so the
+host's bundler builds the worker entries. Give one `{ create, urls }` for
+each reader you ship; a file whose reader is missing is refused. With Vite:
+
+```ts
+import { openDataFile, type DataFileWorkers } from '@makersbrain/studio-editor/data';
+import sqliteWasm from 'sql.js/dist/sql-wasm-browser.wasm?url';
+
+const workers: DataFileWorkers = {
+  text: {
+    create: () =>
+      new Worker(new URL('@makersbrain/studio-editor/data/workers/text', import.meta.url), { type: 'module' }),
+  },
+  sqlite: {
+    create: () =>
+      new Worker(new URL('@makersbrain/studio-editor/data/workers/sqlite', import.meta.url), { type: 'module' }),
+    urls: { wasm: sqliteWasm },
+  },
+};
+const source = await openDataFile(file, signal, workers);
+```
+
+The readers are optional peer dependencies: install the ones of the workers
+you start. `/data` loads none of them.
+
+`dataFileAccept` lists every extension the package reads, for a file
+input's `accept`, whichever readers you pass to `openDataFile`. A host that
+ships fewer readers writes its own list; `openDataFile` refuses the other
+files with "Choose a supported data file."
+
+| Worker entry | Reads | Install | `urls` |
+| --- | --- | --- | --- |
+| `/data/workers/text` | CSV, TSV, JSON, JSON lines | nothing | none |
+| `/data/workers/excel` | XLSX | `fflate`, `ssf` | none |
+| `/data/workers/parquet` | Parquet | `hyparquet`, `hyparquet-compressors` | none |
+| `/data/workers/sqlite` | SQLite | `sql.js` | `wasm`: `sql.js/dist/sql-wasm-browser.wasm` |
+| `/data/workers/duckdb` | DuckDB | `@duckdb/duckdb-wasm` | `wasm`: `@duckdb/duckdb-wasm/dist/duckdb-eh.wasm`, `worker`: `@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js` |
+
+Each entry exports its handler (`readTextFile`, `readExcelFile`,
+`readParquetFile`, `readSqliteFile`, `readDuckdbFile`), which takes the
+`FileRequest` a host posts, and installs it only when the module runs as a
+worker, so a test can import an entry and call the handler.
+
 ## Editor composition
 
 Use `exportBatchPdf(sdk, jobs)` to export up to 1,000 pages in one PDF.
@@ -24,9 +101,51 @@ Each job supplies a resolved `document` and a positive integer `copies`.
 The helper renders each document once, preserves its physical dimensions
 and keeps its copies together in input order.
 
-For temporary records, pass `persistData={false}` and `initialTab="data"`
-to `LabelEditor`. The Data panel skips browser storage and Library saves
-a new template with no records. The host manages any separate autosave.
+`LabelEditor` takes its services, such as the printer SDK, the printers and
+the asset sources, as one `StudioServices` object through Svelte context.
+Call `setStudioServices` while the host component initialises, and give a
+value that changes as a getter so the editor follows it:
+
+```svelte
+<script lang="ts">
+  import {
+    LabelEditor,
+    createEditorStore,
+    defaultDocument,
+    setStudioServices,
+    type PrinterSdk,
+  } from '@makersbrain/studio-editor';
+  const editor = createEditorStore(defaultDocument());
+  let sdk = $state.raw<PrinterSdk>();
+  setStudioServices({
+    printing: {
+      get sdk() {
+        return sdk;
+      },
+      get materializer() {
+        return sdk;
+      },
+    },
+    host: { persistData: true },
+  });
+</script>
+
+<LabelEditor {editor} />
+```
+
+The groups are `printing` (`sdk`, `materializer`, `printers`, `printerId`,
+`onPrinter`), `assets` (`resourceProvider`, `sources`, `library`,
+`revision`) and `host` (`onStorageSettings`, `onOpenTemplate`,
+`onChooseData`, `persistData`). An absent service keeps the editor's
+default: without `assets.sources`, for example, the chooser offers This
+browser and `assets.resourceProvider`. The matching `LabelEditor` props,
+such as `sdk` and `persistData`, are deprecated but keep working until the
+next major release, and a prop wins over the same service in the context.
+
+For temporary records, give `host.persistData` as `false` and pass
+`initialTab="data"` to `LabelEditor`. The Data panel skips browser storage
+and Library saves a new template with no records. The host manages any
+separate autosave.
 
 `LabelEditor` renders a menu bar, a drawing toolbar, the canvas, and a sidebar
 holding Layers and Properties. Everything else — Media & zones, Data, Assets,
@@ -35,7 +154,7 @@ Library, Guides — opens as a modal dialog from the `Label` and `View` menus.
 Host applications extend the shell through four slots:
 
 ```svelte
-<LabelEditor {editor} {sdk}>
+<LabelEditor {editor}>
   <BrandLockup slot="brand" product="Studio"/>
   <Menu slot="menu-start" label="File">…</Menu>
   <Menu slot="menu-end" label="Print">…</Menu>
@@ -44,18 +163,26 @@ Host applications extend the shell through four slots:
 </LabelEditor>
 ```
 
-External assets use a provider boundary. A host may pass a client directly:
+External assets use a provider boundary. A host may give a client directly:
 
 ```svelte
 <script lang="ts">
-  import { AssetCatalogClient, LabelEditor } from '@makersbrain/studio-editor';
+  import {
+    AssetCatalogClient,
+    LabelEditor,
+    createEditorStore,
+    defaultDocument,
+    setStudioServices,
+  } from '@makersbrain/studio-editor';
+  const editor = createEditorStore(defaultDocument());
   const resourceProvider = new AssetCatalogClient({
     baseUrl: 'http://127.0.0.1:8766',
     token: () => sessionStorage.getItem('asset-catalog-token') ?? undefined
   });
+  setStudioServices({ assets: { resourceProvider } });
 </script>
 
-<LabelEditor {editor} {sdk} {resourceProvider}/>
+<LabelEditor {editor}/>
 ```
 
 `AssetCatalogClient` follows the bundled `mbprint-asset-catalog` OpenAPI

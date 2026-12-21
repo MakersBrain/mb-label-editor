@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { renderPng, validateDocument } from '@makersbrain/printer-sdk/node';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { FontResource, LabelDocument, TextElement } from '../src/lib/model.js';
+import type { FontResource, LabelDocument, TextElement } from '../src/model/model.js';
 import {
   MIXED,
   boxStylePatch,
@@ -15,10 +15,10 @@ import {
   sliceRuns,
   styleRange,
   withText,
-} from '../src/lib/text-runs.js';
-import { mergeText } from '../src/lib/template/materialize.js';
-import { patchElement } from '../src/lib/commands.js';
-import { bundledFace, withThermalFallback } from '../src/lib/bundled-fonts.js';
+} from '../src/core/text/text-runs.js';
+import { mergeText } from '../src/core/template/materialize.js';
+import { patchElement } from '../src/core/commands.js';
+import { bundledFace, withThermalFallback } from '../src/sources/fonts/bundled-fonts.js';
 import { defaultDocument, downgradeSdkDocument, exportSvg, fromSdkDocument, toSdkDocument } from '../src/index.js';
 
 const face = (id: string, file: string, weight: number): FontResource => ({
@@ -311,10 +311,10 @@ describe('text runs in documents', () => {
 });
 
 describe('text run outlines', () => {
-  let outlineTextElement: typeof import('../src/lib/text-outline.js').outlineTextElement;
+  let outlineTextElement: typeof import('../src/core/text/text-outline.js').outlineTextElement;
   beforeAll(async () => {
     (globalThis as unknown as { self: unknown }).self = globalThis;
-    ({ outlineTextElement } = await import('../src/lib/text-outline.js'));
+    ({ outlineTextElement } = await import('../src/core/text/text-outline.js'));
   });
   it('draws each run in its own face and size', () => {
     const plain = outlineTextElement(text(), regular);

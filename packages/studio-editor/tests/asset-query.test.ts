@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { createAssetQueryController } from '../src/lib/asset-query.svelte.js';
+import { createAssetQueryController } from '../src/ui/assets/asset-query.svelte.js';
 import { effectScope, reactiveValue } from './helpers/runes.svelte.js';
 import type {
   ExternalResourcePage,
   ExternalAsset,
   ExternalResourceProvider,
-} from '../src/lib/external-resources/types.js';
+} from '../src/sources/external-resources/types.js';
 
 const cleanup: Array<() => void> = [];
 afterEach(() => {

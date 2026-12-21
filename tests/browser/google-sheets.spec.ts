@@ -2,12 +2,15 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { normalizePdf } from '@makersbrain/printer-sdk/node';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import jsQR from 'jsqr';
 import { PDFDocument } from 'pdf-lib';
 import { mockDrive, testToken } from './mock-drive.js';
 import { panelButton } from './panels.js';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
 
 // Only the local Playwright server approves this synthetic origin.
 test.skip(!!process.env.PLAYWRIGHT_BASE_URL, 'The hosted origin must never trust the test dialog.');
@@ -911,9 +914,11 @@ test('English validation explains invalid quantities and keeps printing disabled
 
 test('Sheets reuses large artwork and preserves preview pixels and printer commands', async ({ page }) => {
   await page.goto('/#google-sheets');
-  const result = await page.evaluate(async () => {
-    const { loadPrinterSdk, imageDocument } = await import('/src/sdk.js');
-    const { sheetRenderer } = await import('/src/google-sheets/thermal.js');
+  const result = await page.evaluate(async (root) => {
+    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
+    // The /engine entry the app loads from dist, so the page holds one copy of the adapter.
+    const { imageDocument } = await import(`${root}packages/studio-editor/dist/engine/index.js`);
+    const { sheetRenderer } = await import('/src/integrations/google-sheets/thermal.js');
     const sdk = await loadPrinterSdk();
     const canvas = new OffscreenCanvas(768, 513);
     const ctx = canvas.getContext('2d')!;
@@ -968,7 +973,7 @@ test('Sheets reuses large artwork and preserves preview pixels and printer comma
       }
     }
     return { matches, renders };
-  });
+  }, `/@fs${root}`);
   expect(result.renders).toBe(3);
   expect(result.matches).toEqual([true, true, true, true, true, true]);
 });

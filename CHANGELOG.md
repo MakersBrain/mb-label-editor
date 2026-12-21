@@ -101,6 +101,46 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 - Added the optional MB UI/Shadcn semantic adapter and applied it, including the
   canonical brand lockup and native light/dark palettes, to the hosted PWA.
 - Added clean-package and browser acceptance for both styling modes.
+- Each layer of the editor package has an entry point:
+  `@makersbrain/studio-editor/model`, `/core`, `/engine`, `/persistence`,
+  `/formats`, `/output`, `/sources` and `/data`. One loads its layer and the
+  layers below it, without the Svelte components. `/model` and `/core` load
+  in plain Node; `/output` and `/sources`, like the root entry, import JSON
+  and need a bundler. The root entry keeps every export.
+- `LabelEditor` takes its services through Svelte context: the host calls
+  `setStudioServices` with a `StudioServices` object, grouped as `printing`
+  (`sdk`, `materializer`, `printers`, `printerId`, `onPrinter`), `assets`
+  (`resourceProvider`, `sources`, `library`, `revision`) and `host`
+  (`onStorageSettings`, `onOpenTemplate`, `onChooseData`, `persistData`).
+  `getStudioServices` and `resolveServices` are exported too.
+- Deprecated: the service props of `LabelEditor` (`sdk`, `materializer`,
+  `resourceProvider`, `assetSources`, `assetLibrary`, `assetRevision`,
+  `printers`, `printerId`, `onPrinter`, `onStorageSettings`,
+  `onOpenTemplate`, `onChooseData` and `persistData`). They keep working
+  until the next major release, and a prop wins over the same service given
+  through `setStudioServices`.
+- The adapter from the printer SDK's WebAssembly module is in `/engine`:
+  `createPrinterSdk(wasm, { diagnostics, onCall })` adapts the module the
+  host loads (`PrinterSdkWasm` types it), and the package no longer depends
+  on `@makersbrain/printer-sdk`. On the unreleased layer entry points,
+  `isSheetPlan`, `SheetPlan`, `SheetPlanInput`, `SheetOptions`,
+  `SheetDefinition`, `SheetGridDefinition`, `SheetExplicitDefinition`,
+  `SheetSlot`, `SheetFillOrder`, `SheetExporter` and `SheetDiagnostic`
+  moved from `/output` to `/engine`, and `assertDocumentReadyForOutput` to
+  `/core`. The root entry is unchanged.
+- The data file readers are in the package. `/data` exports
+  `openDataFile(file, signal, workers)` with its `DataFileWorkers` types,
+  `dataFileAccept`, `maxDataFileBytes`, the data table limits and helpers
+  (`maxRows`, `maxColumns`, `maxCells`, `maxCellLength`, `maxTables`,
+  `checkShape`, `tableBuilder`, `normalizeTable`, `quotedIdentifier`) and
+  the worker protocol (`FileRequest`, `FileReaderUrls`, `FileReply`,
+  `FileRequestHandler`, `installFileWorker`, `replyToFileRequest`). The
+  readers are worker entries that the host starts: `/data/workers/text`,
+  `/excel`, `/parquet`, `/sqlite` and `/duckdb`. SQLite and DuckDB load
+  their WebAssembly from URLs the host sends with each request.
+  `@duckdb/duckdb-wasm`, `sql.js`, `hyparquet`, `hyparquet-compressors`,
+  `ssf` and `fflate` are optional peer dependencies: install the ones of
+  the readers you start.
 
 ## 0.1.0 - 2026-08-29
 

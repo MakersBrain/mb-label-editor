@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it, vi } from 'vitest';
-import { createDriveAssetSource } from '../../../apps/pwa/src/google-drive/asset-source.js';
-import type { LibraryFile } from '../../../apps/pwa/src/google-drive/library.svelte.js';
+import { createDriveAssetSource } from '../../../apps/pwa/src/integrations/google-drive/asset-source.js';
+import type { LibraryFile } from '../../../apps/pwa/src/integrations/google-drive/library.svelte.js';
 import {
   assetKey,
   createAssetPlacement,
