@@ -133,10 +133,15 @@ proposed, to confirm. The product owner confirmed it on 2026-12-21 (question
   writes back to an equal value. The choice can be reversed later without
   touching callers, because `jsonschema` validation runs before the types
   are ever used.
-- **Validation before types:** the `model` feature validates with
-  `jsonschema` first, then deserialises into the generated types, then runs
-  the rules that JSON Schema cannot express (E1-05). Serde alone accepts
-  five of the invalid fixtures.
+- **Validation before types:** the `model` feature checks the schema
+  first, then deserialises into the generated types, then runs the rules
+  that JSON Schema cannot express (E1-05). Serde alone accepts ten of the
+  invalid fixtures. Decided 2026-12-21: `jsonschema` stays native and test
+  only, because it would add about 424 KB brotli to the WebAssembly module
+  (S3 keeps it out). E1-05 checks the schema with `model::check_schema`, a
+  checker written for exactly the keywords the v6 schema uses (about 47 KB
+  brotli), and a native test checks that it gives the same verdict as
+  `jsonschema` on every fixture and on about 26,000 one-node mutations.
 - **TypeScript:** json-schema-to-typescript, run by mb-studio on the schema
   at the pinned SDK commit and written to `src/model/generated.ts`, the path
   plan 3.2 names. The editor is the only TypeScript consumer of v6, and
@@ -353,7 +358,7 @@ later the engine refuse the same documents for the same reasons.
   - Every rule and every limit has at least one fixture, and the test
     asserts both that the fixture is schema-valid and that it fails with the
     expected code. Rule 7 has a fixture for each container.
-  - The five invalid fixtures that serde accepts (see "Choosing the type
+  - The ten invalid fixtures that serde accepts (see "Choosing the type
     generators") are rejected.
   - No error carries user data (8.2). The invalid fixtures put a marker
     string, such as `USERDATA-7f3a`, in every id, title, text, field name,
@@ -619,7 +624,11 @@ labels print the same dots.
      used and the width, height and SHA-256 of the packed raster of each in
      `expected/<name>.thermal.json`:
      - `editor`: the render of `<name>.thermal-input.json`. This is what
-       users print today, and the baseline E4 compares against.
+       users print today, and the baseline E4 compares against. For a
+       templated file it is the design with its `{{field}}` placeholders:
+       printing substitutes a record first, so the record checks the
+       renderer, not substitution. A baseline of a substituted record is
+       left to E1-17 or E4.
      - `saved`: the render of the saved file itself, for information. It
        differs where the editor's print path changes the document: a file
        without `makersbrain.render:dither` prints with `auto` (ordered
@@ -639,7 +648,9 @@ labels print the same dots.
   - A coverage check fails when a field of `mb-label-v5.schema.json` or of
     `EditorMetadata` appears in no corpus file.
   - Every corpus file opens in today's editor and saves back unchanged
-    (`documentsEqual`).
+    (`documentsEqual`). `product-label`, which no editor wrote, gains an
+    `aspect` constraint and an `auto` dither on its first save; its second
+    save is unchanged.
   - The thermal records come from the SDK at the pinned commit and are
     reproducible. `atelier-products` lists its QR code as editor-drawn, and
     `product-label` records `auto` for `editor` and `Threshold(128)` for
@@ -1235,6 +1246,23 @@ them; they go into the SDK schema as one small change.
 | --- | --- | --- |
 | S9 | `colour.spots`: `process` prints an ink spot with its fallback colour and leaves out the special roles (cut, white, varnish, foil, score, perforation, engrave). | The description says process prints every spot with its process colour, which would print cut lines and varnish areas as ink. U3 question 8. |
 | S10 | `outputs`: a new label sheet design gets a `label-sheet` profile, beside the pdf profile of a blank design and the thermal profile of a label. | W10 named only pdf and thermal. U1 question 2. |
+
+### C.4 Schema changes from the E1 reviews
+
+Found while reviewing E1-05 and E1-08 on 2026-12-21. Unlike C.3, S11
+changes a bound, so the Rust and TypeScript types are generated again.
+
+| # | Change | Why |
+| --- | --- | --- |
+| S11 | `printer.density`: maximum 8 instead of 15. | `protocol::plan` refuses anything outside 1 to 8 (`protocol.rs:280-281`) and maps 1 to 8 onto each model's own scale, so 9 to 15 pass the schema and fail the job. |
+| S12 | `colour.icc`: the description no longer says "CMYK only". | Nothing enforces it, and grey profiles and RGB output intents exist. E9 decides. |
+
+Found at the same time and left where they belong: a sheet preset catalogue
+for `imposition.sheet.preset` (E7, E6a; the fixture's `a4-4up-a6` must then
+be a real id), Phomemo preset ids that repeat within a model (`30x15`,
+`30x12`; mb-printer-core, before E6a reads `media.preset`), and E1-05's rule
+that a media preset needs a printer model, which E1-17 meets by writing
+neither.
 
 ## Appendix D: where the plan and the draft were wrong about the code
 
