@@ -1187,3 +1187,31 @@ No success measures are defined for release 1.
   through the PWA's workspace dependency, hoisted to the root. The
   adapter's history before the move is in `apps/pwa/src/sdk.ts`;
   `git blame -C -C` traces 488 of its 565 lines there.
+- 2026-12-21 — E0-17 done: the data table limits (`data/table.ts`, 58
+  lines) and the worker protocol (`data/file-worker.ts`, 18 to 52 lines:
+  `FileRequest` with its `FileReaderUrls`, `FileReply`,
+  `replyToFileRequest` and `installFileWorker`, which installs a handler
+  only inside a worker) moved from `apps/pwa/src/data/` to the package's
+  data layer, and the five readers to `src/data/workers/` (`text` 160,
+  `excel` 204, `parquet` 51, `sqlite` 49 and `duckdb` 64 lines), each
+  published as `/data/workers/<name>` and exporting its handler
+  (`readTextFile`, `readExcelFile`, `readParquetFile`, `readSqliteFile`,
+  `readDuckdbFile`). The readers no longer use `?url`: SQLite and DuckDB
+  take their WebAssembly, and DuckDB its worker script, from URLs in the
+  request. `openDataFile(file, signal, workers)` (`data/files.ts`, 99
+  lines) takes a `{ create, urls }` per reader and refuses a file whose
+  reader the host left out; the PWA's `data/files.ts` (84 to 37 lines)
+  keeps the `new Worker(new URL(...), { type: 'module' })` factories and
+  the `?url` imports. The six readers (`@duckdb/duckdb-wasm`, `sql.js`,
+  `hyparquet`, `ssf`, and with them `hyparquet-compressors` and `fflate`)
+  are optional peer dependencies. ESLint lets only the worker entries
+  import them; a unit test and `test:package` prove that `/data` loads
+  none of them, and `test:package` loads each worker entry in plain Node
+  and bundles all five as workers. The Excel entry takes `ssf` through its
+  default export so that it loads in Node. 25 unit tests run the text,
+  Excel, SQLite and Parquet handlers on fake files and `openDataFile`
+  with stand-in workers. The production build emits the same WebAssembly
+  files and five worker chunks, now named `<name>-<hash>.js` instead of
+  `<name>.worker-<hash>.js`; the service worker still caches them on first
+  use (it precaches only the shell), and every reader still works after
+  an offline reload. The browser specs are unchanged.
