@@ -1091,8 +1091,11 @@ No success measures are defined for release 1.
   the shortcut viewer). The side panel's open state per layout, its tabs
   and rail pages, the way back, the rail buttons and the resizing moved to
   `ui/shell/sidebar.svelte.ts` (209 lines, `createSidebar`) with the same
-  storage keys. Dialogs and the docked record sheet stay in the shell.
-  `tests/pure/keyboard.test.ts` (20 tests, both guards included) and
-  `tests/sidebar.test.ts` (10) cover them. Behaviour is unchanged: the
+  storage keys. The open state per layout moved although Appendix D kept
+  it in the shell, because the rail buttons and the rail pages need it;
+  the media queries and the layout stay in the shell. Dialogs and the
+  docked record sheet stay in the shell too.
+  `tests/pure/keyboard.test.ts` (21 tests, both guards included) and
+  `tests/sidebar.test.ts` (11) cover them. Behaviour is unchanged: the
   browser and visual suites pass, and a probe of every shortcut and side
   panel path (111 states and an export) matches the pre-split build.
