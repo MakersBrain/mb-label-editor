@@ -47,6 +47,16 @@ test('a drag stays within the interaction budget', async ({ page }) => {
   const input = page.locator('input[type=file][accept*=".mbs.json"]');
   await input.setInputFiles({ name: 'fixture.mbs.json', mimeType: 'application/json', buffer: fixture });
   await expect(page.locator('footer')).toContainText('Opened');
+  // Warm-up: only the thermal preview renders through the SDK, so show it until the opened label has
+  // rendered once. A render counter that is not wired fails here instead of passing every budget at 0.
+  const mode = page.getByRole('group', { name: 'Rendering mode' });
+  await mode.getByRole('button', { name: 'Thermal preview' }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.__mbPerf?.render ?? 0), { message: 'SDK renders in the warm-up' })
+    .toBeGreaterThan(0);
+  // The thermal preview hides the editing layers: drag in the SVG editor, where a render is a regression.
+  await mode.getByRole('button', { name: 'SVG editor' }).click();
+  await expect(mode.getByRole('button', { name: 'SVG editor' })).toHaveAttribute('aria-pressed', 'true');
 
   const insertText = page.getByRole('button', { name: 'Text', exact: true }).first();
   const insertStart = Date.now();
