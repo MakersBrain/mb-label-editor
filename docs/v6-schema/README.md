@@ -5,7 +5,9 @@
 The v6 document schema and its fixtures now live in
 [mb-printer-sdk](https://github.com/MakersBrain/mb-printer-sdk), which is
 their one owner. Story E1-03 of the [E1 stories](../stories/e1-v6-schema.md)
-moved them there from this folder, unchanged, from mb-studio commit `67a986b`.
+moved them there from this folder at mb-studio commit `67a986b`: the fixtures
+unchanged, the schema with only its `$comment` naming its new README, and the
+README fitted to the SDK.
 Phase 2 of the [universal editor plan](../universal-editor-plan.md) moves them
 on to `mb-studio-sdk`. Do not copy them back: change them in the SDK, then pin
 the new SDK commit here with `npm run sdk:pin`.
