@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { parse, type Font } from 'opentype.js';
+import type { Font } from 'opentype.js';
 import type { FontResource, PathCommand, PathElement, TextElement } from '../../model/model.js';
+import { parseFont as parseOpenType } from './opentype.js';
 import { resolveRun, runLines } from './text-runs.js';
 
 function parseFont(font: FontResource): Font {
   const binary = atob(font.data);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  return parse(bytes.buffer);
+  return parseOpenType(bytes.buffer);
 }
 
 /**
