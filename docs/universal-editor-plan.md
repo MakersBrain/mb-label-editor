@@ -423,7 +423,7 @@ out the page.
 apps/pwa/src/
   main.ts
   app/
-    create-app.ts         builds StudioServices: engine, printer client, registries,
+    create-app.svelte.ts  builds StudioServices: engine, printer client, registries,
                           persistence, preferences
     routes.svelte.ts      Home, Design, Data, Review, Assets
   integrations/
@@ -1101,7 +1101,7 @@ No success measures are defined for release 1.
   panel path (111 states and an export) matches the pre-split build.
 - 2026-12-21 — E0-13 done: the document and preference persistence modules
   moved to `apps/pwa/src/app/`, and `createApp` in
-  `app/create-app.svelte.ts` (243 lines; a runes module, because the SDK,
+  `app/create-app.svelte.ts` (245 lines; a runes module, because the SDK,
   the printers, the asset sources and their revision are state and the
   sessions use effects) builds the external resource settings, the
   database, the document and Drive sessions, the asset sources,
@@ -1111,9 +1111,12 @@ No success measures are defined for release 1.
   1,395 lines; script 809 to 704) calls it once while it initialises and
   creates no database, session or registry; the editor store, the status
   line, the online state and the printer choice stay in `App.svelte` and
-  reach `createApp` as functions. It imports only the root entry, so no
-  subpath mapping was needed. `tests/create-app.test.ts` (7 tests) runs it
-  in Node with fake-indexeddb and stand-ins for the SDK and Drive.
+  reach `createApp` as functions. It builds the database from
+  `@makersbrain/studio-editor/persistence`, the entry point's first
+  consumer (decision 4): the root tsconfig and the editor's Vitest project
+  map the layer entry points to `src`, and the PWA bundle keeps one copy of
+  the database module. `tests/create-app.test.ts` (8 tests) runs it in Node
+  with fake-indexeddb and stand-ins for the SDK and Drive.
   Behaviour is unchanged: the browser and visual suites pass, and a probe
   of start-up, autosave and restore, preferences, the Drive and Sheets
   entry points and the asset chooser (27 states) matches the earlier build.
