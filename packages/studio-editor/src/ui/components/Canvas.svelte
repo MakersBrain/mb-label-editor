@@ -1,12 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { createCanvasInteractions } from '../canvas/interaction.svelte.js';
-  import { elementRootBounds } from '../../core/geometry/zones.js';
   import type { DocumentMaterializer } from '../../engine/materialization.js';
   import { onDestroy } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { labelToScreen, PX_PER_MM } from '../../core/view.js';
-  import { patchElement } from '../../core/commands.js';
+  import { labelToScreen } from '../../core/view.js';
   import Viewport from '../canvas/Viewport.svelte';
   import PageView from '../canvas/PageView.svelte';
   import ProofPreview from '../canvas/ProofPreview.svelte';
@@ -16,10 +14,10 @@
   import DrawPreview from '../canvas/overlays/DrawPreview.svelte';
   import Guides from '../canvas/overlays/Guides.svelte';
   import Measure from '../canvas/overlays/Measure.svelte';
+  import TextEditOverlay from '../canvas/overlays/TextEditOverlay.svelte';
   import { insertPathNodeAt } from '../canvas/overlays/path-nodes.js';
   import type { PrinterDefinition, PrinterSdk } from '../../engine/sdk-types.js';
-  import RichTextEditor from './RichTextEditor.svelte';
-  import type { LabelDocument, LabelElement, Point, TextElement } from '../../model/model.js';
+  import type { LabelDocument, Point } from '../../model/model.js';
   import type { InsertType } from '../../core/insert.js';
   interface Props {
     editor: EditorStore;
@@ -132,55 +130,8 @@
     interactions.dispose();
   });
   const displayHeight = $derived(previewDocument?.media.height ?? editor.document.media.height);
-  /** Text element being edited in place, with its draft. The textarea lives in the unscaled chrome layer over the element. */
+  /** The text element being edited in place: a double-click on the element layer starts it, and its editor lives in the chrome layer. */
   let editingText = $state<string | undefined>();
-  const editingElement = $derived(
-    editingText
-      ? (editor.document.elements.find((item) => item.id === editingText && item.type === 'text') as
-          Extract<LabelElement, { type: 'text' }> | undefined)
-      : undefined,
-  );
-  const editingRect = $derived.by(() => {
-    const element = editingElement;
-    if (!element) return undefined;
-    const media = { width: editor.document.media.width, height: displayHeight };
-    const root = elementRootBounds(editor.document, element);
-    const origin = labelToScreen({ x: root.x, y: root.y }, editor.view, media);
-    return {
-      left: origin.x,
-      top: origin.y,
-      width: root.width * PX_PER_MM * editor.view.zoom,
-      height: root.height * PX_PER_MM * editor.view.zoom,
-    };
-  });
-  /** The fields in-place editing changes: the text, its runs and the box's character settings. */
-  const editedFields = [
-    'text',
-    'runs',
-    'fontFamily',
-    'fontWeight',
-    'fontResourceId',
-    'fontSize',
-    'color',
-    'fontStyle',
-    'underline',
-    'letterSpacing',
-  ] as const;
-  function commitTextEdit(draft: TextElement) {
-    const element = editor.document.elements.find((item) => item.id === draft.id);
-    if (element?.type !== 'text') return;
-    const patch: Partial<TextElement> = {};
-    for (const field of editedFields)
-      if (JSON.stringify(draft[field]) !== JSON.stringify(element[field]))
-        (patch as Record<string, unknown>)[field] = structuredClone($state.snapshot(draft[field]));
-    // The draft's runs go with its text, so the command keeps them as typed.
-    if ('text' in patch) patch.runs = structuredClone($state.snapshot(draft.runs));
-    if (Object.keys(patch).length) editor.execute(patchElement(draft.id, patch));
-  }
-  // Editing ends when the element stops being the only selection (a click elsewhere, Escape, delete).
-  $effect(() => {
-    if (editingText && !(editor.selection.size === 1 && editor.selection.has(editingText))) editingText = undefined;
-  });
   /** Screen anchors for the informational chrome, which is not scaled with the label. */
   const chromeAt = $derived((point: { x: number; y: number }) =>
     labelToScreen(point, editor.view, { width: editor.document.media.width, height: displayHeight }),
@@ -271,18 +222,7 @@
       {#if !editor.document.elements.length}
         <p class="empty-hint">Add text or a shape from the tools on the left, or drop an asset here.</p>
       {/if}
-      {#if editingRect && editingElement}
-        {#key editingText}
-          <RichTextEditor
-            {editor}
-            element={editingElement}
-            rect={editingRect}
-            scale={PX_PER_MM * editor.view.zoom}
-            oncommit={commitTextEdit}
-            onclose={() => (editingText = undefined)}
-          />
-        {/key}
-      {/if}
+      <TextEditOverlay {editor} {displayHeight} bind:editingText />
     </div>
   {/snippet}
 </Viewport>
