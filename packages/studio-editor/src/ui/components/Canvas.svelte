@@ -22,11 +22,11 @@
   import type { DocumentMaterializer } from '../../engine/materialization.js';
   import { onDestroy, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { fitToView, labelToScreen, rulerTicks, screenToLabel, PX_PER_MM, RULER_SIZE } from '../../core/view.js';
+  import { labelToScreen, screenToLabel, PX_PER_MM, RULER_SIZE } from '../../core/view.js';
   import { fontStack } from '../../sources/fonts/fonts.js';
   import { currentResolvedRecord } from '../../core/template/derived.js';
   import { deletePathNode, insertPathNode, patchElement, updateGeneratedPath } from '../../core/commands.js';
-  import ZoomControl from './ZoomControl.svelte';
+  import Viewport from '../canvas/Viewport.svelte';
   import type { PrinterDefinition, PrinterSdk } from '../../engine/sdk-types.js';
   import ThermalPreview from './ThermalPreview.svelte';
   import RichTextEditor from './RichTextEditor.svelte';
@@ -345,61 +345,8 @@
       interactions.removePenPoint();
     }
   }
-  function wheel(event: WheelEvent) {
-    event.preventDefault();
-    const viewport = event.currentTarget as HTMLElement;
-    const unit =
-      event.deltaMode === WheelEvent.DOM_DELTA_LINE
-        ? 16
-        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-          ? viewport.clientHeight
-          : 1;
-    if (event.shiftKey) {
-      const delta = (event.deltaX || event.deltaY) * unit;
-      editor.setView({ pan: { x: editor.view.pan.x - delta, y: editor.view.pan.y }, zoomMode: 'manual' });
-      return;
-    }
-    if (event.ctrlKey || event.metaKey) {
-      const delta = (event.deltaY || event.deltaX) * unit;
-      editor.setView({ pan: { x: editor.view.pan.x, y: editor.view.pan.y - delta }, zoomMode: 'manual' });
-      return;
-    }
-    const delta = (event.deltaY || event.deltaX) * unit;
-    const bounds = viewport.getBoundingClientRect();
-    editor.setZoom(editor.view.zoom * Math.exp(-delta * 0.0015), {
-      x: event.clientX - bounds.left - bounds.width / 2,
-      y: event.clientY - bounds.top - bounds.height / 2,
-    });
-  }
-  /** The canvas reports its size so fit-to-view and screen conversions can work from view state alone. */
+  /** Bound from the Viewport: pointer positions convert to label space from its box. */
   let viewportElement: HTMLElement | undefined = $state.raw();
-  $effect(() => {
-    const element = viewportElement;
-    if (!element) return;
-    const report = () => {
-      const { width, height } = element.getBoundingClientRect();
-      const viewport = { width: Math.round(width), height: Math.round(height) };
-      if (viewport.width !== editor.view.viewport.width || viewport.height !== editor.view.viewport.height)
-        editor.setView({ viewport });
-    };
-    report();
-    const observer = new ResizeObserver(report);
-    observer.observe(element);
-    return () => observer.disconnect();
-  });
-  // Fit mode follows the viewport, the media and the ruler gutters; any manual zoom or pan leaves it.
-  $effect(() => {
-    if (editor.view.zoomMode !== 'fit') return;
-    const viewport = editor.view.viewport;
-    if (!viewport.width || !viewport.height) return;
-    const next = fitToView({ width: editor.document.media.width, height: displayHeight }, viewport, {
-      rulerInset: editor.view.showRulers ? RULER_SIZE : 0,
-    });
-    untrack(() => {
-      if (next.zoom !== editor.view.zoom || next.pan.x !== editor.view.pan.x || next.pan.y !== editor.view.pan.y)
-        editor.setView(next);
-    });
-  });
   function movesWithDrag(element: LabelElement): boolean {
     return !!movedIds && elementAncestry(editor.document, element).some((item) => movedIds!.has(item.id));
   }
@@ -1152,13 +1099,6 @@
   const mediaSafeArea = $derived(
     safeAreaForResizedMedia(editor.document.media, editor.document.media.width, displayHeight),
   );
-  /** Ruler ticks follow the pan and zoom so the scale stays honest; the label origin is where the media's top-left lands on screen. */
-  const rulerOrigin = $derived(
-    labelToScreen({ x: 0, y: 0 }, editor.view, { width: editor.document.media.width, height: displayHeight }),
-  );
-  const horizontalTicks = $derived(
-    rulerTicks(editor.view.zoom, rulerOrigin.x - RULER_SIZE, Math.max(0, editor.view.viewport.width - RULER_SIZE)),
-  );
   /** Text element being edited in place, with its draft. The textarea lives in the unscaled chrome layer over the element. */
   let editingText = $state<string | undefined>();
   const editingElement = $derived(
@@ -1224,9 +1164,6 @@
   const chromeAt = $derived((point: { x: number; y: number }) =>
     labelToScreen(point, editor.view, { width: editor.document.media.width, height: displayHeight }),
   );
-  const verticalTicks = $derived(
-    rulerTicks(editor.view.zoom, rulerOrigin.y - RULER_SIZE, Math.max(0, editor.view.viewport.height - RULER_SIZE)),
-  );
   async function preparePreview() {
     const generation = ++previewGeneration;
     if (!sdk) {
@@ -1278,577 +1215,523 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
-<div
-  bind:this={viewportElement}
-  class="viewport"
-  class:thermal-mode={previewMode === 'thermal'}
-  class:with-rulers={editor.view.showRulers}
-  class:armed={!!editor.tool}
+<Viewport
+  {editor}
+  {displayHeight}
+  {previewMode}
+  bind:element={viewportElement}
   onclick={clearSelection}
-  onwheel={wheel}
   onpointerdown={gestureStart}
   onpointermove={moveDrag}
-  onpointerleave={() => (editor.pointer = undefined)}
   onpointerup={gestureEnd}
   onpointercancel={cancelInteraction}
   onkeydown={canvasKeydown}
-  tabindex="0"
-  role="application"
-  aria-label="Label canvas"
+  onguidestart={startGuide}
+  onguidemove={moveGuide}
+  onguideend={endGuide}
 >
-  {#if editor.view.showRulers}
-    <div
-      class="ruler horizontal"
+  <!-- Painted before the label so it sits behind it without a negative z-index. -->
+  {#if editor.document.media.shape === 'continuous'}<div
+      class="roll-continuation"
+      style={`top:${displayHeight * pxPerMm}px;width:${editor.document.media.width * pxPerMm}px`}
       aria-hidden="true"
-      title="Drag onto the label to add a horizontal guide"
-      onpointerdown={(event) => startGuide(event, 'y')}
-      onpointermove={moveGuide}
-      onpointerup={endGuide}
-      onpointercancel={endGuide}
     >
-      <svg width="100%" height={RULER_SIZE}>
-        {#each horizontalTicks as tick (tick.mm)}
-          <line x1={tick.at} x2={tick.at} y1={tick.major ? 6 : 13} y2={RULER_SIZE} />
-          {#if tick.label !== undefined}<text x={tick.at + 2} y={9}>{tick.label}</text>{/if}
-        {/each}
-      </svg>
-    </div>
-    <div
-      class="ruler vertical"
-      aria-hidden="true"
-      title="Drag onto the label to add a vertical guide"
-      onpointerdown={(event) => startGuide(event, 'x')}
-      onpointermove={moveGuide}
-      onpointerup={endGuide}
-      onpointercancel={endGuide}
-    >
-      <svg width={RULER_SIZE} height="100%">
-        {#each verticalTicks as tick (tick.mm)}
-          <line y1={tick.at} y2={tick.at} x1={tick.major ? 6 : 13} x2={RULER_SIZE} />
-          {#if tick.label !== undefined}<text x={2} y={tick.at - 2} transform={`rotate(-90 2 ${tick.at - 2})`}
-              >{tick.label}</text
-            >{/if}
-        {/each}
-      </svg>
-    </div>
-    <div class="ruler corner" aria-hidden="true">mm</div>
-  {/if}
+      <span>continuous roll</span>
+    </div>{/if}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="pan"
-    style={`transform:translate(calc(-50% + ${editor.view.pan.x}px),calc(-50% + ${editor.view.pan.y}px)) scale(${editor.view.zoom})`}
+    bind:this={mediaElement}
+    class:drop-target={!!assetDrag.current}
+    ondragover={assetDragOver}
+    ondrop={assetDrop}
+    class:grid={editor.view.showGrid}
+    class:continuous={editor.document.media.shape === 'continuous'}
+    class:round={editor.document.media.shape === 'round'}
+    class:has-bleed={(editor.document.media.bleedMm ?? 0) > 0}
+    class="media"
+    style={`width:${editor.document.media.width * pxPerMm}px;height:${displayHeight * pxPerMm}px;--grid:${editor.view.gridSize * pxPerMm}px;--bleed-size:${(editor.document.media.bleedMm ?? 0) * pxPerMm}px`}
+    style:background={editor.document.media.background ?? editor.document.media.paperColor}
   >
-    <!-- Painted before the label so it sits behind it without a negative z-index. -->
-    {#if editor.document.media.shape === 'continuous'}<div
-        class="roll-continuation"
-        style={`top:${displayHeight * pxPerMm}px;width:${editor.document.media.width * pxPerMm}px`}
-        aria-hidden="true"
-      >
-        <span>continuous roll</span>
-      </div>{/if}
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    {#if (editor.document.media.bleedMm ?? 0) > 0}<div
+        class="bleed-boundary"
+        style={`inset:-${(editor.document.media.bleedMm ?? 0) * pxPerMm}px`}
+        aria-label={`Bleed ${editor.document.media.bleedMm} mm`}
+      ></div>{/if}
+    {#if editor.document.media.showCutLine}<div class="trim-boundary" aria-label="Trim line"></div>{/if}
     <div
-      bind:this={mediaElement}
-      class:drop-target={!!assetDrag.current}
-      ondragover={assetDragOver}
-      ondrop={assetDrop}
-      class:grid={editor.view.showGrid}
-      class:continuous={editor.document.media.shape === 'continuous'}
-      class:round={editor.document.media.shape === 'round'}
-      class:has-bleed={(editor.document.media.bleedMm ?? 0) > 0}
-      class="media"
-      style={`width:${editor.document.media.width * pxPerMm}px;height:${displayHeight * pxPerMm}px;--grid:${editor.view.gridSize * pxPerMm}px;--bleed-size:${(editor.document.media.bleedMm ?? 0) * pxPerMm}px`}
-      style:background={editor.document.media.background ?? editor.document.media.paperColor}
-    >
-      {#if (editor.document.media.bleedMm ?? 0) > 0}<div
-          class="bleed-boundary"
-          style={`inset:-${(editor.document.media.bleedMm ?? 0) * pxPerMm}px`}
-          aria-label={`Bleed ${editor.document.media.bleedMm} mm`}
-        ></div>{/if}
-      {#if editor.document.media.showCutLine}<div class="trim-boundary" aria-label="Trim line"></div>{/if}
-      <div
-        class="safe-area-boundary"
-        style={`left:${mediaSafeArea.x * pxPerMm}px;top:${mediaSafeArea.y * pxPerMm}px;width:${mediaSafeArea.width * pxPerMm}px;height:${mediaSafeArea.height * pxPerMm}px`}
-        aria-label="Safe area"
+      class="safe-area-boundary"
+      style={`left:${mediaSafeArea.x * pxPerMm}px;top:${mediaSafeArea.y * pxPerMm}px;width:${mediaSafeArea.width * pxPerMm}px;height:${mediaSafeArea.height * pxPerMm}px`}
+      aria-label="Safe area"
+    ></div>
+    {#if editor.document.media.shape === 'continuous'}<div
+        class="safe-margin leading"
+        style={`height:${rollSettings.leadingMarginMm * pxPerMm}px`}
       ></div>
-      {#if editor.document.media.shape === 'continuous'}<div
-          class="safe-margin leading"
-          style={`height:${rollSettings.leadingMarginMm * pxPerMm}px`}
-        ></div>
-        <div class="safe-margin trailing" style={`height:${rollSettings.trailingMarginMm * pxPerMm}px`}></div>
-        <div class="cut-line"><span class="visually-hidden">Cut at {displayHeight.toFixed(2)} mm</span></div>{/if}
-      {#if previewMode === 'thermal' && sdk && previewDocument}<ThermalPreview
-          {sdk}
-          document={previewDocument}
-          zoom={editor.view.zoom}
-        />{/if}
-      {#if previewMode === 'thermal' && !sdk}<div class="thermal-empty">
-          Select a printer to load its thermal preview.
-        </div>{/if}
-      <div class="elements">
-        {#each sortedElements as element, rank (element.id)}
-          {#if element.type !== 'group' && isEffectivelyVisible(displayDocument, element)}
-            <button
-              type="button"
-              class:selected={editor.selection.has(element.id)}
-              class:locked={isEffectivelyLocked(displayDocument, element)}
-              class:exact={previewMode === 'thermal' && !!sdk}
-              class="element {element.type}"
-              data-id={element.id}
-              data-group-id={element.groupId}
-              style={styleFor(
-                element,
-                elementRootOffset(displayDocument, element),
-                movesWithDrag(element) ? dragPreviewDelta : undefined,
-                rank,
-              )}
-              onpointerdown={(event) => startDrag(event, element)}
+      <div class="safe-margin trailing" style={`height:${rollSettings.trailingMarginMm * pxPerMm}px`}></div>
+      <div class="cut-line"><span class="visually-hidden">Cut at {displayHeight.toFixed(2)} mm</span></div>{/if}
+    {#if previewMode === 'thermal' && sdk && previewDocument}<ThermalPreview
+        {sdk}
+        document={previewDocument}
+        zoom={editor.view.zoom}
+      />{/if}
+    {#if previewMode === 'thermal' && !sdk}<div class="thermal-empty">
+        Select a printer to load its thermal preview.
+      </div>{/if}
+    <div class="elements">
+      {#each sortedElements as element, rank (element.id)}
+        {#if element.type !== 'group' && isEffectivelyVisible(displayDocument, element)}
+          <button
+            type="button"
+            class:selected={editor.selection.has(element.id)}
+            class:locked={isEffectivelyLocked(displayDocument, element)}
+            class:exact={previewMode === 'thermal' && !!sdk}
+            class="element {element.type}"
+            data-id={element.id}
+            data-group-id={element.groupId}
+            style={styleFor(
+              element,
+              elementRootOffset(displayDocument, element),
+              movesWithDrag(element) ? dragPreviewDelta : undefined,
+              rank,
+            )}
+            onpointerdown={(event) => startDrag(event, element)}
+            onpointermove={moveDrag}
+            onpointerup={finishDrag}
+            onclick={(event) => clickElement(event, element)}
+            ondblclick={(event) => activateElement(event, element)}
+            aria-label={element.name}
+          >
+            {#if element.type === 'text' && !textPathFor(element)}<span
+                style={textBoxStyle(element)}
+                style:visibility={editingText === element.id ? 'hidden' : undefined}
+                ><span
+                  class="text-body"
+                  style={textStyle(element, fontGeneration) + (element.runs?.length ? RUNS_BODY : '')}
+                  >{#if element.runs?.length}{@const runs = displayRuns(element)}{@const fit = runsFit(
+                      element,
+                      runs,
+                      fontGeneration,
+                    )}{#each runs as run, index (index)}<span style={runStyle(element, run, fit)}>{run.text}</span
+                      >{/each}{:else}{merged(element.text)}{/if}</span
+                ></span
+              >
+            {:else if element.type === 'barcode'}<span class="placeholder" style:color={element.color}
+                >▥ {merged(element.value)}</span
+              >
+            {:else if element.type === 'qr'}<span class="placeholder" style:color={element.color}>▦</span>
+            {:else if element.type === 'rectangle'}<span class="shape-preview rectangle-preview"></span>
+            {:else if element.type === 'ellipse'}<span class="shape-preview ellipse-preview"></span>
+            {:else if element.type === 'triangle' || element.type === 'polygon' || element.type === 'star'}
+              <span class="shape-preview {element.type}-preview"></span><svg
+                class="shape-outline"
+                viewBox="0 0 1 1"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                ><path
+                  d={shapePathData(element)}
+                  fill={element.filled ? (element.fillColor ?? 'black') : 'none'}
+                  stroke={element.strokeColor ?? 'black'}
+                  stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)}
+                  stroke-linecap={element.strokeCap ?? 'butt'}
+                  stroke-linejoin={element.strokeJoin ?? 'miter'}
+                /></svg
+              >
+            {:else if element.type === 'line'}<span class="shape-preview line-preview"></span>
+            {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"
+                ><defs
+                  >{#if element.fillGradient}<linearGradient
+                      id={`gradient-${element.id}`}
+                      x1="0"
+                      y1="0"
+                      x2="1"
+                      y2="0"
+                      gradientTransform={`rotate(${element.fillGradient.angle} .5 .5)`}
+                      >{#each element.fillGradient.stops as stop}<stop
+                          offset={stop.offset}
+                          stop-color={stop.color}
+                          stop-opacity={stop.opacity ?? 1}
+                        />{/each}</linearGradient
+                    >{/if}</defs
+                >{#if element.generator?.kind === 'box3d' && element.generator.faceFills?.length}{#each pathSubpaths(element.commands) as face, faceIndex}<path
+                      d={pathDCommands(face)}
+                      fill={element.generator.faceFills[faceIndex] ?? 'none'}
+                      stroke="none"
+                    />{/each}{/if}<path
+                  d={pathD(element)}
+                  fill={element.generator?.kind === 'box3d' && element.generator.faceFills?.length
+                    ? 'none'
+                    : element.filled
+                      ? element.fillGradient
+                        ? `url(#gradient-${element.id})`
+                        : (element.fillColor ?? 'black')
+                      : 'none'}
+                  fill-rule={element.fillRule ?? 'nonzero'}
+                  stroke={element.strokeColor ?? 'black'}
+                  stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)}
+                  stroke-linecap={element.strokeCap ?? 'butt'}
+                  stroke-linejoin={element.strokeJoin ?? 'miter'}
+                  ondblclick={(event) => insertPathNodeAt(event, element)}
+                /></svg
+              >
+            {:else if element.type === 'image' || element.type === 'svg'}
+              {@const resource = resourcesById.get(element.resourceId)}
+              {#if resource}<img
+                  class="asset"
+                  style={`object-fit:${element.type === 'image' && element.fit === 'stretch' ? 'fill' : element.type === 'image' && element.fit === 'cover' ? 'cover' : 'contain'};filter:${element.type === 'image' && element.invert ? 'invert(1)' : 'none'}`}
+                  alt={element.name}
+                  src={resourceUrl(resource)}
+                />{:else}<span class="placeholder">Missing asset</span>{/if}
+            {:else}<span class="placeholder">{element.type}</span>{/if}
+          </button>
+        {/if}
+      {/each}
+    </div>
+    <svg class="text-path-layer" viewBox={`0 0 ${editor.document.media.width} ${displayHeight}`} aria-hidden="true">
+      <defs
+        >{#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text'}{@const path =
+              textPathFor(pathOwner)}{#if path}<path
+                id={`canvas-text-path-${path.id}`}
+                d={rootPathD(path)}
+                fill="none"
+                transform={`rotate(${path.transform.rotation} ${elementRootBounds(displayDocument, path).x + elementRootBounds(displayDocument, path).width / 2} ${elementRootBounds(displayDocument, path).y + elementRootBounds(displayDocument, path).height / 2})`}
+              />{/if}{/if}{/each}</defs
+      >
+      {#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text' && isEffectivelyVisible(displayDocument, pathOwner)}{@const path =
+            textPathFor(pathOwner)}{#if path}<text
+              font-family={fontStack(pathOwner.fontFamily)}
+              font-size={pathOwner.fontSize}
+              font-weight={pathOwner.fontWeight}
+              letter-spacing={pathOwner.letterSpacing ?? 0}
+              fill={pathOwner.color ?? 'black'}
+              font-style={pathOwner.fontStyle ?? 'normal'}
+              text-decoration={pathOwner.underline ? 'underline' : undefined}
+              opacity={pathOwner.opacity ?? 1}
+              ><textPath href={`#canvas-text-path-${path.id}`} startOffset={`${pathOwner.textPathOffset ?? 0}%`}
+                >{merged(pathOwner.text)}</textPath
+              ></text
+            >{/if}{/if}{/each}
+    </svg>
+    {#if selectionBounds && editor.tool !== 'nodes'}<div
+        class="selection-box"
+        style={`${boundsStyle(selectionBounds, drag?.kind === 'move' ? dragPreviewDelta : undefined)};${activeLine ? `transform:rotate(${activeLine.transform.rotation}deg);transform-origin:center` : ''};--inverse-zoom:${1 / editor.view.zoom}`}
+      >
+        {#if selectionHasEllipse}<span class="ellipse-center" aria-label="Ellipse center" title="Ellipse center"
+          ></span>{/if}
+        {#if selectionHasGroup}<div
+            class="selection-move"
+            role="presentation"
+            title="Drag to move the group; double-click a child to edit it alone"
+            onpointerdown={startSelectionDrag}
+            onpointerup={finishDrag}
+            ondblclick={enterUnderPointer}
+          ></div>{/if}{#if activeLine}<i
+            class="handle line-endpoint line-start"
+            role="presentation"
+            title="Drag to edit the line start"
+            onpointerdown={(event) => startLineEndpoint(event, 'start')}
+            onpointerup={finishDrag}
+          ></i><i
+            class="handle line-endpoint line-end"
+            role="presentation"
+            title="Drag to edit the line end"
+            onpointerdown={(event) => startLineEndpoint(event, 'end')}
+            onpointerup={finishDrag}
+          ></i>{:else}{#each resizeHandles as handle}<i
+              class="handle resize {handle}"
+              role="presentation"
+              title={`Resize ${handle}; Shift toggles aspect ratio`}
+              onpointerdown={(event) => startResize(event, handle)}
               onpointermove={moveDrag}
               onpointerup={finishDrag}
-              onclick={(event) => clickElement(event, element)}
-              ondblclick={(event) => activateElement(event, element)}
-              aria-label={element.name}
-            >
-              {#if element.type === 'text' && !textPathFor(element)}<span
-                  style={textBoxStyle(element)}
-                  style:visibility={editingText === element.id ? 'hidden' : undefined}
-                  ><span
-                    class="text-body"
-                    style={textStyle(element, fontGeneration) + (element.runs?.length ? RUNS_BODY : '')}
-                    >{#if element.runs?.length}{@const runs = displayRuns(element)}{@const fit = runsFit(
-                        element,
-                        runs,
-                        fontGeneration,
-                      )}{#each runs as run, index (index)}<span style={runStyle(element, run, fit)}>{run.text}</span
-                        >{/each}{:else}{merged(element.text)}{/if}</span
-                  ></span
-                >
-              {:else if element.type === 'barcode'}<span class="placeholder" style:color={element.color}
-                  >▥ {merged(element.value)}</span
-                >
-              {:else if element.type === 'qr'}<span class="placeholder" style:color={element.color}>▦</span>
-              {:else if element.type === 'rectangle'}<span class="shape-preview rectangle-preview"></span>
-              {:else if element.type === 'ellipse'}<span class="shape-preview ellipse-preview"></span>
-              {:else if element.type === 'triangle' || element.type === 'polygon' || element.type === 'star'}
-                <span class="shape-preview {element.type}-preview"></span><svg
-                  class="shape-outline"
-                  viewBox="0 0 1 1"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                  ><path
-                    d={shapePathData(element)}
-                    fill={element.filled ? (element.fillColor ?? 'black') : 'none'}
-                    stroke={element.strokeColor ?? 'black'}
-                    stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)}
-                    stroke-linecap={element.strokeCap ?? 'butt'}
-                    stroke-linejoin={element.strokeJoin ?? 'miter'}
-                  /></svg
-                >
-              {:else if element.type === 'line'}<span class="shape-preview line-preview"></span>
-              {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"
-                  ><defs
-                    >{#if element.fillGradient}<linearGradient
-                        id={`gradient-${element.id}`}
-                        x1="0"
-                        y1="0"
-                        x2="1"
-                        y2="0"
-                        gradientTransform={`rotate(${element.fillGradient.angle} .5 .5)`}
-                        >{#each element.fillGradient.stops as stop}<stop
-                            offset={stop.offset}
-                            stop-color={stop.color}
-                            stop-opacity={stop.opacity ?? 1}
-                          />{/each}</linearGradient
-                      >{/if}</defs
-                  >{#if element.generator?.kind === 'box3d' && element.generator.faceFills?.length}{#each pathSubpaths(element.commands) as face, faceIndex}<path
-                        d={pathDCommands(face)}
-                        fill={element.generator.faceFills[faceIndex] ?? 'none'}
-                        stroke="none"
-                      />{/each}{/if}<path
-                    d={pathD(element)}
-                    fill={element.generator?.kind === 'box3d' && element.generator.faceFills?.length
-                      ? 'none'
-                      : element.filled
-                        ? element.fillGradient
-                          ? `url(#gradient-${element.id})`
-                          : (element.fillColor ?? 'black')
-                        : 'none'}
-                    fill-rule={element.fillRule ?? 'nonzero'}
-                    stroke={element.strokeColor ?? 'black'}
-                    stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)}
-                    stroke-linecap={element.strokeCap ?? 'butt'}
-                    stroke-linejoin={element.strokeJoin ?? 'miter'}
-                    ondblclick={(event) => insertPathNodeAt(event, element)}
-                  /></svg
-                >
-              {:else if element.type === 'image' || element.type === 'svg'}
-                {@const resource = resourcesById.get(element.resourceId)}
-                {#if resource}<img
-                    class="asset"
-                    style={`object-fit:${element.type === 'image' && element.fit === 'stretch' ? 'fill' : element.type === 'image' && element.fit === 'cover' ? 'cover' : 'contain'};filter:${element.type === 'image' && element.invert ? 'invert(1)' : 'none'}`}
-                    alt={element.name}
-                    src={resourceUrl(resource)}
-                  />{:else}<span class="placeholder">Missing asset</span>{/if}
-              {:else}<span class="placeholder">{element.type}</span>{/if}
-            </button>
-          {/if}
-        {/each}
+            ></i>{/each}{/if}{#if rotateSelection && !activeLine}<i
+            class="handle rotate"
+            role="presentation"
+            title="Rotate; hold Shift for 15° increments"
+            onpointerdown={startRotate}
+            onpointerup={finishDrag}>↻</i
+          >{/if}
+      </div>{/if}
+    {#each [...editor.view.manualGuides, ...editor.view.guides] as guide, index (index)}<div
+        class="guide {guide.axis}"
+        style={`${guide.axis === 'x' ? 'left' : 'top'}:${guide.value * pxPerMm}px`}
+      ></div>{/each}
+    {#if draftGuide?.over}<div
+        class="guide draft {draftGuide.axis}"
+        style={`${draftGuide.axis === 'x' ? 'left' : 'top'}:${draftGuide.value * pxPerMm}px`}
+      ></div>{/if}
+    {#if measured}
+      <div class="measure" aria-label="Measurements" role="group">
+        {#each measured as line (line.side)}<div
+            class="measure-line {line.side}"
+            style={`left:${line.x * pxPerMm}px;top:${line.y * pxPerMm}px;width:${line.width * pxPerMm}px;height:${line.height * pxPerMm}px`}
+          >
+            <span class="measure-value" style={`transform:scale(${1 / editor.view.zoom})`}>{line.label}</span>
+          </div>{/each}
       </div>
-      <svg class="text-path-layer" viewBox={`0 0 ${editor.document.media.width} ${displayHeight}`} aria-hidden="true">
-        <defs
-          >{#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text'}{@const path =
-                textPathFor(pathOwner)}{#if path}<path
-                  id={`canvas-text-path-${path.id}`}
-                  d={rootPathD(path)}
-                  fill="none"
-                  transform={`rotate(${path.transform.rotation} ${elementRootBounds(displayDocument, path).x + elementRootBounds(displayDocument, path).width / 2} ${elementRootBounds(displayDocument, path).y + elementRootBounds(displayDocument, path).height / 2})`}
-                />{/if}{/if}{/each}</defs
-        >
-        {#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text' && isEffectivelyVisible(displayDocument, pathOwner)}{@const path =
-              textPathFor(pathOwner)}{#if path}<text
-                font-family={fontStack(pathOwner.fontFamily)}
-                font-size={pathOwner.fontSize}
-                font-weight={pathOwner.fontWeight}
-                letter-spacing={pathOwner.letterSpacing ?? 0}
-                fill={pathOwner.color ?? 'black'}
-                font-style={pathOwner.fontStyle ?? 'normal'}
-                text-decoration={pathOwner.underline ? 'underline' : undefined}
-                opacity={pathOwner.opacity ?? 1}
-                ><textPath href={`#canvas-text-path-${path.id}`} startOffset={`${pathOwner.textPathOffset ?? 0}%`}
-                  >{merged(pathOwner.text)}</textPath
-                ></text
-              >{/if}{/if}{/each}
-      </svg>
-      {#if selectionBounds && editor.tool !== 'nodes'}<div
-          class="selection-box"
-          style={`${boundsStyle(selectionBounds, drag?.kind === 'move' ? dragPreviewDelta : undefined)};${activeLine ? `transform:rotate(${activeLine.transform.rotation}deg);transform-origin:center` : ''};--inverse-zoom:${1 / editor.view.zoom}`}
-        >
-          {#if selectionHasEllipse}<span class="ellipse-center" aria-label="Ellipse center" title="Ellipse center"
-            ></span>{/if}
-          {#if selectionHasGroup}<div
-              class="selection-move"
-              role="presentation"
-              title="Drag to move the group; double-click a child to edit it alone"
-              onpointerdown={startSelectionDrag}
-              onpointerup={finishDrag}
-              ondblclick={enterUnderPointer}
-            ></div>{/if}{#if activeLine}<i
-              class="handle line-endpoint line-start"
-              role="presentation"
-              title="Drag to edit the line start"
-              onpointerdown={(event) => startLineEndpoint(event, 'start')}
-              onpointerup={finishDrag}
-            ></i><i
-              class="handle line-endpoint line-end"
-              role="presentation"
-              title="Drag to edit the line end"
-              onpointerdown={(event) => startLineEndpoint(event, 'end')}
-              onpointerup={finishDrag}
-            ></i>{:else}{#each resizeHandles as handle}<i
-                class="handle resize {handle}"
-                role="presentation"
-                title={`Resize ${handle}; Shift toggles aspect ratio`}
-                onpointerdown={(event) => startResize(event, handle)}
-                onpointermove={moveDrag}
-                onpointerup={finishDrag}
-              ></i>{/each}{/if}{#if rotateSelection && !activeLine}<i
-              class="handle rotate"
-              role="presentation"
-              title="Rotate; hold Shift for 15° increments"
-              onpointerdown={startRotate}
-              onpointerup={finishDrag}>↻</i
-            >{/if}
-        </div>{/if}
-      {#each [...editor.view.manualGuides, ...editor.view.guides] as guide, index (index)}<div
-          class="guide {guide.axis}"
-          style={`${guide.axis === 'x' ? 'left' : 'top'}:${guide.value * pxPerMm}px`}
-        ></div>{/each}
-      {#if draftGuide?.over}<div
-          class="guide draft {draftGuide.axis}"
-          style={`${draftGuide.axis === 'x' ? 'left' : 'top'}:${draftGuide.value * pxPerMm}px`}
-        ></div>{/if}
-      {#if measured}
-        <div class="measure" aria-label="Measurements" role="group">
-          {#each measured as line (line.side)}<div
-              class="measure-line {line.side}"
-              style={`left:${line.x * pxPerMm}px;top:${line.y * pxPerMm}px;width:${line.width * pxPerMm}px;height:${line.height * pxPerMm}px`}
-            >
-              <span class="measure-value" style={`transform:scale(${1 / editor.view.zoom})`}>{line.label}</span>
-            </div>{/each}
-        </div>
-      {/if}
-    </div>
+    {/if}
   </div>
-  <div class="chrome" aria-live="polite">
-    {#if activePath}<div
-        bind:this={pathEditorElement}
-        class="path-editor"
-        class:node-active={editor.tool === 'nodes'}
-        style={pathEditorStyle(activePath)}
-        role="group"
-        aria-label="Path nodes"
-        onpointerdown={beginNodeMarquee}
-        onpointermove={moveNodeMarquee}
-        onpointerup={finishNodeMarquee}
-        onpointercancel={() => (nodeMarquee = undefined)}
-      >
-        <svg viewBox="0 0 1 1" preserveAspectRatio="none">
-          {#if editor.tool === 'nodes'}{#if editor.toolDefaults.showNodeHandles}{#each pathHandles(activePath) as handle (handle.key)}<line
-                  class="path-handle"
-                  x1={handle.x1}
-                  y1={handle.y1}
-                  x2={handle.x2}
-                  y2={handle.y2}
-                /><circle
-                  class="path-handle-point control-handle"
-                  cx={handle.x2}
-                  cy={handle.y2}
-                  r={nodeRadius(activePath, 5)}
+  {#snippet chrome()}
+    <div class="chrome" aria-live="polite">
+      {#if activePath}<div
+          bind:this={pathEditorElement}
+          class="path-editor"
+          class:node-active={editor.tool === 'nodes'}
+          style={pathEditorStyle(activePath)}
+          role="group"
+          aria-label="Path nodes"
+          onpointerdown={beginNodeMarquee}
+          onpointermove={moveNodeMarquee}
+          onpointerup={finishNodeMarquee}
+          onpointercancel={() => (nodeMarquee = undefined)}
+        >
+          <svg viewBox="0 0 1 1" preserveAspectRatio="none">
+            {#if editor.tool === 'nodes'}{#if editor.toolDefaults.showNodeHandles}{#each pathHandles(activePath) as handle (handle.key)}<line
+                    class="path-handle"
+                    x1={handle.x1}
+                    y1={handle.y1}
+                    x2={handle.x2}
+                    y2={handle.y2}
+                  /><circle
+                    class="path-handle-point control-handle"
+                    cx={handle.x2}
+                    cy={handle.y2}
+                    r={nodeRadius(activePath, 5)}
+                    role="button"
+                    tabindex="0"
+                    aria-label={`Control handle ${handle.key}`}
+                    onpointerdown={(event) => beginPathHandle(event, handle)}
+                    onpointermove={movePathHandle}
+                    onpointerup={finishPathHandle}
+                    onpointercancel={finishPathHandle}
+                  />{/each}{/if}
+              {#each pathNodes(activePath) as node (node.key)}<!-- svelte-ignore a11y_click_events_have_key_events --><circle
+                  class:control={node.control}
+                  class:anchor={!node.control}
+                  class:selected={selectedNodeKeys.has(node.key)}
+                  cx={node.x}
+                  cy={node.y}
+                  r={nodeRadius(activePath, node.control ? 5 : 7)}
                   role="button"
                   tabindex="0"
-                  aria-label={`Control handle ${handle.key}`}
-                  onpointerdown={(event) => beginPathHandle(event, handle)}
-                  onpointermove={movePathHandle}
-                  onpointerup={finishPathHandle}
-                  onpointercancel={finishPathHandle}
+                  aria-label={`${node.control ? 'Control' : 'Anchor'} point ${node.key}`}
+                  onpointerdown={(event) => beginPathNode(event, node)}
+                  onpointermove={movePathNode}
+                  onpointerup={finishPathNode}
+                  onpointercancel={finishPathNode}
+                  onclick={(event) => event.stopPropagation()}
                 />{/each}{/if}
-            {#each pathNodes(activePath) as node (node.key)}<circle
-                class:control={node.control}
-                class:anchor={!node.control}
-                class:selected={selectedNodeKeys.has(node.key)}
-                cx={node.x}
-                cy={node.y}
-                r={nodeRadius(activePath, node.control ? 5 : 7)}
-                role="button"
-                tabindex="0"
-                aria-label={`${node.control ? 'Control' : 'Anchor'} point ${node.key}`}
-                onpointerdown={(event) => beginPathNode(event, node)}
-                onpointermove={movePathNode}
-                onpointerup={finishPathNode}
-                onpointercancel={finishPathNode}
-                onclick={(event) => event.stopPropagation()}
-              />{/each}{/if}
-          {#if editor.tool === 'box3d' && activePath.generator?.kind === 'box3d'}
-            <line
-              class="box-guide"
-              x1="0.2"
-              y1="0.25"
-              x2={activePath.generator.vanishingX}
-              y2={activePath.generator.vanishingY}
-            />
-            <line
-              class="box-guide"
-              x1="0.8"
-              y1="0.25"
-              x2={activePath.generator.vanishingX}
-              y2={activePath.generator.vanishingY}
-            />
-            {#if activePath.generator.perspective === 'two-point'}<line
-                class="box-guide secondary"
+            {#if editor.tool === 'box3d' && activePath.generator?.kind === 'box3d'}
+              <line
+                class="box-guide"
                 x1="0.2"
                 y1="0.25"
-                x2={activePath.generator.secondVanishingX}
-                y2={activePath.generator.secondVanishingY}
-              /><line
-                class="box-guide secondary"
-                x1="0.2"
-                y1="0.75"
-                x2={activePath.generator.secondVanishingX}
-                y2={activePath.generator.secondVanishingY}
-              />{/if}
-          {/if}
-          {#if activePath.generator?.kind === 'box3d'}
-            <circle
-              class="box-handle"
-              cx={activePath.generator.vanishingX}
-              cy={activePath.generator.vanishingY}
-              r="0.035"
-              role="button"
-              tabindex="0"
-              aria-label="Primary vanishing point"
-              onpointerdown={(event) => beginBoxHandle(event, 'primary')}
-              onpointermove={moveBoxHandle}
-              onpointerup={finishBoxHandle}
-              onpointercancel={finishBoxHandle}
-            />
-            {#if activePath.generator.perspective === 'two-point'}<circle
-                class="box-handle secondary"
-                cx={activePath.generator.secondVanishingX}
-                cy={activePath.generator.secondVanishingY}
+                x2={activePath.generator.vanishingX}
+                y2={activePath.generator.vanishingY}
+              />
+              <line
+                class="box-guide"
+                x1="0.8"
+                y1="0.25"
+                x2={activePath.generator.vanishingX}
+                y2={activePath.generator.vanishingY}
+              />
+              {#if activePath.generator.perspective === 'two-point'}<line
+                  class="box-guide secondary"
+                  x1="0.2"
+                  y1="0.25"
+                  x2={activePath.generator.secondVanishingX}
+                  y2={activePath.generator.secondVanishingY}
+                /><line
+                  class="box-guide secondary"
+                  x1="0.2"
+                  y1="0.75"
+                  x2={activePath.generator.secondVanishingX}
+                  y2={activePath.generator.secondVanishingY}
+                />{/if}
+            {/if}
+            {#if activePath.generator?.kind === 'box3d'}
+              <circle
+                class="box-handle"
+                cx={activePath.generator.vanishingX}
+                cy={activePath.generator.vanishingY}
                 r="0.035"
                 role="button"
                 tabindex="0"
-                aria-label="Secondary vanishing point"
-                onpointerdown={(event) => beginBoxHandle(event, 'secondary')}
+                aria-label="Primary vanishing point"
+                onpointerdown={(event) => beginBoxHandle(event, 'primary')}
                 onpointermove={moveBoxHandle}
                 onpointerup={finishBoxHandle}
                 onpointercancel={finishBoxHandle}
-              />{/if}
-          {/if}
-        </svg>
-        {#if nodeMarquee}<span
-            class="node-marquee"
-            style={`left:${Math.min(nodeMarquee.start.x, nodeMarquee.current.x) - (pathEditorElement?.getBoundingClientRect().left ?? 0)}px;top:${Math.min(nodeMarquee.start.y, nodeMarquee.current.y) - (pathEditorElement?.getBoundingClientRect().top ?? 0)}px;width:${Math.abs(nodeMarquee.current.x - nodeMarquee.start.x)}px;height:${Math.abs(nodeMarquee.current.y - nodeMarquee.start.y)}px`}
-          ></span>{/if}
-      </div>{/if}
-    {#if marquee}<span
-        class="marquee"
-        style={`left:${Math.min(marquee.at.x, marquee.current.x)}px;top:${Math.min(marquee.at.y, marquee.current.y)}px;width:${Math.abs(marquee.current.x - marquee.at.x)}px;height:${Math.abs(marquee.current.y - marquee.at.y)}px`}
-      ></span>{/if}
-    {#if draw}
-      {#if editor.tool === 'path'}
-        <svg
-          class="draw-preview path"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          style={drawPreviewStyle(draw, editor.tool)}
-          aria-hidden="true"
-        >
-          <path d={drawPreviewPath(draw)} />
-        </svg>
-      {:else if editor.tool === 'spiral'}
-        <svg
-          class="draw-preview path"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          style={drawPreviewStyle(draw, editor.tool)}
-          aria-hidden="true"
-        >
-          <path d={drawSpiralPreviewPath()} />
-        </svg>
-      {:else if editor.tool === 'dipPen'}
-        <span class="draw-preview dip-pen" style={drawPreviewStyle(draw, editor.tool)}></span>
-      {:else if editor.tool === 'box3d'}
-        <svg
-          class="draw-preview path"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          style={drawPreviewStyle(draw, editor.tool)}
-          aria-hidden="true"
-        >
-          <path d={drawBox3dPreviewPath()} />
-        </svg>
-      {:else if editor.tool === 'polygon' || editor.tool === 'star'}
-        <svg
-          class="draw-preview shape-draft"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          style={drawPreviewStyle(draw, editor.tool)}
-          aria-hidden="true"
-        >
-          <polygon
-            points={drawShapePreviewPoints(editor.tool === 'polygon' ? editor.toolDefaults.shapeMode : 'star')}
-          />
-        </svg>
-      {:else}
-        <span
-          class="draw-preview"
-          class:line={editor.tool === 'line'}
-          class:ellipse={editor.tool === 'ellipse'}
-          class:radial={editor.tool === 'triangle'}
-          style={drawPreviewStyle(draw, editor.tool)}
-        ></span>
+              />
+              {#if activePath.generator.perspective === 'two-point'}<circle
+                  class="box-handle secondary"
+                  cx={activePath.generator.secondVanishingX}
+                  cy={activePath.generator.secondVanishingY}
+                  r="0.035"
+                  role="button"
+                  tabindex="0"
+                  aria-label="Secondary vanishing point"
+                  onpointerdown={(event) => beginBoxHandle(event, 'secondary')}
+                  onpointermove={moveBoxHandle}
+                  onpointerup={finishBoxHandle}
+                  onpointercancel={finishBoxHandle}
+                />{/if}
+            {/if}
+          </svg>
+          {#if nodeMarquee}<span
+              class="node-marquee"
+              style={`left:${Math.min(nodeMarquee.start.x, nodeMarquee.current.x) - (pathEditorElement?.getBoundingClientRect().left ?? 0)}px;top:${Math.min(nodeMarquee.start.y, nodeMarquee.current.y) - (pathEditorElement?.getBoundingClientRect().top ?? 0)}px;width:${Math.abs(nodeMarquee.current.x - nodeMarquee.start.x)}px;height:${Math.abs(nodeMarquee.current.y - nodeMarquee.start.y)}px`}
+            ></span>{/if}
+        </div>{/if}
+      {#if marquee}<span
+          class="marquee"
+          style={`left:${Math.min(marquee.at.x, marquee.current.x)}px;top:${Math.min(marquee.at.y, marquee.current.y)}px;width:${Math.abs(marquee.current.x - marquee.at.x)}px;height:${Math.abs(marquee.current.y - marquee.at.y)}px`}
+        ></span>{/if}
+      {#if draw}
+        {#if editor.tool === 'path'}
+          <svg
+            class="draw-preview path"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            style={drawPreviewStyle(draw, editor.tool)}
+            aria-hidden="true"
+          >
+            <path d={drawPreviewPath(draw)} />
+          </svg>
+        {:else if editor.tool === 'spiral'}
+          <svg
+            class="draw-preview path"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            style={drawPreviewStyle(draw, editor.tool)}
+            aria-hidden="true"
+          >
+            <path d={drawSpiralPreviewPath()} />
+          </svg>
+        {:else if editor.tool === 'dipPen'}
+          <span class="draw-preview dip-pen" style={drawPreviewStyle(draw, editor.tool)}></span>
+        {:else if editor.tool === 'box3d'}
+          <svg
+            class="draw-preview path"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            style={drawPreviewStyle(draw, editor.tool)}
+            aria-hidden="true"
+          >
+            <path d={drawBox3dPreviewPath()} />
+          </svg>
+        {:else if editor.tool === 'polygon' || editor.tool === 'star'}
+          <svg
+            class="draw-preview shape-draft"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            style={drawPreviewStyle(draw, editor.tool)}
+            aria-hidden="true"
+          >
+            <polygon
+              points={drawShapePreviewPoints(editor.tool === 'polygon' ? editor.toolDefaults.shapeMode : 'star')}
+            />
+          </svg>
+        {:else}
+          <span
+            class="draw-preview"
+            class:line={editor.tool === 'line'}
+            class:ellipse={editor.tool === 'ellipse'}
+            class:radial={editor.tool === 'triangle'}
+            style={drawPreviewStyle(draw, editor.tool)}
+          ></span>
+        {/if}
       {/if}
-    {/if}
-    {#if pen}
-      <svg
-        class="draw-preview path pen"
-        viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`}
-        aria-label="Pen draft preview"
-      >
-        <polyline points={pen.points.map((point) => `${point.x},${point.y}`).join(' ')} />
-        {#each pen.points as point, index}<circle
-            class="pen-node"
-            cx={point.x}
-            cy={point.y}
-            r={index === 0 ? 7 : 5}
-            aria-label={`Pen node ${index + 1}`}
-          />{/each}
-        {#if pen.current}<circle cx={pen.current.x} cy={pen.current.y} r="5" />{/if}
-      </svg>
-    {:else if pencil}
-      <svg
-        class="draw-preview path pen"
-        viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`}
-        aria-label="Pencil draft preview"
-      >
-        <polyline points={pencilPreviewPoints(pencil)} />
-        {#if pencil.current}<circle cx={pencil.current.x} cy={pencil.current.y} r="5" />{/if}
-      </svg>
-    {/if}
-    {#if editor.document.media.shape === 'continuous'}
-      {@const cut = chromeAt({ x: editor.document.media.width, y: displayHeight })}
-      <span class="cut-label" style={`left:${cut.x}px;top:${cut.y}px`}>Cut at {displayHeight.toFixed(2)} mm</span>
-    {/if}
-    {#if editor.document.template?.records.length}
-      {@const origin = chromeAt({ x: 0, y: 0 })}
-      <span
-        class="record-badge mb-badge busy"
-        role="status"
-        style={`left:${origin.x + 6}px;top:${origin.y + 6}px`}
-        title="Values from this record are shown; pick another row in the Data tab"
-        >Record {editor.document.template.currentRecord + 1} of {editor.document.template.records.length}</span
-      >
-    {/if}
-    {#if previewWarning}
-      {@const corner = chromeAt({ x: 0, y: displayHeight })}
-      <span
-        class="preview-warning"
-        role="status"
-        style={`left:${corner.x + 6}px;top:${corner.y - 6}px`}
-        title={previewWarning}>{previewWarning}</span
-      >
-    {/if}
-    {#if previewError && !previewDocument}
-      {@const corner = chromeAt({ x: editor.document.media.width, y: displayHeight })}
-      <span
-        class="preview-error"
-        role="alert"
-        style={`left:${corner.x - 6}px;top:${corner.y - 6}px`}
-        title={previewError}
-        >Fit preview unavailable: {previewError.length > 90 ? `${previewError.slice(0, 89)}…` : previewError}</span
-      >
-    {/if}
-    {#if !editor.document.elements.length}
-      <p class="empty-hint">Add text or a shape from the tools on the left, or drop an asset here.</p>
-    {/if}
-    {#if editingRect && editingElement}
-      {#key editingText}
-        <RichTextEditor
-          {editor}
-          element={editingElement}
-          rect={editingRect}
-          scale={PX_PER_MM * editor.view.zoom}
-          oncommit={commitTextEdit}
-          onclose={() => (editingText = undefined)}
-        />
-      {/key}
-    {/if}
-  </div>
-  <ZoomControl {editor} />
-</div>
+      {#if pen}
+        <svg
+          class="draw-preview path pen"
+          viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`}
+          aria-label="Pen draft preview"
+        >
+          <polyline points={pen.points.map((point) => `${point.x},${point.y}`).join(' ')} />
+          {#each pen.points as point, index}<circle
+              class="pen-node"
+              cx={point.x}
+              cy={point.y}
+              r={index === 0 ? 7 : 5}
+              aria-label={`Pen node ${index + 1}`}
+            />{/each}
+          {#if pen.current}<circle cx={pen.current.x} cy={pen.current.y} r="5" />{/if}
+        </svg>
+      {:else if pencil}
+        <svg
+          class="draw-preview path pen"
+          viewBox={`0 0 ${editor.view.viewport.width} ${editor.view.viewport.height}`}
+          aria-label="Pencil draft preview"
+        >
+          <polyline points={pencilPreviewPoints(pencil)} />
+          {#if pencil.current}<circle cx={pencil.current.x} cy={pencil.current.y} r="5" />{/if}
+        </svg>
+      {/if}
+      {#if editor.document.media.shape === 'continuous'}
+        {@const cut = chromeAt({ x: editor.document.media.width, y: displayHeight })}
+        <span class="cut-label" style={`left:${cut.x}px;top:${cut.y}px`}>Cut at {displayHeight.toFixed(2)} mm</span>
+      {/if}
+      {#if editor.document.template?.records.length}
+        {@const origin = chromeAt({ x: 0, y: 0 })}
+        <span
+          class="record-badge mb-badge busy"
+          role="status"
+          style={`left:${origin.x + 6}px;top:${origin.y + 6}px`}
+          title="Values from this record are shown; pick another row in the Data tab"
+          >Record {editor.document.template.currentRecord + 1} of {editor.document.template.records.length}</span
+        >
+      {/if}
+      {#if previewWarning}
+        {@const corner = chromeAt({ x: 0, y: displayHeight })}
+        <span
+          class="preview-warning"
+          role="status"
+          style={`left:${corner.x + 6}px;top:${corner.y - 6}px`}
+          title={previewWarning}>{previewWarning}</span
+        >
+      {/if}
+      {#if previewError && !previewDocument}
+        {@const corner = chromeAt({ x: editor.document.media.width, y: displayHeight })}
+        <span
+          class="preview-error"
+          role="alert"
+          style={`left:${corner.x - 6}px;top:${corner.y - 6}px`}
+          title={previewError}
+          >Fit preview unavailable: {previewError.length > 90 ? `${previewError.slice(0, 89)}…` : previewError}</span
+        >
+      {/if}
+      {#if !editor.document.elements.length}
+        <p class="empty-hint">Add text or a shape from the tools on the left, or drop an asset here.</p>
+      {/if}
+      {#if editingRect && editingElement}
+        {#key editingText}
+          <RichTextEditor
+            {editor}
+            element={editingElement}
+            rect={editingRect}
+            scale={PX_PER_MM * editor.view.zoom}
+            oncommit={commitTextEdit}
+            onclose={() => (editingText = undefined)}
+          />
+        {/key}
+      {/if}
+    </div>
+  {/snippet}
+</Viewport>
 
 <style>
-  .viewport {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    min-width: 0;
-    min-height: 0;
-    background: var(--mble-paper);
-    touch-action: none;
-  }
-  .viewport.thermal-mode .ruler,
-  .viewport.thermal-mode .chrome,
-  .viewport.thermal-mode .selection-box,
-  .viewport.thermal-mode .elements,
-  .viewport.thermal-mode .text-path-layer,
-  .viewport.thermal-mode .safe-area-boundary,
-  .viewport.thermal-mode .bleed-boundary,
-  .viewport.thermal-mode .trim-boundary,
-  .viewport.thermal-mode .safe-margin,
-  .viewport.thermal-mode .cut-line,
-  .viewport.thermal-mode .roll-continuation {
+  /* The thermal preview hides the editing layers; the viewport (in Viewport.svelte) carries the mode. */
+  :global(.viewport.thermal-mode) .chrome,
+  :global(.viewport.thermal-mode) .selection-box,
+  :global(.viewport.thermal-mode) .elements,
+  :global(.viewport.thermal-mode) .text-path-layer,
+  :global(.viewport.thermal-mode) .safe-area-boundary,
+  :global(.viewport.thermal-mode) .bleed-boundary,
+  :global(.viewport.thermal-mode) .trim-boundary,
+  :global(.viewport.thermal-mode) .safe-margin,
+  :global(.viewport.thermal-mode) .cut-line,
+  :global(.viewport.thermal-mode) .roll-continuation {
     display: none;
   }
   .thermal-empty {
@@ -1860,12 +1743,6 @@
     color: var(--mble-text-muted);
     text-align: center;
     pointer-events: none;
-  }
-  .pan {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform-origin: center;
   }
   .media {
     position: relative;
@@ -2194,49 +2071,6 @@
   .placeholder {
     font-size: var(--mble-text-micro);
   }
-  .ruler {
-    position: absolute;
-    background: var(--mble-surface-muted);
-    z-index: var(--mble-z-canvas-chrome);
-  }
-  .ruler.horizontal {
-    height: 20px;
-    left: 20px;
-    right: 0;
-    border-bottom: 1px solid var(--mble-border-strong);
-  }
-  .ruler.vertical {
-    width: 20px;
-    top: 20px;
-    bottom: 0;
-    border-right: 1px solid var(--mble-border-strong);
-  }
-  .ruler.corner {
-    top: 0;
-    left: 0;
-    width: 20px;
-    height: 20px;
-    display: grid;
-    place-items: center;
-    color: var(--mble-text-muted);
-    font-size: var(--mble-text-micro);
-    border-right: 1px solid var(--mble-border-strong);
-    border-bottom: 1px solid var(--mble-border-strong);
-  }
-  .ruler svg {
-    display: block;
-    overflow: visible;
-  }
-  .ruler line {
-    stroke: var(--mble-text-muted);
-    stroke-width: 1;
-    shape-rendering: crispEdges;
-  }
-  .ruler text {
-    fill: var(--mble-text-muted);
-    font-size: var(--mble-text-micro);
-    font-variant-numeric: tabular-nums;
-  }
   .guide {
     position: absolute;
     background: var(--mble-guide);
@@ -2249,12 +2083,6 @@
   }
   .guide.draft {
     opacity: 0.6;
-  }
-  .ruler.horizontal {
-    cursor: row-resize;
-  }
-  .ruler.vertical {
-    cursor: col-resize;
   }
   .measure {
     position: absolute;
@@ -2453,9 +2281,6 @@
   }
   .path-editor circle:active {
     cursor: grabbing;
-  }
-  .viewport.armed {
-    cursor: crosshair;
   }
   .draw-preview {
     box-sizing: border-box;
