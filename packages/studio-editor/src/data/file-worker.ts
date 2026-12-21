@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { DataReadOptions, DataTable } from '@makersbrain/studio-editor';
+import type { DataReadOptions, DataTable } from './source.js';
 
 /**
  * Files a reader loads while it runs. Only the host's bundler knows where it put them, so the host sends their URLs

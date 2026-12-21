@@ -2,8 +2,8 @@
 import { Unzip, UnzipInflate } from 'fflate';
 import { SaxesParser } from 'saxes';
 import { format } from 'ssf';
-import { installFileWorker, type FileRequest, type FileRequestHandler } from './file-worker.js';
-import { checkShape, maxCells, maxCellLength, maxTables, normalizeTable } from './table.js';
+import { installFileWorker, type FileRequest, type FileRequestHandler } from '../file-worker.js';
+import { checkShape, maxCells, maxCellLength, maxTables, normalizeTable } from '../table.js';
 
 // Count bytes while inflating. An archive's declared size is insufficient
 // protection against a very large or corrupt workbook.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import initSqlJs from 'sql.js';
-import { installFileWorker, type FileRequest, type FileRequestHandler } from './file-worker.js';
-import { maxRows, maxTables, quotedIdentifier, tableBuilder } from './table.js';
+import { installFileWorker, type FileRequest, type FileRequestHandler } from '../file-worker.js';
+import { maxRows, maxTables, quotedIdentifier, tableBuilder } from '../table.js';
 
 /** Reads a base table of a SQLite database with sql.js. */
 export async function readSqliteFile({ file, table, urls }: FileRequest): ReturnType<FileRequestHandler> {

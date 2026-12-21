@@ -3,17 +3,19 @@ import type { DataSource, DataTable } from '@makersbrain/studio-editor';
 import duckdbWasm from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import duckdbWorker from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
 import sqliteWasm from 'sql.js/dist/sql-wasm-browser.wasm?url';
-import type { FileReaderUrls, FileRequest } from './file-worker.js';
-import { maxTables } from './table.js';
+import { maxTables, type FileReaderUrls, type FileRequest } from '@makersbrain/studio-editor/data';
 
 export const maxDataFileBytes = 16 * 1024 * 1024;
 
 const readers = {
-  text: () => new Worker(new URL('./text.worker.ts', import.meta.url), { type: 'module' }),
-  xlsx: () => new Worker(new URL('./excel.worker.ts', import.meta.url), { type: 'module' }),
-  sqlite: () => new Worker(new URL('./sqlite.worker.ts', import.meta.url), { type: 'module' }),
-  duckdb: () => new Worker(new URL('./duckdb.worker.ts', import.meta.url), { type: 'module' }),
-  parquet: () => new Worker(new URL('./parquet.worker.ts', import.meta.url), { type: 'module' }),
+  text: () => new Worker(new URL('@makersbrain/studio-editor/data/workers/text', import.meta.url), { type: 'module' }),
+  xlsx: () => new Worker(new URL('@makersbrain/studio-editor/data/workers/excel', import.meta.url), { type: 'module' }),
+  sqlite: () =>
+    new Worker(new URL('@makersbrain/studio-editor/data/workers/sqlite', import.meta.url), { type: 'module' }),
+  duckdb: () =>
+    new Worker(new URL('@makersbrain/studio-editor/data/workers/duckdb', import.meta.url), { type: 'module' }),
+  parquet: () =>
+    new Worker(new URL('@makersbrain/studio-editor/data/workers/parquet', import.meta.url), { type: 'module' }),
 };
 // The readers load their WebAssembly from these URLs, which each request carries.
 const urls: Partial<Record<keyof typeof readers, FileReaderUrls>> = {

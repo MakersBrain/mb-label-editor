@@ -56,6 +56,26 @@
       "svelte": "./dist/data/index.js",
       "default": "./dist/data/index.js"
     },
+    "./data/workers/duckdb": {
+      "types": "./dist/data/workers/duckdb.d.ts",
+      "default": "./dist/data/workers/duckdb.js"
+    },
+    "./data/workers/excel": {
+      "types": "./dist/data/workers/excel.d.ts",
+      "default": "./dist/data/workers/excel.js"
+    },
+    "./data/workers/parquet": {
+      "types": "./dist/data/workers/parquet.d.ts",
+      "default": "./dist/data/workers/parquet.js"
+    },
+    "./data/workers/sqlite": {
+      "types": "./dist/data/workers/sqlite.d.ts",
+      "default": "./dist/data/workers/sqlite.js"
+    },
+    "./data/workers/text": {
+      "types": "./dist/data/workers/text.d.ts",
+      "default": "./dist/data/workers/text.js"
+    },
     "./style.css": "./dist/style.css",
     "./core.css": "./dist/core.css",
     "./themes/standalone.css": "./dist/themes/standalone.css",

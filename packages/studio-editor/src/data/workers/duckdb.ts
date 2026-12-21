@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { AsyncDuckDB, VoidLogger } from '@duckdb/duckdb-wasm';
-import { installFileWorker, type FileRequest, type FileRequestHandler } from './file-worker.js';
-import { maxRows, maxTables, quotedIdentifier, tableBuilder } from './table.js';
+import { installFileWorker, type FileRequest, type FileRequestHandler } from '../file-worker.js';
+import { maxRows, maxTables, quotedIdentifier, tableBuilder } from '../table.js';
 
 /** Reads a base table of a DuckDB database with DuckDB-Wasm. */
 export async function readDuckdbFile({ file, table, urls }: FileRequest): ReturnType<FileRequestHandler> {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { DataTable } from '@makersbrain/studio-editor';
+import type { DataTable } from './source.js';
 
 export const maxRows = 25_000;
 export const maxColumns = 256;

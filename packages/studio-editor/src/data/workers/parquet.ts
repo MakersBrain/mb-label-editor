@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { parquetMetadata, parquetRead, parquetSchema } from 'hyparquet';
 import { compressors } from 'hyparquet-compressors';
-import { installFileWorker, type FileRequest, type FileRequestHandler } from './file-worker.js';
-import { checkShape, maxCells, tableBuilder } from './table.js';
+import { installFileWorker, type FileRequest, type FileRequestHandler } from '../file-worker.js';
+import { checkShape, maxCells, tableBuilder } from '../table.js';
 
 function asText(value: unknown): string {
   if (value instanceof Date) return value.toISOString();
