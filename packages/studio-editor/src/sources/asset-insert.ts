@@ -4,7 +4,14 @@ import { addFont, patchElement } from '../core/commands.js';
 import { fromSdkDocument } from '../engine/sdk-document.js';
 import { createAssetPlacement } from './asset-placement.js';
 import { insertElement, insertPlacement } from '../core/insert.js';
-import { uuid, type FontResource, type LabelDocument, type Point, type Resource } from '../model/model.js';
+import {
+  uuid,
+  type FontResource,
+  type LabelDocument,
+  type LabelElement,
+  type Point,
+  type Resource,
+} from '../model/model.js';
 import type { EditorPort } from '../core/editor-port.js';
 import type { PrinterSdk } from '../engine/sdk-types.js';
 import { visibleLabelArea } from '../core/view.js';
@@ -50,7 +57,7 @@ export async function insertGraphic(
   sdk?: PrinterSdk,
   at?: Point,
   profile: 'photo' | 'logo' | 'line-art' = 'logo',
-) {
+): Promise<LabelElement | undefined> {
   const aspect = await graphicAspect(resource);
   const media = editor.document.media;
   const longest = Math.max(4, Math.min(30, media.width * 0.6, media.height * 0.6 * Math.max(1, aspect)));

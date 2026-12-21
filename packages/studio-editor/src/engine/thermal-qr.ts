@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { encodeQr } from '../core/codes/encoders.js';
-import { DEFAULT_QR_QUIET_ZONE, type QrElement } from '../model/model.js';
+import { DEFAULT_QR_QUIET_ZONE, type QrElement, type Resource } from '../model/model.js';
 import { svgResource } from './thermal-svg.js';
 import { sdkColour } from '../core/colour.js';
 
@@ -12,7 +12,7 @@ function solidInk(colour: string | undefined): string {
 }
 
 /** Match the CLI's nearest-neighbour scaling without blurring individual modules. */
-export function thermalQrResource(element: QrElement, dots: number) {
+export function thermalQrResource(element: QrElement, dots: number): Resource {
   const { size, data } = encodeQr(element.value, element.errorCorrection);
   const margin = element.quietZone ?? DEFAULT_QR_QUIET_ZONE;
   const total = size + 2 * margin;

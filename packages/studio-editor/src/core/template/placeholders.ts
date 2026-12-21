@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { LabelDocument } from '../../model/model.js';
+import type { DerivedField, LabelDocument } from '../../model/model.js';
 
 /** Field names referenced by `{{field | transform}}` expressions, in first-seen order; `@date` is built in. */
 export function placeholderFields(sources: Iterable<string>): string[] {
@@ -27,7 +27,7 @@ export function documentFields(document: LabelDocument): string[] {
 }
 
 /** Only inputs to visible expressions and their required formulas belong in a mapping. */
-export function documentInputs(document: LabelDocument) {
+export function documentInputs(document: LabelDocument): { fields: string[]; derived: DerivedField[] } {
   const required = new Set(documentFields(document));
   // Fold dependencies in reverse because formulas can refer to earlier formulas.
   const derived = [...(document.template?.derived ?? [])]
