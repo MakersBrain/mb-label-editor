@@ -17,6 +17,35 @@ import '@makersbrain/studio-editor/themes/standalone.css';
 The legacy `@makersbrain/studio-editor/style.css` export combines those two
 stylesheets for backwards compatibility.
 
+## Layer entry points
+
+The root entry exports the editor and its components. Each layer of the
+package also has an entry point of its own, which loads that layer and the
+layers below it, never the Svelte components:
+
+| Entry point | Contents |
+| --- | --- |
+| `@makersbrain/studio-editor/model` | label document types and document helpers |
+| `@makersbrain/studio-editor/core` | commands, history, geometry, text runs, templates, codes, `EditorPort` |
+| `@makersbrain/studio-editor/engine` | printer SDK boundary: document translation, materialization, plan execution |
+| `@makersbrain/studio-editor/persistence` | `EditorDatabase` (IndexedDB) and the autosaver |
+| `@makersbrain/studio-editor/formats` | Studio files, asset imports, SVG export, browser file helpers |
+| `@makersbrain/studio-editor/output` | print routes and jobs, continuous media, batches, sheets, La Poste, device transports |
+| `@makersbrain/studio-editor/sources` | asset sources and registry, asset catalog client, external resources, fonts, `AssetLibrary` |
+| `@makersbrain/studio-editor/data` | data sources, queries and field mapping |
+
+```ts
+import { defaultDocument } from '@makersbrain/studio-editor/model';
+import { DocumentHistory, updateDocument } from '@makersbrain/studio-editor/core';
+```
+
+Each name comes from the layer that declares it: `ContinuousMediaError`, for
+example, is exported by `/core`, not by `/output`. `/model` and `/core` load
+in plain Node, without a bundler or Svelte. `/output` and `/sources`, like the
+root entry, import JSON files and need a bundler. Importing only
+`/persistence` leaves the stored preferences untyped; the root entry declares
+their type.
+
 ## Editor composition
 
 Use `exportBatchPdf(sdk, jobs)` to export up to 1,000 pages in one PDF.

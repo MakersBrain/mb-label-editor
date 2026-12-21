@@ -101,6 +101,12 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 - Added the optional MB UI/Shadcn semantic adapter and applied it, including the
   canonical brand lockup and native light/dark palettes, to the hosted PWA.
 - Added clean-package and browser acceptance for both styling modes.
+- Each layer of the editor package has an entry point:
+  `@makersbrain/studio-editor/model`, `/core`, `/engine`, `/persistence`,
+  `/formats`, `/output`, `/sources` and `/data`. One loads its layer and the
+  layers below it, without the Svelte components. `/model` and `/core` load
+  in plain Node; `/output` and `/sources`, like the root entry, import JSON
+  and need a bundler. The root entry keeps every export.
 
 ## 0.1.0 - 2026-08-29
 
