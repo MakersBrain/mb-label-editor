@@ -16,7 +16,10 @@ export interface DataFileWorker {
    * Each worker answers one request and is then terminated.
    */
   create(): Worker;
-  /** The files the reader loads while it runs, sent with every request. SQLite and DuckDB need them. */
+  /**
+   * The files the reader loads while it runs, sent with every request. SQLite needs `wasm`, DuckDB `wasm` and
+   * `worker`; without them they refuse the request.
+   */
   urls?: FileReaderUrls;
 }
 

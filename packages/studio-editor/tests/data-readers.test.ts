@@ -136,6 +136,10 @@ describe('the SQLite reader', () => {
     });
     await expect(readSqliteFile({ ...request, table: 'other' })).rejects.toThrow(/base table/);
   });
+
+  it('needs the URL of its WebAssembly module', async () => {
+    await expect(readSqliteFile({ file: file('items.db', 'x'), options: {} })).rejects.toThrow(/URL/);
+  });
 });
 
 describe('the Parquet reader', () => {

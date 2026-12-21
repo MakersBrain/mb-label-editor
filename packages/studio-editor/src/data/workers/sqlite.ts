@@ -5,9 +5,10 @@ import { maxRows, maxTables, quotedIdentifier, tableBuilder } from '../table.js'
 
 /** Reads a base table of a SQLite database with sql.js. */
 export async function readSqliteFile({ file, table, urls }: FileRequest): ReturnType<FileRequestHandler> {
-  // The host passes the URL of sql-wasm-browser.wasm. Without one, sql.js looks for its module itself, as in Node.
+  // The host passes the URL of sql-wasm-browser.wasm. sql.js's own lookup fails in a bundled worker.
   const wasm = urls?.wasm;
-  const SQL = await initSqlJs(wasm ? { locateFile: () => wasm } : undefined);
+  if (!wasm) throw new Error('The SQLite reader needs the URL of its WebAssembly module.');
+  const SQL = await initSqlJs({ locateFile: () => wasm });
   const db = new SQL.Database(new Uint8Array(await file.arrayBuffer()));
   try {
     db.run('PRAGMA trusted_schema = OFF; PRAGMA query_only = ON;');
