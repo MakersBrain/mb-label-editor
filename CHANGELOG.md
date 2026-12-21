@@ -128,6 +128,19 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   `SheetSlot`, `SheetFillOrder`, `SheetExporter` and `SheetDiagnostic`
   moved from `/output` to `/engine`, and `assertDocumentReadyForOutput` to
   `/core`. The root entry is unchanged.
+- The data file readers are in the package. `/data` exports
+  `openDataFile(file, signal, workers)` with its `DataFileWorkers` types,
+  `dataFileAccept`, `maxDataFileBytes`, the data table limits and helpers
+  (`maxRows`, `maxColumns`, `maxCells`, `maxCellLength`, `maxTables`,
+  `checkShape`, `tableBuilder`, `normalizeTable`, `quotedIdentifier`) and
+  the worker protocol (`FileRequest`, `FileReaderUrls`, `FileReply`,
+  `FileRequestHandler`, `installFileWorker`, `replyToFileRequest`). The
+  readers are worker entries that the host starts: `/data/workers/text`,
+  `/excel`, `/parquet`, `/sqlite` and `/duckdb`. SQLite and DuckDB load
+  their WebAssembly from URLs the host sends with each request.
+  `@duckdb/duckdb-wasm`, `sql.js`, `hyparquet`, `hyparquet-compressors`,
+  `ssf` and `fflate` are optional peer dependencies: install the ones of
+  the readers you start.
 
 ## 0.1.0 - 2026-08-29
 

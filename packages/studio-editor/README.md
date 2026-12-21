@@ -32,7 +32,8 @@ layers below it, never the Svelte components:
 | `@makersbrain/studio-editor/formats` | Studio files, asset imports, SVG export, browser file helpers |
 | `@makersbrain/studio-editor/output` | print routes and jobs, continuous media, batches, sheets, La Poste, device transports |
 | `@makersbrain/studio-editor/sources` | asset sources and registry, asset catalog client, external resources, fonts, `AssetLibrary` |
-| `@makersbrain/studio-editor/data` | data sources, queries and field mapping |
+| `@makersbrain/studio-editor/data` | data sources, queries and field mapping, data table limits, `openDataFile` and the data file worker protocol |
+| `@makersbrain/studio-editor/data/workers/text`, `/excel`, `/parquet`, `/sqlite`, `/duckdb` | the data file readers, one worker entry each, which the host starts (see [Data files](#data-files)) |
 
 ```ts
 import { defaultDocument } from '@makersbrain/studio-editor/model';
@@ -45,6 +46,48 @@ in plain Node, without a bundler or Svelte. `/output` and `/sources`, like the
 root entry, import JSON files and need a bundler. Importing only
 `/persistence` leaves the stored preferences untyped; the root entry declares
 their type.
+
+## Data files
+
+`openDataFile(file, signal, workers)` from `/data` opens a CSV, TSV, JSON,
+JSON lines, XLSX, SQLite, DuckDB or Parquet file as a `DataSource`. Each
+listing and each read runs in a new worker that the host starts, so the
+host's bundler builds the worker entries. Give one `{ create, urls }` for
+each reader you ship; a file whose reader is missing is refused. With Vite:
+
+```ts
+import { openDataFile, type DataFileWorkers } from '@makersbrain/studio-editor/data';
+import sqliteWasm from 'sql.js/dist/sql-wasm-browser.wasm?url';
+
+const workers: DataFileWorkers = {
+  text: {
+    create: () =>
+      new Worker(new URL('@makersbrain/studio-editor/data/workers/text', import.meta.url), { type: 'module' }),
+  },
+  sqlite: {
+    create: () =>
+      new Worker(new URL('@makersbrain/studio-editor/data/workers/sqlite', import.meta.url), { type: 'module' }),
+    urls: { wasm: sqliteWasm },
+  },
+};
+const source = await openDataFile(file, signal, workers);
+```
+
+The readers are optional peer dependencies: install the ones of the workers
+you start. `/data` loads none of them.
+
+| Worker entry | Reads | Install | `urls` |
+| --- | --- | --- | --- |
+| `/data/workers/text` | CSV, TSV, JSON, JSON lines | nothing | none |
+| `/data/workers/excel` | XLSX | `fflate`, `ssf` | none |
+| `/data/workers/parquet` | Parquet | `hyparquet`, `hyparquet-compressors` | none |
+| `/data/workers/sqlite` | SQLite | `sql.js` | `wasm`: `sql.js/dist/sql-wasm-browser.wasm` |
+| `/data/workers/duckdb` | DuckDB | `@duckdb/duckdb-wasm` | `wasm`: `@duckdb/duckdb-wasm/dist/duckdb-eh.wasm`, `worker`: `@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js` |
+
+Each entry exports its handler (`readTextFile`, `readExcelFile`,
+`readParquetFile`, `readSqliteFile`, `readDuckdbFile`), which takes the
+`FileRequest` a host posts, and installs it only when the module runs as a
+worker, so a test can import an entry and call the handler.
 
 ## Editor composition
 

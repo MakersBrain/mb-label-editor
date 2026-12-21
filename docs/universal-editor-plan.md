@@ -597,7 +597,7 @@ There is no conversion service.
 | PNG, JPEG, WebP, AVIF, GIF | placed | PNG, JPEG, WebP at a chosen DPI | Keep the original bytes when the browser can show them. Do not rasterise them to PNG. |
 | TTF, OTF, WOFF, WOFF2 | font | embedded in PDF | Already supported. |
 | Cut and engrave (SVG, DXF) | no | yes | Paths on cut, score and engrave layers, from the spot channels. |
-| CSV, XLSX, SQLite, Parquet, JSON, Sheets | data | no | Already in `apps/pwa/src/data/`. No change. |
+| CSV, XLSX, SQLite, Parquet, JSON, Sheets | data | no | Already supported: the file readers are in the package's `data/workers/` (E0-17), Sheets in the PWA's Drive integration. No change. |
 
 EPS and DOCX are out of scope. Add an adapter only when a user workflow
 needs it.
