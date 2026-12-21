@@ -216,6 +216,37 @@ test('no file in src imports the printer SDK, whose module the host passes in', 
   await assertAllowed('apps/pwa/src/app/probe.ts', valueImport('@makersbrain/printer-sdk/web'));
 });
 
+test('only the data worker entries import a data file reader, an optional peer dependency', async () => {
+  const readers = ['@duckdb/duckdb-wasm', 'fflate', 'hyparquet', 'hyparquet-compressors', 'sql.js', 'ssf'];
+  const specifiers = [...readers, '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url', 'sql.js/dist/sql-wasm-browser.js'];
+  const workers = ['probe.ts', 'probe.js', 'probe.mjs', 'probe.mts'].map((name) => `${SRC}/data/workers/${name}`);
+  const others = [
+    ...LAYER_FILES.map(([, , file]) => file),
+    `${SRC}/data/index.ts`,
+    `${SRC}/data/workers/a/probe.ts`,
+    fileAt('ui', 1),
+    `${SRC}/index.ts`,
+    `${SRC}/preferences.ts`,
+    `${SRC}/services.ts`,
+    `${SRC}/probe.ts`,
+  ];
+  for (const file of others) {
+    for (const specifier of specifiers) await assertBlocked(file, valueImport(specifier));
+    await assertBlocked(file, `export const load = () => import('sql.js');\n`, 'no-restricted-syntax');
+  }
+  for (const file of workers) for (const specifier of specifiers) await assertAllowed(file, valueImport(specifier));
+  // The worker entries keep the data layer's rules.
+  for (const target of ['ui', 'sources', 'output'])
+    await assertBlocked(workers[0], valueImport(`../../${target}/x.js`));
+  await assertBlocked(workers[0], valueImport('svelte'));
+  await assertBlocked(workers[0], valueImport('@makersbrain/studio-editor/data'));
+  for (const target of ['../table.js', '../../core/x.js', '../../formats/x.js'])
+    await assertAllowed(workers[0], valueImport(target));
+  await assertBlocked(`${SRC}/data/workers/probe.svelte.ts`, valueImport('sql.js'));
+  // The PWA passes the readers' WebAssembly URLs in.
+  await assertAllowed('apps/pwa/src/data/probe.ts', valueImport('sql.js/dist/sql-wasm-browser.wasm?url'));
+});
+
 test('a code file outside the layer folders gets the strictest rules', async () => {
   for (const file of [`${SRC}/probe.ts`, `${SRC}/probe.d.ts`, `${SRC}/workers/probe.ts`, `${SRC}/workers/a/probe.js`]) {
     for (const target of LAYERS) await assertBlocked(file, valueImport(`../${target}/module.js`));

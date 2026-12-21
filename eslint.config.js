@@ -117,6 +117,16 @@ const NO_PACKAGE_PATHS = [
     message: 'The package does not depend on the printer SDK: the host passes its module to createPrinterSdk.',
   },
 ];
+// The data file readers are optional peer dependencies of the package. Only the worker entries directly in
+// src/data/workers/ import them, so that no other entry point loads one (E0-17).
+const READERS = ['@duckdb/duckdb-wasm', 'fflate', 'hyparquet', 'hyparquet-compressors', 'sql.js', 'ssf'];
+const READER_FILES = `${SRC}/data/workers/*.{ts,mts,cts,js,mjs,cjs}`;
+const NO_READERS = [
+  {
+    regex: `^${anyOf(READERS)}(?:[/?]|$)`,
+    message: 'Only the worker entries in src/data/workers/ import a data file reader (an optional peer dependency).',
+  },
+];
 const NO_SVELTE = [
   { regex: '^svelte(?:/|$)', message: 'Only ui may import Svelte.' },
   {
@@ -139,9 +149,12 @@ for (const [layer, allowed] of Object.entries(MAY_IMPORT)) {
       ...NO_SVELTE,
       ...NO_PACKAGE_PATHS,
     ];
-    layerRules.push(restrictImports([`${dir}*.${CODE}`], restrictions, options));
+    layerRules.push(restrictImports([`${dir}*.${CODE}`], [...restrictions, ...NO_READERS], options));
+    // The worker entries keep their layer's rules and may import the readers.
+    if (layer === 'data' && depth === 1)
+      layerRules.push(restrictImports([READER_FILES], restrictions, { ...options, ignores: ['**/*.svelte.{ts,js}'] }));
     layerRules.push(
-      restrictImports([`${dir}*.svelte`, `${dir}*.svelte.{ts,js}`], restrictions, {
+      restrictImports([`${dir}*.svelte`, `${dir}*.svelte.{ts,js}`], [...restrictions, ...NO_READERS], {
         ...options,
         componentsBanned: true,
       }),
@@ -159,6 +172,7 @@ const UNPLACED = {
     },
     ...NO_SVELTE,
     ...NO_PACKAGE_PATHS,
+    ...NO_READERS,
   ],
 };
 layerRules.push(
@@ -177,9 +191,10 @@ layerRules.push(
       },
       ...NO_SVELTE,
       ...NO_PACKAGE_PATHS,
+      ...NO_READERS,
     ],
   ),
-  restrictImports([`${SRC}/index.ts`, `${SRC}/ui/**/*.${CODE}`], NO_PACKAGE_PATHS),
+  restrictImports([`${SRC}/index.ts`, `${SRC}/ui/**/*.${CODE}`], [...NO_PACKAGE_PATHS, ...NO_READERS]),
   restrictImports(
     [`apps/pwa/**/*.${CODE}`],
     [
