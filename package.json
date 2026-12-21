@@ -19,6 +19,8 @@
     "check:licenses": "node scripts/check-license-policy.mjs",
     "check:model-types": "node scripts/generate-model-types.mjs --check",
     "generate:model-types": "node scripts/generate-model-types.mjs",
+    "check:v5-corpus": "tsc -p tools/convert-v5-corpus && vite-node tools/convert-v5-corpus/build.ts --check",
+    "generate:v5-corpus": "vite-node tools/convert-v5-corpus/build.ts",
     "check:runes": "node scripts/check-runes.mjs",
     "check:breakpoints": "node scripts/check-breakpoints.mjs",
     "lint": "eslint . --max-warnings 85 && npm run lint:css",
@@ -47,6 +49,8 @@
     "prettier-plugin-svelte": "^4.1.1",
     "stylelint": "^17.15.0",
     "svelte-eslint-parser": "^1.8.1",
-    "typescript-eslint": "^8.69.0"
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.69.0",
+    "vite-node": "^3.2.4"
   }
 }

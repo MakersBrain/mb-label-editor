@@ -3,7 +3,7 @@
  * Studio document v6 types: generated, do not edit. Run `npm run generate:model-types`.
  *
  * Schema: https://makersbrain.com/schemas/studio-v6.schema.json
- * From: mb-printer-sdk ab2ed84a654b52af07e18a07b958ecb52eb68ae7:schema/studio-v6.schema.json (the commit in .github/sdk-ref)
+ * From: mb-printer-sdk 2757208ec2709e4684f6308955d4f29bc4d819eb:schema/studio-v6.schema.json (the commit in .github/sdk-ref)
  * Generator: scripts/generate-model-types.mjs with json-schema-to-typescript 15.0.4
  *
  * The types carry the shape the schema describes, not every rule of it. The rules JSON Schema expresses
@@ -229,6 +229,9 @@ export type PathGenerator =
        * The editor's depth times 1,000: from 50 to 2000, 1000 by default.
        */
       depth: number;
+      /**
+       * Fill of each face, in the order of the path's subpaths. Absent and empty mean the same: the path is filled as a whole, with its own fill.
+       */
       faceFills?: ColorRef[];
     }
   | {
@@ -546,7 +549,7 @@ export interface OutputProfile {
   name: string;
   kind: 'thermal' | 'label-sheet' | 'page-print' | 'pdf' | 'image' | 'cut';
   /**
-   * Pages this profile outputs. Absent: every page.
+   * Pages this profile outputs, at least one. Absent: every page.
    */
   pages?: Id[];
   colour: {
@@ -636,7 +639,7 @@ export interface Data {
     label?: string;
   }[];
   /**
-   * Computed columns, evaluated in order after the record's own fields.
+   * Computed columns, evaluated in order after the record's own fields. Absent and empty mean the same: none.
    */
   derived?: {
     name: string;
@@ -644,7 +647,7 @@ export interface Data {
   }[];
   quantityField?: string;
   /**
-   * Data rows saved with the design (decision W13). The app decides when rows are left out, for example for a template or before a shared save. The 1,000 limit applies to a job, not to the stored rows.
+   * Data rows saved with the design (decision W13). The app decides when rows are left out, for example for a template or before a shared save. Absent and empty mean the same: no rows are saved. The 1,000 limit applies to a job, not to the stored rows.
    */
   records?: {
     [k: string]: string;
