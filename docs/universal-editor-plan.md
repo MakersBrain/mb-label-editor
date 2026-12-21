@@ -582,6 +582,63 @@ TypeScript reader must agree with.
       the Sheets templates. Studio can open it and offers it under
       **Export > Flat JSON**.
 
+**Media type and extension (C4, E1-20).** Decided on 2026-12-21 (question 9
+of the [E1 stories](stories/e1-v6-schema.md#decisions-on-the-open-questions)):
+the package has the media type `application/vnd.makersbrain.studio+zip` and
+the extension `.mbs`. The contract's `mimetype` entry holds exactly these 38
+bytes (P12). The flat file keeps the extension `.mbs.json` and plain
+`application/json`. The type is in the vendor tree with the `+zip` suffix of
+RFC 6839, like `application/epub+zip`. It is registered with Drive only, in
+the Drive UI integration of each Google Cloud project, when E3 ships;
+registering it with IANA waits until other programs open Studio files. Drive
+and browsers do not know the type, so a `.mbs` that a user uploads to Drive
+may arrive as `application/zip` or `application/octet-stream` ("If the MIME
+type can't be detected, the MIME type is set to application/octet-stream",
+[Google's upload guide](https://developers.google.com/workspace/drive/api/guides/manage-uploads)). E3 therefore
+registers the `mbs` extension as well as the type, sets the type on the
+files Studio creates, and trusts the `mimetype` entry rather than the type
+Drive reports.
+
+- Drive: the console change is a manual step for the project owner, made
+  with E3's release ([DEPLOYMENT.md](../DEPLOYMENT.md#open-with-makersbrain-studio-in-drive)).
+  Opening a package through **Open with** needs no scope beyond `drive.file`
+  and `drive.install`
+  ([OAuth plan](studio-google-oauth-verification.md#studio-packages-mbs)).
+  Google documents no thumbnail made from a zip's contents, and Drive uses
+  an app's hint whenever it cannot make its own, so a save attaches the grid
+  thumbnail as `contentHints.thumbnail`, as the
+  [thumbnails plan](studio-drive-thumbnails-plan.md#studio-packages-mbs)
+  proposes for flat files.
+- What E3 changes, because today everything names only `.mbs.json` and
+  `application/json`. In `packages/studio-editor/src/formats/files.ts`:
+  `studioFileName`, `isStudioFileName`, `labelFileTypes` (the
+  `showOpenFilePicker` and `showSaveFilePicker` types) and the download
+  type of `saveDocument`, with `packages/studio-editor/tests/studio-files.test.ts`;
+  and the read path, because `openDocument` and `parseDocumentStrict` read
+  the file as text and parse it as JSON.
+  In `apps/pwa/src`: the
+  `accept` of the open inputs in `App.svelte` and `home/StudioHome.svelte`
+  and the export type in `App.svelte`; in `integrations/google-drive/`, the
+  **Open with** check and its messages in `session.svelte.ts` (name
+  `.mbs.json`, types `application/json`, `application/octet-stream` and
+  `text/plain`), the blob type of a Drive save there, the Picker's `label`
+  types in `google.ts`, the `mimeType` that `create` sets in `index.ts`, the
+  library's Studio-file check and 8 MiB `labelLimit` in `assets.ts`, and the
+  message in `DriveDialogs.svelte`. Sheets templates stay flat under C3: the
+  template inputs in `google-sheets/Review.svelte` and
+  `TemplatePicker.svelte` and `pickTemplate` in `session.svelte.ts` keep
+  `.mbs.json` and must refuse a package with a clear message. The browser
+  tests (`tests/browser/google-drive.spec.ts`,
+  `google-drive-library.spec.ts:204-205`, `mock-drive.ts`),
+  `packages/studio-editor/tests/routes.test.ts:440-443` (the `.mbs.json`
+  launch message) and the user guide (the file note at line 20 and the Drive
+  section) follow, and so does mb-infra: its registration file
+  `environments/studio-google-drive.json` has one `primaryExtension`
+  (`mbs.json`), one `secondaryExtension` (`json`) and no media types, and
+  `docs/google-oauth-clients.md` repeats them. The web app manifest has no
+  `file_handlers`, so nothing changes there; letting the installed app open
+  `.mbs` from the desktop is a separate choice.
+
 ### 5.2 Format registry
 
 Replace the ad-hoc branches in `imports.ts`, `files.ts` and the export menu
@@ -967,7 +1024,7 @@ the E1 stories' Appendix C.3).
 | C1 | Create `mb-studio-sdk`, name the crates, set up two pins | `mb-printer-sdk`, `mb-printer-cli`, root repository | E2 |
 | C2 | Cloud print job v2: rendered pages and a profile instead of label documents | `mb-print-cloud`, `mb-printer-cli`, agent | E6b |
 | C3 | The Sheets add-on only ever reads and writes flat `.mbs.json` templates, in v6 | Sheets add-on, Gestion and Atelier workbooks | E3 |
-| C4 | Register the `.mbs` package MIME type for Drive **Open with** and thumbnails. Check whether the OAuth verification plan changes. | Google Cloud project, [OAuth plan](studio-google-oauth-verification.md) | E3 |
+| C4 | Register the `.mbs` package MIME type for Drive **Open with** and thumbnails. Check whether the OAuth verification plan changes. Settled in 5.1 (E1-20): no new scope; the console change is a manual step with E3. | Google Cloud project, [OAuth plan](studio-google-oauth-verification.md) | E3 |
 | C5 | Add cells for the new page languages to the hardware qualification matrix. Its policy needs a report for every catalogue ID. | `mb-printer-sdk/fixtures/hardware/matrix.json` | E6b |
 
 ### 10.6 Numbers and limits for acceptance criteria
@@ -1439,3 +1496,13 @@ the E1 stories' Appendix C.3).
   `jsonschema` natively, and validation adds about 47 KB brotli. The `.mbs`
   reference reader uses the same code. The stories record the review
   findings (C.4: density capped at 8). Nothing changes for users.
+- 2026-12-21 — E1-20 is done, reviewed. Plan 5.1 settles the package's
+  media type, `application/vnd.makersbrain.studio+zip`, and extension
+  `.mbs`; the flat file keeps `.mbs.json` and `application/json`.
+  `DEPLOYMENT.md` lists the Drive UI integration change as a manual step
+  for the project owner with E3's release, and nothing is registered
+  before then. Opening packages needs no scope beyond `drive.file` and
+  `drive.install` (checked against Google's documentation; the
+  installed-user test after E3 stays open), and a package save attaches
+  the Drive thumbnail hint like a flat file. Plan 5.1 lists every place E3
+  changes. Nothing changes for users.
