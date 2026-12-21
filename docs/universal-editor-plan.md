@@ -1434,3 +1434,13 @@ the E1 stories' Appendix C.3).
   preset catalogue (E7, E6a), Phomemo preset ids that repeat within a model
   (mb-printer-core, before E6a), and `colour.icc` (E9). Nothing changes for
   users.
+- 2026-12-21 — E1-19's written part is done, reviewed. The Sheets README
+  records the v6 template contract (C3): flat `.mbs.json` v6 templates keep
+  their id and title, one page, the DPI of the default thermal output, and
+  a reference's fields are the inputs of stories, barcode and QR data and
+  their derived columns; the add-on's reference format does not change.
+  Decided by the product owner: nothing stored in the browser is migrated,
+  converted or exported at the v6 switch, and users pick Sheets library
+  templates again; E1-18's runbook updates the team's Drive files in place.
+  The acceptance tests follow once E1-18's goldens exist. Nothing changes
+  for users.
