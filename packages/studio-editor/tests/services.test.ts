@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { flushSync } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import { resolveServices, type PrinterDefinition, type StudioServices } from '../src/index.js';
+import { RunesPrinting, resolvedPrinterId } from './helpers/services.svelte.js';
 
 const printer = (id: string) => ({ id }) as PrinterDefinition;
 
@@ -67,5 +69,34 @@ describe('resolveServices', () => {
     expect(resolveServices({}, context).assets.revision).toBe(1);
     revision = 2;
     expect(resolveServices({}, context).assets.revision).toBe(2);
+  });
+
+  it('reads the accessors of a class instance in the context', () => {
+    class Printing {
+      #printerId = 'a';
+      get printerId() {
+        return this.#printerId;
+      }
+      select(id: string) {
+        this.#printerId = id;
+      }
+    }
+    const printing = new Printing();
+    expect(resolveServices({}, { printing }).printing).toEqual({ printerId: 'a', select: Printing.prototype.select });
+    printing.select('b');
+    expect(resolveServices({}, { printing }).printing.printerId).toBe('b');
+    expect(resolveServices({ printing: { printerId: 'props' } }, { printing }).printing.printerId).toBe('props');
+  });
+
+  it('follows the $state fields of a runes class where the call is tracked', () => {
+    const printing = new RunesPrinting();
+    const fromContext = resolvedPrinterId({}, { printing });
+    const fromProps = resolvedPrinterId({ printing: { printerId: 'props' } }, { printing });
+    expect(resolveServices({}, { printing }).printing.printers).toBe(printing.printers);
+    expect(fromContext.current).toBe('first');
+    printing.printerId = 'second';
+    flushSync();
+    expect(fromContext.current).toBe('second');
+    expect(fromProps.current).toBe('props');
   });
 });
