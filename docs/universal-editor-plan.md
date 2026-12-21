@@ -525,8 +525,10 @@ Output    document + pages, records and copies + OutputProfile
       varnish, foil, `CutContour`, perforation, score, engrave. In PDF they
       become Separation colour spaces. In cut and laser exports they become
       layers or operations.
-- [ ] **Soft proof** on the canvas by showing the output profile's result. This
-      extends today's paper colour and thermal preview.
+- [ ] **Proof:** a read-only view of the output profile's result, opened from
+      **Proof** in the meta bar, so an edit never lands on a proof (U6,
+      decided 2026-12-21). It replaces today's paper colour and thermal
+      preview, and labels call it Proof too once they open as v6 designs.
 - [ ] **Licensing.** Ship only profiles that may be redistributed, such as
       ECI's FOGRA profiles. Do not ship Pantone libraries: users name a spot
       colour and give its fallback colour.
@@ -702,11 +704,16 @@ Later:
       Card, Poster, Custom size, and recent templates. Each sets up the page
       size and a default output profile.
 - [ ] **Pages panel.** Thumbnails, add, duplicate, delete, reorder by drag,
-      keyboard and touch, and a different size per page. History, selection
-      and clipboard work per page, and elements can be pasted across pages.
-- [ ] **Panels that depend on the profile.** Dithering, density, continuous
-      length and printer presets appear only for thermal profiles. Bleed, crop
-      marks and spot channels appear for print, PDF and cutter profiles.
+      keyboard and touch, and a different size per page. An added page takes
+      the size of the current page. One undo history per document: undoing a
+      change on another page goes to that page. Selection is per page, and
+      the clipboard is shared, so elements paste in place on another page
+      (U2, decided 2026-12-21).
+- [ ] **Panels that depend on the profile.** Dithering and its threshold
+      appear for every black and white output (U4, decided 2026-12-21).
+      Density, continuous length and printer presets appear only for thermal
+      profiles. Bleed, crop marks and spot channels appear for print, PDF and
+      cutter profiles.
 - [ ] **Swatches panel** with global colours and spot channels.
 - [ ] **One export dialog.** Choose a format from the registry, set its
       options from `optionsSchema` and see a preview. Pages, records and
@@ -906,6 +913,12 @@ No success measures are defined for release 1.
 | U4 | Output profiles: choose, create, set the default for a document | E6a, E7 |
 | U5 | Export dialog, and Review's print tab with several kinds of target | E6a, E7 |
 | U6 | Proof preview, and the fidelity notice shown before an import | E5, E7 |
+
+U1 to U6 were reviewed on 2026-12-21: the product owner accepted the
+prototype and the recommended answers to its 14 open questions
+([handoff](mb-studio-redesign-handoff.md#u1-to-u6-review-status)). Sections
+4.3 and 7 follow them, and two schema descriptions change (S9 and S10 in
+the E1 stories' Appendix C.3).
 
 ### 10.5 Contracts with other repositories
 
@@ -1330,3 +1343,12 @@ No success measures are defined for release 1.
   `docs/v6-schema/` here is now a pointer, and `.github/sdk-ref` pins the
   SDK commit that has the schema. Nothing changes for users. Next: E1-04
   generates the Rust types.
+- 2026-12-21 — The product owner reviewed U1 to U6 and accepted the
+  prototype and all 14 recommended answers. Plan 7 now has one undo history
+  per document with selection per page, pasting in place across pages, an
+  added page at the current page's size, and dithering for every black and
+  white output; 4.3 makes the proof a read-only view called Proof
+  everywhere. Two schema descriptions change in the SDK (S9: with spots set
+  to process, ink spots print their fallback colour and special roles are
+  left out; S10: a new label sheet gets a `label-sheet` output). Next: apply
+  S9 and S10 in the SDK schema; E7 builds the screens.

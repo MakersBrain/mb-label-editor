@@ -1224,6 +1224,18 @@ test asserts the code.
 | D3 | `quantityField`, `records` | `data.quantityField`, `data.records` | | E1-17 |
 | D4 | `currentRecord` | `data.previewRecord` | | E1-17 |
 
+### C.3 Schema changes from the U1 to U6 review
+
+Decided by the product owner on 2026-12-21 with the U1 to U6 review
+([handoff](../mb-studio-redesign-handoff.md#u1-to-u6-review-status)). Both
+change descriptions only, so no fixture changes, and no story is waiting on
+them; they go into the SDK schema as one small change.
+
+| # | Change | Why |
+| --- | --- | --- |
+| S9 | `colour.spots`: `process` prints an ink spot with its fallback colour and leaves out the special roles (cut, white, varnish, foil, score, perforation, engrave). | The description says process prints every spot with its process colour, which would print cut lines and varnish areas as ink. U3 question 8. |
+| S10 | `outputs`: a new label sheet design gets a `label-sheet` profile, beside the pdf profile of a blank design and the thermal profile of a label. | W10 named only pdf and thermal. U1 question 2. |
+
 ## Appendix D: where the plan and the draft were wrong about the code
 
 ### D.1 The plan
