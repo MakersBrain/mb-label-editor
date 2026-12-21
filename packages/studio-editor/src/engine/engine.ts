@@ -17,6 +17,8 @@
  * method here. Nothing implements these types yet, and no entry point exports them until E2
  * (tests/layer-entry-points.test.ts lists the file as internal). Besides the model and core types, the file reuses
  * the printer, plan and sheet types of `sdk-types.ts` and `materialization.ts`, which hold no document.
+ * `EvaluationContext` comes from `core/template/evaluate.ts`, the TypeScript evaluator that E3 deletes once
+ * templates are evaluated by the engine: the type moves to `core` or `model` before that file goes.
  */
 import type { EvaluationContext } from '../core/template/evaluate.js';
 import type {
@@ -165,7 +167,8 @@ export interface MeasureOptions {
   /** Absent: the profile's pages. */
   pages?: Id[];
 }
-export interface DocumentMeasurement {
+/** What `measure` returns. Not today's `DocumentMeasurement` of `sdk-types.ts`, which is per v5 document. */
+export interface MeasureResult {
   pages: MeasuredPage[];
   /** Changes whenever the layout of the same document could change, so a cached measurement can be checked. */
   layoutVersion: string;
@@ -311,10 +314,11 @@ export interface Engine {
 
   /**
    * Stores a resource's bytes under their SHA-256, once per resource. Idempotent; refuses bytes whose hash is not
-   * `sha256` (`resource.hash_mismatch`). Each host keeps its own store: the inline host copies what its calls read
-   * (fonts), then the bytes are transferred to the worker, so the call detaches the caller's `bytes`.
+   * `sha256` (`resource.hash_mismatch`). `mediaType` is the resource's `mediaType`: each host keeps its own store,
+   * the inline host only what its calls read (`font/*`), then the bytes are transferred to the worker, so the call
+   * detaches the caller's `bytes`.
    */
-  putResource(sha256: Sha256, bytes: Uint8Array, call?: EngineCall): Promise<void>;
+  putResource(sha256: Sha256, mediaType: string, bytes: Uint8Array, call?: EngineCall): Promise<void>;
 
   // Inline host: synchronous, small, for the canvas while editing.
   /** Evaluates a `{{field}}` template against a record. */
@@ -326,7 +330,7 @@ export interface Engine {
   /** Validates document bytes: limits, schema, model types and rules (`mb_studio_render::model::validate`). */
   validate(json: Uint8Array, options: ValidateOptions, call?: EngineCall): Promise<ValidationResult>;
   /** Lays out the pages for a profile and returns the element bounds, which fit-content continuous labels use. */
-  measure(document: StudioDocument, options: MeasureOptions, call?: EngineCall): Promise<DocumentMeasurement>;
+  measure(document: StudioDocument, options: MeasureOptions, call?: EngineCall): Promise<MeasureResult>;
   renderPage(document: StudioDocument, page: Id, options: RenderOptions, call?: EngineCall): Promise<RgbaImage>;
   export(document: StudioDocument, request: ExportRequest, call?: EngineCall): Promise<Uint8Array>;
   /** One document per record, with every field resolved. */
@@ -387,6 +391,13 @@ export interface JobOptions {
   /** Continuous media only. */
   cutMode?: ContinuousCutMode;
   chainCopies?: boolean;
+  /**
+   * Continuous media only: the operator's extra feed before and after each label, which the print panels set today
+   * (`extraFeedBeforeUm`, `extraFeedAfterUm`). It adds to the profile's `leadingMargin` and `trailingMargin`, which
+   * are part of the layout, and the model's `continuousMedia` bounds it. Absent: 0.
+   */
+  extraFeedBefore?: Um;
+  extraFeedAfter?: Um;
   /** How `plan` prepares grey and colour pages. Absent: the schema's defaults for an output profile's `raster`. */
   raster?: RasterSettings;
 }
@@ -400,7 +411,11 @@ export interface PrinterClient {
   mediaPresets(model: string): Promise<MediaPreset[]>;
   /** Names the media a printer reported in its status. Absent: no preset matches. */
   matchMedia(model: string, reported: { widthMm: number; lengthMm: number }): Promise<MediaPreset | undefined>;
-  /** Turns grey and colour pages into the dots that print (mono pages), for the thermal preview. */
+  /**
+   * Turns grey and colour pages into the dots that print (mono pages), for the thermal preview. Open for E2 and E4:
+   * one `raster` setting per call cannot apply an image's own `rasterHint`, which overrides the profile's setting
+   * for that image (see `docs/engine-api.md`).
+   */
   prepare(pages: PrinterPage[], raster: RasterSettings): Promise<PrinterPage[]>;
   /** Plans a job on a printer model: pages prepared if needed, then the model's page language. */
   plan(model: string, pages: PrinterPage[], media: MediaSpec, options: JobOptions): Promise<ProtocolPlan>;
@@ -415,11 +430,13 @@ export interface PrinterClient {
 // Worker message envelope
 
 /**
- * Whether a value of type `T` survives `postMessage`: primitives, `Date`, `ArrayBuffer`, typed arrays, arrays and
- * plain objects of these. A function, a `Map`, a class instance with methods or a symbol makes it `false`, and a
- * union is `true` only when every member is. `WebAssembly.Module`, which is posted within the page's agent cluster,
- * passes as what lib.dom declares it to be, an object with no properties. `unknown` counts as JSON, because the
- * only `unknown` in a message is a document's `extensions`, which was parsed from JSON.
+ * Whether a value of type `T` may be an engine message: primitives, `Date`, `ArrayBuffer`, typed arrays and
+ * `DataView`, and arrays and plain objects of these. `postMessage` would also clone a `Map`, a `Set`, a `Blob` or
+ * a `RegExp`, but the worker passes the arguments on into WASM as JSON, so those, like a function, a symbol or a
+ * class instance with methods, make it `false`. A union is `true` only when every member is. `WebAssembly.Module`,
+ * which is posted within the page's agent cluster, passes as what lib.dom declares it to be, an object with no
+ * properties; it cannot be listed as a leaf, because every object type extends an empty interface. `unknown`
+ * counts as JSON, because the only `unknown` in a message is a document's `extensions`, which was parsed from JSON.
  */
 export type IsStructuredClone<T> = unknown extends T
   ? true
@@ -434,7 +451,28 @@ export type IsStructuredClone<T> = unknown extends T
             ? false
             : true
           : false;
-type CloneLeaf = string | number | boolean | bigint | null | undefined | void | Date | ArrayBuffer | ArrayBufferView;
+type CloneLeaf =
+  | string
+  | number
+  | boolean
+  | bigint
+  | null
+  | undefined
+  | void
+  | Date
+  | ArrayBuffer
+  | DataView
+  | Int8Array
+  | Uint8Array
+  | Uint8ClampedArray
+  | Int16Array
+  | Uint16Array
+  | Int32Array
+  | Uint32Array
+  | Float32Array
+  | Float64Array
+  | BigInt64Array
+  | BigUint64Array;
 
 /** The arguments of worker method `M` as they cross: the method's parameters without the page-side `EngineCall`. */
 export type EngineArgs<M extends WorkerMethod> =
@@ -451,12 +489,13 @@ export interface EngineCancel {
 }
 /**
  * Worker to page, once: the module is compiled, instantiated and warmed up (spike S3), and posted for the inline
- * host to instantiate, so the page never compiles it.
+ * host to instantiate, so the page never compiles it. `module` is absent where posting a compiled module is not yet
+ * proven (S3 follow-up 2: Firefox and Safari): the inline host then compiles the module itself.
  */
 export interface EngineReady {
   type: 'ready';
   buildInfo: BuildInfo;
-  module: WebAssembly.Module;
+  module?: WebAssembly.Module;
 }
 /** Worker to page, instead of `ready`: the module could not start. */
 export interface EngineStartFailed {

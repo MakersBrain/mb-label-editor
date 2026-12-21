@@ -79,7 +79,16 @@ describe('layer entry point types', () => {
       .map((file) => join(src, layer, file))
       .filter((file) => !file.startsWith(join(src, 'data', 'workers') + sep)),
   );
-  const program = ts.createProgram(files, {
+  // Every entry point of the package: the root, each layer's index and the data workers.
+  const workers = join(src, 'data', 'workers');
+  const entries = [
+    join(src, 'index.ts'),
+    ...(Object.keys(MAY_IMPORT) as Layer[]).map((layer) => join(src, layer, 'index.ts')),
+    ...readdirSync(workers)
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.d.ts'))
+      .map((file) => join(workers, file)),
+  ];
+  const program = ts.createProgram([...files, ...entries], {
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     target: ts.ScriptTarget.ES2022,
@@ -115,6 +124,19 @@ describe('layer entry point types', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('exports no name of an internal module from any entry point', () => {
+    const leaked = entries.flatMap((file) =>
+      exportsOf(file)
+        .filter(([, symbol]) =>
+          symbol.declarations?.some((declaration) => INTERNAL.includes(path(declaration.getSourceFile().fileName))),
+        )
+        .map(([exported]) => `${path(file)}: ${exported}`),
+    );
+    expect(leaked).toEqual([]);
+    // The root entry imports Svelte components the compiler here cannot read; its other exports must still resolve.
+    expect(exportsOf(join(src, 'index.ts')).length).toBeGreaterThan(200);
   });
 
   it.each(Object.keys(MAY_IMPORT) as Layer[])('%s/index.ts exports no name of another layer', (layer) => {

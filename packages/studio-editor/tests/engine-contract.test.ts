@@ -111,7 +111,7 @@ describe('worker message envelope types', () => {
     expectTypeOf<IsStructuredClone<PrinterPage>>().toEqualTypeOf<true>();
   });
 
-  it('tells structured-clone data from what postMessage refuses', () => {
+  it('tells the data a message may carry from what it may not', () => {
     expectTypeOf<
       IsStructuredClone<{ bytes: Uint8Array; buffer: ArrayBuffer; at: Date; ids: string[] }>
     >().toEqualTypeOf<true>();
@@ -121,7 +121,14 @@ describe('worker message envelope types', () => {
     expectTypeOf<IsStructuredClone<{ run: () => void }>>().toEqualTypeOf<false>();
     expectTypeOf<IsStructuredClone<EngineCall>>().toEqualTypeOf<false>();
     expectTypeOf<IsStructuredClone<{ call?: EngineCall }>>().toEqualTypeOf<false>();
+    expectTypeOf<
+      IsStructuredClone<{ grey: Uint8ClampedArray; samples: Float32Array; view: DataView }>
+    >().toEqualTypeOf<true>();
+    // postMessage clones these, but the worker passes arguments on into WASM as JSON.
     expectTypeOf<IsStructuredClone<{ cache: Map<string, Uint8Array> }>>().toEqualTypeOf<false>();
+    expectTypeOf<IsStructuredClone<{ ids: Set<string> }>>().toEqualTypeOf<false>();
+    expectTypeOf<IsStructuredClone<{ pattern: RegExp }>>().toEqualTypeOf<false>();
+    expectTypeOf<IsStructuredClone<{ file: Blob }>>().toEqualTypeOf<false>();
     expectTypeOf<IsStructuredClone<{ key: symbol }>>().toEqualTypeOf<false>();
     expectTypeOf<IsStructuredClone<{ value: string | (() => string) }>>().toEqualTypeOf<false>();
     expectTypeOf<IsStructuredClone<{ items: { close(): void }[] }>>().toEqualTypeOf<false>();
@@ -156,7 +163,7 @@ describe('worker message envelope types', () => {
     expectTypeOf<EngineArgs<'validate'>>().toEqualTypeOf<[json: Uint8Array, options: ValidateOptions]>();
     expectTypeOf<EngineArgs<'export'>>().toEqualTypeOf<[document: StudioDocument, request: ExportRequest]>();
     expectTypeOf<Extract<EngineRequest, { method: 'putResource' }>['args']>().toEqualTypeOf<
-      [sha256: string, bytes: Uint8Array]
+      [sha256: string, mediaType: string, bytes: Uint8Array]
     >();
     expectTypeOf<Extract<EngineResult, { method: 'export' }>['value']>().toEqualTypeOf<Uint8Array>();
   });
