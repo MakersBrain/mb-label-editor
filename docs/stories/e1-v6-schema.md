@@ -111,9 +111,9 @@ Trials on the draft schema, run on 2026-12-21 in a scratch directory:
 | `jsonschema` 0.33 (MIT) | Already a dev-dependency of mb-printer-core (`Cargo.toml:43`). Accepts the four valid fixtures and rejects all 14 invalid ones, the same result as `check-jsonschema` 0.37.2. |
 | `json-schema-to-typescript` 15.0.4 (MIT) | 1,015 lines. With `additionalProperties: false` as the default, only `OutputProfile` keeps a `[k: string]: unknown` index signature, which comes from the `if`/`then` rules. `extensions` comes out as `{}`. |
 
-Plan 9 lists "one v6 schema with generated Rust and TypeScript types" as
-proposed, to confirm (question 12). The recommendation, carried by E1-04 and
-E1-06:
+Plan 9 listed "one v6 schema with generated Rust and TypeScript types" as
+proposed, to confirm. The product owner confirmed it on 2026-12-21 (question
+12). The choice, carried by E1-04 and E1-06:
 
 - **Rust:** typify, used as a library from a small generator in
   `tools/generate-types` and pinned in `Cargo.lock`, so CI needs no global
@@ -156,9 +156,11 @@ Track C, converter (SDK)          E1-11 (any time) -> E1-12 -> E1-13 -> E1-14 ->
                                   E1-12 also needs E1-04, E1-14 needs E1-05
 ```
 
-- E1-01 waits for the answers to questions 2 to 4 and 11, because they
-  change the schema.
-- E1-02 waits for question 1 (the crate name), and E1-04 for question 12.
+- E1-01 applies the answers to questions 2 to 4 and 11, which change the
+  schema.
+- E1-02 uses the answer to question 1 (the crate names), and E1-04 the
+  answer to question 12. All twelve were decided on 2026-12-21, so nothing
+  waits on the product owner.
 - E1-11 needs only v5 and can start on day one, in parallel with track A.
 - With one developer, "parallel" means that the stories can be done in any
   order or interleaved.
@@ -304,8 +306,8 @@ definition (plan 3, rule 1).
     appear in the generated file.
   - Code outside `model` names only the re-exported types.
   - The generated file builds for wasm32.
-  - If question 12 is answered against generated types, the same criteria
-    apply to hand-written types plus the round-trip test.
+  - If generated types are later dropped for the fallback, the same
+    criteria apply to hand-written types plus the round-trip test.
 - **Test level:** unit.
 - **Size:** M.
 - **Depends on:** E1-03, answer to question 12.
@@ -1260,17 +1262,18 @@ test asserts the code.
 | R11 | `if`/`then` rules on `outputProfile`. | Valid JSON Schema, but both type generators fail or degrade on them (see "Choosing the type generators"). They stay in the schema and the generators drop them. |
 | R12 | Nothing about whether a group's visibility, locking, opacity and zone apply to its children. | v5 and the editor apply all four (S8). |
 
-## Open questions for the product owner
+## Decisions on the open questions
 
-Each question has a recommended answer. Questions 1 to 4, 11 and 12 block
+The product owner accepted every recommended answer on 2026-12-21. Each
+answer below is now the decision. Questions 1 to 4, 11 and 12 had blocked
 the first stories.
 
-1. **Crate and package names (C1, first part, blocks E1-02).** Recommended:
+1. **Crate and package names (C1, first part, blocks E1-02).** Decided:
    the names of plan 3.2: repository `mb-studio-sdk`, crate
    `mb-studio-render` with the `model` feature, WASM crate
    `mb-studio-wasm`, npm package `@makersbrain/studio-sdk`.
 2. **A page raster default on the profile (blocks E1-01, E1-15, E1-17).**
-   Recommended: yes, `raster: { dither, threshold }` on every profile,
+   Decided: yes, `raster: { dither, threshold }` on every profile,
    used by monochrome outputs, with an image's `rasterHint` taking
    precedence for that image. Converted labels get the setting the
    editor's print path uses today, so they print the same dots. This amends
@@ -1278,52 +1281,52 @@ the first stories.
    mapping rows say that dither and invert become `rasterHint` (lines 72
    and 78). Invert still does; the document dither becomes the profile's
    `raster`, and a per-image dither is kept only where it printed.
-3. **`lineHeight` left out (blocks E1-01, E1-16).** Recommended: it means
+3. **`lineHeight` left out (blocks E1-01, E1-16).** Decided: it means
    the v4 layout, so converted labels without it print the same; Studio
    always writes `lineHeight` for new text (1200, as today).
-4. **What `crop` means (blocks E1-01, E1-15).** Recommended: permille of
+4. **What `crop` means (blocks E1-01, E1-15).** Decided: permille of
    the source, as the editor shows it. Printing then follows the editor,
    which changes the dots for every partial crop of an image that is not
    exactly 1,000 pixels on the cropped side, and for a whole-image crop of
    an image larger than 1,000 pixels, because v5 read the numbers as
    pixels. No known file has a crop.
 5. **Converter language.** The editor state is defined only in TypeScript
-   (P3). Recommended: keep the settled decision, Rust in mb-printer-sdk,
+   (P3). Decided: keep the settled decision, Rust in mb-printer-sdk,
    with the corpus and the editor's decoded view from E1-11 as the parity
    check. The alternative, a TypeScript converter in mb-studio reusing
    `fromSdkDocument`, saves about one story but puts the converter outside
    the repository that validates v6.
-6. **Binding key (E1-08).** Recommended: a binding belongs to a document and
+6. **Binding key (E1-08).** Decided: a binding belongs to a document and
    a profile. When a document has none, Studio proposes the last printer
    used for the same profile kind and printer model, then asks once, as
    section 6 says.
-7. **Printing between E3 and C2 (P11).** Recommended: E3 keeps a v6 to v5
+7. **Printing between E3 and C2 (P11).** Decided: E3 keeps a v6 to v5
    print projection in Rust for the agent and the cloud, which C2 deletes.
    Moving C2 into 1.0 would also change mb-print-cloud, mb-printer-cli and
    the agent before 1.0.
-8. **Package details (E1-07).** Recommended: entries the contract does not
+8. **Package details (E1-07).** Decided: entries the contract does not
    define are ignored, never inflated, and dropped by the next save, as
    EPUB, ODF and OOXML readers ignore unknown parts, and unused resource
    entries likewise; writers store resources without compression, as plan
    5.1 says, and readers also accept deflate; `meta.json` repeats the times
    and `document.json` wins; the thumbnail is optional, at most 1,024 px
    and 512 KiB.
-9. **Media type and extension (E1-20).** Recommended:
+9. **Media type and extension (E1-20).** Decided:
    `application/vnd.makersbrain.studio+zip` and `.mbs`, registered with
    Drive only. Registering the type with IANA can wait until other
    programs open Studio files.
-10. **Document limits (E1-05).** Recommended: keep X3 for documents and
+10. **Document limits (E1-05).** Decided: keep X3 for documents and
     packages (200 pages, 50 MiB per resource, 500 MB per package), keep
     10,000 elements per document as today, and cap flat files at 16 MiB,
     so large artwork needs a package. The renderer's limits follow in E4,
     measured against X2 on a mid-range phone.
 11. **Generator units, marks and group inheritance (S4, S5, S8, blocks
-    E1-01).** These change the schema too. Recommended: accept all three:
+    E1-01).** These change the schema too. Decided: accept all three:
     S4 stores the editor's values without loss, and S5 and S8 write down
     what printing already does.
 12. **Generated types (plan 9, blocks E1-04).** Plan 9 lists "one v6 schema
     with generated Rust and TypeScript types" as proposed, to confirm.
-    Recommended: confirm it, with typify and json-schema-to-typescript as
+    Decided: confirm it, with typify and json-schema-to-typescript as
     chosen above. Hand-written Rust types with a conformance test are the
     fallback, and the choice stays reversible because validation runs
     before the types are used.
