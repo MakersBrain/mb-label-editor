@@ -105,6 +105,127 @@
           },
           "story": "s-subtitle",
           "overflow": "word-wrap"
+        },
+        {
+          "id": "kiln",
+          "type": "path",
+          "name": "Kiln box",
+          "transform": {
+            "x": 20000,
+            "y": 155000,
+            "width": 36000,
+            "height": 36000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": {
+                "swatch": "sw-ink"
+              }
+            },
+            "width": 600,
+            "join": "round"
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0.2,
+                0.25
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.8,
+                0.25
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.8,
+                0.75
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.2,
+                0.75
+              ]
+            },
+            {
+              "kind": "Z"
+            },
+            {
+              "kind": "M",
+              "values": [
+                0.2,
+                0.25
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.5,
+                0.05
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.5,
+                0.05
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.8,
+                0.25
+              ]
+            },
+            {
+              "kind": "M",
+              "values": [
+                0.8,
+                0.25
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.5,
+                0.05
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.5,
+                0.05
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.2,
+                0.25
+              ]
+            }
+          ],
+          "generator": {
+            "kind": "box3d",
+            "perspective": "one-point",
+            "vanishing": [
+              {
+                "x": 500,
+                "y": 50
+              }
+            ],
+            "depth": 1000
+          }
         }
       ]
     },

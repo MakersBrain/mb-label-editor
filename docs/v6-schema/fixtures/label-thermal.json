@@ -26,6 +26,7 @@
           "name": "Logo",
           "transform": { "x": 3000, "y": 3000, "width": 5000, "height": 5000 },
           "resource": "e9d97f0607ac9c11dc93eedaca183e7a4ec1fe76668b551cb3f709f2ac008dec",
+          "crop": { "x": 125, "y": 125, "width": 750, "height": 750 },
           "rasterHint": { "dither": "floyd-steinberg" }
         },
         {
@@ -84,6 +85,7 @@
       "kind": "thermal",
       "colour": { "space": "mono" },
       "dpi": 203,
+      "raster": { "dither": "threshold", "threshold": 128 },
       "printer": { "model": "m110" }
     }
   ]

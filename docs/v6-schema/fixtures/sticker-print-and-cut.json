@@ -34,6 +34,21 @@
           "verticalAlign": "middle"
         },
         {
+          "id": "flourish",
+          "type": "path",
+          "name": "Flourish",
+          "transform": { "x": 15000, "y": 44000, "width": 40000, "height": 4000 },
+          "fill": { "type": "solid", "color": "#FFFFFF" },
+          "commands": [
+            { "kind": "M", "values": [0, 0.41] },
+            { "kind": "L", "values": [1, 0.491188] },
+            { "kind": "L", "values": [1, 0.521188] },
+            { "kind": "L", "values": [0, 0.51] },
+            { "kind": "Z" }
+          ],
+          "generator": { "kind": "dipPen", "width": 4000, "thinning": 100, "angle": 30000, "mass": 2000, "fixation": -90000 }
+        },
+        {
           "id": "contour",
           "type": "ellipse",
           "name": "Cut contour",
