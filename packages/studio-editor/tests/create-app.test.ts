@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/// <reference types="vite/client" />
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { flushSync } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GoogleDriveService } from '../../../apps/pwa/src/google-drive/index.js';
+import {
+  createEditorStore,
+  defaultDocument,
+  EditorDatabase,
+  type EditorPreferences,
+  type PrinterDefinition,
+} from '../src/index.js';
+import { effectScope, reactiveValue } from './helpers/runes.svelte.js';
+
+declare global {
+  /** Declared for the PWA in apps/pwa/src/vite-env.d.ts, which this package's type check does not load. */
+  interface Window {
+    __mbPerf?: { render: number; measure: number; materialize: number; reset(): void };
+  }
+}
+
+/** The WebAssembly SDK and Google Drive need a browser: the tests give stand-ins. */
+const fakes = vi.hoisted(() => ({ loadSdk: vi.fn(), drive: undefined as unknown }));
+vi.mock('../../../apps/pwa/src/sdk.js', () => ({ loadPrinterSdk: fakes.loadSdk }));
+vi.mock('../../../apps/pwa/src/google-drive/index.js', async (original) => ({
+  ...(await original<typeof import('../../../apps/pwa/src/google-drive/index.js')>()),
+  configuredDrive: () => fakes.drive,
+}));
+
+const { createApp } = await import('../../../apps/pwa/src/app/create-app.svelte.js');
+type AppConfig = import('../../../apps/pwa/src/app/create-app.svelte.js').AppConfig;
+
+const printer = { id: 'p12', displayName: 'P12' } as PrinterDefinition;
+const sdk = { printerDefinitions: vi.fn(async () => [printer]) };
+const preferences: EditorPreferences = {
+  gridSize: 2,
+  showGrid: false,
+  showRulers: true,
+  snapping: false,
+  theme: 'dark',
+  defaultRoute: 'local-api',
+};
+
+function memoryStorage(entries: Record<string, string> = {}): Storage {
+  const values = new Map(Object.entries(entries));
+  return {
+    get length() {
+      return values.size;
+    },
+    clear: () => values.clear(),
+    getItem: (key) => values.get(key) ?? null,
+    key: (index) => [...values.keys()][index] ?? null,
+    removeItem: (key) => void values.delete(key),
+    setItem: (key, value) => void values.set(key, String(value)),
+  };
+}
+
+const cleanups: Array<() => void> = [];
+beforeEach(() => {
+  // Every test starts with an empty browser database.
+  globalThis.indexedDB = new IDBFactory();
+  fakes.loadSdk.mockReset().mockResolvedValue(sdk);
+  fakes.drive = undefined;
+});
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup();
+});
+
+function fixture(storage = memoryStorage()) {
+  const editor = createEditorStore(defaultDocument());
+  const state = reactiveValue({ status: 'Ready', online: true, printerId: '', gridSize: 1 });
+  const statuses: string[] = [];
+  const host = {
+    onStorageSettings: vi.fn(),
+    get persistData() {
+      return state.online;
+    },
+  };
+  const config = {
+    editor,
+    status: {
+      get: () => state.status,
+      set: (value: string) => {
+        statuses.push(value);
+        state.status = value;
+      },
+    },
+    prepare: vi.fn(async (document) => ({ document })),
+    online: () => state.online,
+    printerId: () => state.printerId,
+    onPrinter: vi.fn(),
+    host,
+    preferences: {
+      read: () => ({ ...preferences, gridSize: state.gridSize }),
+      apply: vi.fn((_value: EditorPreferences) => {}),
+      view: () => [state.gridSize],
+    },
+    storage,
+  } satisfies AppConfig;
+  const scope = effectScope(() => createApp(config));
+  flushSync();
+  cleanups.push(() => {
+    scope.value.dispose();
+    scope.dispose();
+  });
+  return { app: scope.value, config, state, statuses, editor, host, dispose: scope.dispose };
+}
+
+describe('createApp', () => {
+  it('gives the editor its services through getters and the host group as given', async () => {
+    const { app, config, state, host } = fixture();
+    const { printing, assets } = app.services;
+    for (const [group, name] of [
+      [printing, 'sdk'],
+      [printing, 'materializer'],
+      [printing, 'printers'],
+      [printing, 'printerId'],
+      [assets, 'resourceProvider'],
+      [assets, 'sources'],
+      [assets, 'revision'],
+    ] as const)
+      expect(Object.getOwnPropertyDescriptor(group, name)?.get, name).toBeTypeOf('function');
+    expect(app.services.host).toBe(host);
+    expect(assets.library).toBe(app.assetLibrary);
+    expect(assets.sources).toBe(app.assetSources);
+
+    state.printerId = 'p12';
+    expect(printing.printerId).toBe('p12');
+    printing.onPrinter('m110');
+    expect(config.onPrinter).toHaveBeenCalledWith('m110');
+
+    expect(printing.sdk).toBeUndefined();
+    expect(printing.printers).toEqual([]);
+    await expect(app.ensureSdk()).resolves.toBe(sdk);
+    await app.ensureSdk();
+    expect(fakes.loadSdk).toHaveBeenCalledOnce();
+    expect(printing.sdk).toBe(sdk);
+    expect(printing.materializer).toBe(sdk);
+    expect(printing.printers).toEqual([printer]);
+    expect(app.printers).toEqual([printer]);
+  });
+
+  it('reports the SDK loading on the status line only while nothing else is shown', async () => {
+    const quiet = fixture();
+    await quiet.app.ensureSdk();
+    expect(quiet.statuses).toEqual(['Loading printer SDK…', 'Ready']);
+
+    const busy = fixture();
+    busy.state.status = 'Opened label';
+    await busy.app.ensureSdk();
+    expect(busy.statuses).toEqual([]);
+    expect(busy.state.status).toBe('Opened label');
+
+    const failing = fixture();
+    fakes.loadSdk.mockRejectedValueOnce(new Error('no WebAssembly'));
+    await failing.app.start();
+    await vi.waitFor(() => expect(failing.state.status).toBe('no WebAssembly'));
+  });
+
+  it('starts with the preferences, then the autosave, then the SDK', async () => {
+    const stored = new EditorDatabase();
+    await stored.savePreferences(preferences);
+    const recovered = defaultDocument();
+    recovered.title = 'Recovered';
+    await stored.autosave(recovered);
+
+    const { app, config, editor, statuses } = fixture();
+    const titles: string[] = [];
+    config.preferences.apply.mockImplementation(() => void titles.push(editor.document.title));
+    fakes.loadSdk.mockImplementation(async () => {
+      titles.push(editor.document.title);
+      return sdk;
+    });
+    expect(app.session.ready).toBe(false);
+    await app.start();
+    expect(config.preferences.apply).toHaveBeenCalledWith(preferences);
+    expect(editor.document.title).toBe('Recovered');
+    expect(app.session.ready).toBe(true);
+    expect(statuses.some((value) => value.startsWith('Recovered autosave from'))).toBe(true);
+    await vi.waitFor(() => expect(app.sdk).toBe(sdk));
+    expect(titles).toEqual(['Untitled label', 'Recovered']);
+  });
+
+  it('stores the preferences when the view changes after start, and not after dispose', async () => {
+    const started = fixture();
+    await started.app.start();
+    flushSync();
+    const save = vi.spyOn(started.app.database, 'savePreferences');
+    started.state.gridSize = 5;
+    flushSync();
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith({ ...preferences, gridSize: 5 }), { timeout: 2000 });
+
+    const disposed = fixture();
+    await disposed.app.start();
+    flushSync();
+    const unsaved = vi.spyOn(disposed.app.database, 'savePreferences');
+    disposed.state.gridSize = 6;
+    flushSync();
+    disposed.app.dispose();
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(unsaved).not.toHaveBeenCalled();
+  });
+
+  it('offers This browser and the external connections, and searches again when they change', () => {
+    const { app, state } = fixture();
+    expect(app.drive).toBeUndefined();
+    expect(app.assetSources?.sources().map((source) => source.id)).toEqual(['browser', 'library']);
+    expect(app.services.assets.revision).toBe(0);
+    app.refreshExternalSources();
+    expect(app.services.assets.revision).toBe(1);
+    app.searchAssetsAgain();
+    expect(app.services.assets.revision).toBe(2);
+    state.online = false;
+    flushSync();
+    expect(app.services.assets.revision).toBe(3);
+
+    expect(app.resourceProvider?.connectionId).toBe('default-asset-catalog');
+    const selected = app.selectResourceConnection('default-asset-catalog');
+    expect(selected?.connectionId).toBe('default-asset-catalog');
+    expect(app.services.assets.resourceProvider).toBe(selected);
+  });
+
+  it('loads the stand-in asset sources in test mode when the switch is set', async () => {
+    const { app } = fixture(memoryStorage({ 'mb-studio:test-asset-sources': '1' }));
+    expect(app.services.assets.sources).toBeUndefined();
+    await vi.waitFor(() => expect(app.services.assets.sources).toBeDefined());
+    expect(app.assetSources?.sources().map((source) => source.label)).toContain('This browser');
+  });
+
+  it('builds the Drive session, its settings service and its disconnection from a configured Drive', () => {
+    const settings = { connect: vi.fn() } as unknown as GoogleDriveService;
+    const service = {
+      settings: () => settings,
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      pickFile: vi.fn(),
+      inspectFile: vi.fn(),
+      openSpreadsheet: vi.fn(),
+      open: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    } satisfies GoogleDriveService;
+    fakes.drive = service;
+    const { app } = fixture();
+    expect(app.driveService).toBe(service);
+    expect(app.driveSettings).toBe(settings);
+    expect(app.drive?.connected).toBe(false);
+    app.dispose();
+    expect(service.disconnect).toHaveBeenCalled();
+  });
+});
