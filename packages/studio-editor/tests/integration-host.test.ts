@@ -103,6 +103,24 @@ describe('createIntegrationHost', () => {
       expect(selected.current).toBe('web-bluetooth');
     });
 
+    it('finds no route for an empty id, even while a route with no connection has no id yet', () => {
+      const { host } = fixture();
+      const later = connectable('web-usb');
+      host.addPrintTarget(later.target);
+      expect(later.target.id).toBe('');
+      expect(host.printTarget('')).toBeUndefined();
+      later.connect();
+      expect(host.printTarget('')).toBeUndefined();
+      expect(host.printTarget('web-usb')).toBe(later.target);
+    });
+
+    it('finds a route with a fixed id before it connects, so it can still ask to reconnect for its jobs', () => {
+      const { host } = fixture();
+      const cloud = target('cloud-api', { route: undefined, recover: vi.fn(async () => {}) });
+      host.addPrintTarget(cloud);
+      expect(host.printTarget('cloud-api')).toBe(cloud);
+    });
+
     it('lets a route recover its own jobs', async () => {
       const { host } = fixture();
       const recover = vi.fn(async () => {});

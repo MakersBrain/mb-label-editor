@@ -60,7 +60,10 @@ export interface QueueNotices {
 
 /** A print route the route select offers. Give a value that changes as a getter. */
 export interface PrintTarget {
-  /** The route's id: the value of its option and the `route` of the jobs it records. */
+  /**
+   * The route's id: the value of its option and the `route` of the jobs it records. A target whose id follows its
+   * connection, like direct browser printing, gives '' until it connects; no lookup finds it by that.
+   */
   readonly id: string;
   /** The option's text. */
   readonly label: string;
@@ -162,8 +165,11 @@ export function createIntegrationHost(config: IntegrationHostConfig) {
     get printTargets(): readonly PrintTarget[] {
       return targets;
     },
-    /** The print route with this id, offered or not. */
-    printTarget: (id: string) => targets.find((target) => target.id === id),
+    /**
+     * The print route with this id, offered or not: cloud printing keeps its id without a session, so its jobs can
+     * still ask to reconnect. An empty id matches nothing, as it is only the id of a route that has not connected.
+     */
+    printTarget: (id: string) => (id ? targets.find((target) => target.id === id) : undefined),
     /** The route that prints the current label. */
     get selectedRoute() {
       return selectedRoute();
