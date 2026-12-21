@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Unzip, UnzipInflate } from 'fflate';
 import { SaxesParser } from 'saxes';
-import { format } from 'ssf';
+// ssf is CommonJS: Node finds no named exports in it, so take the whole module.
+import ssf from 'ssf';
 import { installFileWorker, type FileRequest, type FileRequestHandler } from '../file-worker.js';
 import { checkShape, maxCells, maxCellLength, maxTables, normalizeTable } from '../table.js';
 
@@ -190,7 +191,8 @@ export async function readExcelFile({ file, table, options }: FileRequest): Retu
         value = strings[Number(value)];
         if (value === undefined) throw new Error('Invalid shared string in workbook.');
       } else if (t === 'b') value = value === '1' ? 'TRUE' : 'FALSE';
-      else if ((!t || t === 'n') && styles[Number(s)]) value = format(styles[Number(s)], Number(value), { date1904 });
+      else if ((!t || t === 'n') && styles[Number(s)])
+        value = ssf.format(styles[Number(s)], Number(value), { date1904 });
       checkShape(row - top, col - left + 1);
       const line = (rows[row - top] ??= []);
       line[col - left] = value;

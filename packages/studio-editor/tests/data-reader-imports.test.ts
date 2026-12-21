@@ -11,7 +11,7 @@ vi.mock('fflate', () => (loaded.push('fflate'), {}));
 vi.mock('hyparquet', () => (loaded.push('hyparquet'), {}));
 vi.mock('hyparquet-compressors', () => (loaded.push('hyparquet-compressors'), {}));
 vi.mock('sql.js', () => (loaded.push('sql.js'), { default: {} }));
-vi.mock('ssf', () => (loaded.push('ssf'), {}));
+vi.mock('ssf', () => (loaded.push('ssf'), { default: {} }));
 
 describe('data file readers', () => {
   it('stay out of the /data entry point', async () => {
