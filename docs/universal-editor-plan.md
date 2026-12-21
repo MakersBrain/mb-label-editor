@@ -1226,10 +1226,11 @@ No success measures are defined for release 1.
   state decoder into the converter, because only TypeScript reads it today.
   The converter is deterministic (no clock, kept document ids, a defined
   serialisation) and takes the thermal baseline from the editor's print
-  path, which differs from the saved file. The review found five schema
+  path, which differs from the saved file. The review found six schema
   changes (a page raster default on the profile, `lineHeight` left out
   meaning the v4 layout, crop and path generator units, no marks on thermal
-  output) and fifteen places where the plan differs from the code,
+  output, groups passing visibility, locking, opacity and zone to their
+  children) and fifteen places where the plan differs from the code,
   including printing through the agent and the cloud, which still needs v5
   after E3 deletes `sdk-document.ts`. Nothing changes for users, so the user
   guide is unchanged. Next: answer the twelve open questions; questions 1

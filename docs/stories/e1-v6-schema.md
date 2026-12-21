@@ -174,7 +174,7 @@ E3 and E4 build on a schema that does not change again.
 - **Repository:** mb-studio (`docs/v6-schema/`).
 - **Serves:** labels unchanged, and workflows A to D.
 - **Tasks:**
-  1. Apply the schema changes S1 to S7 of Appendix C, once questions 2 to 4
+  1. Apply the schema changes S1 to S8 of Appendix C, once questions 2 to 4
      and 11 are answered.
   2. Take "draft" out of the title and the `$comment`. Keep the `$id`.
   3. Add a valid fixture field for each change (the thermal label gets a
@@ -281,8 +281,14 @@ definition (plan 3, rule 1).
      `crates/mb-studio-render/src/model/generated.rs` through rustfmt.
   2. Keep the generated module private and re-export the public types from
      `model` under their hand-chosen names (`StudioDocument`, `Page`,
-     `Element`, `Story`, `Font`, `Resource`, `Swatch`, `OutputProfile` and
-     the element structs).
+     `Element`, `Story`, `Font`, `Resource`, `Swatch`, `OutputProfile`).
+     Because the normalisation inlines the element variants, `Element` has
+     anonymous struct variants (in the trial, `Element::Text { .. }`), and
+     typify would also emit the standalone element definitions (`Image`,
+     `Barcode` and the others) as unused duplicates. The normalisation
+     removes those definitions after inlining them, so each element shape
+     exists once. If E4 needs named variant types, the normalisation can
+     change then without changing the re-exported names.
   3. Give the generator a `--check` mode and run it in CI next to
      `generate_schema_projection.py --check` (`ci.yml:21`).
   4. Add a test that parses every valid fixture, writes it back and parses
@@ -294,7 +300,8 @@ definition (plan 3, rule 1).
     file, fails CI.
   - `Element` is internally tagged by `type`, so an unknown element type is
     reported by its tag. No field is `serde_json::Value` except the values of
-    `extensions`. No `HashMap` and no builder appear in the generated file.
+    `extensions`. No `HashMap`, no builder and no unused element struct
+    appear in the generated file.
   - Code outside `model` names only the re-exported types.
   - The generated file builds for wasm32.
   - If question 12 is answered against generated types, the same criteria
@@ -416,18 +423,22 @@ Drive thumbnail service and the renderer accept and refuse the same files.
        and whose length is the resource's `byteLength`. Writers store every
        resource without compression, as plan 5.1 says, so it can be read
        with range requests. Readers accept stored and deflate entries,
-       because other zip tools may re-save the file with deflate.
+       because other zip tools may re-save the file with deflate. Writers
+       may deflate `document.json` and `meta.json`, which are text and are
+       always read whole; `thumbnail.png` is stored.
      - `meta.json`: the writer's name and version, the schema version, and
        the created and modified times copied from `document.json` (plan
        5.1). `document.json` is the source; a reader that finds them
        different uses `document.json`.
      - `thumbnail.png` is optional: PNG, at most 1,024 px on its long side
        and 512 KiB.
-     - Limits (X3, X6): at most 500 MB per package, 1,004 named entries
+     - Limits (X3, X6): at most 500 MB per package, 1,004 entries
        (1,000 resources and four fixed entries), 50 MiB per resource,
        500 MB uncompressed in total, and a compression ratio of at most 100
        for each entry, checked from the central directory before inflating
-       and again while inflating, because declared sizes can lie.
+       and again while inflating, because declared sizes can lie. Every
+       entry of the central directory counts toward the entry count and the
+       size totals, entries the reader ignores included.
      - Refused: encryption, several disks, symbolic links, names that are
        absolute, contain `..` or `\`, or appear twice, a local header whose
        name differs from the central directory, and `dataBase64` inside
@@ -612,12 +623,15 @@ labels print the same dots.
        Bayer, `raster.rs:98`) through the editor, because `mergeDither`
        writes `auto` and 128 (`sdk-document.ts:635-638`), but with
        `Threshold(128)` when the SDK reads the saved file
-       (`render.rs:42`); and shapes and fitted QR codes are drawn by the
-       editor only on the print path.
+       (`render.rs:42`); and fitted QR codes become editor drawings only on
+       the print path.
   4. List in each record the elements that printed through an editor SVG
      drawing, because E4 draws them natively: the shapes of
-     `thermal-svg.ts:13-23` and the QR codes with `fitToBox`, which become
-     an SVG from `thermal-qr.ts` (`sdk-document.ts:299-302`).
+     `thermal-svg.ts:13-23`, which the editor swaps for drawings in the
+     saved file and the print document alike (`sdk-document.ts:212-237`),
+     and the QR codes with `fitToBox`, which become an SVG from
+     `thermal-qr.ts` on the print path only (`sdk-document.ts:299-302`, the
+     only branch that checks `thermal`).
 - **Acceptance criteria:**
   - A coverage check fails when a field of `mb-label-v5.schema.json` or of
     `EditorMetadata` appears in no corpus file.
@@ -645,6 +659,8 @@ and review the result.
      `convert-v5 <input.mbs.json> -o <output.mbs.json>`, with
      `--report <report.json>`, `--converted-at <date-time>`, and a mode
      that converts a folder. It runs offline and never reads the clock.
+     When a file needs a time (H3) and `--converted-at` is not given, the
+     converter refuses that file with an error that says so.
   2. Read the canonical part with `mb_printer_core::Document::from_json`
      and `validate`. Refuse a file that is not v5, with a message that names
      the version it found.
@@ -653,11 +669,30 @@ and review the result.
      from the file or `--converted-at`, never invented as the editor does
      when it completes missing metadata (`editor-metadata.ts:200-202`
      calls `uuid()` and `new Date()`).
-  4. Define the canonical output (H6): the generated types serialised with
-     `serde_json`, two-space indent, LF line ends and a final newline;
-     object keys in the order the schema declares them, map keys sorted
-     (`BTreeMap`); fields with a schema default always written; optional
-     fields without a default left out when absent.
+  4. Define the canonical output (H6) as what the code produces, because
+     E3's TypeScript writer must produce the same bytes. The document is
+     serialised from the generated types into a `serde_json::Value` and
+     then written out:
+     - Keys sorted by code point at every level, the element tag `type`
+       included. This comes from `serde_json`'s `Map`, a `BTreeMap` while
+       the `preserve_order` feature is off; nothing in the workspace turns
+       it on today (`Cargo.lock` gives `serde_json` no `indexmap`), and a
+       test asserts sorted keys so a feature change cannot slip in. The
+       generated structs alone would not do: typify writes fields in
+       alphabetical order of their Rust names (`created_at`, `data`,
+       `default_output`, ...), which is not the order of the JSON names.
+     - Which fields are written follows typify's attributes: a scalar with
+       a schema default (`visible`, `opacity`, `humanReadable`,
+       `quietZone`) is always written; an array or map whose default is
+       empty (`stories`, `resources`, `fonts`, `swatches`, `extensions`,
+       and the like inside elements) is left out when empty; an optional
+       field without a default is left out when absent. The E1-04 check
+       fails if regeneration changes these attributes.
+     - Two-space indent, LF line ends, a final newline, UTF-8 without
+       escaping non-ASCII; numbers as `serde_json` writes them (integers,
+       and the shortest round-trip form for the path fractions of W5).
+     - E3's writer can match this with `JSON.stringify` over recursively
+       sorted keys; E1-18's goldens are the byte-for-byte check.
   5. Define the report: a list of notices, each with a stable code from
      Appendix C, a page and element index, and a message, for every value
      that is dropped, remapped or interpreted, in document order.
@@ -721,14 +756,21 @@ in the order they printed.
     area, background, paper colour and zones on the page.
   - Elements in paint order: a stable sort by `zIndex`, as both renderers do
     (`render.rs:152`, `ElementLayer.svelte:149`).
-  - Groups keep their children when the children are next to each other in
-    paint order. Empty groups are dropped and group boxes are recomputed
-    from the children, as `commands.ts:73-93` does, because v5 writes group
-    positions as 0 (`sdk-document.ts:90`). A group whose children are
-    interleaved with other elements (grouping keeps each child's `zIndex`,
-    `commands.ts:839-870`, and reordering moves any element past group
-    boundaries, `:817-838`) is dissolved, so the paint order and the dots
-    stay the same; its hidden and locked state passes to the children.
+  - Every group is kept, with its `childIds` as `children`. v6 pages are
+    flat like v5: `pages[].elements` holds every element, groups and their
+    children included, and array order is paint order (schema, `elements`
+    description), so a group whose children are interleaved with other
+    elements (grouping keeps each child's `zIndex`, `commands.ts:839-870`,
+    and reordering moves any element past group boundaries, `:817-838`)
+    keeps its paint order unchanged. Empty groups are dropped and group
+    boxes are recomputed from the children, as `commands.ts:73-93` does,
+    because v5 writes group positions as 0 (`sdk-document.ts:90`).
+  - A group's hidden and locked state, opacity and zone keep applying to
+    its children, as they do in v5 (`isEffectivelyVisible`,
+    `isEffectivelyLocked`, `sdk-document.ts:95-96`; `effective_opacity`, `render.rs:957-967`;
+    `effective_zone`, `render.rs:484-500`), once S8 says so in the schema.
+    The converter copies the values as they are and does not push them
+    down, so a child's own opacity and zone stay its own.
   - Element names, intrinsic visibility and locking from the editor state.
   - Millimetres to micrometres with the editor's rounding
     (`sdk-document.ts:67`), degrees to millidegrees, opacity to permille,
@@ -886,8 +928,9 @@ saved column mappings.
      (`addon/Addon.gs:110-136`). The PWA builds that reference in
      `describeLayout` (`apps/pwa/src/integrations/google-sheets/templates.ts:18-34`):
      the fields are `documentInputs(layout).fields` (`templates.ts:24`,
-     `placeholders.ts:30-41`), the fields that visible text, barcode and QR
-     expressions and their derived columns need, not the template's field
+     `placeholders.ts:30-41`), the fields that the expressions of every text,
+     barcode and QR element, hidden ones included (`placeholders.ts:17-27`),
+     and their derived columns need, not the template's field
      list; a library template's reference id is the document id
      (`templates.ts:22`). Review reads the file (`templates.ts:8-16`, at
      most 8 MiB, `preview.ts:21`) and refuses it when its inputs differ
@@ -910,10 +953,12 @@ saved column mappings.
      `docs/studio-drive-thumbnails-plan.md:88`, `tests/browser/mock-drive.ts:8`
      and `tests/browser/google-sheets.spec.ts:36` and `:119`.
 - **Acceptance criteria:**
-  - A Vitest test opens each Sheets template with today's editor, computes
-    `documentInputs`, and checks that the converted golden's inputs, found
-    with a small helper in the test that E3 replaces, are the same fields,
-    and that its id and title equal the v5 document's.
+  - A Vitest test in mb-studio opens each Sheets template with today's
+    editor, computes `documentInputs`, and checks that the converted
+    golden's inputs, found with a small helper in the test that E3
+    replaces, are the same fields, and that its id and title equal the v5
+    document's. The test reads the goldens from the SDK at the pinned
+    commit with `git show`, as E1-06 reads the schema.
   - `npm run test:sheets` gains a case that feeds those fields, as a stored
     reference, through the add-on's validation (`validMapping_`) and it
     passes.
@@ -1060,6 +1105,10 @@ Each line is at least one corpus file. Fields come from
   code with each error correction level and with and without `fitToBox`,
   group, nested group, empty group, and a group whose children are
   interleaved with another element in paint order.
+- Group inheritance: a hidden group, a locked group, nested groups with
+  opacity below 1 at more than one level over a child with its own
+  opacity, and a group with a zone over one child without a zone and one
+  with another zone.
 - Shapes that print as SVG drawings (`thermal-svg.ts:13-23`): gradient fill,
   pattern fill, dashed and dotted strokes, rounded rectangle, round and
   square line caps, polygon, star with randomness, path with each generator
@@ -1103,6 +1152,7 @@ Each line is at least one corpus file. Fields come from
 | S5 | State that a thermal output draws no marks. | Registration marks are drawn only by SVG export (`svg-export.ts:29`); thermal printing never drew them. Question 11. |
 | S6 | Take "draft" out of the title and `$comment`. | The schema becomes the contract. |
 | S7 | README: evidence paths and repository name after E0. | `README.md:119-122` still names `packages/studio-editor/src/lib/` (gone since E0-03) and `mb-label-editor`. |
+| S8 | Say in the descriptions of `visible`, `locked`, `opacity` and `constraints.zone` that a group's values apply to its children: a hidden or locked group hides or locks them, opacities multiply down the chain of groups, and a child without its own zone takes the nearest enclosing group's zone, its transform then being relative to that zone. | v5 and the editor already do this: `isEffectivelyVisible` and `isEffectivelyLocked` (`sdk-document.ts:95-96`), `effective_opacity` (`render.rs:957-967`) and `effective_zone` (`render.rs:484-500`). The draft says nothing, so a renderer could ignore them and converted groups would print differently. Question 11. |
 
 Kept as drafted, with a converter rule instead: `humanReadable` defaults to
 true in the draft and to false in v5 (`document.rs:225-226`), while the
@@ -1123,7 +1173,7 @@ test asserts the code.
 | H2 | `name` | `title`, cut to 256 characters | `document.title_cut` when cut | E1-12 |
 | H3 | editor `createdAt`, `modifiedAt` | the same values when they are RFC 3339 date-times; otherwise the `--converted-at` time. Never the clock. | `document.time_assumed` | E1-12 |
 | H4 | `version` 5 | `format: makersbrain.studio`, `version: 6` | | E1-12 |
-| H5 | `media.unit` (always `mm`, `model.ts:38`) | `display` left out, which means millimetres | | E1-12 |
+| H5 | (no display unit: v5 `media.unit` is the storage unit, `micrometre`; the editor always shows millimetres, `model.ts:38`) | `display` left out, which means millimetres | | E1-12 |
 | H6 | (output) | canonical serialisation as in E1-12, task 4 | | E1-12 |
 | M1 | `media.width`, `height` | `pages[0].size` | | E1-14 |
 | M2 | `media.shape` `round` / `rectangle` / `continuous` | `trim.shape` round or left out; continuous: rectangle, and the profile gets `media.continuous` (O3) | | E1-14 |
@@ -1131,19 +1181,19 @@ test asserts the code.
 | M4 | `media.zones` with `cloneOf` | page `zones`; the name is left out (v5 zones have none) | | E1-14 |
 | M5 | `orientation`, `coordinateSystem`, `showCutLine` | dropped (`showCutLine` is view state) | `view.dropped` for `showCutLine` | E1-14 |
 | M6 | elements and `zIndex` / `zOrder` | `pages[0].elements`, stable sort by `zIndex` | | E1-14 |
-| M7 | `groupId`, `childIds` | group `children` when they are adjacent in paint order; empty groups dropped; group box recomputed from the children | `group.empty_dropped` | E1-14 |
+| M7 | `groupId`, `childIds`, group `visible`, `locked`, `opacity` | group `children` in the same order, wherever the children sit in paint order; empty groups dropped; group box recomputed from the children; the group's visibility, locking and opacity kept on the group and applied to its children (S8) | `group.empty_dropped` | E1-14 |
 | M8 | `transform` in mm and degrees | micrometres and millidegrees | | E1-14 |
 | M9 | `opacity` 0 to 1 | `opacity` in permille | | E1-14 |
-| M10 | constraints `aspect`, `zone`, `min-size`, `inside-media` | `preserveAspect`, `zone`; the other two dropped (W8) | `constraint.dropped` | E1-14 |
+| M10 | constraints `aspect`, `zone`, `min-size`, `inside-media` | `preserveAspect`, `zone`; the other two dropped (W8). A group's `zone` stays on the group and applies to children without their own (S8). | `constraint.dropped` | E1-14 |
 | M11 | `filled`, `fillColor`, `fillGradient`, `fillPattern` | `fill`: solid, linear, radial or pattern; stop offsets 0 to 1 to permille; stop opacity into the colour's alpha; pattern scale to permille. A colour `sdkColour` cannot parse is left out, so it prints the default as today. | `colour.unparsed` | E1-15 |
 | M12 | `strokeWidth`, `strokeColor`, `strokeDash`, `strokeCap`, `strokeJoin` | `stroke`; a zero width with no colour means no stroke | | E1-15 |
 | M13 | polygon and star `sides`, `innerRadius`, `rounded`, random; rectangle `cornerRadius` (editor paint, mm); path commands, `fillRule`, `sourceText`, generator (dipPen `widthMm`, `minWidth`, `maxWidth` in mm, `thinning` in percent) | the same fields (star `sides` becomes `points`); fractions to permille; `cornerRadius` in micrometres; commands unchanged (W5); `outlinedText`; generator units as S4, widths in micrometres, a value outside the schema's range clamped | `generator.clamped` | E1-14 |
 | M14 | barcode `value`, `symbology` `upca`, `showText` | `data`, `upc-a`, `humanReadable` always written | | E1-14 |
 | M15 | `qr` `value`, `errorCorrection`, `quietZone`, `fitToBox` | `qr-code` `data`, `errorCorrection` (L, M, Q or H, required in both), `quietZone`, `fitToBox` | | E1-14 |
-| M16 | image `resourceId`, `fit`, `crop`, `invert`; svg `resourceId` | `resource` by hash, `fit`, `crop` in permille (question 4), `rasterHint.invert`. Per-image dither: O7. | `image.crop_output_changes` for a partial crop of an image not 1,000 pixels on that side | E1-15 |
+| M16 | image `resourceId`, `fit`, `crop`, `invert`; svg `resourceId` | `resource` by hash, `fit`, `crop` in permille (question 4), `rasterHint.invert`. Per-image dither: O7. | `image.crop_output_changes` for a partial crop of an image not 1,000 pixels on that side, and for a whole-image crop of an image larger than 1,000 pixels (question 4) | E1-15 |
 | M17 | `resources[]` and font resources with ids | `resources` keyed by SHA-256, merged by bytes (W6), name and origin of the first; unknown origin sources dropped | `resource.merged`, `resource.origin_dropped` | E1-15 |
 | M18 | ids, other programs' `extensions`, `makersbrain.*` extensions | ids outside the v6 pattern replaced with every reference; other extensions kept; the three known `makersbrain.*` keys dropped after mapping (W14), any other `makersbrain.*` key dropped | `id.replaced`, `extension.dropped` | E1-15 |
-| M19 | editor element `name`, `visible`, `locked`; a group whose children are interleaved with other elements in paint order | `name` cut to 256 characters, intrinsic `visible` and `locked`; the interleaved group dissolved, its children kept in place, hidden or locked when the group was | `element.name_cut`, `group.dissolved` | E1-14 |
+| M19 | editor element `name`, `visible`, `locked` | `name` cut to 256 characters, intrinsic `visible` and `locked` | `element.name_cut` | E1-14 |
 | M20 | barcode and QR `color` | `color` as hex, through the `sdkColour` port | `colour.unparsed` | E1-15 |
 | T1 | text element | `text` frame plus a story with one frame | | E1-16 |
 | T2 | `text`, `runs` | story `text` and `runs`; runs normalised as `normalizeRuns` does | | E1-16 |
@@ -1160,7 +1210,7 @@ test asserts the code.
 | O4 | `makersbrain.render:dither` and image dithers | profile `raster` (S1): the editor print path's setting, `mergeDither` of the extension and the preferred image dither; `auto` and 128 when the file has neither, as the editor prints it (the SDK alone would use `Threshold(128)`, `render.rs:42`) | | E1-17 |
 | O5 | `registrationMarks` | profile `marks.registration: generic` (S5) | | E1-17 |
 | O6 | printer model, density | left out: the file does not hold them | | E1-17 |
-| O7 | image `dither` | `rasterHint.dither` when it equals the profile's `raster`; otherwise dropped, because v5 never printed it | `image.dither_unused` | E1-15 |
+| O7 | image `dither` | `rasterHint.dither` when it equals the profile's `raster`: the same algorithm and the same threshold, a missing threshold read as 128 on either side; otherwise dropped, because v5 never printed it | `image.dither_unused` | E1-15 |
 | D1 | `fields` and `template.fields`, `fieldLabels` | `data.fields` with `label` | | E1-17 |
 | D2 | `template.derived` | `data.derived`; derived columns that v5 flattened into the fields are removed again, as `restoreTemplate` does | | E1-17 |
 | D3 | `quantityField`, `records` | `data.quantityField`, `data.records` | | E1-17 |
@@ -1203,7 +1253,7 @@ test asserts the code.
 | R9 | Registration marks map to `outputs[].marks.registration`. | They were only ever drawn in SVG export (`svg-export.ts:29`). S5. |
 | R10 | Evidence paths start at `packages/studio-editor/src/lib/` in `mb-label-editor` (README 119-122). | E0 moved every file into layer folders and the repository is `mb-studio`. S7. |
 | R11 | `if`/`then` rules on `outputProfile`. | Valid JSON Schema, but both type generators fail or degrade on them (see "Choosing the type generators"). They stay in the schema and the generators drop them. |
-| R12 | Groups nest their children. | v5 groups do not order their children: an element can paint between two children of a group (`commands.ts:817-870`). The converter dissolves such groups (M19). |
+| R12 | Nothing about whether a group's visibility, locking, opacity and zone apply to its children. | v5 and the editor apply all four (S8). |
 
 ## Open questions for the product owner
 
@@ -1262,9 +1312,10 @@ the first stories.
     10,000 elements per document as today, and cap flat files at 16 MiB,
     so large artwork needs a package. The renderer's limits follow in E4,
     measured against X2 on a mid-range phone.
-11. **Generator units and marks (S4, S5, blocks E1-01).** These change the
-    schema too. Recommended: accept both: S4 stores the editor's values
-    without loss, and S5 writes down what thermal printing already does.
+11. **Generator units, marks and group inheritance (S4, S5, S8, blocks
+    E1-01).** These change the schema too. Recommended: accept all three:
+    S4 stores the editor's values without loss, and S5 and S8 write down
+    what printing already does.
 12. **Generated types (plan 9, blocks E1-04).** Plan 9 lists "one v6 schema
     with generated Rust and TypeScript types" as proposed, to confirm.
     Recommended: confirm it, with typify and json-schema-to-typescript as
