@@ -173,7 +173,8 @@ As the Studio developer, I want the draft schema to hold everything today's
 files and printers depend on, so that the converter can map every v5 file and
 E3 and E4 build on a schema that does not change again.
 
-- **Repository:** mb-studio (`docs/v6-schema/`).
+- **Repository:** mb-studio (`docs/v6-schema/`; E1-03 then moved the schema
+  and fixtures to mb-printer-sdk).
 - **Serves:** labels unchanged, and workflows A to D.
 - **Tasks:**
   1. Apply the schema changes S1 to S8 of Appendix C, once questions 2 to 4
