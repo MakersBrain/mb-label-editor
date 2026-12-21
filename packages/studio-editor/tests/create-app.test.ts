@@ -125,6 +125,8 @@ describe('createApp', () => {
     expect(app.services.host).toBe(host);
     expect(assets.library).toBe(app.assetLibrary);
     expect(assets.sources).toBe(app.assetSources);
+    // The database comes from the /persistence entry point: one module, the same class as the root entry's.
+    expect(app.database).toBeInstanceOf(EditorDatabase);
 
     state.printerId = 'p12';
     expect(printing.printerId).toBe('p12');

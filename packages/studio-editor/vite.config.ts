@@ -44,6 +44,10 @@ export default defineConfig({
               find: /^@makersbrain\/studio-editor$/,
               replacement: fileURLToPath(new URL('./src/index.ts', import.meta.url)),
             },
+            {
+              find: /^@makersbrain\/studio-editor\/(model|core|engine|persistence|formats|output|sources|data)$/,
+              replacement: fileURLToPath(new URL('./src/$1/index.ts', import.meta.url)),
+            },
           ],
           environment: 'node',
           include: ['tests/**/*.test.ts'],
