@@ -14,7 +14,6 @@
     CloudPrintPanel,
     CloudPrintRoute,
     DirectPrintPanel,
-    loadExternalResourceSettings,
     ExternalResourceConnectionsPanel,
     JobRecoveryPanel,
     JobJournal,
@@ -26,7 +25,6 @@
     defaultDocument,
     downloadBytes,
     exportSvg,
-    EditorDatabase,
     prepareDocumentForOutput,
     printCurrentLabel,
     printableBoundsForResizedMedia,
@@ -45,7 +43,6 @@
     type PersonalAssetContext,
     type ContinuousPrintOptions,
     type ExternalResourceConnection,
-    type ExternalResourceProvider,
     type LocalApiConnection,
     type PrinterDefinition,
     type PrintProgress,
@@ -59,34 +56,19 @@
     templateDocument,
     type AssetInsertRequest,
     type AssetKind,
-    type AssetSourceRegistry,
-    createAssetLibrary,
-    createAssetSourceRegistry,
-    createBrowserAssetSource,
-    externalAssetSources,
     setStudioServices,
   } from '@makersbrain/studio-editor';
-  import { createDocumentFileService } from './app/document-files.js';
+  import { createApp } from './app/create-app.svelte.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
-  import { configuredDrive } from './google-drive/index.js';
   import { takeDriveLaunch } from './google-drive/launch.js';
   import StudioHome, { type NewDesign } from './home/StudioHome.svelte';
   import HomeAssets from './home/HomeAssets.svelte';
   import ReviewView, { type ReviewTab } from './review/ReviewView.svelte';
-  import { createDriveSession } from './google-drive/session.svelte.js';
   import DriveAssets from './google-drive/DriveAssets.svelte';
   import DriveSettings from './google-drive/DriveSettings.svelte';
-  import { createDriveAssetSource } from './google-drive/asset-source.js';
   import StorageSync from './storage/StorageSync.svelte';
   import { libraryText } from './locale.js';
-  import { createDocumentSession } from './app/document-session.svelte.js';
-  import { createPreferencePersistence } from './app/preference-persistence.svelte.js';
-  import { loadPrinterSdk, sdkBuildLabel } from './sdk.js';
-  /** Catalog server URL and token; "Storage and sync" can reach them through resourceSettings.catalogServer(). */
-  const resourceSettings = loadExternalResourceSettings(localStorage, {
-    defaultCatalogUrl: import.meta.env.VITE_ASSET_CATALOG_URL ?? 'http://127.0.0.1:8766',
-  });
-  const resourceManager = resourceSettings.manager;
+  import { sdkBuildLabel } from './sdk.js';
   const original = createEditorStore(defaultDocument());
   let temporary = $state.raw<typeof original>();
   const editor = $derived(temporary ?? original);
@@ -157,7 +139,6 @@
       status = message(error);
     }
   }
-  const database = new EditorDatabase();
   let status = $state('Ready');
   const blankFormats = [
     ['A4 Portrait', 210, 297],
@@ -167,12 +148,9 @@
     ['A5', 148, 210],
     ['Business Card', 89, 51],
   ] as const;
-  let sdk = $state.raw<Awaited<ReturnType<typeof loadPrinterSdk>> | undefined>();
-  let printers = $state.raw<PrinterDefinition[]>([]);
   let printerId = $state('');
   let progress = $state.raw<PrintProgress | undefined>();
   let apiToken = $state.raw(localStorage.getItem('mb-local-api-token') ?? '');
-  let resourceProvider = $state.raw<ExternalResourceProvider | undefined>(resourceManager.selected());
   let connectionId = $state.raw(localStorage.getItem('mb-local-api-connection') ?? '');
   let localConnection = $state.raw<LocalApiConnection | undefined>();
   let cloudUrl = $state.raw(localStorage.getItem('mb-cloud-print-url') ?? '');
@@ -188,6 +166,45 @@
   let defaultRoute = $state('local-api');
   let sheet = $state.raw<SheetPreferencesV1 | undefined>();
   let updateAvailable = $state(false);
+  /** The PWA's services: the database, the document and Drive sessions, the asset sources, preferences, the SDK. */
+  const app = createApp({
+    editor: original,
+    status: { get: () => status, set: (value) => (status = value) },
+    prepare: (document) => prepareCurrent(true, selectedPrinterDefinition, document),
+    online: () => online,
+    printerId: () => printerId,
+    onPrinter: selectPrinter,
+    host: {
+      onStorageSettings: () => (dialog = 'storage'),
+      get persistData() {
+        return !temporary;
+      },
+      onChooseData: chooseData,
+    },
+    preferences: {
+      read: preferences,
+      apply: applyPreferences,
+      view: () => [editor.view.gridSize, editor.view.showGrid, editor.view.showRulers, editor.view.snapping],
+    },
+  });
+  setStudioServices(app.services);
+  const {
+    database,
+    files,
+    session,
+    drive,
+    driveService,
+    driveSettings,
+    resourceSettings,
+    assetLibrary,
+    ensureSdk,
+    refreshExternalSources,
+  } = app;
+  const resourceManager = resourceSettings.manager;
+  const sdk = $derived(app.sdk);
+  const printers = $derived(app.printers);
+  const assetSources = $derived(app.assetSources);
+  const assetRevision = $derived(app.assetRevision);
   const localRoute = new LocalApiPrintRoute({
     token: () => apiToken,
     connection: () => localConnection,
@@ -222,16 +239,6 @@
   const primaryPrintLabel = $derived(
     selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? 'Queue print' : 'Print',
   );
-  const persistence = {
-    editor: original,
-    database,
-    files: createDocumentFileService(ensureSdk),
-    prepare: (document: typeof editor.document) => prepareCurrent(true, selectedPrinterDefinition, document),
-    status: (value: string) => (status = value),
-  };
-  const session = createDocumentSession(persistence);
-  const service = configuredDrive();
-  const drive = service && createDriveSession(service, persistence);
   let launch = $state.raw(takeDriveLaunch());
   let launchError = $state('');
   /**
@@ -251,86 +258,6 @@
   );
   /** The inspector page the editor opens on when Home hands over, such as Assets. */
   let startTab = $state<'assets' | undefined>();
-  /**
-   * Asset sources for the Assets chooser: This browser (the IndexedDB library, shipped artwork and fonts, and
-   * saved designs), My Drive (listed but skipped until the user connects it), the MakersBrain library and the
-   * other external connections. Test mode can swap in stand-in sources to exercise the chooser.
-   */
-  const assetLibrary = createAssetLibrary(database);
-  const browserSource = createBrowserAssetSource({ library: assetLibrary, database });
-  const driveSource =
-    drive?.library &&
-    createDriveAssetSource({
-      drive,
-      library: drive.library,
-      open: async (file) => (await persistence.files.open(file)).document,
-    });
-  void assetLibrary.restore().catch(() => {});
-  const remoteSources = () => externalAssetSources(resourceManager, { online: () => online, favorites: assetLibrary });
-  let externalSources = $state.raw(remoteSources());
-  /** Bumped when a source's state changes, so an open chooser searches again. */
-  let assetRevision = $state(0);
-  /** Connections or the catalog server changed: rebuild the external sources. */
-  function refreshExternalSources() {
-    externalSources = remoteSources();
-    assetRevision++;
-  }
-  const productionSources = createAssetSourceRegistry(() => [
-    browserSource,
-    ...(driveSource ? [driveSource] : []),
-    ...externalSources,
-  ]);
-  const fakeSources = import.meta.env.MODE === 'test' && localStorage.getItem('mb-studio:test-asset-sources') === '1';
-  let assetSources = $state.raw<AssetSourceRegistry | undefined>(fakeSources ? undefined : productionSources);
-  let sourceStateRead = false;
-  $effect(() => {
-    // Connecting, choosing a library or going online changes what the chooser can search.
-    void [drive?.connected, drive?.library?.current, drive?.library?.account, online];
-    if (sourceStateRead) untrack(() => assetRevision++);
-    sourceStateRead = true;
-  });
-  if (fakeSources)
-    import('./testing/fake-asset-sources.js').then(
-      ({ createFakeAssetRegistry }) => (assetSources = createFakeAssetRegistry()),
-      (error: unknown) => (status = message(error)),
-    );
-  /** The editor's services. Getters let the editor follow the printer, the sources and a working copy. */
-  setStudioServices({
-    printing: {
-      get sdk() {
-        return sdk;
-      },
-      get materializer() {
-        return sdk;
-      },
-      get printers() {
-        return printers;
-      },
-      get printerId() {
-        return printerId;
-      },
-      onPrinter: selectPrinter,
-    },
-    assets: {
-      get resourceProvider() {
-        return resourceProvider;
-      },
-      get sources() {
-        return assetSources;
-      },
-      library: assetLibrary,
-      get revision() {
-        return assetRevision;
-      },
-    },
-    host: {
-      onStorageSettings: () => (dialog = 'storage'),
-      get persistData() {
-        return !temporary;
-      },
-      onChooseData: chooseData,
-    },
-  });
   /** Home shows the chooser as a page of its own, on the tab its button or card asked for. */
   let homeAssets = $state(false);
   let homeAssetKind = $state<AssetKind>('graphic');
@@ -404,7 +331,6 @@
     if (drive?.busy) drive.disconnect();
     launch = undefined;
   }
-  const settingsService = service?.settings?.();
   async function restorePortable(next: EditorPreferences) {
     await database.savePreferences(next);
     const { gridSize, showGrid, showRulers, snapping } = next;
@@ -413,27 +339,13 @@
     sheet = next.sheet;
     applyTheme();
   }
-  const preferencePersistence = createPreferencePersistence({
-    database,
-    read: preferences,
-    apply: applyPreferences,
-    ready: () => session.ready,
-    view: () => [editor.view.gridSize, editor.view.showGrid, editor.view.showRulers, editor.view.snapping],
-    status: (value) => (status = value),
-  });
   onMount(() => {
-    let disposed = false;
     const update = () => (updateAvailable = true);
     window.addEventListener('mb-pwa-update', update);
-    void start().then(() => {
-      if (disposed) preferencePersistence.dispose();
-    });
+    void app.start();
     return () => {
-      disposed = true;
-      drive?.disconnect();
-      preferencePersistence.dispose();
+      app.dispose();
       window.removeEventListener('mb-pwa-update', update);
-      void session.dispose();
     };
   });
   let dialog = $state('');
@@ -449,7 +361,7 @@
     endDrag: () => {},
   });
   function closeDialog() {
-    if (dialog === 'storage') assetRevision++;
+    if (dialog === 'storage') app.searchAssetsAgain();
     dialog = '';
   }
   function applyPreferences(preferences: EditorPreferences) {
@@ -486,16 +398,11 @@
     else document.documentElement.dataset.theme = theme;
   }
   function persistPreferences() {
-    void preferencePersistence.save();
+    void app.savePreferences();
   }
   const saveState = $derived(
     drive?.saveState || (drive?.connected ? 'Local · ' + session.saveState : session.saveState),
   );
-  async function start() {
-    await preferencePersistence.restore();
-    await session.start();
-    void ensureSdk().catch((error) => (status = message(error)));
-  }
   async function open(event?: Event) {
     await session.open((event?.currentTarget as HTMLInputElement)?.files?.[0]);
   }
@@ -541,18 +448,6 @@
     } catch (error) {
       status = message(error);
     }
-  }
-  async function ensureSdk() {
-    if (!sdk) {
-      if (status === 'Ready') status = 'Loading printer SDK…';
-      sdk = await loadPrinterSdk((event) => {
-        if (event.outcome === 'failed') status = `Sheet ${event.operation} failed (${event.errorCode ?? 'unknown'}).`;
-        else if (event.operation === 'export') status = `Sheet PDF built in ${Math.round(event.durationMs)} ms.`;
-      });
-      printers = await sdk.printerDefinitions();
-      if (status === 'Loading printer SDK…') status = 'Ready';
-    }
-    return sdk;
   }
   async function prepareCurrent(
     preserveTemplateSource = false,
@@ -690,7 +585,7 @@
     refreshExternalSources();
   }
   function selectResourceConnection(id: string) {
-    resourceProvider = resourceSettings.select(id);
+    const resourceProvider = app.selectResourceConnection(id);
     status = resourceProvider
       ? `Using external resources from ${resourceProvider.displayName}.`
       : 'External resources are disabled.';
@@ -884,7 +779,7 @@
         openFile={openDataFile}
         openDrive={drive?.openData}
         pickTemplate={drive?.pickTemplate}
-        openTemplate={async (file) => (await persistence.files.open(file)).document}
+        openTemplate={async (file) => (await files.open(file)).document}
         onCancel={returnToDesign}
         onApply={useData}
       />
@@ -1016,12 +911,12 @@
                       }}>Déconnecter Drive</button
                     >
                   {/if}
-                  {#if service?.install}
+                  {#if driveService?.install}
                     <button disabled={drive.busy || !session.ready} onclick={drive.install}
                       >{libraryText('Add Studio to Google Drive', 'Ajouter Studio à Google Drive')}</button
                     >
                   {/if}
-                  {#if settingsService}
+                  {#if driveSettings}
                     <button disabled={drive.busy || !session.ready} onclick={() => (dialog = 'drive-settings')}
                       >{libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}</button
                     >
@@ -1215,13 +1110,13 @@
     </Modal>
   {/if}
   {#if drive}
-    {#if settingsService && dialog === 'drive-settings'}
+    {#if driveSettings && dialog === 'drive-settings'}
       <Modal
         open
         title={libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}
         onClose={() => (dialog = '')}
       >
-        <DriveSettings {drive} service={settingsService} {preferences} apply={restorePortable} />
+        <DriveSettings {drive} service={driveSettings} {preferences} apply={restorePortable} />
       </Modal>
     {/if}
     <Modal open={drive.conflict} title="Fichier modifié dans Drive" onClose={drive.dismiss}>
@@ -1265,7 +1160,7 @@
             context={driveContext}
             canInsert={!browsing && !reviewing && !(home && !temporary)}
           />
-          {#if settingsService}
+          {#if driveSettings}
             <button disabled={drive.busy || !session.ready} onclick={() => (dialog = 'drive-settings')}
               >{libraryText('Drive settings backup', 'Sauvegarde des paramètres Drive')}</button
             >
