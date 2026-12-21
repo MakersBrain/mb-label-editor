@@ -781,20 +781,41 @@ Settled on 2026-12-20:
   schema and the converter start in `mb-printer-sdk` in phase 1 and move
   with the extraction in phase 2 (3.2).
 
+Settled on 2026-12-21, when the product owner accepted the recommended
+answers to the twelve E1 questions
+([stories/e1-v6-schema.md](stories/e1-v6-schema.md#decisions-on-the-open-questions)):
+
+- One v6 schema with generated Rust and TypeScript types: typify after a
+  normalisation step and json-schema-to-typescript, with hand-written Rust
+  types and a conformance test as the fallback. The translation layer is
+  deleted.
+- Crate and package names as in 3.2: `mb-studio-sdk`, `mb-studio-render` with
+  the `model` feature, `mb-studio-wasm` and `@makersbrain/studio-sdk`.
+- Every output profile gets a page raster default, `raster: { dither,
+  threshold }`, which an image's `rasterHint` overrides. A `lineHeight` left
+  out means the v4 layout. `crop` is in permille of the source. The path
+  generator units, no marks on thermal output and groups passing their
+  visibility, locking, opacity and zone to their children (schema changes S4,
+  S5 and S8) are accepted.
+- The v5 converter stays in Rust in mb-printer-sdk. A binding belongs to a
+  document and a profile. E3 keeps a v6 to v5 print projection for the agent
+  and the cloud until C2 deletes it.
+- Packages ignore entries the contract does not define, store resources
+  without compression, and repeat the times in `meta.json`, where
+  `document.json` wins. The media type is
+  `application/vnd.makersbrain.studio+zip` with the `.mbs` extension,
+  registered with Drive only. Document limits follow X3, with 10,000 elements
+  per document and flat files capped at 16 MiB.
+
 Proposed in section 3, to confirm:
 
-- One v6 schema with generated Rust and TypeScript types. The translation
-  layer is deleted.
 - Every output is written once, in Rust, through the scene. Template
   evaluation moves to Rust only.
-- The document model sits behind a `model` feature of `mb-studio-render`, not
-  in a third crate.
 - One npm package, split into layers that lint enforces.
 - Element kinds, formats and output targets are registries.
 
 Still open:
 
-- Crate names.
 - Whether the canvas eventually draws from the scene instead of the DOM.
 - Which colour engine to use (moxcms, qcms or lcms2), and when a print shop
   needs CMYK.
@@ -817,7 +838,7 @@ with another repository). Each item gives a recommended answer to start from.
 | Epic | Phase | Release | Blocked by | Stories can be written |
 | --- | --- | --- | --- | --- |
 | E0 Layers and component split | 0 | 1.0 | nothing | written: [stories/e0-layers.md](stories/e0-layers.md) |
-| E1 v6 schema and contracts | 1 | 1.0 | S1 | after the schema workshop |
+| E1 v6 schema and contracts | 1 | 1.0 | S1 | written: [stories/e1-v6-schema.md](stories/e1-v6-schema.md); its twelve questions decided |
 | E2 SDK split and engine | 2 | 1.0 | S3, C1 | after S3 |
 | E3 Editor on v6: pages, profiles, package | 3 | 1.0 | E1, S7, C3, C4, X2 | after E1 |
 | E4 Scene and backends | 4 | 1.0 | S2, S4, X5 | after S2 and S4 |
@@ -1215,3 +1236,48 @@ No success measures are defined for release 1.
   `<name>.worker-<hash>.js`; the service worker still caches them on first
   use (it precaches only the shell), and every reader still works after
   an offline reload. The browser specs are unchanged.
+- 2026-12-21 — E0 follow-ups: a node marquee keeps its path selected
+  with the marqueed nodes selected, and releasing a dragged 3D Box
+  vanishing point keeps the box selected. A real double-click on a path
+  segment inserts a node (the node editor overlay covered the outline).
+  The node editor shows the editor's node selection, so Escape clears
+  what it highlights and Delete removes it.
+  `test:pwa-release` opens Data from Home again and reads a CSV, Parquet,
+  Excel, DuckDB and SQLite file online and then offline, with the test
+  server down so the service worker cannot fetch an uncached reader. The
+  perf spec needs an SDK render in its warm-up (the thermal preview), so
+  an unwired counter fails it. The stray ">" left the text and shape
+  inspector sections (it predates E0-11). The Home asset chooser specs
+  no longer flake: the PWA has its asset registry before the test
+  stand-ins load.
+- 2026-12-21 — Wrote the E1 stories in `docs/stories/e1-v6-schema.md`: 20
+  stories in three tracks (7 S, 11 M, 2 L, about 22 to 35 developer days),
+  six of them in both repositories. They pick the type generators after a
+  trial on the draft (typify after a normalisation step for Rust, with
+  hand-named re-exports and hand-written types as the fallback,
+  json-schema-to-typescript for `src/model/generated.ts`, and the
+  `jsonschema` crate for validation), create the render crate in
+  mb-printer-sdk, so C1's crate name is needed in E1, and port the editor
+  state decoder into the converter, because only TypeScript reads it today.
+  The converter is deterministic (no clock, kept document ids, a defined
+  serialisation) and takes the thermal baseline from the editor's print
+  path, which differs from the saved file. The review found six schema
+  changes (a page raster default on the profile, `lineHeight` left out
+  meaning the v4 layout, crop and path generator units, no marks on thermal
+  output, groups passing visibility, locking, opacity and zone to their
+  children) and fifteen places where the plan differs from the code,
+  including printing through the agent and the cloud, which still needs v5
+  after E3 deletes `sdk-document.ts`. Nothing changes for users, so the user
+  guide is unchanged. Next: answer the twelve open questions; questions 1
+  to 4, 11 and 12 block E1-01, E1-02 and E1-04.
+- 2026-12-21 — The product owner accepted the recommended answers to the
+  twelve E1 questions. Section 9 records them: generated types are
+  confirmed, the crate names are those of 3.2, every output profile gets a
+  page raster default, and schema changes S1 to S8 stand. The stories now
+  call them decisions. Next: E1-01 applies the schema changes, E1-02 creates
+  the render crate, and E1-11 can start in parallel.
+- 2026-12-21 — U1 to U6 are ready for review in the prototype
+  (`single-inspector.html`). The views and open design questions, each
+  with a recommended answer, are in the
+  [redesign handoff](mb-studio-redesign-handoff.md#u1-to-u6-review-status).
+  Next: review U1 to U3, then U4 to U6.

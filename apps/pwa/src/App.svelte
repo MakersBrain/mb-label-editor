@@ -571,7 +571,7 @@
       />
     </div>
   {/if}
-  {#if !routes.browsing && routes.home && !routes.workingCopy && routes.homeAssets && assetSources}
+  {#if !routes.browsing && routes.home && !routes.workingCopy && routes.homeAssets}
     <HomeAssets
       registry={assetSources}
       bind:kind={routes.homeAssetKind}
@@ -602,8 +602,8 @@
       }}
       onData={routes.chooseData}
       onStorage={() => (dialog = 'storage')}
-      onAssets={() => (assetSources ? routes.openHomeAssets('graphic') : routes.leaveHome('assets'))}
-      onTemplates={assetSources ? () => routes.openHomeAssets('template') : undefined}
+      onAssets={() => routes.openHomeAssets('graphic')}
+      onTemplates={() => routes.openHomeAssets('template')}
       loadStock={async () => loadStockGroups(await ensureSdk(), printers, printerId)}
       {...integrations.props.home}
     >

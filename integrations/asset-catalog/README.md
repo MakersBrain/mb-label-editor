@@ -9,8 +9,9 @@ Select a font to see each score and its axes separately.
 ## Single Inspector prototype
 
 After building the inspector, open `dist/concepts/single-inspector.html` in
-Chromium. It opens on the proposed **Home**. Start a blank design, a label,
-a template or a data-first design from there. Choose **Templates** to open
+Chromium. It opens on the proposed **Home**. Choose what you are making
+(label, label sheet, page, card, poster or custom size), a template or a
+data-first design from there. Choose **Templates** to open
 one of nine example designs. The editor shows one inspector at a time.
 The label name opens the document menu. On a phone, use the MakersBrain
 mark instead. Press `?` in the editor for keyboard shortcuts.
@@ -20,6 +21,12 @@ Append a fragment to the URL to open an individual view.
 | Fragment | What to try |
 | --- | --- |
 | `#home`, `#blank` | Start from Home, or open an empty 148 × 105 mm design without label settings. |
+| `#home-new`, `#new-page`, `#new-sheet`, `#new-card`, `#new-poster`, `#new-custom` | U1: choose a type on Home, then a size. Each type sets the page size and a default output. |
+| `#pages`, `#pages-size` | U2: the Pages panel of a three-page leaflet. Reorder by drag, by the grip on touch, or with Alt and an arrow key. |
+| `#swatches`, `#swatch-pick`, `#spot` | U3: document swatches and spot channels, the fill picker, and a CutContour spot. |
+| `#output`, `#output-new`, `#output-thermal`, `#output-sheet`, `#output-converted` | U4: output profiles, a new profile, thermal and label sheet settings, and a converted label's thermal profile with no printer model. |
+| `#export-dialog`, `#review-print`, `#review-sheet` | U5: one export dialog for every format, and print targets in Review. |
+| `#proof`, `#proof-thermal`, `#proof-sheet`, `#proof-cut`, `#import-pdf`, `#import-svg`, `#import-pptx` | U6: proofs per output, and what stays editable before a file is opened. |
 | `#rows`, `#review`, `#datafirst` | Choose rows in **Data**, preview them in **Review**, or start with rows and pick a template afterwards. |
 | `#assets`, `#asset-fonts`, `#asset-templates`, `#drive` | Open the Assets chooser from Design on Graphics, Fonts or Templates. `#drive` connects the sample Drive account and searches for “logo”. |
 | `#new`, `#templates`, `#documents` | Start a label, browse examples, or open a saved design. |
@@ -36,9 +43,11 @@ Append a fragment to the URL to open an individual view.
 These screens are a proposal for MakersBrain Studio. Everything runs in
 the page. No account, Drive or catalog request is made.
 
-- **Home** offers a blank design, a label, a template or **Start with
-  data**. Blank designs use millimeters and show no printer or label stock.
-  They export instead of printing. Label stock stays in the **Label** flow.
+- **Home** asks what you are making: a label, label sheet, page, card,
+  poster or custom size. It also offers a template, **Start with data** and
+  **Open a file**. Each type sets the page size and a default output. Pages,
+  cards and posters show no printer or label stock and export instead of
+  printing. **Label setup** keeps the existing label stock flow.
 - The document bar switches between **Design**, **Data** and **Review**.
   Data chooses rows with search and checkboxes. Review previews only the
   checked rows. Moving between the three keeps the document, the checked
@@ -353,7 +362,12 @@ nix develop --no-write-lock-file "$profile/web" -c \
   node "$dir/test-inspector.mjs"
 nix develop --no-write-lock-file "$profile/web" -c \
   node "$dir/test-studio.mjs"
+nix develop --no-write-lock-file "$profile/web" -c \
+  node "$dir/test-u1-u6.mjs"
 ```
+
+`test-u1-u6.mjs` opens every U1 to U6 view at four sizes. Set `SHOTS` to a
+directory to save a screenshot of each.
 
 ## PrintMaster review
 

@@ -348,7 +348,6 @@
           patch(element.id, { textPathOffset: Math.max(0, Math.min(100, number(e.currentTarget.value))) })}
       /></label
     >{/if}
-  >
 </div>
 <div class="font-tools">
   <button

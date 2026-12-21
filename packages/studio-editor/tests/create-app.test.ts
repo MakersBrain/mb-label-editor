@@ -246,9 +246,16 @@ describe('createApp', () => {
 
   it('loads the stand-in asset sources in test mode when the switch is set', async () => {
     const { app } = fixture(memoryStorage({ 'mb-studio:test-asset-sources': '1' }));
-    expect(app.services.assets.sources).toBeUndefined();
-    await vi.waitFor(() => expect(app.services.assets.sources).toBeDefined());
-    expect(app.assetSources?.sources().map((source) => source.label)).toContain('This browser');
+    // The registry exists from the start, so Home's Assets button and Template card never see a build
+    // without sources while the stand-ins load: they join it later and the chooser searches again.
+    const registry = app.services.assets.sources;
+    expect(registry).toBeDefined();
+    expect(registry).toBe(app.assetSources);
+    expect(registry?.sources()).toEqual([]);
+    const revision = app.services.assets.revision;
+    await vi.waitFor(() => expect(registry?.sources().map((source) => source.label)).toContain('This browser'));
+    expect(app.services.assets.sources).toBe(registry);
+    expect(app.services.assets.revision).toBe(revision + 1);
   });
 
   it('builds the Drive session, its settings service and its disconnection from a configured Drive', () => {

@@ -231,7 +231,7 @@
           /></label
         >
       </div>{/if}
-    >{#if element.type === 'rectangle'}<label
+    {#if element.type === 'rectangle'}<label
         >Corner radius (mm)<input
           type="number"
           min="0"

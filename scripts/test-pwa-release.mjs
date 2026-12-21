@@ -3,7 +3,10 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+import { strToU8, zipSync } from 'fflate';
 import { chromium } from 'playwright';
+import initSqlJs from 'sql.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = join(root, 'apps/pwa/dist');
@@ -57,7 +60,16 @@ if (!localAddress || typeof localAddress === 'string') throw new Error('local te
 let catalogRequests = 0;
 let catalogAuthorization = '';
 let shellVersion = 1;
+/**
+ * Set for the offline phase. context.setOffline does not reach the service worker's own fetches,
+ * which would still load an uncached reader from this server, so the server drops every request too.
+ */
+let serverDown = false;
 const server = createServer(async (request, response) => {
+  if (serverDown) {
+    request.socket.destroy();
+    return;
+  }
   try {
     const url = new URL(request.url ?? '/', `http://${request.headers.host}`);
     if (url.pathname === `${prefix}v1/catalog`) {
@@ -217,24 +229,109 @@ try {
     throw new Error('event stream did not reach the active document boundary');
   }
 
-  async function importCsv() {
-    await page.getByRole('button', { name: 'Data', exact: true }).click();
-    await page.getByLabel('Data file', { exact: true }).setInputFiles({
+  // One small file per data reader, opened in this order. Each shows a value the file before it does
+  // not, so the grid of the previous file cannot pass for the next one.
+  const tables = JSON.parse(await readFile(join(root, 'tests/fixtures/data-tables.json'), 'utf8'));
+  const sql = await initSqlJs();
+  const database = new sql.Database();
+  database.run(
+    "CREATE TABLE products (sku TEXT, product TEXT); INSERT INTO products VALUES ('0031', 'SQLite fixture');",
+  );
+  const sqliteBytes = Buffer.from(database.export());
+  database.close();
+  const dataFiles = [
+    {
+      reader: 'text',
       name: 'products.csv',
-      mimeType: 'text/csv',
       buffer: Buffer.from('SKU,Product\n0018,Offline fixture\n'),
-    });
-    await page.getByText('Offline fixture', { exact: true }).waitFor({ timeout: 10000 });
+      shows: 'Offline fixture',
+    },
+    // DuckDB 1.5.2 fixtures shared with tests/browser/data-files.spec.ts: rows 0018 Sample 4 and 0072 Mug 2.
+    {
+      reader: 'Parquet',
+      name: 'inventory.parquet',
+      buffer: gunzipSync(Buffer.from(tables.parquet, 'base64')),
+      shows: 'Sample',
+    },
+    {
+      reader: 'Excel',
+      name: 'products.xlsx',
+      buffer: Buffer.from(
+        zipSync({
+          'xl/workbook.xml': strToU8('<workbook><sheets><sheet name="Products" r:id="one"/></sheets></workbook>'),
+          'xl/_rels/workbook.xml.rels': strToU8(
+            '<Relationships><Relationship Id="one" Target="worksheets/sheet1.xml"/></Relationships>',
+          ),
+          'xl/worksheets/sheet1.xml': strToU8(
+            '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>SKU</t></is></c><c r="B1" t="inlineStr"><is><t>Product</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>0042</t></is></c><c r="B2" t="inlineStr"><is><t>Excel fixture</t></is></c></row></sheetData></worksheet>',
+          ),
+        }),
+      ),
+      shows: 'Excel fixture',
+      // A worksheet always asks for its range and header row before its rows load.
+      asksScope: true,
+    },
+    {
+      reader: 'DuckDB',
+      name: 'inventory.duckdb',
+      buffer: gunzipSync(Buffer.from(tables.duckdb, 'base64')),
+      shows: 'Sample',
+    },
+    { reader: 'SQLite', name: 'products.sqlite', buffer: sqliteBytes, shows: 'SQLite fixture' },
+  ];
+  const workspace = page.getByRole('group', { name: 'Workspace' });
+  /** Opens Data the way a user does: Choose data on Home, or the Data workspace button in the editor. */
+  async function openData() {
+    const chooseData = page.getByRole('button', { name: 'Choose data', exact: true });
+    const dataButton = workspace.getByRole('button', { name: 'Data', exact: true });
+    const importButton = page.getByRole('button', { name: 'Import from device', exact: true });
+    await chooseData.or(dataButton).or(importButton).first().waitFor({ timeout: 20000 });
+    if (await chooseData.isVisible()) await chooseData.click();
+    else if (await dataButton.isVisible()) await dataButton.click();
+    await importButton.waitFor({ timeout: 10000 });
   }
-  // The reader is fetched on first use. Reload with no network to verify
-  // that the worker can read a new local file under a non-root base URL.
-  await importCsv();
+  /** Imports every file from the device through the file chooser and waits for its rows in the grid. */
+  async function importDataFiles(phase) {
+    await openData();
+    for (const file of dataFiles) {
+      const changeSource = page.getByRole('button', { name: 'Change source', exact: true });
+      if (await changeSource.isVisible()) await changeSource.click();
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: 'Import from device', exact: true }).click();
+      await (await chooser).setFiles({ name: file.name, mimeType: 'application/octet-stream', buffer: file.buffer });
+      const cell = page.locator('.grid-stage').getByText(file.shows, { exact: true }).first();
+      const alert = page.getByRole('alert');
+      try {
+        if (file.asksScope) {
+          const loadRows = page.getByRole('button', { name: 'Load rows', exact: true });
+          await loadRows.or(alert).first().waitFor({ timeout: 30000 });
+          if (await loadRows.isVisible()) await loadRows.click();
+        }
+        await cell.or(alert).first().waitFor({ timeout: 30000 });
+        if (await alert.isVisible()) throw new Error(await alert.innerText());
+      } catch (error) {
+        throw new Error(`${phase}: the ${file.reader} reader did not open ${file.name}: ${error.message}`);
+      }
+      console.log(`${phase}: ${file.reader} reader opened ${file.name}`);
+    }
+  }
+  // Readers are fetched on first use and the service worker caches them. Read each file online,
+  // then reload with no network and read each again: every reader must work from the cache
+  // under a non-root base URL.
+  const failedOffline = [];
+  page.on('requestfailed', (request) => failedOffline.push(request.url()));
+  await importDataFiles('online');
   await context.setOffline(true);
+  serverDown = true;
+  failedOffline.length = 0;
   await page.reload();
   if ((await page.title()) !== 'MakersBrain Studio') throw new Error('installed non-root PWA failed offline reload');
-  await importCsv();
+  await importDataFiles('offline');
+  if (failedOffline.length) throw new Error(`requests failed offline: ${failedOffline.join(', ')}`);
   await context.close();
-  console.log('non-root PWA, API/pairing/SSE cache boundaries, Access redirect, and offline acceptance passed');
+  console.log(
+    'non-root PWA, API/pairing/SSE cache boundaries, Access redirect, and offline acceptance of all five data readers passed',
+  );
 } finally {
   await browser.close();
   server.close();

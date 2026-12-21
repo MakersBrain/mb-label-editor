@@ -83,8 +83,9 @@
   }
   function clearSelection(event: MouseEvent) {
     if (interactions.consumeDrawClick()) return;
-    // Clicks on canvas chrome (the selection bar, zoom control and rulers) are not clicks on empty label space.
-    if (!(event.target as Element).closest('.element,.selection-box,.selection-bar,.zoom-control,.ruler'))
+    // Clicks on canvas chrome (the selection bar, zoom control, rulers and the node editor, whose node marquee
+    // ends in a click) are not clicks on empty label space.
+    if (!(event.target as Element).closest('.element,.selection-box,.selection-bar,.zoom-control,.ruler,.path-editor'))
       editor.clearSelection();
   }
   function canvasKeydown(event: KeyboardEvent) {
