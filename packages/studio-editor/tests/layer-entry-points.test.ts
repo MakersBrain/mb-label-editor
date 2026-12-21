@@ -8,9 +8,10 @@ import { describe, expect, it } from 'vitest';
 /**
  * Each layer's `index.ts` is the entry point `@makersbrain/studio-editor/<layer>`. It exports every runtime name its
  * modules declare, and leaves a name that a module re-exports from a lower layer to that layer's entry point, so no
- * name comes from two entry points. The generated OpenAPI schemas and the generated v6 document types
- * (`model/generated.ts`, until E3) stay internal. The runtime check compares module values; the type check below
- * compares every name, type-only ones included, with the TypeScript compiler. The data file workers in
+ * name comes from two entry points. The generated OpenAPI schemas, the generated v6 document types
+ * (`model/generated.ts`, until E3) and the output binding types (`output/output-binding.ts`, until E6a) stay
+ * internal. The runtime check compares module values; the type check below compares every name, type-only ones
+ * included, with the TypeScript compiler. The data file workers in
  * `data/workers/` are entry points of their own (`/data/workers/<name>`): `/data` leaves them out, so that it loads
  * none of their readers.
  */
@@ -61,9 +62,15 @@ describe('layer entry points', () => {
 });
 
 describe('layer entry point types', () => {
-  // Generated types no entry point exports: the OpenAPI types, whose clients are the public API, and the v6
-  // document types, which stay internal until E3 moves the editor to them.
-  const INTERNAL = ['output/cloud-print/schema.ts', 'sources/asset-catalog/schema.ts', 'model/generated.ts'];
+  // Types no entry point exports: the generated OpenAPI types, whose clients are the public API; the generated v6
+  // document types, which stay internal until E3 moves the editor to them; and the output binding, a contract of
+  // E1-08 that nothing uses until E6a stores bindings.
+  const INTERNAL = [
+    'output/cloud-print/schema.ts',
+    'sources/asset-catalog/schema.ts',
+    'model/generated.ts',
+    'output/output-binding.ts',
+  ];
   const src = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
   const files = (Object.keys(MAY_IMPORT) as Layer[]).flatMap((layer) =>
     readdirSync(join(src, layer), { recursive: true, encoding: 'utf8' })
