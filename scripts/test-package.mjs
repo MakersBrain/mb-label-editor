@@ -1,14 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { execFile } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { join, posix } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
 const exec = promisify(execFile);
-const LAYERS = ['model', 'core', 'engine', 'persistence', 'formats', 'output', 'sources', 'data'];
+// The layers below ui and what each may import: "Layer rules used by these stories" in docs/stories/e0-layers.md,
+// as eslint.config.js enforces them on src/.
+const MAY_IMPORT = {
+  model: [],
+  core: ['model'],
+  engine: ['model', 'core'],
+  persistence: ['model', 'core'],
+  formats: ['model', 'core', 'engine', 'persistence'],
+  sources: ['model', 'core', 'engine', 'persistence', 'formats'],
+  output: ['model', 'core', 'engine', 'persistence', 'formats'],
+  data: ['model', 'core', 'engine', 'persistence', 'formats'],
+};
+const LAYERS = Object.keys(MAY_IMPORT);
+// Relative specifiers in emitted code and declarations: `from '...'`, `import '...'`, `import('...')` (declarations
+// name inferred types this way) and `new URL('...', import.meta.url)`.
+const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*|\bnew\s+URL\(\s*)(['"])(\.{1,2}\/[^'"]*)\1/g;
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temporary = await mkdtemp(join(root, '.package-consumer-'));
 
@@ -84,6 +99,27 @@ try {
       throw new Error(`packed package exports ./${layer} as ${JSON.stringify(entry)}, not ${JSON.stringify(expected)}`);
     for (const file of new Set(Object.values(expected))) await readFile(join(output, file), 'utf8');
   }
+  // Lint keeps src/ inside the layer rules, but the emitted files can still leave them: a declaration names an
+  // inferred type by the path TypeScript finds, which may be the root entry. Then a consumer of one layer loads the
+  // root declarations and the ui components. Check every emitted file of each layer against the rules.
+  const crossings = [];
+  for (const layer of LAYERS) {
+    const files = await readdir(join(output, 'dist', layer), { recursive: true });
+    for (const file of files.filter((name) => /\.(?:js|d\.ts)$/.test(name))) {
+      const path = posix.join(layer, file.split('\\').join('/'));
+      const text = await readFile(join(output, 'dist', path), 'utf8');
+      for (const [, , specifier] of text.matchAll(SPECIFIER)) {
+        const target = posix.normalize(posix.join(posix.dirname(path), specifier));
+        if (target.startsWith('../')) continue; // the package's assets/ folder
+        const top = target.split('/')[0];
+        const allowed = top === layer || MAY_IMPORT[layer].includes(top);
+        if (!allowed || /\.svelte(?:\.[cm]?[jt]s)?$/.test(target))
+          crossings.push(`dist/${path} imports ${specifier} (dist/${target})`);
+      }
+    }
+  }
+  if (crossings.length) throw new Error(`packed layer files leave their layer rules:\n  ${crossings.join('\n  ')}`);
+
   // The model and core layers are pure: plain Node loads them from the tarball, without Vite, and a resolve hook
   // fails the import if they reach Svelte, a component or a runes module.
   await writeFile(
@@ -122,7 +158,12 @@ console.log(Object.keys(model).length + ' model and ' + Object.keys(core).length
   await writeFile(join(temporary, 'index.html'), '<div id="app"></div><script type="module" src="/main.js"></script>');
   await writeFile(
     join(temporary, 'main.js'),
-    "import{mount}from'svelte';import{LabelEditor,createEditorStore,defaultDocument}from'@makersbrain/studio-editor';import'@makersbrain/studio-editor/core.css';import'@makersbrain/studio-editor/themes/standalone.css';mount(LabelEditor,{target:document.querySelector('#app'),props:{editor:createEditorStore(defaultDocument())}});",
+    // Every layer entry point too, so that a module file missing from the tarball fails the bundle.
+    "import{mount}from'svelte';import{LabelEditor,createEditorStore,defaultDocument}from'@makersbrain/studio-editor';" +
+      LAYERS.map((layer) => `import*as ${layer} from'@makersbrain/studio-editor/${layer}';`).join('') +
+      "import'@makersbrain/studio-editor/core.css';import'@makersbrain/studio-editor/themes/standalone.css';" +
+      `globalThis.studioLayers={${LAYERS.join(',')}};` +
+      "mount(LabelEditor,{target:document.querySelector('#app'),props:{editor:createEditorStore(defaultDocument())}});",
   );
   await build({
     root: temporary,
