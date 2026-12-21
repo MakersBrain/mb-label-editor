@@ -50,7 +50,7 @@
   import { createApp } from './app/create-app.svelte.js';
   import { createIntegrationHost, type IntegrationSlot } from './app/integrations.svelte.js';
   import { createRoutes } from './app/routes.svelte.js';
-  import { dataFileAccept, openDataFile } from './data/files.js';
+  import { openDataFile } from './data/files.js';
   import { register as registerCloudPrint } from './integrations/cloud-print/cloud-print.svelte.js';
   import { register as registerGoogleDrive } from './integrations/google-drive/register.js';
   import { register as registerLocalAgent } from './integrations/local-agent/local-agent.svelte.js';
@@ -58,6 +58,7 @@
   import HomeAssets from './home/HomeAssets.svelte';
   import ReviewView from './review/ReviewView.svelte';
   import StorageSync from './storage/StorageSync.svelte';
+  import { dataFileAccept } from '@makersbrain/studio-editor/data';
   import { sdkBuildLabel } from '@makersbrain/studio-editor/engine';
   const original = createEditorStore(defaultDocument());
   function changeCount(row: number, value: string) {
