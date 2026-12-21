@@ -58,7 +58,7 @@
   import HomeAssets from './home/HomeAssets.svelte';
   import ReviewView from './review/ReviewView.svelte';
   import StorageSync from './storage/StorageSync.svelte';
-  import { sdkBuildLabel } from './sdk.js';
+  import { sdkBuildLabel } from './app/printer-sdk.js';
   const original = createEditorStore(defaultDocument());
   function changeCount(row: number, value: string) {
     const template = editor.document.template;

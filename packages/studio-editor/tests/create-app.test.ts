@@ -23,7 +23,7 @@ declare global {
 
 /** The WebAssembly SDK and Google Drive need a browser: the tests give stand-ins. */
 const fakes = vi.hoisted(() => ({ loadSdk: vi.fn(), drive: undefined as unknown }));
-vi.mock('../../../apps/pwa/src/sdk.js', () => ({ loadPrinterSdk: fakes.loadSdk }));
+vi.mock('../../../apps/pwa/src/app/printer-sdk.js', () => ({ loadPrinterSdk: fakes.loadSdk }));
 vi.mock('../../../apps/pwa/src/integrations/google-drive/index.js', async (original) => ({
   ...(await original<typeof import('../../../apps/pwa/src/integrations/google-drive/index.js')>()),
   configuredDrive: () => fakes.drive,

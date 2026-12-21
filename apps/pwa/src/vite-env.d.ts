@@ -9,7 +9,7 @@ interface ImportMetaEnv {
   readonly VITE_GOOGLE_SHEETS_ORIGINS?: string;
   readonly VITE_GOOGLE_SHEETS_ADDON_ORIGINS?: string;
 }
-/** Present only under `vite --mode test`; see apps/pwa/src/sdk.ts. */
+/** Present only under `vite --mode test`; see apps/pwa/src/app/printer-sdk.ts. */
 interface Window {
   __mbPerf?: { render: number; measure: number; materialize: number; reset(): void };
 }

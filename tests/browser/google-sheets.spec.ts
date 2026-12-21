@@ -912,7 +912,7 @@ test('English validation explains invalid quantities and keeps printing disabled
 test('Sheets reuses large artwork and preserves preview pixels and printer commands', async ({ page }) => {
   await page.goto('/#google-sheets');
   const result = await page.evaluate(async () => {
-    const { loadPrinterSdk, imageDocument } = await import('/src/sdk.js');
+    const { loadPrinterSdk, imageDocument } = await import('/src/app/printer-sdk.js');
     const { sheetRenderer } = await import('/src/integrations/google-sheets/thermal.js');
     const sdk = await loadPrinterSdk();
     const canvas = new OffscreenCanvas(768, 513);

@@ -1227,7 +1227,7 @@ test('compiled SDK rejects an unknown canonical field before replacing the docum
 test('authoritative SDK renders a zone-local element with one non-origin translation', async ({ page }) => {
   await page.goto('/');
   const bounds = await page.evaluate(async () => {
-    const { loadPrinterSdk } = await import('/src/sdk.js');
+    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
     const sdk = await loadPrinterSdk();
     const now = '2026-01-01T00:00:00Z';
     const document = {
@@ -1294,7 +1294,7 @@ test('browser document library saves and reopens a label', async ({ page }) => {
 test('offline WASM exports PNG/PDF and imports the first PDF page', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async () => {
-    const { loadPrinterSdk } = await import('/src/sdk.js');
+    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
     const sdk = await loadPrinterSdk();
     const now = '2026-01-01T00:00:00Z';
     const document = {
@@ -1515,7 +1515,7 @@ test('webp imports transcode to a printable halftone png', async ({ page }) => {
 test('the compiled SDK builds a Brother status plan and decodes the reply', async ({ page }) => {
   await page.goto('/');
   const probe = await page.evaluate(async () => {
-    const { loadPrinterSdk } = await import('/src/sdk.js');
+    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
     const sdk = await loadPrinterSdk();
     const printers = await sdk.printerDefinitions();
     const brother = printers.find((item) => item.id === 'ql-1110nwb')!;
@@ -1558,7 +1558,7 @@ test('the compiled SDK builds a Brother status plan and decodes the reply', asyn
 test('the compiled SDK queries Phomemo status and decodes notification frames', async ({ page }) => {
   await page.goto('/');
   const probe = await page.evaluate(async () => {
-    const { loadPrinterSdk } = await import('/src/sdk.js');
+    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
     const sdk = await loadPrinterSdk();
     const printers = await sdk.printerDefinitions();
     const phomemo = printers.find((item) => item.id === 'm110')!;
@@ -1592,7 +1592,7 @@ test('the compiled SDK queries Phomemo status and decodes notification frames', 
 test('the SDK lists the media a model can carry and names what it reported', async ({ page }) => {
   await page.goto('/');
   const probe = await page.evaluate(async () => {
-    const { loadPrinterSdk } = await import('/src/sdk.js');
+    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
     const sdk = await loadPrinterSdk();
     const printers = await sdk.printerDefinitions();
     const find = (id: string) => printers.find((item) => item.id === id)!;
@@ -1793,7 +1793,7 @@ test('the compiled SDK drops the pacing when the transport streams and rejects u
 }) => {
   await page.goto('/');
   const probe = await page.evaluate(async () => {
-    const { loadPrinterSdk } = await import('/src/sdk.js');
+    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
     const sdk = await loadPrinterSdk();
     const printer = (await sdk.printerDefinitions()).find((item) => item.id === 'm110')!;
     const document = {

@@ -18,7 +18,7 @@
     type DataTable,
     type RasterPreview,
   } from '@makersbrain/studio-editor';
-  import { loadPrinterSdk } from '../../sdk.js';
+  import { loadPrinterSdk } from '../../app/printer-sdk.js';
   import { configuredDrive, driveMessage } from '../google-drive/index.js';
   import type { Snapshot, InventoryRow } from './handoff.js';
   import { mappedLayout, readLayout } from './templates.js';
