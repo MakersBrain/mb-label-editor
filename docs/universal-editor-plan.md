@@ -1485,3 +1485,13 @@ the E1 stories' Appendix C.3).
   preset catalogue (E7, E6a), Phomemo preset ids that repeat within a model
   (mb-printer-core, before E6a), and `colour.icc` (E9). Nothing changes for
   users.
+- 2026-12-21 — E1-20 is done, reviewed. Plan 5.1 settles the package's
+  media type, `application/vnd.makersbrain.studio+zip`, and extension
+  `.mbs`; the flat file keeps `.mbs.json` and `application/json`.
+  `DEPLOYMENT.md` lists the Drive UI integration change as a manual step
+  for the project owner with E3's release, and nothing is registered
+  before then. Opening packages needs no scope beyond `drive.file` and
+  `drive.install` (checked against Google's documentation; the
+  installed-user test after E3 stays open), and a package save attaches
+  the Drive thumbnail hint like a flat file. Plan 5.1 lists every place E3
+  changes. Nothing changes for users.
