@@ -39,6 +39,10 @@ const formats = {
   duckdb: 'duckdb',
   parquet: 'parquet',
 } as const;
+/**
+ * Every extension the package reads, for a file input's `accept`. It does not depend on the readers a host passes to
+ * `openDataFile`: a host that ships fewer writes its own list.
+ */
 export const dataFileAccept = Object.keys(formats)
   .map((extension) => '.' + extension)
   .join(',');

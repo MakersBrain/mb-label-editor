@@ -76,6 +76,11 @@ const source = await openDataFile(file, signal, workers);
 The readers are optional peer dependencies: install the ones of the workers
 you start. `/data` loads none of them.
 
+`dataFileAccept` lists every extension the package reads, for a file
+input's `accept`, whichever readers you pass to `openDataFile`. A host that
+ships fewer readers writes its own list; `openDataFile` refuses the other
+files with "Choose a supported data file."
+
 | Worker entry | Reads | Install | `urls` |
 | --- | --- | --- | --- |
 | `/data/workers/text` | CSV, TSV, JSON, JSON lines | nothing | none |
