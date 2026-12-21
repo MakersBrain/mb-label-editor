@@ -1139,3 +1139,29 @@ No success measures are defined for release 1.
   of every transition from every view, reloads, back and forward, the
   Drive launch, blocked storage, the test host and the Sheets entry
   (81 states) matches the earlier build.
+- 2026-12-21 — E0-15 done: `google-drive/` and `google-sheets/` moved to
+  `apps/pwa/src/integrations/` (import paths only), and the local agent
+  and cloud printing left `App.svelte` (1,291 to 975 lines; script 591 to
+  482) for `integrations/local-agent/` (4 files, 166 lines) and
+  `integrations/cloud-print/` (3 files, 241 lines). Each exports a
+  `register(app)` over the host that `createIntegrationHost` in
+  `app/integrations.svelte.ts` (216 lines) builds while `App.svelte`
+  initialises: print routes with their readiness, queued notices and job
+  recovery, parts rendered in five slots (`file-menu`, `file-settings`,
+  `print-menu`, `dialogs`, `storage`), props for Studio Home, the Data page
+  and the printer panel, the launch the routes open with and the save
+  state. Google Drive registers its File-menu items, its launch, settings
+  and conflict dialogs and the My Drive section of Storage and sync the
+  same way (`google-drive/register.ts` and three components, 241 lines);
+  `createApp` still builds the Drive session. Sheets needs no `register`:
+  `main.ts` mounts it by hash. Direct browser printing stays in
+  `App.svelte`, registered between the local service and the cloud so the
+  route select keeps its order. `EditLabels` gives its editor the SDK and
+  `persistData: false` through `setStudioServices`
+  (`google-sheets/edit-services.ts`) instead of the deprecated props.
+  Five test files (40 tests) cover the host, the three registrations and
+  the Sheets services against the deprecated props. Behaviour is
+  unchanged: the browser and visual suites pass, and a probe of the local
+  service, cloud printing, Drive with and without a service, the Drive
+  launch, direct printing and the Sheets review and editor (100 states)
+  matches the earlier build.
