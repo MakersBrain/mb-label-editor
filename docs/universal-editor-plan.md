@@ -875,9 +875,9 @@ No success measures are defined for release 1.
 | # | Question | Done when | Blocks |
 | --- | --- | --- | --- |
 | S1 | v6 schema workshop: pages, stories, swatches, profiles, every element kind, units (the SDK stores integers in micrometres, the editor uses millimetre floats), ids unique across pages. Draft ready: [v6-schema/](v6-schema/README.md). W1 to W14 are decided; the README lists the follow-ups. | A draft `studio-v6.schema.json` with fixtures for a label, a two-page leaflet and a batch | E1 and everything after it |
-| S2 | Text layout: can the canvas use the engine's line breaks for every text element at editing speed? Parley, cosmic-text, or rustybuzz with our own line breaker? | Measured on a phone with 200 text elements, with the same line breaks on the canvas, in the PDF and in thermal output | E4, E10 |
-| S3 | Render WASM size and start-up. Can the inline host be the full module, or does it need a small build (templates and text metrics only)? | Size, cold and warm start time, offline cache behaviour | E2 |
-| S4 | PDF backend: krilla or pdf-writer. Check font subsetting, spot colours, embedded files (the Studio package), PDF/X readiness and WASM size. | A two-page PDF with text, a gradient, an image, a spot colour and the embedded package, checked in two PDF readers | E4 |
+| S2 | Text layout: can the canvas use the engine's line breaks for every text element at editing speed? Parley, cosmic-text, or rustybuzz with our own line breaker? | Measured on a phone with 200 text elements, with the same line breaks on the canvas, in the PDF and in thermal output. Done on throttled desktop Chromium; a phone run is still a gate before E4: [record](spikes/s2-text-layout.md). | E4, E10 |
+| S3 | Render WASM size and start-up. Can the inline host be the full module, or does it need a small build (templates and text metrics only)? | Size, cold and warm start time, offline cache behaviour. Done: [record](spikes/s3-wasm-size.md). | E2 |
+| S4 | PDF backend: krilla or pdf-writer. Check font subsetting, spot colours, embedded files (the Studio package), PDF/X readiness and WASM size. | A two-page PDF with text, a gradient, an image, a spot colour and the embedded package, checked in two PDF readers. Done: [record](spikes/s4-pdf-backend.md). | E4 |
 | S5 | PdfCraft and VectorCraft against our PDF, `.ai` and Inkscape fixtures (roadmap step 4) | A fixture report and a pinned revision, or a rejection | E8 |
 | S6 | Colour engine in WASM: moxcms, qcms or lcms2 | One RGB to FOGRA39 conversion checked against a reference | E9 only |
 | S7 | Zip package: fflate in TypeScript or the zip crate in WASM. Reading parts of a Drive file with HTTP range requests. | A 50 MB package opened lazily from disk and from Drive | E3 |
@@ -1281,3 +1281,15 @@ No success measures are defined for release 1.
   with a recommended answer, are in the
   [redesign handoff](mb-studio-redesign-handoff.md#u1-to-u6-review-status).
   Next: review U1 to U3, then U4 to U6.
+- 2026-12-21 — Spikes S2, S3 and S4 are recorded in `docs/spikes/`, each
+  reviewed against reruns of its evidence. S2: parley for text layout, the
+  canvas drawing engine lines once a phone run and a soft-hyphen fix in
+  parley pass; drawing every frame costs about four times today's HTML, so
+  frames in view go first. S3: one engine module for both hosts, compiled
+  and warmed up in the worker and posted to the page; PDF import (hayro)
+  becomes a module only the worker loads; real LTO with `wasm-opt -Oz`;
+  no WASM code cache was ever written, and the nginx configs do not
+  compress. S4: krilla for PDF export, carrying a small overprint patch so
+  special channels do not knock out the artwork. Open for the product
+  owner: thermal output cannot stay byte-identical for outline-font text
+  (3.2). The spike code is on local branches of mb-printer-sdk.
