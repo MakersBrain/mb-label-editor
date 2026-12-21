@@ -623,7 +623,10 @@ needs it.
 ## 6. Output profiles and printing
 
 An `OutputProfile` describes where the design goes. A document can have
-several, for example "M110 50×30" and "A4 office print".
+several, for example "M110 50×30" and "A4 office print". The contract is the
+`outputProfile` definition of the v6 schema, and mb-printer-sdk's
+`schema/studio-output-profile.md` says who checks each field and which
+printer models and media presets the printer fields may name (story E1-08).
 
 ```ts
 // Stored in the document: the intent only (decision D4).
@@ -631,24 +634,52 @@ interface OutputProfile {
   id: string;
   name: string;                                   // "M110 50×30", "A4 office print"
   kind: 'thermal' | 'label-sheet' | 'page-print' | 'pdf' | 'image' | 'cut';
-  colour: { space: 'mono' | 'grey' | 'srgb' | 'cmyk'; icc?: string; spots?: SpotChannel[] };
-  dpi?: number;
-  media?: { shape; printableBounds; continuous?; presetId? };   // what Media holds today
-  imposition?: { sheet: SheetDefinition; firstSlot; fillOrder } // n-up, labels on A4
-  marks?: { crop: boolean; registration: boolean; bleed: boolean };
+  pages?: string[];                               // absent: every page
+  colour: { space: 'mono' | 'grey' | 'srgb' | 'cmyk'; icc?: string; spots?: 'separate' | 'process' | 'omit' };
+  dpi?: number;                                   // required for thermal and image
+  raster?: { dither; threshold };                 // page default of a mono output
+  media?: { preset?; printableBounds?; continuous? };          // the trim shape stays on the page (W1)
+  imposition?: { sheet; firstSlot?; fillOrder? };              // n-up, labels on A4
+  marks?: { crop?: boolean; bleed?: boolean; registration?: 'none' | 'generic' | 'silhouette' };
   printer?: { model?: string; density?: number };              // a printer model, never a device
 }
 
-// Kept on the device, in preferences, keyed by profile id. Never saved in the document.
+// Kept on the device, in preferences, one per document and profile (E1 question 6).
+// Never saved in the document. mb-studio: src/output/output-binding.ts.
 interface OutputBinding {
-  profileId: string;
-  route: 'bluetooth' | 'usb' | 'serial' | 'agent' | 'ipp' | 'cloud' | 'browser-print' | 'download';
-  printerId?: string;                             // paired device, agent printer or cloud printer
+  documentId: string;                             // the document's id
+  profileId: string;                              // one of that document's profiles
+  route: 'web-bluetooth' | 'web-usb' | 'web-serial' | 'local-api' | 'cloud-api' | 'browser-print' | 'download';
+  printerId?: string;                             // agent connection or cloud printer
 }
 ```
 
-A shared file never names a device, account or token. When a document opens
-on another device, Studio asks once which printer to use for each profile.
+The routes are today's route ids: `web-bluetooth`, `web-usb` and `web-serial`
+for direct browser printing, `local-api` for the local agent and `cloud-api`
+for `mb-print-cloud`. `browser-print` (the system print dialog) and
+`download` come with E6a. The agent's transports of section 6.1 (TCP 9100,
+IPP, CUPS and the Windows spooler) are printers behind `local-api`, not routes
+of their own.
+
+A shared file never names a device, account or token. When a document has no
+binding for a profile, on another device or on first use, Studio proposes the
+printer last used for a profile of the same kind and printer model, then
+asks once.
+
+Where today's settings go when E3 moves the editor to v6 (E1 changes no
+preference module):
+
+- `defaultPrinterId` and `defaultRoute` (`preferences.ts:15-16`) become the
+  first binding of a thermal profile. `defaultPrinterId` is a printer model
+  id, so it chooses the profile, the one with that model or else one with no
+  model, and the binding's printer is the one the route saved (the agent's
+  connection or the cloud printer).
+- `continuousPrint` (per printer) stays a job option.
+- `sheet` preferences become the defaults Home offers for a `label-sheet`
+  profile (E7).
+- `media.dpi`, `printableBounds` and `continuousSettings` move to the
+  profile.
+- The round trim and the bleed stay on the page (W1).
 
 ### 6.1 Separate the page language from the transport
 
@@ -1382,3 +1413,18 @@ the E1 stories' Appendix C.3).
   `document.json` follows I-JSON. Nothing changes for users. Next: E1-05
   validates documents, and its `validate` replaces the reader's schema
   check.
+- 2026-12-21 — E1-08 is done, reviewed. mb-printer-sdk's
+  `schema/studio-output-profile.md` says who checks each output profile
+  field (the schema, the model rules or mb-printer-core at job time) and
+  lists the 21 printer models and their media presets; a test in
+  `mb-studio-render` checks every model and preset in the fixtures against
+  mb-printer-core's catalogue, and the converter's tests will reuse it.
+  `output/output-binding.ts` holds the `OutputBinding` types with today's
+  route ids, and section 6 says where today's printer settings go:
+  `defaultPrinterId` is a printer model, so it picks the thermal profile,
+  and the device comes from what each route saves. No preference code
+  changes. The review found gaps that later work takes: density capped at
+  8 in the schema, printable bounds and sheet slots as E1-05 rules, a sheet
+  preset catalogue (E7, E6a), Phomemo preset ids that repeat within a model
+  (mb-printer-core, before E6a), and `colour.icc` (E9). Nothing changes for
+  users.
