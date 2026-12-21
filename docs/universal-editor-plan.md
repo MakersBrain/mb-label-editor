@@ -1011,7 +1011,11 @@ No success measures are defined for release 1.
   any import that crosses a layer the wrong way (static, `import type`,
   `export ... from`, dynamic `import()`, `import('...')` types and
   `new URL(..., import.meta.url)`, in `.ts`, `.js`, `.mjs` and Svelte script
-  blocks), on Svelte, components or runes modules outside `ui`, on browser
-  globals in `model` and `core`, and on `apps/pwa` imports that bypass the
-  package's `exports`. `npm run test:layers` (part of `npm test`) proves every
-  layer block with `ESLint#lintText`.
+  blocks, including directory imports of `src/index.ts`, Vite `?query`
+  suffixes and `packages/...` paths through the root `baseUrl`), on Svelte,
+  components or runes modules outside `ui`, on browser globals in `model` and
+  `core`, on code files outside the layer folders, and on `apps/pwa` imports
+  that bypass the package's `exports`. `npm run test:layers` (part of
+  `npm test`) proves every layer block at every folder depth with
+  `ESLint#lintText`, and plain `npm run lint` passes again because ESLint
+  ignores `.claude/`. The known gaps are listed in `eslint.config.js`.
