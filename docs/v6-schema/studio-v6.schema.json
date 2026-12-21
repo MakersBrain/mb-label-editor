@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://makersbrain.com/schemas/studio-v6.schema.json",
-  "$comment": "SPDX-License-Identifier: AGPL-3.0-or-later. DRAFT for the v6 schema workshop (universal editor plan, spike S1). Lengths are integer micrometres. Angles are integer millidegrees, clockwise. Ratios are integer permille. The origin is the top-left corner of the page and y grows downwards. Rules that JSON Schema cannot express are listed in README.md.",
-  "title": "MakersBrain Studio document v6 (draft)",
+  "$comment": "SPDX-License-Identifier: AGPL-3.0-or-later. The Studio document format, version 6 (universal editor plan, section 2). Lengths are integer micrometres. Angles are integer millidegrees, clockwise. Ratios are integer permille. The origin is the top-left corner of the page and y grows downwards. Rules that JSON Schema cannot express are listed in README.md.",
+  "title": "MakersBrain Studio document v6",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "id", "title", "createdAt", "modifiedAt", "pages", "outputs"],
@@ -50,6 +50,9 @@
     "umNonNegative": { "type": "integer", "minimum": 0, "maximum": 100000000 },
     "permille": { "type": "integer", "minimum": 0, "maximum": 1000 },
     "millidegrees": { "type": "integer", "minimum": -360000, "maximum": 360000 },
+    "boxThousandths": { "type": "integer", "minimum": -1000, "maximum": 2000, "description": "Thousandths of an element's box, which may lie outside it." },
+    "dither": { "enum": ["auto", "threshold", "bayer", "floyd-steinberg", "atkinson"], "description": "How a monochrome output turns grey levels into dots, as in raster::prepare of mb-printer-core. threshold uses the threshold value; bayer is ordered dithering." },
+    "ditherThreshold": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Grey level from 0 to 255 used by the threshold algorithm." },
     "hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "Opaque sRGB colour as #RRGGBB." },
     "hexAlpha": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", "description": "sRGB colour as #RRGGBB, or #RRGGBBAA with straight alpha (decision W4)." },
     "colorRef": {
@@ -232,16 +235,16 @@
         "id": { "$ref": "#/$defs/id" },
         "name": { "type": "string", "maxLength": 256 },
         "transform": { "$ref": "#/$defs/transform" },
-        "visible": { "type": "boolean", "default": true },
-        "locked": { "type": "boolean", "default": false },
-        "opacity": { "$ref": "#/$defs/permille", "default": 1000 },
+        "visible": { "type": "boolean", "default": true, "description": "The element's own value. A hidden group hides its children, whatever their own value." },
+        "locked": { "type": "boolean", "default": false, "description": "The element's own value. A locked group locks its children, whatever their own value." },
+        "opacity": { "$ref": "#/$defs/permille", "default": 1000, "description": "The element's own opacity. Opacities multiply down the chain of enclosing groups." },
         "constraints": {
           "type": "object",
           "additionalProperties": false,
           "description": "Only the kinds that have behaviour today (decision W8).",
           "properties": {
             "preserveAspect": { "type": "boolean", "description": "Resizing keeps the width-to-height ratio." },
-            "zone": { "$ref": "#/$defs/id", "description": "A zone of the same page. The transform is relative to the zone's origin." }
+            "zone": { "$ref": "#/$defs/id", "description": "A zone of the same page. The transform is relative to the zone's origin. An element without its own zone takes the zone of its nearest enclosing group that has one, and its transform is then relative to that zone." }
           }
         }
       }
@@ -301,7 +304,7 @@
               "type": "object",
               "additionalProperties": false,
               "required": ["x", "y", "width", "height"],
-              "description": "Visible part of the source image, in permille of its width and height.",
+              "description": "Visible part of the source image, in permille of the source image's width and height, whatever its size in pixels: x 250 starts a quarter of the way across. The editor's crop fractions times 1,000.",
               "properties": {
                 "x": { "$ref": "#/$defs/permille" },
                 "y": { "$ref": "#/$defs/permille" },
@@ -312,10 +315,10 @@
             "rasterHint": {
               "type": "object",
               "additionalProperties": false,
-              "description": "Used only when a monochrome output prepares its pages (raster::prepare in mb-printer-core).",
+              "description": "Used only when a monochrome output prepares its pages (raster::prepare in mb-printer-core). For this image, dither and threshold take precedence over the profile's raster setting; left out, the profile's value applies.",
               "properties": {
-                "dither": { "enum": ["auto", "threshold", "bayer", "floyd-steinberg", "atkinson"], "default": "auto" },
-                "threshold": { "type": "integer", "minimum": 0, "maximum": 255, "default": 128 },
+                "dither": { "$ref": "#/$defs/dither" },
+                "threshold": { "$ref": "#/$defs/ditherThreshold" },
                 "invert": { "type": "boolean", "default": false }
               }
             }
@@ -504,7 +507,18 @@
           "properties": {
             "kind": { "const": "box3d" },
             "perspective": { "enum": ["one-point", "two-point"] },
-            "vanishing": { "type": "array", "minItems": 1, "maxItems": 2, "items": { "type": "object", "additionalProperties": false, "required": ["x", "y"], "properties": { "x": { "$ref": "#/$defs/um" }, "y": { "$ref": "#/$defs/um" } } } },
+            "vanishing": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 2,
+              "description": "Vanishing points in thousandths of the element box from its top-left corner, as the editor stores them. A point may lie outside the box, from -1000 to 2000 on each axis.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["x", "y"],
+                "properties": { "x": { "$ref": "#/$defs/boxThousandths" }, "y": { "$ref": "#/$defs/boxThousandths" } }
+              }
+            },
             "depth": { "$ref": "#/$defs/permille" },
             "faceFills": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/colorRef" } }
           }
@@ -516,10 +530,10 @@
           "properties": {
             "kind": { "const": "dipPen" },
             "width": { "$ref": "#/$defs/umPositive" },
-            "thinning": { "type": "integer", "minimum": -1000, "maximum": 1000 },
+            "thinning": { "$ref": "#/$defs/permille", "description": "The editor's percentage times 10: from 0 to 1000, 100 by default." },
             "angle": { "$ref": "#/$defs/millidegrees" },
-            "mass": { "$ref": "#/$defs/permille" },
-            "fixation": { "$ref": "#/$defs/permille" },
+            "mass": { "type": "integer", "minimum": 200, "maximum": 10000, "description": "The editor's mass times 1,000, with no 1,000 cap: from 200 to 10000, 2000 by default." },
+            "fixation": { "type": "integer", "minimum": -180000, "maximum": 180000, "description": "Millidegrees, from -180 to 180 degrees as in the editor: -90000 by default." },
             "pressureSensitive": { "type": "boolean", "default": false },
             "minWidth": { "$ref": "#/$defs/umNonNegative" },
             "maxWidth": { "$ref": "#/$defs/umPositive" }
@@ -595,7 +609,12 @@
       "type": "object",
       "properties": {
         "align": { "enum": ["left", "center", "right", "justify"] },
-        "lineHeight": { "type": "integer", "minimum": 100, "maximum": 10000, "description": "Permille of the font size." }
+        "lineHeight": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 10000,
+          "description": "Baseline-to-baseline distance in permille of the font size, with the font's ascent and descent centred in each line as in CSS. Left out of both the paragraph's settings and the story's defaults: the v4 layout, with lines one font size apart and the first baseline one font size below the top, which converted labels without lineHeightPermille keep. Studio writes lineHeight for new text, 1200 by default."
+        }
       }
     },
     "story": {
@@ -782,9 +801,19 @@
           }
         },
         "dpi": { "type": "integer", "minimum": 72, "maximum": 2400 },
+        "raster": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How a monochrome output (colour space mono) turns its pages into dots: the page default, which an image's rasterHint overrides for that image. Other colour spaces ignore it. Invert exists only per image.",
+          "properties": {
+            "dither": { "$ref": "#/$defs/dither", "default": "auto" },
+            "threshold": { "$ref": "#/$defs/ditherThreshold", "default": 128 }
+          }
+        },
         "marks": {
           "type": "object",
           "additionalProperties": false,
+          "description": "Marks added to the output. A thermal output draws no marks, whatever is set here: a converted label keeps its v5 registration marks setting, which only SVG export ever drew.",
           "properties": {
             "crop": { "type": "boolean", "default": false },
             "bleed": { "type": "boolean", "default": false },
