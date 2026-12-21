@@ -208,7 +208,9 @@ user's decision; the second and third are accepted and implemented:
 ### U1 to U6 review status
 
 Built on 21 December 2026 for section 10.4 of the
-[universal editor plan](universal-editor-plan.md) and awaiting review.
+[universal editor plan](universal-editor-plan.md). Reviewed on the same day:
+the product owner accepted the prototype and the recommended answer to each
+of the 14 open questions below, which are now decisions.
 Only the prototype changed. The profile fields follow the
 [E1 stories](stories/e1-v6-schema.md): printer models and media presets are
 catalogue ids (E1-08), a binding to a printer is kept on the device per
@@ -253,40 +255,41 @@ follows.
   printed. Escape closes the swatch editor from any field and returns to
   the swatch.
 
-Open questions for group 1, each with a recommended answer:
+Decisions for group 1 (each was the recommended answer):
 
 1. W10 settles the kind of a new design's output: PDF for a blank design,
    thermal for a label. Should Card and Poster also start with 3 mm bleed
    and crop marks, as "Print shop PDF", while Page starts with none?
-   **Recommended: yes.**
+   **Decided: yes.**
 2. A new label sheet gets a `label-sheet` output. This extends W10 and the
    schema's `outputs` description, which name only PDF and thermal.
-   **Recommended: accept it, and say so in the description in E1-01.**
-   **Label setup** stays only in the prototype. **Recommended: E7 replaces
+   **Decided: accept it, and say so in the schema's `outputs` description
+   (S10 in E1 Appendix C.3).**
+   **Label setup** stays only in the prototype. **Decided: E7 replaces
    it with the Label sizes**, which create a design with a thermal output
    and choose the printer in Review (D4).
 3. Where does the unit from setup apply? The prototype stores
    `display.unit`, but the editor still shows millimetres.
-   **Recommended: every length field uses the document unit from E3.**
-4. What size is an added page? **Recommended: the size of the current
+   **Decided: every length field uses the document unit from E3.**
+4. What size is an added page? **Decided: the size of the current
    page**, as in InDesign. Change it afterwards with the size button.
 5. Is undo per page or per document? Plan section 7 says "History,
-   selection and clipboard work per page". **Recommended: one history per
+   selection and clipboard work per page". **Decided: one history per
    document, and amend section 7.** Undoing a change on another page goes
    to that page. Selection stays per page. The clipboard is shared, so
    objects paste across pages.
-6. What does paste do on another page? **Recommended: paste in place at
+6. What does paste do on another page? **Decided: paste in place at
    the same position**, as the prototype does. A page too small for the
    object offers to fit it, as for labels today.
-7. What happens to objects when their swatch is deleted? **Recommended:
+7. What happens to objects when their swatch is deleted? **Decided:
    they keep the colour as a plain colour.** The prototype deletes at once
    and says so. Undo brings the swatch and its uses back.
 8. How do spot channels print when an output sets spots to **process**?
-   **Recommended: ink spots print as their fallback colour, and special
+   **Decided: ink spots print as their fallback colour, and special
    roles (cut, white, varnish, foil, score, perforation, engrave) are left
    out.** This changes the schema's `colour.spots` description, which says
-   process prints every spot with its process colour. Proposed as a schema
-   change next to S1 to S8 in E1 Appendix C.1.
+   process prints every spot with its process colour. The schema change
+   is S9 in E1 Appendix C.3.
 
 #### Group 2: U4 to U6, output
 
@@ -337,31 +340,31 @@ prototype switch, in Output and in Review, shows them marked 1.1 (D3).
 `#spot` and `#proof-cut` open with that switch on, because they show the
 print-and-cut sample; there the cutter output appears without its 1.1 badge.
 
-Open questions for group 2, each with a recommended answer:
+Decisions for group 2 (each was the recommended answer):
 
 1. Dithering is decided in E1 question 2: `raster: { dither, threshold }`
    on every output, and an image's `rasterHint` overrides it. The open
    point is where the editor shows it. Plan section 7 lists dithering only
    for thermal profiles, but a label sheet, print, PDF or image output set
-   to black and white needs it too. **Recommended: show it for every black
+   to black and white needs it too. **Decided: show it for every black
    and white output, as the prototype does, and amend section 7.**
 2. Should changing an option in the export dialog change the output it
-   came from? **Recommended: no.** The settings become "Custom" for this
+   came from? **Decided: no.** The settings become "Custom" for this
    export. Saving them as a new output can come later.
 3. Should **Export** in Review open the same dialog as the Export button?
-   **Recommended: yes, one dialog**, with the records already chosen in
+   **Decided: yes, one dialog**, with the records already chosen in
    Review.
 4. Should cutter outputs show in 1.0 as disabled, or be hidden?
-   **Recommended: hidden everywhere (D3).** Cutter outputs in a 1.1 file
+   **Decided: hidden everywhere (D3).** Cutter outputs in a 1.1 file
    still load and are kept.
 5. Should the proof be its own view or shown on the canvas? Plan 4.3 says
    "Soft proof on the canvas by showing the output profile's result".
-   **Recommended: its own read-only view**, opened from **Proof** in the
+   **Decided: its own read-only view**, opened from **Proof** in the
    meta bar, so an edit never lands on a proof. If accepted, amend 4.3.
-   Label documents still call the thermal view **Preview**. **Recommended:
+   Label documents still call the thermal view **Preview**. **Decided:
    call it Proof everywhere** once labels open as v6 designs.
 6. Can PDF and PowerPoint files be placed on a page, not only opened?
-   **Recommended: not in 1.0.** They open as new designs, and SVG, AI and
+   **Decided: not in 1.0.** They open as new designs, and SVG, AI and
    images can be placed.
 
 Checks on 21 December 2026: `test-u1-u6.mjs` opens the 26 views at
