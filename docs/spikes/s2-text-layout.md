@@ -21,7 +21,7 @@ engine in `mb-studio-render`'s `layout/`, and let the canvas draw the engine's
 lines for every outline-face text frame, as the PDF and thermal backends do,
 once two gates are passed before E4 starts: a run of the same harness on a real
 mid-range phone, and a soft-hyphen fix in parley (below). At 4x throttling with
-200 frames, a keystroke relays out and repaints its frame in 5.5 ms (p95 6.3;
+200 frames, a keystroke relays out and repaints its frame in 5.5 ms (p95 6.0 to 9.6;
 budget 16 ms), and the frames in view paint in 4.8 ms. Laying out all 200 frames
 takes 81 ms (p95 100 to 111 ms; budget 100 ms), and laying out and painting
 them all takes about 200 ms, four times today's CSS canvas: open a page and
