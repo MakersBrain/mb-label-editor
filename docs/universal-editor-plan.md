@@ -1068,3 +1068,18 @@ No success measures are defined for release 1.
   and drags, drawing previews, pen drafts, inline text editing, thermal and
   continuous). The review checked node insertion with a separate probe;
   embedded font registration is covered by the browser suite.
+- 2026-12-21 — E0-11 done: `Inspector.svelte` (969 to 85 lines) picks a
+  section in `ui/inspector/` with the existing element type branches:
+  `TransformSection` (name, position, size, rotation, layer; 105 lines),
+  `TextSection` (text, character settings, fonts, outlines, alignment; 470),
+  `ImageSection` (images and SVGs; 122), `CodeSection` (barcodes and QR
+  codes; 112) and `ShapeSection` (lines, shapes and paths with gradients,
+  patterns and path data; 277), with shared helpers in `fields.ts`. The
+  group line and the assigned zone stay inline. The font and path status
+  state stays in Inspector and is bound to the sections, so it outlives a
+  change of element kind as before. Markup, classes and styles are
+  unchanged: the browser and visual suites pass, and the inspector DOM,
+  computed styles and exported documents match the pre-split build across
+  73 probed states and 11 exports (every element type, multi-selection,
+  groups, merge fields, nothing selected, inline text editing and edits
+  through every input).
