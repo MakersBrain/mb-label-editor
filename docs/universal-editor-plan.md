@@ -1055,3 +1055,14 @@ No success measures are defined for release 1.
   DOM, computed styles and screenshots match the pre-split build. The pen
   draft keys stay in Canvas with the interactions, and asset drops moved to
   `PageView` with the media element they land on.
+- 2026-12-21 — E0-10 done: `Canvas.svelte` (2,119 to 287 lines) composes
+  `ui/canvas/ElementLayer.svelte` (the elements, text on paths and the element
+  buttons' pointer handling, with `element-style.ts` and `text-fit.ts`) and
+  the overlays in `ui/canvas/overlays/`: `SelectionOverlay`, `NodeEditor`
+  (with the shared path geometry in `path-nodes.ts`), `DrawPreview`, `Guides`,
+  `Measure` and `TextEditOverlay`. Canvas keeps the interaction controller,
+  the viewport's pointer and pen key handling, the selection marquee and the
+  screen chrome. Markup, classes and styles are unchanged: the browser and
+  visual suites pass, and the canvas DOM and computed styles match the
+  pre-split build across 51 probed states (selection, guides, node editing,
+  drawing previews, pen drafts, inline text editing, thermal and continuous).
