@@ -8,16 +8,11 @@
     DataView,
     emptyLayout,
     reviewQuantities,
-    CloudPrintClient,
-    CloudPrintPanel,
-    CloudPrintRoute,
     DirectPrintPanel,
     ExternalResourceConnectionsPanel,
     JobRecoveryPanel,
-    JobJournal,
     LabelEditor,
     LaPostePanel,
-    LocalServicePanel,
     SheetPanel,
     createEditorStore,
     defaultDocument,
@@ -29,19 +24,17 @@
     safeAreaForResizedMedia,
     serializeDocument,
     studioFileName,
-    LocalApiPrintRoute,
     Modal,
     Menu,
     updateDocument,
     uuid,
     validateContinuousMedia,
-    type CloudPrinter,
     continuousLimitsForPrinter,
     type EditorPreferences,
     type PersonalAssetContext,
     type ContinuousPrintOptions,
     type ExternalResourceConnection,
-    type LocalApiConnection,
+    type PersistedJob,
     type PrinterDefinition,
     type PrintProgress,
     type PrintRoute,
@@ -56,9 +49,12 @@
     setStudioServices,
   } from '@makersbrain/studio-editor';
   import { createApp } from './app/create-app.svelte.js';
+  import { createIntegrationHost, type IntegrationSlot } from './app/integrations.svelte.js';
   import { createRoutes } from './app/routes.svelte.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
+  import { register as registerCloudPrint } from './integrations/cloud-print/cloud-print.svelte.js';
   import { takeDriveLaunch } from './integrations/google-drive/launch.js';
+  import { register as registerLocalAgent } from './integrations/local-agent/local-agent.svelte.js';
   import StudioHome, { type NewDesign } from './home/StudioHome.svelte';
   import HomeAssets from './home/HomeAssets.svelte';
   import ReviewView from './review/ReviewView.svelte';
@@ -98,20 +94,10 @@
   ] as const;
   let printerId = $state('');
   let progress = $state.raw<PrintProgress | undefined>();
-  let apiToken = $state.raw(localStorage.getItem('mb-local-api-token') ?? '');
-  let connectionId = $state.raw(localStorage.getItem('mb-local-api-connection') ?? '');
-  let localConnection = $state.raw<LocalApiConnection | undefined>();
-  let cloudUrl = $state.raw(localStorage.getItem('mb-cloud-print-url') ?? '');
-  let cloudTenant = $state.raw(localStorage.getItem('mb-cloud-print-tenant') ?? '');
-  let cloudToken = $state('');
-  let cloudPrinterId = $state.raw(localStorage.getItem('mb-cloud-print-printer') ?? '');
-  let cloudPrinter = $state.raw<CloudPrinter | undefined>();
-  let cloudClient = $state.raw<CloudPrintClient | undefined>();
-  let cloudRoute = $state.raw<CloudPrintRoute | undefined>();
   let directRoute = $state.raw<PrintRoute | undefined>();
   let online = $state.raw(navigator.onLine);
   let theme = $state<'system' | 'light' | 'dark'>('system');
-  let defaultRoute = $state('local-api');
+  let defaultRoute = $state('');
   let sheet = $state.raw<SheetPreferencesV1 | undefined>();
   let updateAvailable = $state(false);
   /** The footer's status line, which the services and the routes report to. */
@@ -151,6 +137,38 @@
     ensureSdk,
     refreshExternalSources,
   } = app;
+  /**
+   * The local agent and cloud printing add their print routes, menu items, dialogs and recovery here. Like createApp,
+   * the host and the integrations must not call what is declared later synchronously.
+   */
+  const integrations = createIntegrationHost({
+    studio: app,
+    editor: () => editor,
+    status: (value) => (status = value),
+    printer: () => selectedPrinterDefinition,
+    usePrinter: (id) => (printerId = id),
+    progress: (value) => (progress = value),
+    dialog: { get: () => dialog, set: (name) => (dialog = name), close: () => closeDialog() },
+    rememberRoute: (id) => {
+      defaultRoute = id;
+      persistPreferences();
+    },
+  });
+  registerLocalAgent(integrations);
+  // Direct browser printing, which the printer panel connects, comes between the local service and the cloud.
+  integrations.addPrintTarget({
+    get id() {
+      return directRoute?.id ?? '';
+    },
+    label: 'Direct browser',
+    get route() {
+      return directRoute;
+    },
+    ready: () => !!directRoute,
+  });
+  registerCloudPrint(integrations);
+  // Until the preferences name another, the default route is the one a new session prints through.
+  defaultRoute = integrations.selectedRoute.id;
   /** Home, Design, Data, Review, the working copy and the Drive launch dialog. */
   const routes = createRoutes({
     original,
@@ -172,12 +190,9 @@
   const printers = $derived(app.printers);
   const assetSources = $derived(app.assetSources);
   const assetRevision = $derived(app.assetRevision);
-  const localRoute = new LocalApiPrintRoute({
-    token: () => apiToken,
-    connection: () => localConnection,
-    journal: new JobJournal(database),
-  });
-  let selectedRoute = $state.raw<PrintRoute>(localRoute);
+  /** The route that prints the current label, and while it only queues single labels, what the app says. */
+  const selectedRoute = $derived(integrations.selectedRoute);
+  const queued = $derived(integrations.printTarget(selectedRoute.id)?.queued);
   let printing = $state(false);
   let printFailure = $state('');
   const defaultContinuousPrint: ContinuousPrintOptions = {
@@ -196,16 +211,9 @@
   });
   const outputSettingsError = $derived(continuousSettingsError(editor.document, selectedPrinterDefinition));
   const printAvailable = $derived(
-    !!selectedPrinterDefinition &&
-      (selectedRoute.id === 'local-api'
-        ? !!localConnection && localConnection.model === selectedPrinterDefinition.id
-        : selectedRoute.id === 'cloud-api'
-          ? !!cloudPrinter?.enabled && cloudPrinter.model === selectedPrinterDefinition.id
-          : !!directRoute),
+    !!selectedPrinterDefinition && !!integrations.printTarget(selectedRoute.id)?.ready(selectedPrinterDefinition),
   );
-  const primaryPrintLabel = $derived(
-    selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? 'Queue print' : 'Print',
-  );
+  const primaryPrintLabel = $derived(queued ? 'Queue print' : 'Print');
   /** From Home, a graphic or font starts a blank design with it, and a template opens as a copy. */
   async function insertFromHome({ item, source, content, profile }: AssetInsertRequest) {
     if (content.kind === 'template') {
@@ -436,7 +444,7 @@
       if (!printer) throw new Error('Select a printer model.');
       const prepared = await prepareCurrent(false, printer);
       const route = selectedRoute;
-      status = route.id === 'cloud-api' && !cloudPrinter?.online ? 'Queueing cloud print…' : 'Printing…';
+      status = integrations.printTarget(route.id)?.queued?.status ?? 'Printing…';
       const modes =
         printer.continuousMedia?.cutModes.filter(
           (mode) => mode !== 'after-job' || route.supportsNativeBatch !== false,
@@ -463,10 +471,6 @@
       printing = false;
     }
   }
-  function storeToken() {
-    localStorage.setItem('mb-local-api-token', apiToken);
-    status = 'Local service token stored only in this browser.';
-  }
   function storeResourceConnections(connections: ExternalResourceConnection[]) {
     resourceSettings.save(connections);
     refreshExternalSources();
@@ -477,102 +481,19 @@
       ? `Using external resources from ${resourceProvider.displayName}.`
       : 'External resources are disabled.';
   }
-  function acceptToken(token: string) {
-    apiToken = token;
-    storeToken();
-  }
-  function acceptConnection(connection: LocalApiConnection | undefined, announce = true) {
-    localConnection = connection;
-    connectionId = connection?.id ?? '';
-    if (connection) {
-      localStorage.setItem('mb-local-api-connection', connection.id);
-      printerId = connection.model;
-      selectedRoute = localRoute;
-      defaultRoute = localRoute.id;
-      persistPreferences();
-    } else localStorage.removeItem('mb-local-api-connection');
-    if (announce)
-      status = connection
-        ? `Selected ${connection.id} via ${connection.transport.kind}.`
-        : 'Select a persisted local printer connection.';
-  }
   function acceptRoute(route: PrintRoute) {
     directRoute = route;
-    selectedRoute = route;
-    defaultRoute = route.id;
-    persistPreferences();
+    integrations.selectRoute(route);
   }
   function chooseRoute(id: string) {
-    const route = id === 'local-api' ? localRoute : id === 'cloud-api' ? cloudRoute : directRoute;
-    if (route) {
-      selectedRoute = route;
-      defaultRoute = route.id;
-      persistPreferences();
-    }
+    const route = integrations.printTarget(id)?.route;
+    if (route) integrations.selectRoute(route);
   }
-  async function connectCloud() {
-    try {
-      const baseUrl = cloudUrl.trim().replace(/\/+$/, '');
-      const tenantId = cloudTenant.trim();
-      if (!cloudToken.trim()) throw new Error('Enter the print-only cloud token for this session.');
-      const client = new CloudPrintClient({ baseUrl, tenantId, getAccessToken: () => cloudToken });
-      await client.listPrinters();
-      await client.negotiateCapabilities().catch(() => ({ nativeBatch: false, continuousOptions: false }));
-      cloudUrl = baseUrl;
-      cloudTenant = tenantId;
-      cloudClient = client;
-      cloudRoute = new CloudPrintRoute({ client, printer: () => cloudPrinter, journal: new JobJournal(database) });
-      localStorage.setItem('mb-cloud-print-url', baseUrl);
-      localStorage.setItem('mb-cloud-print-tenant', tenantId);
-      selectedRoute = cloudRoute;
-      defaultRoute = cloudRoute.id;
-      persistPreferences();
-      dialog = 'cloud';
-      status = 'Cloud print session connected. The token will be forgotten when this page closes.';
-    } catch (error) {
-      status = message(error);
-    }
-  }
-  function endCloudSession() {
-    cloudToken = '';
-    cloudClient = undefined;
-    cloudRoute = undefined;
-    cloudPrinter = undefined;
-    if (selectedRoute.id === 'cloud-api') selectedRoute = localRoute;
-    status = 'Cloud print token cleared from this session.';
-  }
-  function acceptCloudPrinter(value: CloudPrinter | undefined) {
-    cloudPrinter = value;
-    cloudPrinterId = value?.id ?? '';
-    if (value) {
-      localStorage.setItem('mb-cloud-print-printer', value.id);
-      printerId = value.model;
-      selectedRoute = cloudRoute ?? selectedRoute;
-      status = `Selected cloud printer ${value.displayName}${value.online ? '' : ' (offline; current labels will queue)'}.`;
-    } else localStorage.removeItem('mb-cloud-print-printer');
-  }
-  async function retryRecovered(job: import('@makersbrain/studio-editor').PersistedJob) {
-    if (job.route === 'cloud-api') {
-      if (!cloudRoute) {
-        dialog = 'cloud-connect';
-        status = 'Reconnect the cloud session to resume this job.';
-        return;
-      }
-      const result = await cloudRoute.recover(job);
-      status = `Cloud recovery: ${result.outcome}${result.error ? `: ${result.error}` : ''}.`;
-      return;
-    }
-    if (job.route !== 'local-api') {
-      status =
-        'Reconnect through Direct browser print to start a new explicit hardware job; the interrupted job was not replayed.';
-      return;
-    }
-    if (!localConnection) {
-      status = 'Reconnect the saved local printer before resuming this job.';
-      return;
-    }
-    const result = await localRoute.recover(job, undefined, (value) => (progress = value));
-    status = `Local recovery: ${result.outcome}${result.error ? `: ${result.error}` : ''}.`;
+  async function retryRecovered(job: PersistedJob) {
+    const recover = integrations.printTarget(job.route)?.recover;
+    if (recover) return await recover(job);
+    status =
+      'Reconnect through Direct browser print to start a new explicit hardware job; the interrupted job was not replayed.';
   }
   function applyPrinterMedia(media: { width: number; height: number; shape: 'rectangle' | 'round' | 'continuous' }) {
     const next = {
@@ -597,8 +518,8 @@
   {#if routes.workingCopy}<p class="pending">
       Review the batch before printing. Printer recovery may retain submitted labels.
     </p>{/if}
-  {#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
-      Cloud batch printing requires the selected printer to be online. Queue only one current label while it is offline.
+  {#if queued}<p class="pending">
+      {queued.batch}
     </p>{/if}{#if sdk}<BatchPanel
       title=""
       document={editor.document}
@@ -606,7 +527,7 @@
       onQuantityChange={changeCount}
       {sdk}
       materializer={sdk}
-      route={selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? undefined : selectedRoute}
+      route={queued ? undefined : selectedRoute}
       printer={printers.find((item) => item.id === printerId)}
       continuous={continuousPrint}
     />{:else}<p class="pending">Select a printer model to load the printer SDK first.</p>{/if}
@@ -623,18 +544,21 @@
     />{:else}<p class="pending">Loading sheet export support…</p>{/if}
 {/snippet}
 {#snippet laposteOutput()}
-  {#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
-      Cloud La Poste printing requires the selected printer to be online. Queue only one current label while it is
-      offline.
+  {#if queued}<p class="pending">
+      {queued.laposte}
     </p>{/if}{#if sdk}<LaPostePanel
       title=""
       {sdk}
-      route={selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? undefined : selectedRoute}
+      route={queued ? undefined : selectedRoute}
       printRequest={printers.find((item) => item.id === printerId)
         ? { printer: printers.find((item) => item.id === printerId)!, copies: 1 }
         : undefined}
     />{:else}<p class="pending">Select a printer model to load the printer SDK first.</p>{/if}
 {/snippet}
+
+{#snippet parts(slot: IntegrationSlot)}{#each integrations.parts(slot) as part, index (index)}<part.component
+      {...part.props}
+    />{/each}{/snippet}
 
 {#snippet workspaceSwitch()}
   <!-- Design, Data and Review keep the same document and rows; Data and Review return to Design. -->
@@ -840,16 +764,7 @@
                   }}><option>system</option><option>light</option><option>dark</option></select
                 ></label
               >
-              <label
-                >Local API token<input
-                  class="token"
-                  type="password"
-                  bind:value={apiToken}
-                  onchange={storeToken}
-                  placeholder="Token"
-                  aria-label="Local service token"
-                /></label
-              >
+              {@render parts('file-settings')}
               <hr />
               <button onclick={() => (dialog = 'storage')}>Storage and sync…</button>
               <button onclick={() => (dialog = 'external-resources')}>External resources…</button>
@@ -867,9 +782,7 @@
               <button onclick={() => routes.openReview('sheet')}>Label sheet…</button>
               <button onclick={() => routes.openReview('laposte')}>La Poste sheets…</button>
               <hr />
-              <button onclick={() => (dialog = 'service')}>Local service…</button>
-              <button onclick={() => (dialog = cloudRoute ? 'cloud' : 'cloud-connect')}>Cloud printers…</button>
-              {#if cloudRoute}<button onclick={endCloudSession}>End cloud session</button>{/if}
+              {@render parts('print-menu')}
               <button onclick={() => (dialog = 'jobs')}>Recover print jobs…</button>
             </Menu>{/snippet}
           {#snippet workspace()}{@render workspaceSwitch()}{/snippet}
@@ -879,9 +792,9 @@
               onchange={(event) => chooseRoute(event.currentTarget.value)}
               aria-label="Print route"
               class="route-select"
-              ><option value="local-api">Local service</option>{#if directRoute}<option value={directRoute.id}
-                  >Direct browser</option
-                >{/if}{#if cloudRoute}<option value="cloud-api">Cloud</option>{/if}</select
+              >{#each integrations.printTargets as target, index (index)}{#if target.route}<option value={target.id}
+                    >{target.label}</option
+                  >{/if}{/each}</select
             >
             <select
               value={printerId}
@@ -906,16 +819,12 @@
                 materializer={sdk}
                 printer={printers.find((item) => item.id === printerId)}
                 {database}
-                {localRoute}
-                {localConnection}
                 initialContinuous={continuousPrint}
                 onContinuous={acceptContinuousPrint}
-                onLocalConnection={acceptConnection}
-                onConfigureLocal={() => (dialog = 'service')}
-                onSelectLocal={() => chooseRoute('local-api')}
                 onRoute={acceptRoute}
                 onPrintError={(error) => (printFailure = error)}
                 onMedia={applyPrinterMedia}
+                {...integrations.props.printPanel}
               />{:else}<p class="pending">Loading printer support…</p>{/if}{/snippet}
         </LabelEditor>
       {/key}
@@ -1029,17 +938,7 @@
       </section>
     </Modal>
   {/if}
-  <Modal open={dialog === 'service'} title="Local service" onClose={() => (dialog = '')}
-    ><LocalServicePanel
-      title=""
-      route={localRoute}
-      onToken={acceptToken}
-      onConnection={acceptConnection}
-      selectedId={connectionId}
-      paired={!!apiToken}
-      active={dialog === 'service'}
-    /></Modal
-  >
+  {@render parts('dialogs')}
   <Modal open={dialog === 'storage'} title="Storage and sync" size="lg" onClose={closeDialog}
     ><StorageSync
       settings={resourceSettings}
@@ -1076,28 +975,6 @@
       onChange={storeResourceConnections}
       onSelect={selectResourceConnection}
     /></Modal
-  >
-  <Modal open={dialog === 'cloud-connect'} title="Connect cloud printing" onClose={() => (dialog = '')}
-    ><section class="cloud-connect">
-      <label>Cloud service URL<input type="url" bind:value={cloudUrl} placeholder="https://print.example.com" /></label
-      ><label>Tenant ID<input bind:value={cloudTenant} spellcheck="false" /></label><label
-        >Print-only token<input type="password" bind:value={cloudToken} autocomplete="off" /></label
-      ><button onclick={connectCloud} disabled={!cloudUrl.trim() || !cloudTenant.trim() || !cloudToken.trim()}
-        >Connect for this session</button
-      >
-      <p>The service URL and tenant are remembered. The token stays only in memory and is forgotten on reload.</p>
-    </section></Modal
-  >
-  <Modal open={dialog === 'cloud'} title="Cloud printers" onClose={() => (dialog = '')}
-    >{#if cloudClient && cloudRoute}<CloudPrintPanel
-        title=""
-        client={cloudClient}
-        route={cloudRoute}
-        document={editor.document}
-        printer={printers.find((item) => item.id === printerId)}
-        selectedId={cloudPrinterId}
-        onPrinter={acceptCloudPrinter}
-      />{:else}<p class="pending">Connect a cloud print session first.</p>{/if}</Modal
   >
   <Modal open={dialog === 'jobs'} title="Recover print jobs" onClose={() => (dialog = '')}
     ><JobRecoveryPanel title="" {database} onRetry={retryRecovered} /></Modal
@@ -1205,9 +1082,6 @@
     opacity: 0;
     width: 1px;
   }
-  .token {
-    width: 8rem;
-  }
   .primary {
     background: var(--mb-accent);
     color: var(--mb-text-on-accent);
@@ -1225,23 +1099,19 @@
     opacity: 0.45;
     cursor: default;
   }
+  /* Copied to cloud-print/CloudPrintDialogs.svelte, whose notice moved there. */
   .pending {
     margin: 0;
     padding: 0.9rem;
     color: var(--mb-text-muted);
     font-size: 0.8125rem;
   }
+  /* Copied to cloud-print/CloudPrintDialogs.svelte, whose dialog moved there; the Drive dialogs here keep this layout. */
   .cloud-connect {
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
     padding: 0.8rem;
-  }
-  .cloud-connect label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    font-size: 0.75rem;
   }
   .cloud-connect p {
     font-size: 0.75rem;
