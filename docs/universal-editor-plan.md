@@ -1181,4 +1181,9 @@ No success measures are defined for release 1.
   no longer lists `@makersbrain/printer-sdk`: ESLint rejects it in `src/`,
   `test:package` checks the packed manifest and files, 17 unit tests run
   the adapter on a stand-in module, and `tests/printer-sdk-wasm-types.ts`
-  checks the real module against the interface.
+  checks the real module against the interface. Four package tests still
+  import the SDK, for types (`printer-sdk-wasm-types.ts`) or at runtime
+  (`print.test.ts`, `batch-pdf.test.ts`, `text-runs.test.ts`); they get it
+  through the PWA's workspace dependency, hoisted to the root. The
+  adapter's history before the move is in `apps/pwa/src/sdk.ts`;
+  `git blame -C -C` traces 488 of its 565 lines there.
