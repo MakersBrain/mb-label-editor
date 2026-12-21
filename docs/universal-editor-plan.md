@@ -1276,3 +1276,8 @@ No success measures are defined for release 1.
   page raster default, and schema changes S1 to S8 stand. The stories now
   call them decisions. Next: E1-01 applies the schema changes, E1-02 creates
   the render crate, and E1-11 can start in parallel.
+- 2026-12-21 — U1 to U6 are ready for review in the prototype
+  (`single-inspector.html`). The views and open design questions, each
+  with a recommended answer, are in the
+  [redesign handoff](mb-studio-redesign-handoff.md#u1-to-u6-review-status).
+  Next: review U1 to U3, then U4 to U6.
