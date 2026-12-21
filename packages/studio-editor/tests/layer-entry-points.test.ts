@@ -9,7 +9,9 @@ import { describe, expect, it } from 'vitest';
  * Each layer's `index.ts` is the entry point `@makersbrain/studio-editor/<layer>`. It exports every runtime name its
  * modules declare, and leaves a name that a module re-exports from a lower layer to that layer's entry point, so no
  * name comes from two entry points. The generated OpenAPI schemas stay internal. The runtime check compares module
- * values; the type check below compares every name, type-only ones included, with the TypeScript compiler.
+ * values; the type check below compares every name, type-only ones included, with the TypeScript compiler. The data
+ * file workers in `data/workers/` are entry points of their own (`/data/workers/<name>`): `/data` leaves them out, so
+ * that it loads none of their readers.
  */
 const MAY_IMPORT = {
   model: [],
@@ -25,7 +27,11 @@ type Layer = keyof typeof MAY_IMPORT;
 type Exports = Record<string, unknown>;
 
 const modules = import.meta.glob<Exports>(
-  ['../src/{model,core,engine,persistence,formats,sources,output,data}/**/*.ts', '!**/*.d.ts'],
+  [
+    '../src/{model,core,engine,persistence,formats,sources,output,data}/**/*.ts',
+    '!**/*.d.ts',
+    '!../src/data/workers/**',
+  ],
   { eager: true },
 );
 const layerOf = (path: string) => path.split('/')[2] as Layer;
@@ -60,7 +66,8 @@ describe('layer entry point types', () => {
   const files = (Object.keys(MAY_IMPORT) as Layer[]).flatMap((layer) =>
     readdirSync(join(src, layer), { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.d.ts'))
-      .map((file) => join(src, layer, file)),
+      .map((file) => join(src, layer, file))
+      .filter((file) => !file.startsWith(join(src, 'data', 'workers') + sep)),
   );
   const program = ts.createProgram(files, {
     module: ts.ModuleKind.ESNext,
