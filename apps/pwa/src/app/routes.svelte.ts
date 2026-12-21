@@ -235,7 +235,7 @@ export function createRoutes(config: RoutesConfig) {
     useData,
     /** Closes the working copy, after asking, and returns to the original label. */
     endData,
-    /** Opens Review on a tab; without one, on the tab it showed last, or Print labels. */
+    /** Opens Review on a tab; without one, on the tab it shows now, or Print labels when it is closed. */
     openReview(tab?: ReviewTab) {
       reviewing = tab ?? (reviewing || 'print');
     },

@@ -362,7 +362,7 @@ describe('createRoutes', () => {
   });
 
   describe('Review', () => {
-    it('opens on Print labels, then on the tab it showed last, and on a tab a menu asks for', () => {
+    it('opens on a tab a menu asks for; without one, on the tab it shows now, or Print labels when closed', async () => {
       const { routes } = fixture();
       routes.openReview();
       expect(routes.reviewing).toBe('print');
@@ -372,6 +372,9 @@ describe('createRoutes', () => {
       expect(routes.reviewing).toBe('laposte');
       routes.openReview('export');
       expect(routes.reviewing).toBe('export');
+      await routes.leaveReview();
+      routes.openReview();
+      expect(routes.reviewing).toBe('print');
     });
 
     it('returns to Design with focus on the Review switch', async () => {
