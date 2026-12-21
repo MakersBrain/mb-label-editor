@@ -235,8 +235,8 @@ times; `node bench-summary.mjs bench-r3-`;
   overlay (`ui/components/RichTextEditor.svelte`, `pre-wrap`,
   `overflow-wrap: anywhere`), and the canvas frame is hidden while editing
   (`ElementLayer.svelte`, `visibility: hidden`). With engine lines on the
-  canvas, lines jump when editing starts and ends wherever Chromium breaks differently
-  (8 of 120 wrapping frames), and the overlay's own cost is not in the
+  canvas, lines jump when editing starts and ends wherever Chromium breaks
+  differently (8 of 120 wrapping frames), and the overlay's own cost is not in the
   keystroke time above. E4 either builds an engine-driven editor on the canvas
   (caret, selection, IME composition, from parley's editing model) or accepts
   the jump. Size the editor work before E4 starts.
