@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import Panel from './Panel.svelte';
+  import TransformSection from '../inspector/TransformSection.svelte';
   import type { EditorStore } from '../store.svelte.js';
   import { patchElement, replaceElement } from '../../core/commands.js';
-  import { executeSelectionRequest } from '../../core/selection-operations.js';
   import { DEFAULT_QR_QUIET_ZONE, type FontResource, type LabelElement, type TextElement } from '../../model/model.js';
   import {
     MIXED,
@@ -16,7 +16,6 @@
     type CharacterChange,
     type CharacterStyle,
   } from '../../core/text/text-runs.js';
-  import { elementRootBounds } from '../../core/geometry/zones.js';
   import type { ExternalResourceProvider } from '../../sources/external-resources/types.js';
   import {
     FONT_GROUPS,
@@ -35,16 +34,13 @@
   import { parseSvgPathData } from '../../formats/imports.js';
   import { machineReadableWarnings } from '../../core/codes/machine-readable.js';
   import { sdkColour } from '../../core/colour.js';
-  /** A colour input needs a hex value; text without a colour prints black. */
-  const defaultInk = '#000000';
+  import { defaultInk, millimetres, number } from '../inspector/fields.js';
   /** `title` is the panel heading; pass undefined when the host already names the panel. */
   let {
     editor,
     title = 'Inspector',
     resourceProvider,
   }: { editor: EditorStore; title?: string; resourceProvider?: ExternalResourceProvider } = $props();
-  const number = (value: string) => (Number.isFinite(Number(value)) ? Number(value) : 0);
-  const millimetres = (value: number) => Math.round(value * 100) / 100;
   const patch = (id: string, value: Record<string, unknown>) => editor.execute(patchElement(id, value));
   /** The in-place editing session of this element, if it is being edited on the canvas. */
   const editing = (element: TextElement) => (editor.textEdit?.id === element.id ? editor.textEdit : undefined);
@@ -132,25 +128,6 @@
     } catch (error) {
       fontStatus = error instanceof Error ? error.message : String(error);
       fontWarning = true;
-    }
-  }
-  function editGeometry(element: LabelElement, key: 'x' | 'y' | 'width' | 'height', value: number) {
-    value = millimetres(value);
-    if (key === 'width' || key === 'height') value = Math.max(0.1, value);
-    if (element.type !== 'group') {
-      patch(element.id, { transform: { ...element.transform, [key]: value } });
-    } else if (key === 'x' || key === 'y') {
-      executeSelectionRequest(editor, {
-        kind: 'move',
-        ids: [element.id],
-        delta: { x: 0, y: 0, [key]: value - element.transform[key] },
-      });
-    } else {
-      executeSelectionRequest(editor, {
-        kind: 'resize',
-        ids: [element.id],
-        bounds: { ...elementRootBounds(editor.document, element), [key]: value },
-      });
     }
   }
   /** Installed fonts by family once the person has granted access; undefined until then. */
@@ -307,62 +284,7 @@
 
 <Panel {title} id="inspector">
   {#if editor.selectedElements.length === 1}{#each editor.selectedElements as element}
-      <label
-        >Name <input value={element.name} onchange={(e) => patch(element.id, { name: e.currentTarget.value })} /></label
-      >
-      <div class="grid">
-        <label
-          >X (mm)<input
-            type="number"
-            step=".01"
-            value={millimetres(element.transform.x)}
-            onchange={(e) => editGeometry(element, 'x', number(e.currentTarget.value))}
-          /></label
-        >
-        <label
-          >Y (mm)<input
-            type="number"
-            step=".01"
-            value={millimetres(element.transform.y)}
-            onchange={(e) => editGeometry(element, 'y', number(e.currentTarget.value))}
-          /></label
-        >
-        <label
-          >Width<input
-            type="number"
-            min=".1"
-            step=".01"
-            value={millimetres(element.transform.width)}
-            onchange={(e) => editGeometry(element, 'width', number(e.currentTarget.value))}
-          /></label
-        >
-        <label
-          >Height<input
-            type="number"
-            min=".1"
-            step=".01"
-            value={millimetres(element.transform.height)}
-            onchange={(e) => editGeometry(element, 'height', number(e.currentTarget.value))}
-          /></label
-        >
-        <label
-          >Rotation<input
-            type="number"
-            step="1"
-            value={element.transform.rotation}
-            onchange={(e) =>
-              patch(element.id, { transform: { ...element.transform, rotation: number(e.currentTarget.value) } })}
-          /></label
-        >
-        <label
-          >Layer<input
-            type="number"
-            step="1"
-            value={element.zIndex}
-            onchange={(e) => patch(element.id, { zIndex: number(e.currentTarget.value) })}
-          /></label
-        >
-      </div>
+      <TransformSection {editor} {element} />
       {#if element.type === 'text'}
         {@const chars = characters(element)}
         <label
@@ -938,6 +860,7 @@
     background: var(--mble-primary-tint);
     color: var(--mble-primary);
   }
+  /* The field layout below (.grid, label, .check and the field rules) is repeated at the same specificity in each section under ui/inspector/ that uses it: scoped rules do not reach a child component. */
   .grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
