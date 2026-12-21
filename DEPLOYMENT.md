@@ -127,9 +127,10 @@ to check the public pages, project-wide consent and review status.
      extension matches it, and the editor checks the package's own
      `mimetype` entry.
    - Keep the Open URL, the application icons and the other options as
-     they are. The grid shows the thumbnail that each save attaches
-     ([thumbnails plan](docs/studio-drive-thumbnails-plan.md#studio-packages-mbs)),
-     so no icon per file type is needed.
+     they are. Google's page says "Document icons are deprecated", so only
+     application icons exist and there is no icon per file type to add. The
+     grid shows the thumbnail that each save attaches
+     ([thumbnails plan](docs/studio-drive-thumbnails-plan.md#studio-packages-mbs)).
    - Record the same values in mb-infra's
      `environments/studio-google-drive.json`. Then repeat step 5 with a
      disposable `.mbs` file and an unrelated zip renamed to `.mbs`, and keep

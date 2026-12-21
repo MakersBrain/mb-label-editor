@@ -108,14 +108,16 @@ the Data Access list do not change:
   to find or read packages. The Drive library keeps listing only files
   Studio created or the user chose.
 
-This follows from the per-file access Google documents for `drive.file`
-and from the Drive UI integration guide ([scopes][drive], [UI
-integration][ui]). The repository links those pages but does not quote the
-passages, and no installed-user test has opened a package yet, so the
-answer is unverified against Google. The project owner confirms it in the
-section 3 test once E3 ships: open a disposable `.mbs` with only
-`drive.file` and `drive.install` granted, and check that Verification
-Center asks for nothing new. The console change itself is a manual step
+This was checked against Google's documentation on 2026-12-21. The
+[scope list][drive] describes `drive.install` as "Allow apps to appear as an
+option in the 'Open with' or the 'New' menu" and `drive.file` as "Create new
+Drive files, or modify existing files, that you open with an app or that the
+user shares with an app while using the Google Picker API". Neither those
+descriptions nor the [UI integration guide][ui] tie a scope to a file type
+or extension. The one open check is the installed-user test of section 3
+once E3 ships: open a disposable `.mbs` with only `drive.file` and
+`drive.install` granted, and check that Verification Center asks for
+nothing new. The console change itself is a manual step
 for the project owner with E3's release, listed in the
 [deployment guide][deploy]; nothing is changed in the console before then.
 

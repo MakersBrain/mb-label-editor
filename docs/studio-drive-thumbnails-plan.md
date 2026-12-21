@@ -91,10 +91,13 @@ Epic E3 adds the zip package `.mbs`, with the media type
 `application/vnd.makersbrain.studio+zip`
 ([plan 5.1][package], decided in story E1-20). The package may carry its
 own `thumbnail.png` for file managers and a future thumbnail service
-([package contract][contract], P18). Drive does not look inside the zip for
-it: Drive makes thumbnails only for file types it knows, and otherwise
-shows the hint an app supplies ([upload thumbnails][hints]). So a package
-is handled the same way as a flat file:
+([package contract][contract], P18). Google documents no thumbnail made
+from a zip's contents, and Drive uses an app's hint whenever it cannot make
+its own: "If Drive can generate a thumbnail from the file, it uses the
+automatically generated one and ignores any you might have uploaded. If it
+can't generate a thumbnail, it uses the one you provide"
+([upload thumbnails][hints]). So a package is handled the same way as a flat
+file, and the grid check below confirms it before E3:
 
 - Each explicit Drive save of a package attaches the PNG as
   `contentHints.thumbnail` in the same upload, as in section 3, and keeps

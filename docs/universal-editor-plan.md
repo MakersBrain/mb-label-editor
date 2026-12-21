@@ -592,7 +592,9 @@ RFC 6839, like `application/epub+zip`. It is registered with Drive only, in
 the Drive UI integration of each Google Cloud project, when E3 ships;
 registering it with IANA waits until other programs open Studio files. Drive
 and browsers do not know the type, so a `.mbs` that a user uploads to Drive
-may arrive as `application/zip` or `application/octet-stream`. E3 therefore
+may arrive as `application/zip` or `application/octet-stream` ("If the MIME
+type can't be detected, the MIME type is set to application/octet-stream",
+[Google's upload guide](https://developers.google.com/workspace/drive/api/guides/manage-uploads)). E3 therefore
 registers the `mbs` extension as well as the type, sets the type on the
 files Studio creates, and trusts the `mimetype` entry rather than the type
 Drive reports.
@@ -602,15 +604,18 @@ Drive reports.
   Opening a package through **Open with** needs no scope beyond `drive.file`
   and `drive.install`
   ([OAuth plan](studio-google-oauth-verification.md#studio-packages-mbs)).
-  Drive does not look inside the zip, so a save attaches the grid thumbnail
-  as `contentHints.thumbnail`, as the
+  Google documents no thumbnail made from a zip's contents, and Drive uses
+  an app's hint whenever it cannot make its own, so a save attaches the grid
+  thumbnail as `contentHints.thumbnail`, as the
   [thumbnails plan](studio-drive-thumbnails-plan.md#studio-packages-mbs)
   proposes for flat files.
 - What E3 changes, because today everything names only `.mbs.json` and
   `application/json`. In `packages/studio-editor/src/formats/files.ts`:
   `studioFileName`, `isStudioFileName`, `labelFileTypes` (the
   `showOpenFilePicker` and `showSaveFilePicker` types) and the download
-  type of `saveDocument`, with `packages/studio-editor/tests/studio-files.test.ts`.
+  type of `saveDocument`, with `packages/studio-editor/tests/studio-files.test.ts`;
+  and the read path, because `openDocument` and `parseDocumentStrict` read
+  the file as text and parse it as JSON.
   In `apps/pwa/src`: the
   `accept` of the open inputs in `App.svelte` and `home/StudioHome.svelte`
   and the export type in `App.svelte`; in `integrations/google-drive/`, the
@@ -623,8 +628,11 @@ Drive reports.
   template inputs in `google-sheets/Review.svelte` and
   `TemplatePicker.svelte` and `pickTemplate` in `session.svelte.ts` keep
   `.mbs.json` and must refuse a package with a clear message. The browser
-  tests (`tests/browser/google-drive.spec.ts`, `mock-drive.ts`) and the user
-  guide's Drive section follow, and so does mb-infra: its registration file
+  tests (`tests/browser/google-drive.spec.ts`,
+  `google-drive-library.spec.ts:204-205`, `mock-drive.ts`),
+  `packages/studio-editor/tests/routes.test.ts:440-443` (the `.mbs.json`
+  launch message) and the user guide (the file note at line 20 and the Drive
+  section) follow, and so does mb-infra: its registration file
   `environments/studio-google-drive.json` has one `primaryExtension`
   (`mbs.json`), one `secondaryExtension` (`json`) and no media types, and
   `docs/google-oauth-clients.md` repeats them. The web app manifest has no
