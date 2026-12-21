@@ -203,6 +203,8 @@ export default ts.config(
       'release-artifacts/**',
       'test-results/**',
       'playwright-report/**',
+      // Agent worktrees and settings; .gitignore and .prettierignore exclude them too.
+      '.claude/**',
     ],
   },
   ...ts.configs.recommended,
