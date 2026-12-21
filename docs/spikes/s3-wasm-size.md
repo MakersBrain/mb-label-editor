@@ -40,7 +40,7 @@ to 10 % slower), with `opt-level = 3` for parley's layout crates (+46 KB
 brotli); move the PDF import (hayro, 59 % of the render module after brotli)
 into a module that only the worker loads when the user imports a PDF; keep the
 PDF export (krilla, about 0.28 MB brotli once hayro is out) in the render
-module, because workflow A exports a PDF for every user; and keep jsonschema out
+module, because most 1.0 sessions (workflows A and B) export a PDF; and keep jsonschema out
 of WASM. Chromium wrote no WASM code cache in any run, so a warm start saves the
 download, not the compile.
 
