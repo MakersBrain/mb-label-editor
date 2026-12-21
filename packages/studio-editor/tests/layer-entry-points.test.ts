@@ -26,14 +26,15 @@ const MAY_IMPORT = {
 type Layer = keyof typeof MAY_IMPORT;
 // Modules no entry point exports: the generated OpenAPI types, whose clients are the public API; the generated v6
 // document types, which stay internal until E3 moves the editor to them; the output binding, a contract of E1-08
-// that nothing uses until E6a stores bindings; and the engine contract of E1-09, which stays internal until E2
-// implements it.
+// that nothing uses until E6a stores bindings; the engine contract of E1-09, which stays internal until E2
+// implements it; and the format adapter contract of E1-10, which stays internal until E5 moves the formats to it.
 const INTERNAL = [
   'output/cloud-print/schema.ts',
   'sources/asset-catalog/schema.ts',
   'model/generated.ts',
   'output/output-binding.ts',
   'engine/engine.ts',
+  'formats/format-adapter.ts',
 ];
 type Exports = Record<string, unknown>;
 
