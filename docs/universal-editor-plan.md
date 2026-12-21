@@ -1480,3 +1480,12 @@ the E1 stories' Appendix C.3).
   preset catalogue (E7, E6a), Phomemo preset ids that repeat within a model
   (mb-printer-core, before E6a), and `colour.icc` (E9). Nothing changes for
   users.
+- 2026-12-21 — E1-09 is done, reviewed. `engine/engine.ts` holds the
+  `Engine` and `PrinterClient` contract types, internal until E2, with
+  worker messages that admit only structured-clone data, and plan 3.3
+  matches it. mb-printer-sdk's `docs/engine-api.md`
+  (MakersBrain/mb-printer-sdk#30) names the Rust function behind each
+  method and maps all 31 of today's WebAssembly functions, checked by a
+  test. Open for E2 and E4: per-image raster hints, measuring `measureText`
+  and on-page printing, store eviction and cancellation. Nothing changes
+  for users.
