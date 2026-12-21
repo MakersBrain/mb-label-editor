@@ -6,7 +6,7 @@
   import type { DocumentMaterializer } from '../../engine/materialization.js';
   import { onDestroy } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { labelToScreen, screenToLabel, PX_PER_MM, RULER_SIZE } from '../../core/view.js';
+  import { labelToScreen, PX_PER_MM } from '../../core/view.js';
   import { patchElement } from '../../core/commands.js';
   import Viewport from '../canvas/Viewport.svelte';
   import PageView from '../canvas/PageView.svelte';
@@ -15,6 +15,7 @@
   import SelectionOverlay from '../canvas/overlays/SelectionOverlay.svelte';
   import NodeEditor from '../canvas/overlays/NodeEditor.svelte';
   import DrawPreview from '../canvas/overlays/DrawPreview.svelte';
+  import Guides from '../canvas/overlays/Guides.svelte';
   import { insertPathNodeAt } from '../canvas/overlays/path-nodes.js';
   import type { PrinterDefinition, PrinterSdk } from '../../engine/sdk-types.js';
   import RichTextEditor from './RichTextEditor.svelte';
@@ -80,40 +81,6 @@
   }
   const moveDrag = interactions.move;
   const gestureEnd = interactions.gestureEnd;
-  /**
-   * Dragging out of a ruler adds a guide: the top ruler makes a horizontal guide, the left one a vertical guide.
-   * Letting go over the rulers cancels it. The Guides dialog is the keyboard alternative.
-   */
-  let draftGuide: { axis: 'x' | 'y'; value: number; pointerId: number; over: boolean } | undefined = $state();
-  function guidePosition(event: PointerEvent, axis: 'x' | 'y') {
-    const point = viewportPoint(event);
-    const label = screenToLabel(point, editor.view, editor.document.media);
-    const value = Math.round((axis === 'x' ? label.x : label.y) * 10) / 10;
-    const size = axis === 'x' ? editor.document.media.width : editor.document.media.height;
-    const { width, height } = editor.view.viewport;
-    // Only a release over the canvas, past the ruler and within the label's extent places a guide.
-    const inside = point.x >= 0 && point.y >= 0 && point.x <= width && point.y <= height;
-    return { value, over: inside && (axis === 'x' ? point.x : point.y) > RULER_SIZE && value >= 0 && value <= size };
-  }
-  function startGuide(event: PointerEvent, axis: 'x' | 'y') {
-    if (event.button !== 0) return;
-    event.stopPropagation();
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    draftGuide = { axis, pointerId: event.pointerId, ...guidePosition(event, axis), over: false };
-  }
-  function moveGuide(event: PointerEvent) {
-    if (draftGuide?.pointerId !== event.pointerId) return;
-    event.stopPropagation();
-    draftGuide = { ...draftGuide, ...guidePosition(event, draftGuide.axis) };
-  }
-  function endGuide(event: PointerEvent) {
-    if (draftGuide?.pointerId !== event.pointerId) return;
-    event.stopPropagation();
-    const { axis, value, over } = { ...draftGuide, ...guidePosition(event, draftGuide.axis) };
-    if (over && event.type === 'pointerup')
-      editor.setView({ manualGuides: [...editor.view.manualGuides, { axis, value }] });
-    draftGuide = undefined;
-  }
   function cancelInteraction(event: PointerEvent) {
     interactions.cancel(event);
   }
@@ -157,6 +124,8 @@
       interactions.removePenPoint();
     }
   }
+  /** The ruler guides, whose drag the Viewport's rulers start. */
+  let guides: ReturnType<typeof Guides> | undefined = $state();
   /** Bound from the Viewport: pointer positions convert to label space from its box. */
   let viewportElement: HTMLElement | undefined = $state.raw();
   const displayDocument = $derived(dragPreview ?? editor.document);
@@ -282,9 +251,9 @@
   onpointerup={gestureEnd}
   onpointercancel={cancelInteraction}
   onkeydown={canvasKeydown}
-  onguidestart={startGuide}
-  onguidemove={moveGuide}
-  onguideend={endGuide}
+  onguidestart={(event, axis) => guides?.start(event, axis)}
+  onguidemove={(event) => guides?.move(event)}
+  onguideend={(event) => guides?.end(event)}
 >
   <PageView {editor} {displayHeight} bind:element={mediaElement}>
     <ProofPreview
@@ -308,14 +277,7 @@
       onpathdblclick={(event, element) => insertPathNodeAt(editor, mediaElement, event, element)}
     />
     <SelectionOverlay {editor} {displayDocument} {interactions} />
-    {#each [...editor.view.manualGuides, ...editor.view.guides] as guide, index (index)}<div
-        class="guide {guide.axis}"
-        style={`${guide.axis === 'x' ? 'left' : 'top'}:${guide.value * pxPerMm}px`}
-      ></div>{/each}
-    {#if draftGuide?.over}<div
-        class="guide draft {draftGuide.axis}"
-        style={`${draftGuide.axis === 'x' ? 'left' : 'top'}:${draftGuide.value * pxPerMm}px`}
-      ></div>{/if}
+    <Guides bind:this={guides} {editor} {viewportPoint} />
     {#if measured}
       <div class="measure" aria-label="Measurements" role="group">
         {#each measured as line (line.side)}<div
@@ -400,19 +362,6 @@
     pointer-events: none;
     z-index: var(--mble-z-canvas-chrome);
   }
-  .guide {
-    position: absolute;
-    background: var(--mble-guide);
-    pointer-events: none;
-  }
-  .guide.x {
-    top: 0;
-    bottom: 0;
-    width: 1px;
-  }
-  .guide.draft {
-    opacity: 0.6;
-  }
   .measure {
     position: absolute;
     inset: 0;
@@ -446,11 +395,6 @@
     white-space: nowrap;
     translate: -50% -50%;
     transform-origin: center;
-  }
-  .guide.y {
-    left: 0;
-    right: 0;
-    height: 1px;
   }
   .chrome {
     position: absolute;
