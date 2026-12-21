@@ -1099,3 +1099,21 @@ No success measures are defined for release 1.
   `tests/sidebar.test.ts` (11) cover them. Behaviour is unchanged: the
   browser and visual suites pass, and a probe of every shortcut and side
   panel path (111 states and an export) matches the pre-split build.
+- 2026-12-21 — E0-13 done: the document and preference persistence modules
+  moved to `apps/pwa/src/app/`, and `createApp` in
+  `app/create-app.svelte.ts` (243 lines; a runes module, because the SDK,
+  the printers, the asset sources and their revision are state and the
+  sessions use effects) builds the external resource settings, the
+  database, the document and Drive sessions, the asset sources,
+  preference persistence and the SDK loader. It returns the editor's
+  `StudioServices`, still read through getters, with the state the pages
+  need, and `start` and `dispose` for `onMount`. `App.svelte` (1,500 to
+  1,395 lines; script 809 to 704) calls it once while it initialises and
+  creates no database, session or registry; the editor store, the status
+  line, the online state and the printer choice stay in `App.svelte` and
+  reach `createApp` as functions. It imports only the root entry, so no
+  subpath mapping was needed. `tests/create-app.test.ts` (7 tests) runs it
+  in Node with fake-indexeddb and stand-ins for the SDK and Drive.
+  Behaviour is unchanged: the browser and visual suites pass, and a probe
+  of start-up, autosave and restore, preferences, the Drive and Sheets
+  entry points and the asset chooser (27 states) matches the earlier build.
