@@ -1352,3 +1352,13 @@ the E1 stories' Appendix C.3).
   to process, ink spots print their fallback colour and special roles are
   left out; S10: a new label sheet gets a `label-sheet` output). Next: apply
   S9 and S10 in the SDK schema; E7 builds the screens.
+- 2026-12-21 — E1-06 is done, reviewed. `npm run generate:model-types`
+  writes `packages/studio-editor/src/model/generated.ts` from the v6 schema
+  at the pinned SDK commit with json-schema-to-typescript 15.0.4, and CI
+  fails on a stale file. The types carry the schema's shape, not its rules:
+  ranges, patterns, varying item counts, the profile's conditions and
+  E1-05's rules are left to validation, and a test pins which invalid
+  fixtures still compile. Arrays are plain, so E3 can map and filter them.
+  Nothing exports the types until E3; the layer entry-point test lists the
+  file as internal, which the story had not foreseen. Nothing changes for
+  users.
