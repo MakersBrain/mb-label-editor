@@ -1003,5 +1003,7 @@ No success measures are defined for release 1.
   `core/resources.ts`, the measurer types in `engine/sdk-types.ts`, the print
   job types in `output/print-types.ts`, `EditorPreferences` in
   `src/preferences.ts`), so the layer scan finds no violation. Every name is
-  still exported from the root. A test checks that preferences are stored
-  exactly as before.
+  still exported from the root. Persistence types the stored preferences
+  through a `StoredPreferences` interface that `src/preferences.ts` fills in
+  by module augmentation, so `EditorDatabase` keeps its published types, and
+  a test checks that preferences are stored exactly as before.
