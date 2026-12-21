@@ -8,11 +8,10 @@ import { describe, expect, it } from 'vitest';
 /**
  * Each layer's `index.ts` is the entry point `@makersbrain/studio-editor/<layer>`. It exports every runtime name its
  * modules declare, and leaves a name that a module re-exports from a lower layer to that layer's entry point, so no
- * name comes from two entry points. The generated OpenAPI schemas and the generated v6 document types
- * (`model/generated.ts`, until E3) stay internal. The runtime check compares module values; the type check below
- * compares every name, type-only ones included, with the TypeScript compiler. The data file workers in
- * `data/workers/` are entry points of their own (`/data/workers/<name>`): `/data` leaves them out, so that it loads
- * none of their readers.
+ * name comes from two entry points. The modules in `INTERNAL` stay out of every entry point. The runtime check
+ * compares module values; the type check below compares every name, type-only ones included, with the TypeScript
+ * compiler. The data file workers in `data/workers/` are entry points of their own (`/data/workers/<name>`): `/data`
+ * leaves them out, so that it loads none of their readers.
  */
 const MAY_IMPORT = {
   model: [],
@@ -25,6 +24,15 @@ const MAY_IMPORT = {
   data: ['model', 'core', 'engine', 'persistence', 'formats'],
 } as const;
 type Layer = keyof typeof MAY_IMPORT;
+// Modules no entry point exports: the generated OpenAPI types, whose clients are the public API; the generated v6
+// document types, which stay internal until E3 moves the editor to them; and the engine contract of E1-09, which
+// stays internal until E2 implements it.
+const INTERNAL = [
+  'output/cloud-print/schema.ts',
+  'sources/asset-catalog/schema.ts',
+  'model/generated.ts',
+  'engine/engine.ts',
+];
 type Exports = Record<string, unknown>;
 
 const modules = import.meta.glob<Exports>(
@@ -45,7 +53,8 @@ describe('layer entry points', () => {
     const lower = MAY_IMPORT[layer].map(indexOf);
     const declared = new Set<string>();
     for (const [path, exports] of Object.entries(modules)) {
-      if (layerOf(path) !== layer || path.endsWith('/index.ts')) continue;
+      if (layerOf(path) !== layer || path.endsWith('/index.ts') || INTERNAL.includes(path.slice('../src/'.length)))
+        continue;
       for (const [name, value] of Object.entries(exports))
         if (!lower.some((entry) => name in entry && entry[name] === value)) declared.add(name);
     }
@@ -61,9 +70,6 @@ describe('layer entry points', () => {
 });
 
 describe('layer entry point types', () => {
-  // Generated types no entry point exports: the OpenAPI types, whose clients are the public API, and the v6
-  // document types, which stay internal until E3 moves the editor to them.
-  const INTERNAL = ['output/cloud-print/schema.ts', 'sources/asset-catalog/schema.ts', 'model/generated.ts'];
   const src = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
   const files = (Object.keys(MAY_IMPORT) as Layer[]).flatMap((layer) =>
     readdirSync(join(src, layer), { recursive: true, encoding: 'utf8' })
