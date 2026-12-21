@@ -1593,3 +1593,12 @@ the E1 stories' Appendix C.3).
   test. Open for E2 and E4: per-image raster hints, measuring `measureText`
   and on-page printing, store eviction and cancellation. Nothing changes
   for users.
+- 2026-12-22 — E1-12 is done, reviewed. mb-printer-sdk's `tools/convert-v5`
+  (MakersBrain/mb-printer-sdk#32) reads a v5 file, refuses any other
+  version, and writes the v6 header (rows H1 to H7) and a report of every
+  interpreted value, the same bytes on every run, without reading the
+  clock. Its output follows `JSON.stringify` with keys sorted by code
+  point, which E3's writer reproduces. E1-13 must read path numbers from
+  their text, because `serde_json` misreads some by one unit in the last
+  place. Pages, paints, text and outputs follow in E1-14 to E1-17. Nothing
+  changes for users.

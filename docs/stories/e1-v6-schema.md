@@ -703,15 +703,22 @@ and review the result.
        field without a default is left out when absent. The E1-04 check
        fails if regeneration changes these attributes.
      - Two-space indent, LF line ends, a final newline, UTF-8 without
-       escaping non-ASCII; numbers as `serde_json` writes them (integers,
-       and the shortest round-trip form for the path fractions of W5).
-     - E3's writer can match this with `JSON.stringify` over recursively
-       sorted keys; E1-18's goldens are the byte-for-byte check. Two edge
-       cases differ: JavaScript writes large exponents as `1e+21` where
-       `serde_json` writes `1e21`, and its default sort compares UTF-16
-       code units, not code points, which matters only for keys outside
-       the Basic Multilingual Plane. E3 sorts by code point and formats
-       such numbers itself.
+       escaping non-ASCII; numbers as JavaScript's `JSON.stringify`
+       writes them (integers, and the shortest round-trip form for the
+       path fractions of W5). `serde_json` does not: it writes `1.0`,
+       `-0.0`, `1e-6` and `1e+16` where JavaScript writes `1`, `0`,
+       `0.000001` and `10000000000000000`, so the converter formats
+       numbers itself, with `Number.prototype.toString`'s layout and
+       `serde_json`'s shortest digits. The E1-12 review compared it with
+       Node over 2.3 million numbers (powers of 2 and 10 with their
+       neighbours, subnormals, the 1e21 and 1e-7 boundaries, random bit
+       patterns and path-like values) and found no difference.
+     - E3's writer matches this with `JSON.stringify(value, null, 2)` and
+       a final newline, over recursively sorted keys; E1-18's goldens are
+       the byte-for-byte check. One case differs: JavaScript's default
+       sort compares UTF-16 code units, not code points, which matters
+       only for keys outside the Basic Multilingual Plane. E3 sorts by
+       code point.
   5. Define the report: a list of notices, each with a stable code from
      Appendix C, a page and element index, and a message, for every value
      that is dropped, remapped or interpreted, in document order.
@@ -744,7 +751,16 @@ users see, not only what the printer saw.
      SVG drawing is restored from its `fallback`, and the
      `makersbrain.render:dither` and `makersbrain.render:images`
      extensions are read.
-  2. The result is an `EditorView` struct, the Rust counterpart of
+  2. Read every number taken from the file, path values first, from its
+     text with `str::parse::<f64>`, for example through `serde_json`'s
+     `raw_value` feature. `serde_json` without `float_roundtrip` reads
+     about one 17-digit fraction in five one unit in the last place off
+     (47 numbers of the corpus, all in `shapes-drawn`), so the
+     converted value would differ from what E3's writer produces from the
+     editor's reading. Turning `float_roundtrip` on is no fix: features
+     unify across a workspace build only, so tests would read numbers
+     differently from the `-p` and WASM builds.
+  3. The result is an `EditorView` struct, the Rust counterpart of
      `LabelDocument` v4, which E1-14 to E1-17 map to v6. It also carries
      the dither the editor's print path uses: `mergeDither` of the file's
      `makersbrain.render:dither` and the preferred image dither
@@ -752,11 +768,11 @@ users see, not only what the printer saw.
      128 when the file has neither. E1-15 and E1-17 both need it.
 - **Acceptance criteria:**
   - For every corpus file, the `EditorView` equals the `<name>.editor.json`
-    of E1-11, with lengths compared to 1e-9 mm, except the fields the
-    editor invents when they are missing (`id`, `createdAt`,
-    `modifiedAt`), which the view keeps as absent.
+    of E1-11, with lengths compared to 1e-9 mm and path values exactly,
+    except the fields the editor invents when they are missing (`id`,
+    `createdAt`, `modifiedAt`), which the view keeps as absent.
   - A malformed editor state is ignored as the editor ignores it, with a
-    notice.
+    notice. E1-12 already reports a state that is not an object.
 - **Test level:** unit, contract.
 - **Size:** L.
 - **Depends on:** E1-12.
@@ -1196,6 +1212,7 @@ test asserts the code.
 | H4 | `version` 5 | `format: makersbrain.studio`, `version: 6` | | E1-12 |
 | H5 | (no display unit: v5 `media.unit` is the storage unit, `micrometre`; the editor always shows millimetres, `model.ts:38`) | `display` left out, which means millimetres | | E1-12 |
 | H6 | (output) | canonical serialisation as in E1-12, task 4 | | E1-12 |
+| H7 | `extensions["makersbrain.editor:state"]` that is not an object | ignored, as the editor ignores it (`editor-metadata.ts:270-275`); the file is read as one without editor state | `editor_state.ignored` | E1-12 |
 | M1 | `media.width`, `height` | `pages[0].size` | | E1-14 |
 | M2 | `media.shape` `round` / `rectangle` / `continuous` | `trim.shape` round or left out; continuous: rectangle, and the profile gets `media.continuous` (O3) | | E1-14 |
 | M3 | `bleedMm`, `safeArea`, `paperColor`, `media.background` | page `bleed`, `safeArea`, `paperColor` (opaque hex), `background` as a solid paint | | E1-14 |
