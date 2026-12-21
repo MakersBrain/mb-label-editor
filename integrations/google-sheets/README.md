@@ -221,7 +221,7 @@ in section 10.5, story E1-19 of the
 behaviour today: the editor still reads and writes v5. Paths that start
 with `pwa/` are under `apps/pwa/src/`, and paths that start with `editor/`
 are under `packages/studio-editor/src/`. Line numbers were checked on
-2026-12-21 at mb-studio `284b7a9`.
+2026-12-21 at mb-studio `3d4ca70`.
 
 ### What the code does today
 
@@ -238,7 +238,8 @@ surrounding spaces, is not `__proto__`, `constructor` or `prototype`, and
 matches `^[^@{}|][^{}|]{0,127}$` (`addon/Addon.gs:129`). `saveColumns`
 (`addon/Addon.gs:218-235`) saves the mapping in User Properties under a key
 that ends in `<source>/<id>` (`addon/Addon.gs:225`), so a mapping belongs
-to one template reference. The PWA checks a received reference with the
+to one template reference, and refuses a mapping over 9 KiB
+(`addon/Addon.gs:227`). The PWA checks a received reference with the
 same rules in `validTemplate` (`pwa/integrations/google-sheets/handoff.ts:54-74`).
 
 The PWA builds the reference in `describeLayout`
@@ -261,18 +262,29 @@ The PWA builds the reference in `describeLayout`
   `materializeRecord` substitutes values
   (`editor/core/template/materialize.ts:16-24`), after `resolveRecord`
   has computed the derived columns (`editor/core/template/derived.ts:33-51`).
+  E3 deletes this TypeScript evaluator, so the engine's field extraction
+  must return the same names as `placeholderFields`.
 - `id` is the Drive file id for a Drive template, and otherwise `layout.id`
-  (`templates.ts:22`). Which document that is depends on where the
-  template comes from in `TemplatePicker.svelte`: a browser library
-  document keeps its own id (`TemplatePicker.svelte:47-48`), while a file
-  opened from disk or Drive goes through `readLayout`, whose `emptyLayout`
-  gives it a new random id (`templates.ts:12`,
-  `editor/core/template/layout.ts:119`). A local file is then saved to the
-  browser library under that new id when the user confirms
-  (`TemplatePicker.svelte:64`, `:78`). So a `library` reference names a
-  document in the IndexedDB `documents` store of one browser
-  (`editor/persistence/database.ts:78-80`), never the id written inside a
-  template file, and a `drive` reference names a Drive file.
+  (`templates.ts:22`). A `library` reference names a document in the
+  IndexedDB `documents` store of one browser, whose key is the document id
+  (`editor/persistence/database.ts:78-80`); the picker sends the id of the
+  library document chosen (`TemplatePicker.svelte:47-48`). Which id that
+  is depends on how the document reached the library. A file opened and
+  saved in the editor keeps the id written in the file
+  (`makersbrain.editor:state` `id`, `editor/engine/editor-metadata.ts:200`,
+  `editor/engine/sdk-document.ts:574`) and is stored under it
+  (`pwa/app/document-session.svelte.ts:93`). A file chosen in the Sheets
+  picker or in Review goes through `readLayout`, whose `emptyLayout` gives
+  it a new random id (`templates.ts:12`,
+  `editor/core/template/layout.ts:119`), and is saved under that id
+  (`TemplatePicker.svelte:64`, `:78`; `Review.svelte:302`). A copy saved
+  from the editor also gets a new id (`pwa/App.svelte:73`), as does a
+  library save without the data rows
+  (`editor/ui/components/LibraryPanel.svelte:24`).
+  The pilot's Review also remembers its last template in the
+  `makersbrain.sheets.layout` local storage key (`Review.svelte:168`,
+  `:305`), a second pointer to a library document. A `drive` reference
+  names a Drive file.
 - `title` is the document title, trimmed and cut to 256 characters, or
   "Untitled label" when it is blank (`templates.ts:23`). It is only shown,
   in the add-on's template list (`addon/Columns.html:247-250`) and in the
@@ -299,16 +311,27 @@ Only flat JSON documents reach this path. Both file inputs accept
 Drive's `label` picker lists `application/json`, `text/plain` and
 `application/octet-stream` (`pwa/integrations/google-drive/google.ts:159`),
 and `openDocument` parses the whole file as JSON
-(`editor/formats/files.ts:33-38`, `:55-65`), so a zip package is refused
-with "Choose a valid Studio label."
+(`editor/formats/files.ts:33-38`, `:55-65`), so a zip package is refused:
+the picker says "Choose a valid Studio label." (`templates.ts:14`) and
+Review says "Invalid template. Choose a Studio file (.mbs.json)."
+(`Review.svelte:288-291`). The Drive picker already lists
+`application/octet-stream`, so a package uploaded with that type is
+offered, and the refusal in `readLayout` is the real guard.
 
 ### The v6 contract
 
 - Sheets templates are flat `.mbs.json` v6 documents. The `.mbs` package
   is not a Sheets template: the picker and Review keep refusing it, as
   they do today.
+- A Sheets template has one page. Its DPI is the `dpi` of the document's
+  default output (`defaultOutput`, or the first profile when it is absent)
+  when that profile is `thermal`, which the schema requires to have a
+  `dpi`. A template with more than one page, or whose default output is
+  not thermal, is refused, as a template without a positive DPI is refused
+  today.
 - The conversion keeps each document's `id` and `title` (rows H1 and H2 of
-  Appendix C of the E1 stories). The v6 id pattern,
+  Appendix C of the E1 stories). Row H1 matters for documents that were
+  saved from the editor, which carry the file's id. The v6 id pattern,
   `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`, admits UUIDs and the converter's
   `v5-` ids, which the reference rule accepts. It also admits `.` and `:`,
   which the reference rule refuses: a v6 document with such an id can be
@@ -319,7 +342,8 @@ with "Choose a valid Studio label."
   every barcode and `qr-code` element's `data`, on every page, hidden
   elements and group children included, plus the fields that the needed
   `data.derived` columns name, folded from last to first as today. Names
-  are read as `placeholderFields` reads them. A story's `runs` join to its
+  are read as `placeholderFields` reads them: trimmed, cut at the first
+  `|`, and without the `@` built-ins. A story's `runs` join to its
   `text`, so `text` is enough, and the `text` of a path's `outlinedText` is
   not an input, as a path's `sourceText` is not one today. Every v5 input
   source has a v6 equivalent: a text element's `text` and runs become its
@@ -332,8 +356,8 @@ with "Choose a valid Studio label."
   1 to 128 characters. It stays an add-on rule, checked by the add-on and
   by `validTemplate` in the PWA. A v6 document whose inputs break it is
   refused as a Sheets template, as a v5 document is today.
-- The reference format does not change: the same four keys, the same rules
-  and the same storage key. Saved mappings keep working as long as the
+- The reference format does not change: the same four keys, the same rules,
+  the same 9 KiB cap on a stored mapping and the same storage key. Saved mappings keep working as long as the
   reference's `source` and `id` still lead to the template and its inputs
   are the same set of names.
 
@@ -348,21 +372,32 @@ with "Choose a valid Studio label."
 - Rewrite `validMedia` (`preview.ts:22-24`), which requires `media.dpi`, to
   check the page size and the DPI of the thermal profile, since v6 pages
   have no DPI. The other readers of `media` in this path change with it:
-  `mediaSize` (`preview.ts:26-31`), `checkDirectPrint`
-  (`preview.ts:40-79`), the logo sizing in `thermal.ts:41-54`, and the
-  size and DPI shown by `TemplatePicker.svelte:125` and `Review.svelte:411`.
+  `validMedia` in `preparePreviews` (`preview.ts:100`), `mediaSize`
+  (`preview.ts:26-31`), `checkDirectPrint` (`preview.ts:40-79`), the logo
+  sizing and the continuous branch in `thermal.ts:41-54` and `:74`, the
+  check in `EditLabels.svelte:21`, and the size and DPI shown by
+  `TemplatePicker.svelte:125` and `Review.svelte:411`. The `validMedia`
+  filters on the library lists (`TemplatePicker.svelte:35`,
+  `Review.svelte:165`) would otherwise hide every v6 document without a
+  word.
 - Keep `.mbs` packages out of the Sheets path. Once `openDocument` reads
-  packages, `readLayout` must refuse them itself, and if Drive's `label`
-  picker, which the editor's own Open also uses, starts listing the package
-  media type, the Sheets picker needs its own list.
-- Convert Drive templates in place, so that the Drive file id, and with it
-  every `drive` reference, stays the same.
-- Decide what happens to templates in the browser library. `library`
-  references name documents in IndexedDB, which hold the editor model, not
-  v5 files, and the plan's conversion covers files only. Either E3 migrates
-  those documents to v6 and keeps their ids, or users choose those
-  templates again in Sheets, which Review asks for when a template is
-  missing or no longer matches.
+  packages, `readLayout` must refuse them itself. Drive's `label` picker is
+  shared with the editor's own Open, so if it lists the package media type
+  the Sheets picker needs its own list.
+- Convert the team's Drive templates in place: the conversion runbook of
+  E1-18 (task 3) updates each file's content and keeps its Drive file id,
+  so every `drive` reference to it keeps working. Under decision D6, Drive
+  templates of users outside the team are not converted; their saved
+  references fail in Review with "Invalid template. Choose a Studio file
+  (.mbs.json)." until the user converts or replaces the file.
+- Documents stored in the browser are not converted (decided by the
+  product owner on 2026-12-21). The library, the autosaves and the recent
+  list hold today's editor model, not v5 files. Before the switch, Studio
+  offers to download them as files, then clears that storage, including
+  the `makersbrain.sheets.layout` key. Users reopen what they need from
+  Drive or disk. Mappings saved against `library` templates stop working:
+  Review says "Template unavailable in this browser. Choose it again in
+  Sheets." (`Review.svelte:150-153`), and users choose the template again.
 - Update the user-facing copy that calls a template a "document v5"
   (line 173 of this file).
 
@@ -380,8 +415,10 @@ They are referenced from these places, which change with them:
   `example-label.json` as the built-in workshop template, so the editor
   must read the v6 file on the day it is replaced.
 - `tests/browser/mock-drive.ts:8`: the mock Drive serves
-  `example-label.json` as the content of every Drive file, for the Drive,
-  data and Sheets browser tests.
+  `example-label.json` as the content of every Drive file, for the
+  `google-drive`, `google-data` and `google-sheets` specs, and through
+  `library-drive.ts` for the `google-drive-library`, `asset-sources` and
+  `google-settings` specs.
 - `tests/browser/google-sheets.spec.ts:34` and `:36`: the file name and
   contents of `example-label.json`, uploaded as a template.
 - `tests/browser/google-sheets.spec.ts:119-121`: reads
@@ -396,9 +433,9 @@ They are referenced from these places, which change with them:
   at line 135.
 - `docs/studio-drive-thumbnails-plan.md:88`: the `[template]` link, used at
   line 14.
-- `docs/universal-editor-plan.md:765` and the E1 stories
-  (`docs/stories/e1-v6-schema.md`, Appendix A and finding P14), which name
-  the files as conversion inputs.
+- `docs/universal-editor-plan.md:796` and the E1 stories
+  (`docs/stories/e1-v6-schema.md`: E1-11 at line 644, Appendix A and
+  finding P14), which name the files as conversion inputs.
 - mb-printer-sdk `schema/studio-v6.md:213` and its copy in
   `crates/mb-studio-render/schema/studio-v6.md:213`, which cite
   `example-label.json:60` for a text element with no embedded face.
