@@ -1007,3 +1007,11 @@ No success measures are defined for release 1.
   through a `StoredPreferences` interface that `src/preferences.ts` fills in
   by module augmentation, so `EditorDatabase` keeps its published types, and
   a test checks that preferences are stored exactly as before.
+- 2026-12-21 — E0-06 done: `eslint.config.js` now fails lint, as errors, on
+  any import that crosses a layer the wrong way (static, `import type`,
+  `export ... from`, dynamic `import()`, `import('...')` types and
+  `new URL(..., import.meta.url)`, in `.ts`, `.js`, `.mjs` and Svelte script
+  blocks), on Svelte, components or runes modules outside `ui`, on browser
+  globals in `model` and `core`, and on `apps/pwa` imports that bypass the
+  package's `exports`. `npm run test:layers` (part of `npm test`) proves every
+  layer block with `ESLint#lintText`.
