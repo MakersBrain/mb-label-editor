@@ -1,59 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { LabelDocument } from '../../model/model.js';
+import {
+  isSheetPlan,
+  type SheetDefinition,
+  type SheetFillOrder,
+  type SheetGridDefinition,
+  type SheetOptions,
+  type SheetPlan,
+  type SheetPlanInput,
+  type SheetSlot,
+} from '../../engine/sdk-types.js';
 
-export type SheetFillOrder = 'row-major' | 'column-major';
+/* The sheet contract with the printer SDK lives in engine; this module keeps exporting it. */
+export {
+  isSheetPlan,
+  type SheetDefinition,
+  type SheetDiagnostic,
+  type SheetExplicitDefinition,
+  type SheetExporter,
+  type SheetFillOrder,
+  type SheetGridDefinition,
+  type SheetOptions,
+  type SheetPlan,
+  type SheetPlanInput,
+  type SheetSlot,
+} from '../../engine/sdk-types.js';
+
 export type SheetPaper = 'a4' | 'letter' | 'custom';
 export type SheetOrientation = 'portrait' | 'landscape';
-
-export interface SheetSlot {
-  xUm: number;
-  yUm: number;
-  widthUm: number;
-  heightUm: number;
-}
-
-export interface SheetGridDefinition {
-  kind: 'grid';
-  id: string;
-  paperWidthUm: number;
-  paperHeightUm: number;
-  rows: number;
-  columns: number;
-  labelWidthUm: number;
-  labelHeightUm: number;
-  marginLeftUm: number;
-  marginTopUm: number;
-  gapXUm: number;
-  gapYUm: number;
-  fillOrder: SheetFillOrder;
-}
-
-export interface SheetExplicitDefinition {
-  kind: 'explicit';
-  id: string;
-  paperWidthUm: number;
-  paperHeightUm: number;
-  slots: SheetSlot[];
-}
-
-export type SheetDefinition = SheetGridDefinition | SheetExplicitDefinition;
-
-export interface SheetPlanInput {
-  itemCount: number;
-  labelWidthUm: number;
-  labelHeightUm: number;
-}
-
-export interface SheetOptions {
-  firstSlot: number;
-  dpi: number;
-}
-
-export interface SheetPlan {
-  pageCount: number;
-  layout: { id: string; paperWidthUm: number; paperHeightUm: number; slots: SheetSlot[] };
-  placements: Array<{ item: number; page: number; slot: number }>;
-}
 
 export interface SheetLayoutPreset {
   id: string;
@@ -79,20 +52,6 @@ export interface SheetPreferencesV1 {
   layoutId: string;
   fillOrder: SheetFillOrder;
   lastCustomGrid?: NonNullable<SheetLayoutPreset['grid']>;
-}
-
-export interface SheetExporter {
-  planSheet(input: SheetPlanInput, layout: SheetDefinition, options: SheetOptions): Promise<SheetPlan>;
-  exportSheetPdf(documents: LabelDocument[], layout: SheetDefinition, options: SheetOptions): Promise<Uint8Array>;
-}
-
-export interface SheetDiagnostic {
-  operation: 'plan' | 'export';
-  outcome: 'completed' | 'failed';
-  durationMs: number;
-  pages?: number;
-  items: number;
-  errorCode?: string;
 }
 
 export function isSheetLayoutPreset(value: unknown): value is SheetLayoutPreset {
@@ -133,47 +92,6 @@ export function isSheetLayoutPreset(value: unknown): value is SheetLayoutPreset 
   );
 }
 
-export function isSheetPlan(value: unknown): value is SheetPlan {
-  if (!value || typeof value !== 'object') return false;
-  const plan = value as Partial<SheetPlan>;
-  const layout = plan.layout;
-  if (!(
-    Number.isSafeInteger(plan.pageCount) &&
-    plan.pageCount! > 0 &&
-    !!layout &&
-    typeof layout.id === 'string' &&
-    Number.isSafeInteger(layout.paperWidthUm) &&
-    layout.paperWidthUm > 0 &&
-    Number.isSafeInteger(layout.paperHeightUm) &&
-    layout.paperHeightUm > 0 &&
-    Array.isArray(layout.slots) &&
-    layout.slots.length > 0 &&
-    layout.slots.every(
-      (slot) =>
-        isSheetSlot(slot) &&
-        slot.xUm <= layout.paperWidthUm - slot.widthUm &&
-        slot.yUm <= layout.paperHeightUm - slot.heightUm,
-    ) &&
-    Array.isArray(plan.placements) &&
-    plan.placements.length > 0 &&
-    plan.placements.every(
-      (placement) =>
-        Number.isSafeInteger(placement.item) &&
-        placement.item >= 0 &&
-        Number.isSafeInteger(placement.page) &&
-        placement.page >= 0 &&
-        placement.page < plan.pageCount! &&
-        Number.isSafeInteger(placement.slot) &&
-        placement.slot >= 0 &&
-        placement.slot < layout.slots.length,
-    )
-  ))
-    return false;
-  const items = new Set(plan.placements.map((placement) => placement.item));
-  if (items.size !== plan.placements.length || Math.max(...items) !== items.size - 1) return false;
-  return Math.max(...plan.placements.map((placement) => placement.page)) === plan.pageCount! - 1;
-}
-
 export function isSheetPlanForRequest(
   value: unknown,
   input: SheetPlanInput,
@@ -202,18 +120,6 @@ export function isSheetPlanForRequest(
       placement.slot === absolute % expectedSlots.length
     );
   });
-}
-
-function isSheetSlot(value: unknown): value is SheetSlot {
-  if (!value || typeof value !== 'object') return false;
-  const slot = value as Partial<SheetSlot>;
-  return (
-    [slot.xUm, slot.yUm, slot.widthUm, slot.heightUm].every(Number.isSafeInteger) &&
-    slot.xUm! >= 0 &&
-    slot.yUm! >= 0 &&
-    slot.widthUm! > 0 &&
-    slot.heightUm! > 0
-  );
 }
 
 const isPositiveFinite = (value: unknown): value is number =>

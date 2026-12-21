@@ -41,5 +41,13 @@ export * from './print/stock.js';
 export * from './sheets/catalogue.js';
 export * from './sheets/job.js';
 export * from './sheets/normalize.js';
-export * from './sheets/types.js';
+// The sheet contract sheets/types.ts re-exports belongs to engine.
+export {
+  isSheetLayoutPreset,
+  isSheetPlanForRequest,
+  type SheetLayoutPreset,
+  type SheetOrientation,
+  type SheetPaper,
+  type SheetPreferencesV1,
+} from './sheets/types.js';
 export * from './transports/browser-transports.js';
