@@ -68,3 +68,22 @@ test('a node marquee keeps the path selected and selects the nodes inside it', a
   await expect(editor).toBeVisible();
   await expect(editor.locator('circle.selected')).toHaveCount(0);
 });
+
+test('a double-click on a path segment inserts a node there', async ({ page }) => {
+  const { path, editor, at } = await editSquarePath(page);
+  const pathData = page.getByLabel('Path data');
+  // Just inside the top edge, halfway along it.
+  const onTopEdge = at(0.5, 0.02);
+  await page.mouse.dblclick(onTopEdge.x, onTopEdge.y);
+  await expect(editor.locator('circle.anchor')).toHaveCount(5);
+  await expect(pathData).not.toHaveValue('M0 0 L1 0 L1 1 L0 1 Z');
+  await expect(path).toHaveClass(/selected/);
+  await expect(editor).toBeVisible();
+
+  // Far from every segment, a double-click inserts nothing.
+  const centre = at(0.5, 0.5);
+  const before = await pathData.inputValue();
+  await page.mouse.dblclick(centre.x, centre.y);
+  await expect(editor.locator('circle.anchor')).toHaveCount(5);
+  await expect(pathData).toHaveValue(before);
+});

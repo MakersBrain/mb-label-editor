@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
   The node editor over a selected path, in the unscaled chrome layer: with the Nodes tool its anchors,
-  control points and handle lines, node selection with Shift and a marquee, Alt-click deletion and
-  dragging; with the 3D Box tool the vanishing points of a generated box and their guides.
+  control points and handle lines, node selection with Shift and a marquee, Alt-click deletion,
+  dragging and node insertion with a double-click on a segment; with the 3D Box tool the vanishing
+  points of a generated box and their guides.
 -->
 <script lang="ts">
   import { CANVAS_PX_PER_MM } from '../../../core/geometry/canvas-geometry.js';
@@ -12,7 +13,7 @@
   import { labelToScreen } from '../../../core/view.js';
   import type { LabelElement, Point } from '../../../model/model.js';
   import type { EditorStore } from '../../store.svelte.js';
-  import { pathHandles, pathNodes, pathPoint, type PathHandle, type PathNode } from './path-nodes.js';
+  import { insertPathNodeAt, pathHandles, pathNodes, pathPoint, type PathHandle, type PathNode } from './path-nodes.js';
   interface Props {
     editor: EditorStore;
     /** Height in mm the page is shown at: the prepared length once a continuous label's preview is ready. */
@@ -193,6 +194,14 @@
     editor.setNodeSelection(activePath.id, next);
     nodeMarquee = undefined;
   }
+  /**
+   * The node editor covers the path's outline, so a double-click on a segment reaches it rather than the
+   * outline in the element layer: insert the node from here.
+   */
+  function insertNode(event: MouseEvent) {
+    if (!activePath || (event.target as Element).closest('circle')) return;
+    insertPathNodeAt(editor, media, event, activePath);
+  }
 </script>
 
 {#if activePath}<div
@@ -206,6 +215,7 @@
     onpointermove={moveNodeMarquee}
     onpointerup={finishNodeMarquee}
     onpointercancel={() => (nodeMarquee = undefined)}
+    ondblclick={insertNode}
   >
     <svg viewBox="0 0 1 1" preserveAspectRatio="none">
       {#if editor.tool === 'nodes'}{#if editor.toolDefaults.showNodeHandles}{#each pathHandles(activePath) as handle (handle.key)}<line
