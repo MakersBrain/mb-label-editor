@@ -25,12 +25,15 @@ import type {
   Bounds,
   Continuous,
   Element,
+  Font,
   Id,
   OutputProfile,
   Resource,
   Sha256,
   Size,
+  Story,
   StudioDocument,
+  Swatch,
   Um,
 } from '../model/generated.js';
 import type { ZoneBatchPlan } from './materialization.js';
@@ -273,6 +276,12 @@ export interface ImportedPage {
 export interface ImportedContent {
   pages: ImportedPage[];
   resources: ImportedResource[];
+  /** The stories the imported text frames show. */
+  stories?: Story[];
+  /** The faces those stories name; each outline face's `source.resource` is in `resources`. */
+  fonts?: Font[];
+  /** The swatches the elements' colours name (`{ swatch: Id }`), such as the spot and cut colours of an SVG or PDF. */
+  swatches?: Swatch[];
 }
 
 export interface LaPosteImportOptions {
