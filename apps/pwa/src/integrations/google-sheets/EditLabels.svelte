@@ -2,9 +2,10 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { BrandLockup } from '@makersbrain/ui/svelte';
-  import { LabelEditor, createEditorStore } from '@makersbrain/studio-editor';
+  import { LabelEditor, createEditorStore, setStudioServices } from '@makersbrain/studio-editor';
   import { tr } from '../../locale.js';
   import { loadPrinterSdk, type BrowserSdk } from '../../sdk.js';
+  import { editLabelServices } from './edit-services.js';
   import type { SheetDraft } from './editing.js';
   import { invalidMediaMessage, validMedia } from './preview.js';
 
@@ -12,6 +13,7 @@
   // The standalone editor's recovery and autosave session must never own Sheets data.
   const editor = createEditorStore(untrack(() => structuredClone(draft.document)));
   let sdk = $state.raw<BrowserSdk>();
+  setStudioServices(editLabelServices(() => sdk));
   const count = $derived(editor.document.template?.records.length ?? 0);
   const quantity = $derived(editor.document.template?.fields.includes(draft.quantity));
   const problem = $derived(
@@ -31,9 +33,6 @@
 <div class="workspace">
   <LabelEditor
     {editor}
-    {sdk}
-    materializer={sdk}
-    persistData={false}
     initialTab="data"
     saveState={tr('Sheets copy · Autosave off', 'Copie Sheets · Sans sauvegarde automatique')}
   >
