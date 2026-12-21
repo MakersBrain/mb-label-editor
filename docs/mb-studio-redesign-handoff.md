@@ -42,7 +42,7 @@ describes the controls and sample data.
 | U1 New by type | `#home-new`, `#new-page`, `#new-sheet`, `#new-card`, `#new-poster`, `#new-custom` | Home asks what you are making. Each type offers sizes and sets the page size and a default output. Custom size takes a unit, pages and bleed. |
 | U2 Pages | `#pages`, `#pages-size` | Thumbnails at one scale, add, duplicate, delete, a size per page, reorder by mouse, touch grip or Alt and an arrow key, and paste in place on another page. |
 | U3 Swatches and spots | `#swatches`, `#swatch-pick`, `#spot` | Global swatches used by fills and strokes, spot channels with a role, CutContour for print and cut, and how each swatch prints on a chosen output. |
-| U4 Output profiles | `#output`, `#output-new`, `#output-thermal`, `#output-sheet` | Choose, create and set the default output. Settings follow the kind. The printer or route is kept on the device. |
+| U4 Output profiles | `#output`, `#output-new`, `#output-thermal`, `#output-sheet`, `#output-converted` | Choose, create and set the default output. Settings follow the kind, a label sheet prints one page and a converted label names no printer model. The printer or route is kept on the device. |
 | U5 Export and print | `#export-dialog`, `#review-print`, `#review-sheet` | One export dialog for every format with a live preview. Review prints to the system dialog, a thermal printer or a label sheet. |
 | U6 Proof and import | `#proof`, `#proof-thermal`, `#proof-sheet`, `#proof-cut`, `#import-pdf`, `#import-svg`, `#import-pptx` | A read-only proof per output, and a notice of what stays editable, changes or is left out before a file opens. |
 
@@ -209,11 +209,18 @@ user's decision; the second and third are accepted and implemented:
 
 Built on 21 December 2026 for section 10.4 of the
 [universal editor plan](universal-editor-plan.md) and awaiting review.
-Only the prototype changed. The leaflet sample has a front, a back and a
-60 mm sticker with a CutContour circle. Its five outputs are home print, a
-print shop PDF, a sticker sheet, a thermal roll and print and cut. The
-Fasteners sample keeps its 12 records for Review. Take the two groups in
-order. Each screen names the pro tool it follows.
+Only the prototype changed. The profile fields follow the
+[E1 stories](stories/e1-v6-schema.md): printer models and media presets are
+catalogue ids (E1-08), a binding to a printer is kept on the device per
+design and output (E1 question 6, decided), and every output carries
+`raster: { dither, threshold }` (S1, decided in E1 question 2).
+
+The leaflet sample has a front, a back and a 60 mm sticker with a
+CutContour circle. Its outputs are home print, a print shop PDF, a sticker
+sheet and a thermal roll, plus print and cut, which only shows with the
+release 1.1 prototype switch. The Fasteners sample keeps its 12 records for
+Review. Take the two groups in order. Each screen names the pro tool it
+follows.
 
 #### Group 1: U1 to U3, creating and editing
 
@@ -221,16 +228,20 @@ order. Each screen names the pro tool it follows.
   will you design?" row and InDesign's New Document presets. Home shows six
   types. Choosing one opens its sizes in place and names the output it
   will get. **More options** opens setup with name, size, unit, pages,
-  bleed and output kind. Label opens thermal sizes, and **Label setup**
-  keeps the existing stock and printer flow. Look at the type and size
-  copy, and at whether one click on a size is enough to start.
+  bleed and output kind. Bleed follows the chosen unit. A label sheet
+  design has one page, the size of the sheet's slots (D5). Setup says so
+  and will not create a size that does not fit. Label opens thermal sizes.
+  **Label setup** keeps the existing stock and printer flow. Look at the
+  type and size copy, and at whether one click on a size is enough to
+  start.
 - **U2 Pages** (`#pages`, `#pages-size`). Follows the InDesign and Affinity
   Publisher Pages panel on desktop and Canva's page strip on phones. The
   panel is a third tab beside Properties and Layers. On phones it becomes
-  a horizontal strip, and touch drags only from the grip so the strip
-  still scrolls. Each thumbnail is named "Page 2 of 3, Back, 105 × 148
-  mm", and moves are announced. The canvas footer has previous and next
-  page buttons.
+  a horizontal strip. Touch drags a page only from its grip, so a swipe on
+  a thumbnail still scrolls the strip or the page. Each thumbnail is named
+  "Page 2 of 3, Back, 105 × 148 mm", and moves are announced. **Move page
+  earlier** and **Move page later** keep focus, so Enter moves again. The
+  canvas footer has previous and next page buttons.
 - **U3 Swatches and spots** (`#swatches`, `#swatch-pick`, `#spot`).
   Follows the Illustrator and InDesign Swatches panel and Swatch Options,
   with Canva's document colours at the top of the fill picker. A fill or
@@ -239,25 +250,31 @@ order. Each screen names the pro tool it follows.
   perforation, engrave). Cut, score and perforation draw dashed. **Show how
   they print on** previews each swatch on an output: on a thermal output a
   colour becomes dots with its grey level, and spot channels are not
-  printed.
+  printed. Escape closes the swatch editor from any field and returns to
+  the swatch.
 
 Open questions for group 1, each with a recommended answer:
 
-1. Which output does a new page, card or poster get? **Recommended: a PDF
-   output (W10).** Page gets "PDF for home or office print" with no marks.
-   Card and poster get "Print shop PDF" with 3 mm bleed and crop marks.
-2. Should Label on Home create a v6 design with a thermal output, or open
-   the existing label setup? **Recommended: create the design with a
-   thermal output, as the size buttons do, and choose the printer in Review
-   (D4).** Keep **Label setup** only until E7 replaces it.
+1. W10 settles the kind of a new design's output: PDF for a blank design,
+   thermal for a label. Should Card and Poster also start with 3 mm bleed
+   and crop marks, as "Print shop PDF", while Page starts with none?
+   **Recommended: yes.**
+2. A new label sheet gets a `label-sheet` output. This extends W10 and the
+   schema's `outputs` description, which name only PDF and thermal.
+   **Recommended: accept it, and say so in the description in E1-01.**
+   **Label setup** stays only in the prototype. **Recommended: E7 replaces
+   it with the Label sizes**, which create a design with a thermal output
+   and choose the printer in Review (D4).
 3. Where does the unit from setup apply? The prototype stores
-   `display.unit` but the editor still shows millimetres. **Recommended:
-   every length field uses the document unit from E3.**
+   `display.unit`, but the editor still shows millimetres.
+   **Recommended: every length field uses the document unit from E3.**
 4. What size is an added page? **Recommended: the size of the current
    page**, as in InDesign. Change it afterwards with the size button.
-5. Is undo per page or per document? **Recommended: one history per
-   document.** Undoing a page move or a change on another page goes to
-   that page. Selection is kept per page.
+5. Is undo per page or per document? Plan section 7 says "History,
+   selection and clipboard work per page". **Recommended: one history per
+   document, and amend section 7.** Undoing a change on another page goes
+   to that page. Selection stays per page. The clipboard is shared, so
+   objects paste across pages.
 6. What does paste do on another page? **Recommended: paste in place at
    the same position**, as the prototype does. A page too small for the
    object offers to fit it, as for labels today.
@@ -267,75 +284,104 @@ Open questions for group 1, each with a recommended answer:
 8. How do spot channels print when an output sets spots to **process**?
    **Recommended: ink spots print as their fallback colour, and special
    roles (cut, white, varnish, foil, score, perforation, engrave) are left
-   out.**
+   out.** This changes the schema's `colour.spots` description, which says
+   process prints every spot with its process colour. Proposed as a schema
+   change next to S1 to S8 in E1 Appendix C.1.
 
 #### Group 2: U4 to U6, output
 
 - **U4 Output profiles** (`#output`, `#output-new`, `#output-thermal`,
-  `#output-sheet`). Follows InDesign print and PDF presets, with the
-  printer kept on the device as an operating system print dialog does. The
-  meta bar shows the active output, and the page panel shows only
-  settings for its kind. Thermal outputs have density, media preset,
-  continuous length and dithering. Print, PDF and cut outputs have bleed,
-  crop marks and spot channels. Label sheets have the sheet, first slot,
-  fill order and crop marks. **On this device** sets a route, and the
-  document never stores it (D4). An output can be limited to some pages.
+  `#output-sheet`, `#output-converted`). Follows InDesign print and PDF
+  presets, with the printer kept on the device as an operating system
+  print dialog does. The meta bar shows the active output, and the page
+  panel shows only settings for its kind.
+  - Thermal outputs have a printer model, resolution, label size,
+    continuous length and density. **No model** is allowed, as a converted
+    label has (E1-17). Its resolution is then entered, and density stays
+    with the printer.
+  - Every black and white output has dithering and a threshold, the page
+    default for that output.
+  - Print, PDF and cut outputs have bleed, crop marks and spot channels.
+  - A label sheet prints exactly one page, chosen from the pages the size
+    of its slots (D5). Other pages are disabled. If no page fits, the output
+    cannot be saved until another sheet is chosen.
+  - **On this device** sets the route for this design and output, and the
+    document never stores it (D4).
 - **U5 Export and print** (`#export-dialog`, `#review-print`,
   `#review-sheet`). The export dialog follows Affinity's export dialog and
-  Canva's Download. Formats come from one registry. Options change with
-  the format. Pages, records and copies stay the same across formats. The
-  total names the files. The `.mbs` formats hide pages and records.
-  Review's print tab follows the InDesign Print dialog. It lists the
-  document's outputs as targets: system print, thermal printer and label
-  sheet. For sheets, choose the first slot by clicking the sheet or with
-  the stepper. **Cutter targets are hidden in 1.0.** A prototype checkbox
-  shows them marked 1.1.
+  Canva's Download. Formats come from one registry. Options change with the
+  format. Pages, records and copies stay the same across formats, and every
+  record produces every page (D5). The total names the files. The `.mbs`
+  formats hide pages and records. Focus moves into the dialog when it
+  opens. Close, Cancel, the backdrop and Escape all return focus to the
+  button that opened it. Review's print panel follows the InDesign Print
+  dialog. It lists the document's outputs as targets: system print, thermal
+  printer and label sheet. Choose a target and a page range with the arrow
+  keys. For sheets, choose the first slot by clicking the sheet or with the
+  stepper. **Export** beside **Print** opens the same export dialog.
 - **U6 Proof and import** (`#proof`, `#proof-thermal`, `#proof-sheet`,
   `#proof-cut`, `#import-pdf`, `#import-svg`, `#import-pptx`). The proof
-  follows InDesign Separations Preview and Illustrator Proof Colors. It
-  is read only and lists what changes on the chosen output. Thermal is
-  1-bit at printer resolution with a magnified print detail. Sheets show
-  every slot with crop marks. Print and cut shows the magenta cut path and
-  registration marks. The import notice follows the Affinity and
-  Illustrator PDF import options. It lists what stays editable, what
-  changes and what is left out, per format. From Home a file opens as a
-  new design. In the editor, SVG, AI and images can also be placed on the
-  page.
+  follows InDesign Separations Preview and Illustrator Proof Colors. It is
+  read only and lists what changes on the chosen output. Thermal is black
+  and white at printer resolution with a magnified print detail. Sheets
+  show every slot of the output's page with crop marks. Print and cut
+  shows the magenta cut path and registration marks. The import notice
+  follows the Affinity and Illustrator PDF import options. It lists what
+  stays editable, what changes and what is left out, per format. From Home
+  a file opens as a new design. In the editor, SVG, AI and images can also
+  be placed on the page.
+
+Release 1.1 outputs (cutters) are hidden everywhere in 1.0: the output
+list, new outputs, swatch previews, the proof menu and Review. One
+prototype switch, in Output and in Review, shows them marked 1.1 (D3).
 
 Open questions for group 2, each with a recommended answer:
 
-1. The schema has dithering only per image (`rasterHint`), but the
-   prototype shows **Dithering for photos** on a thermal output.
-   **Recommended: add a profile default to the schema in E1, used when an
-   image's hint is automatic.**
+1. Dithering is decided in E1 question 2: `raster: { dither, threshold }`
+   on every output, and an image's `rasterHint` overrides it. The open
+   point is where the editor shows it. Plan section 7 lists dithering only
+   for thermal profiles, but a label sheet, print, PDF or image output set
+   to black and white needs it too. **Recommended: show it for every black
+   and white output, as the prototype does, and amend section 7.**
 2. Should changing an option in the export dialog change the output it
    came from? **Recommended: no.** The settings become "Custom" for this
    export. Saving them as a new output can come later.
-3. Should the Export tab in Review open the same dialog as the Export
-   button? **Recommended: yes, one dialog**, with the records already
-   chosen in Review.
-4. Should cutter targets show in 1.0 as disabled, or be hidden?
-   **Recommended: hidden (D3).** Cutter outputs in a 1.1 file still load
-   and are kept.
-5. What does a label sheet do with a multi-page design? **Recommended:
-   only single-page designs impose on a sheet (D5).** A multi-page design
-   picks one page for the sheet output, and there is no duplex.
-6. How are records and pages counted? **Recommended: every record
-   produces every page (D5).** Export totals show pages × records ×
-   copies.
-7. Should the proof be its own view or a toggle on the canvas?
+3. Should **Export** in Review open the same dialog as the Export button?
+   **Recommended: yes, one dialog**, with the records already chosen in
+   Review.
+4. Should cutter outputs show in 1.0 as disabled, or be hidden?
+   **Recommended: hidden everywhere (D3).** Cutter outputs in a 1.1 file
+   still load and are kept.
+5. Should the proof be its own view or shown on the canvas? Plan 4.3 says
+   "Soft proof on the canvas by showing the output profile's result".
    **Recommended: its own read-only view**, opened from **Proof** in the
-   meta bar, so an edit can never land on a proof.
-8. Can PDF and PowerPoint files be placed on a page, not only opened?
+   meta bar, so an edit never lands on a proof. If accepted, amend 4.3.
+   Label documents still call the thermal view **Preview**. **Recommended:
+   call it Proof everywhere** once labels open as v6 designs.
+6. Can PDF and PowerPoint files be placed on a page, not only opened?
    **Recommended: not in 1.0.** They open as new designs, and SVG, AI and
    images can be placed.
 
-Checks on 21 December 2026: `test-u1-u6.mjs` opens the 25 views at
-1440 × 900, 1024 × 768, 768 × 1024 and 390 × 844. It checks there are no
-errors or unnamed controls, nothing runs off the screen, and touch targets
-are at least 44 px on the phone. It also checks the key interactions. The
-four browser scripts, Prettier and `git diff --check` pass. Only the light
-theme was reviewed in screenshots.
+Checks on 21 December 2026: `test-u1-u6.mjs` opens the 26 views at
+1440 × 900, 1024 × 768, 768 × 1024 and 390 × 844. It checks for errors,
+unnamed controls, controls that run off the screen and text clipped in its
+button. It checks 44 px touch targets with a coarse pointer on the phone
+and on touch tablets in both orientations. It also covers the key
+interactions, focus into and out of dialogs and panels, and a vertical
+swipe over the phone page strip.
+
+`test-u1-u6.mjs`, `test-picker.mjs` and `test-inspector.mjs` pass, along
+with Prettier and `git diff --check`. `test-studio.mjs` passed on this
+branch too. It can time out at the chooser click, line 133, under machine
+load, and does so on `70455a4` as well.
+
+Still open:
+
+- Only the light theme was reviewed in screenshots.
+- On phones the Review bar hides the design name, as the existing Review
+  does.
+- Canvas object hit areas and the pan and zoom buttons are under 44 px on
+  phones. They belong to the existing editor.
 
 ## Reproduce and verify
 
