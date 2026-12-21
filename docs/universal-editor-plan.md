@@ -657,10 +657,17 @@ interface FormatAdapterInfo {
   readonly optionsSchema?: unknown;         // drives the export dialog
   readonly readOptionsSchema?: unknown;
   readonly runsIn: 'main' | 'worker' | 'render-wasm';
-  export?(document: StudioDocument, options: ExportOptions, context: FormatContext): Promise<ExportResult>; // one file or a zip
+  export?: ExportMethod;
 }
 
-// The file becomes the document: its structure and its resources as blobs by hash (3.7).
+// Writes the document, with the bytes of its resources (the pair open returns), as one file or a zip.
+type ExportMethod = (
+  document: StudioDocument,
+  blobs: ReadonlyMap<Sha256, Blob>,
+  options: ExportOptions,
+  context: FormatContext,
+) => Promise<ExportResult>;
+// The file becomes a document: its structure and its resources as blobs by hash (3.7).
 type OpenMethod = (file: File, options: ReadOptions, context: FormatContext) => Promise<OpenResult>;
 // The file's content is placed on the current page.
 type ImportMethod = (file: File, options: ReadOptions, context: FormatContext) => Promise<ImportResult>;
@@ -679,10 +686,11 @@ interface ExportAdapter extends FormatAdapterInfo {        // only writes, such 
   readonly fidelity?: never;
   open?: never;
   import?: never;
-  export(document: StudioDocument, options: ExportOptions, context: FormatContext): Promise<ExportResult>;
+  export: ExportMethod;
 }
 type FormatAdapter = ContentAdapter | FontAdapter | ExportAdapter;
 type ReadingAdapter = ContentAdapter | FontAdapter;
+type ExportingAdapter = FormatAdapter & { export: ExportMethod };
 
 interface OpenResult {
   document: StudioDocument;                 // no dataBase64: the bytes are in blobs
@@ -690,7 +698,7 @@ interface OpenResult {
   fidelity: Fidelity;
   notices: EngineError[];                   // such as the package notices P16 to P18
 }
-interface ImportResult extends ImportedContent { fidelity: Fidelity; notices: EngineError[] }    // engine.importPdf's shape
+interface ImportResult extends ImportedContent { fidelity: Fidelity; notices: EngineError[] }    // pages, resources, stories, fonts, swatches
 interface FontImportResult { fonts: Font[]; resources: ImportedResource[]; notices: EngineError[] }
 interface ReadOptions { fidelity?: Fidelity; dpi?: number; pages?: number[]; settings?: Record<string, unknown> }
 interface ExportOptions extends Partial<Omit<ExportRequest, 'format'>> { settings?: Record<string, unknown> }
@@ -701,10 +709,10 @@ interface FormatRegistry {
   get(id: string): FormatAdapter | undefined;
   match(file: File, operation: 'open'): Promise<ContentAdapter[]>;
   match(file: File, operation: 'import'): Promise<ReadingAdapter[]>;
-  exporters(): FormatAdapter[];
+  exporters(): ExportingAdapter[];
   open(file: File, options: ReadOptions, context: FormatContext, id?: string): Promise<OpenResult>;
   import(file: File, options: ReadOptions, context: FormatContext, id?: string): Promise<ImportResult | FontImportResult>;
-  export(id: string, document: StudioDocument, options: ExportOptions, context: FormatContext): Promise<ExportResult>;
+  export(id: string, document: StudioDocument, blobs: ReadonlyMap<Sha256, Blob>, options: ExportOptions, context: FormatContext): Promise<ExportResult>;
 }
 ```
 
@@ -712,6 +720,14 @@ interface FormatRegistry {
       (3.7): persistence stores the blobs by hash and the editor sends each to
       `engine.putResource` once. A flat file's `dataBase64` moves to the blobs,
       so both native formats open to the same value.
+- [ ] **`export` takes the same pair.** The native formats and SVG write the
+      resources' bytes themselves (`dataBase64` in a flat file, rule 7 of
+      `studio-v6.md`; `resources/<sha256>` in a package, P15; inline data in
+      today's `exportSvg`), and the engine cannot read a resource back. The
+      blobs are a parameter, not a reader on the context, because a map of
+      `Blob`s crosses to a worker as is and a `Blob` from IndexedDB is read
+      only when an adapter needs it. Imports keep the engine's `Uint8Array`,
+      which goes straight to `engine.putResource`.
 - [ ] **Fidelity is declared, and reported.** A content adapter declares the
       best fidelity it reads at; each result says what it achieved, so an SVG
       outside the editable subset arrives `placed`. The font adapter and an
@@ -720,9 +736,22 @@ interface FormatRegistry {
 - [ ] **Errors** are the engine's `EngineError`, so a worker adapter's error
       crosses like the engine's; the package reader uses the `package.*`
       codes of `schema/studio-package.md`.
-- [ ] **Open for E5.** `ImportedContent` carries pages and resources but no
-      stories or fonts, so an editable PDF or SVG import with text cannot
-      return its stories yet.
+- [ ] **Imports carry text and colours.** `ImportedContent` (3.3) carries,
+      besides pages and resources, the stories its text frames show, their
+      fonts and the swatches its colours name (spot and cut colours of an SVG
+      or PDF).
+- [ ] **La Poste stays two steps.** The panel inspects the sheet with
+      `engine.importLaPoste` and keeps the stamp selection; it then opens the
+      selected stamps through the `laposte` adapter (`settings: { format,
+      stamps }`) and sends the result to the `pdf` export or the printer,
+      never to the editor.
+- [ ] **Open for E3 and E5.** Adapters take a whole `File` and export a
+      whole `Uint8Array`, which rules out 5.1's lazy Drive reads with range
+      requests and makes the `mbs` export build the zip in memory; revisit
+      with the package reader and writer (E3) and the registry (E5). A
+      `runsIn: 'worker'` adapter cannot receive the page's context (the
+      engine, the signal, the progress callback), so the registry needs a
+      page-side stub that forwards them, as the engine's envelope does (E5).
 
 Today's paths and the adapter that takes each over. The file's comment gives
 the line of each.
@@ -739,7 +768,7 @@ the line of each.
 | La Poste: `inspectLaPosteSheet`, `selectedDocuments` | `laposte` |
 | Data files (CSV, XLSX, SQLite, Parquet, JSON, Sheets) | none: the `data` layer |
 | Private asset collections (`.mb-assets`), Drive link files (`.mb-link.json`) | none: the `sources` layer |
-| `exportPng` for printing, the data mapping preview, the print serialisations | none: output, through `engine.renderPage` and `PrinterClient` |
+| `exportPng` for printing, with the `importAsset` that turns its PNG back into a resource; the data mapping preview; the print serialisations | none: output, through `engine.renderPage` and `PrinterClient` |
 
 The File menu, drag and drop, Drive **Open with**, the Assets chooser and the
 Sheets handoff all use the registry. Adapters run in the browser and offline.
