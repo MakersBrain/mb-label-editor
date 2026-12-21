@@ -9,7 +9,6 @@
 export {
   CONTINUOUS_LAYOUT_VERSION,
   GENERIC_CONTINUOUS_LIMITS,
-  assertDocumentReadyForOutput,
   contentBounds,
   continuousLimitsForPrinter,
   documentLayoutFingerprint,

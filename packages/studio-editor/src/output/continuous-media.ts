@@ -10,7 +10,6 @@ import {
 import {
   ContinuousMediaError,
   continuousSettings,
-  isResolvedLabelDocument,
   RESOLVED_LABEL_DOCUMENT,
   type ResolutionStamp,
   type ResolvedLabelDocument,
@@ -18,6 +17,7 @@ import {
 
 /* The document-level continuous helpers live in core; this module keeps exporting them. */
 export {
+  assertDocumentReadyForOutput,
   ContinuousMediaError,
   continuousSettings,
   defaultContinuousSettings,
@@ -74,15 +74,6 @@ export interface ContinuousResolution {
   naturalLengthMm: number;
   resolvedLengthMm: number;
   warnings: ContinuousMediaWarning[];
-}
-
-export function assertDocumentReadyForOutput(document: LabelDocument): asserts document is ResolvedLabelDocument {
-  if (document.media.shape === 'continuous' && !isResolvedLabelDocument(document)) {
-    throw new ContinuousMediaError(
-      'continuous.unresolved_document',
-      'Continuous labels must be prepared before rendering, export, or printing.',
-    );
-  }
 }
 
 export function documentLayoutFingerprint(document: LabelDocument): string {

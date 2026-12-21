@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Continuous media at the document level: the effective roll settings, the error type, and the stamp that marks a
- * document as resolved for output. Pure functions of the document; the length resolution itself is in
- * output/continuous-media.ts, which re-exports these names.
+ * Continuous media at the document level: the effective roll settings, the error type, the stamp that marks a
+ * document as resolved for output and the check that refuses an unresolved one. Pure functions of the document; the
+ * length resolution itself is in output/continuous-media.ts, which re-exports these names.
  */
 import type { ContinuousMediaSettingsV1, LabelDocument } from '../model/model.js';
 
@@ -66,4 +66,14 @@ export function isResolvedLabelDocument(document: LabelDocument): document is Re
 
 export function resolutionStamp(document: LabelDocument): ResolutionStamp | undefined {
   return isResolvedLabelDocument(document) ? document[RESOLVED_LABEL_DOCUMENT] : undefined;
+}
+
+/** Refuses a continuous document that has not been resolved, before any render, export or print reads its length. */
+export function assertDocumentReadyForOutput(document: LabelDocument): asserts document is ResolvedLabelDocument {
+  if (document.media.shape === 'continuous' && !isResolvedLabelDocument(document)) {
+    throw new ContinuousMediaError(
+      'continuous.unresolved_document',
+      'Continuous labels must be prepared before rendering, export, or printing.',
+    );
+  }
 }
