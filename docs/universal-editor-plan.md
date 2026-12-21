@@ -817,7 +817,7 @@ with another repository). Each item gives a recommended answer to start from.
 | Epic | Phase | Release | Blocked by | Stories can be written |
 | --- | --- | --- | --- | --- |
 | E0 Layers and component split | 0 | 1.0 | nothing | written: [stories/e0-layers.md](stories/e0-layers.md) |
-| E1 v6 schema and contracts | 1 | 1.0 | S1 | after the schema workshop |
+| E1 v6 schema and contracts | 1 | 1.0 | S1 | written: [stories/e1-v6-schema.md](stories/e1-v6-schema.md) |
 | E2 SDK split and engine | 2 | 1.0 | S3, C1 | after S3 |
 | E3 Editor on v6: pages, profiles, package | 3 | 1.0 | E1, S7, C3, C4, X2 | after E1 |
 | E4 Scene and backends | 4 | 1.0 | S2, S4, X5 | after S2 and S4 |
@@ -1229,3 +1229,23 @@ No success measures are defined for release 1.
   inspector sections (it predates E0-11). The Home asset chooser specs
   no longer flake: the PWA has its asset registry before the test
   stand-ins load.
+- 2026-12-21 — Wrote the E1 stories in `docs/stories/e1-v6-schema.md`: 20
+  stories in three tracks (7 S, 11 M, 2 L, about 22 to 35 developer days),
+  six of them in both repositories. They pick the type generators after a
+  trial on the draft (typify after a normalisation step for Rust, with
+  hand-named re-exports and hand-written types as the fallback,
+  json-schema-to-typescript for `src/model/generated.ts`, and the
+  `jsonschema` crate for validation), create the render crate in
+  mb-printer-sdk, so C1's crate name is needed in E1, and port the editor
+  state decoder into the converter, because only TypeScript reads it today.
+  The converter is deterministic (no clock, kept document ids, a defined
+  serialisation) and takes the thermal baseline from the editor's print
+  path, which differs from the saved file. The review found six schema
+  changes (a page raster default on the profile, `lineHeight` left out
+  meaning the v4 layout, crop and path generator units, no marks on thermal
+  output, groups passing visibility, locking, opacity and zone to their
+  children) and fifteen places where the plan differs from the code,
+  including printing through the agent and the cloud, which still needs v5
+  after E3 deletes `sdk-document.ts`. Nothing changes for users, so the user
+  guide is unchanged. Next: answer the twelve open questions; questions 1
+  to 4, 11 and 12 block E1-01, E1-02 and E1-04.
