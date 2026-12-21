@@ -1,18 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { executeSelectionRequest } from '../../core/selection-operations.js';
   import { tick, untrack } from 'svelte';
   import type { Snippet } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
-  import { ZOOM_STEP } from '../../core/view.js';
   import type { PrinterDefinition, PrinterSdk } from '../../engine/sdk-types.js';
   import type { DocumentMaterializer } from '../../engine/materialization.js';
   import type { AssetCatalogClient } from '../../sources/asset-catalog/client.js';
   import type { ExternalResourceProvider } from '../../sources/external-resources/types.js';
-  import { addElement, deletePathNode, movePathNodes, removeElements } from '../../core/commands.js';
-  import { isEffectivelyLocked } from '../../model/model.js';
-  import { selectionBounds } from '../../core/geometry/zones.js';
-  import { copyElements, pasteElements } from '../../core/clipboard.js';
   import Canvas from './Canvas.svelte';
   import ShortcutsPanel from './ShortcutsPanel.svelte';
   import TemplateSyntaxPanel from './TemplateSyntaxPanel.svelte';
@@ -21,7 +15,6 @@
   import DataPanel from './DataPanel.svelte';
   import DataSheet from './DataSheet.svelte';
   import StatusBar from './StatusBar.svelte';
-  import { toolForKey } from '../../core/insert.js';
   import type { PersonalAssetPanel, PersonalAssetContext } from './AssetPanel.svelte';
   import AssetChooser, { type AssetInsertRequest } from './AssetChooser.svelte';
   import AssetImport from './AssetImport.svelte';
@@ -44,6 +37,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import EditorMenus from './EditorMenus.svelte';
   import Modal from './Modal.svelte';
+  import { createEditorKeys } from '../shell/keyboard.js';
   /**
    * The service and host props are deprecated: give them as `StudioServices` through `setStudioServices`. They keep
    * working until the next major release, and a prop wins over the same service in the context.
@@ -357,226 +351,16 @@
       setSidebarWidth(minSidebarWidth);
     }
   }
-  function groupSelected() {
-    executeSelectionRequest(editor, { kind: 'group', ids: editor.selection });
-  }
-  /** Keyboard resize grows or shrinks the selection's bounding box from its top-left, mirroring the south-east handle. */
-  function resizeSelection(dw: number, dh: number) {
-    const ids = [...editor.selection].filter((id) => {
-      const item = editor.document.elements.find((element) => element.id === id);
-      return item && !isEffectivelyLocked(editor.document, item);
-    });
-    const bounds = selectionBounds(editor.document, ids);
-    if (!bounds) return;
-    executeSelectionRequest(editor, {
-      kind: 'resize',
-      ids,
-      bounds: {
-        ...bounds,
-        width: Math.max(0.1, Math.round((bounds.width + dw) * 100) / 100),
-        height: Math.max(0.1, Math.round((bounds.height + dh) * 100) / 100),
-      },
-    });
-  }
-  /** Keyboard rotation applies to a single non-group element, like the rotate handle. */
-  function rotateSelection(delta: number) {
-    const [only] = editor.selectedElements;
-    if (editor.selectedElements.length !== 1 || !only || only.type === 'group') return;
-    executeSelectionRequest(editor, {
-      kind: 'rotate',
-      ids: [only.id],
-      degrees: (((only.transform.rotation + delta) % 360) + 360) % 360,
-    });
-  }
   let root: HTMLDivElement | undefined = $state();
-  function keys(event: KeyboardEvent) {
-    // A host may hide the editor behind another page, such as Review; its shortcuts must not act unseen.
-    if (root?.checkVisibility?.() === false) return;
-    const target = event.target as HTMLElement;
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return;
-    const modifier = event.ctrlKey || event.metaKey;
-    if (editor.tool === 'nodes') {
-      const path =
-        editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path'
-          ? editor.selectedElements[0]
-          : undefined;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        if (editor.nodeSelection.keys.size) editor.clearNodeSelection();
-        else editor.setTool(undefined);
-        return;
-      }
-      if (event.key === 'Delete' || event.key === 'Backspace') {
-        event.preventDefault();
-        if (path && editor.nodeSelection.pathId === path.id && editor.nodeSelection.keys.size) {
-          const indices = [...editor.nodeSelection.keys]
-            .map((key) => Number(key.split(':', 1)[0]))
-            .filter(Number.isInteger)
-            .sort((a, b) => b - a);
-          for (const index of [...new Set(indices)]) editor.execute(deletePathNode(path.id, index));
-          editor.clearNodeSelection();
-        }
-        return;
-      }
-      if (
-        editor.nodeSelection.pathId &&
-        editor.nodeSelection.keys.size &&
-        ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
-      ) {
-        event.preventDefault();
-        const selectedPath = editor.document.elements.find((item) => item.id === editor.nodeSelection.pathId);
-        if (selectedPath?.type === 'path') {
-          const nodes = [...editor.nodeSelection.keys].map((key) => {
-            const [commandIndex, valueOffset] = key.split(':').map(Number);
-            return { commandIndex, valueOffset };
-          });
-          const step = event.shiftKey ? 1 : 0.1;
-          editor.execute(
-            movePathNodes(selectedPath.id, nodes, {
-              x: event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0,
-              y: event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0,
-            }),
-          );
-        }
-        return;
-      }
-    }
-    if (modifier && event.key.toLowerCase() === 'z') {
-      event.preventDefault();
-      event.shiftKey ? editor.redo() : editor.undo();
-    } else if (modifier && event.key.toLowerCase() === 'y') {
-      event.preventDefault();
-      editor.redo();
-    } else if (modifier && event.key.toLowerCase() === 'a') {
-      event.preventDefault();
-      editor.select(editor.document.elements.map((e) => e.id));
-    } else if (modifier && event.key.toLowerCase() === 'c') {
-      event.preventDefault();
-      copyElements(editor.document.elements, editor.selection);
-    } else if (modifier && event.key.toLowerCase() === 'v') {
-      event.preventDefault();
-      const items = pasteElements();
-      for (const item of items) editor.execute(addElement(item));
-      editor.select(items.map((i) => i.id));
-    } else if (modifier && event.key.toLowerCase() === 'g') {
-      event.preventDefault();
-      if (event.shiftKey) {
-        executeSelectionRequest(editor, {
-          kind: 'ungroup',
-          ids: editor.selectedElements.filter((item) => item.type === 'group').map((item) => item.id),
-          selection: 'retain-survivors',
-        });
-      } else groupSelected();
-    } else if (modifier && (event.key === '0' || event.code === 'Digit0')) {
-      event.preventDefault();
-      editor.setZoom(editor.screenScale);
-    } else if (modifier && (event.key === '=' || event.key === '+')) {
-      event.preventDefault();
-      editor.setZoom(editor.view.zoom * ZOOM_STEP);
-    } else if (modifier && event.key === '-') {
-      event.preventDefault();
-      editor.setZoom(editor.view.zoom / ZOOM_STEP);
-    } else if (!modifier && event.shiftKey && event.code === 'Digit1') {
-      event.preventDefault();
-      editor.setView({ zoomMode: 'fit' });
-    } else if (!modifier && event.shiftKey && event.code === 'Digit2') {
-      event.preventDefault();
-      editor.setZoom(2);
-    } else if (!modifier && event.shiftKey && event.code === 'KeyR') {
-      event.preventDefault();
-      editor.setView({ showRulers: !editor.view.showRulers });
-    } else if (!modifier && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'm') {
-      event.preventDefault();
-      editor.setView({ showMeasure: !editor.view.showMeasure });
-    } else if (event.key === 'Escape' && editor.tool) {
-      event.preventDefault();
-      editor.setTool(undefined);
-    } else if (!modifier && !event.altKey && !event.shiftKey && toolForKey(event.key)) {
-      event.preventDefault();
-      const tool = toolForKey(event.key);
-      editor.setTool(editor.tool === tool ? undefined : tool);
-    } else if (event.key === '?' && !modifier) {
-      event.preventDefault();
+  const keys = createEditorKeys({
+    get editor() {
+      return editor;
+    },
+    root: () => root,
+    toggleShortcuts: () => {
       dialog = dialog === 'shortcuts' ? '' : 'shortcuts';
-    } else if (event.key === 'Delete' || event.key === 'Backspace') {
-      event.preventDefault();
-      const path =
-        editor.selectedElements.length === 1 && editor.selectedElements[0].type === 'path'
-          ? editor.selectedElements[0]
-          : undefined;
-      const nodePath = path && editor.nodeSelection.pathId === path.id ? path : undefined;
-      if (nodePath && editor.nodeSelection.keys.size) {
-        const indices = [...editor.nodeSelection.keys]
-          .map((key) => Number(key.split(':', 1)[0]))
-          .filter(Number.isInteger)
-          .sort((a, b) => b - a);
-        for (const index of [...new Set(indices)]) editor.execute(deletePathNode(nodePath.id, index));
-        editor.clearNodeSelection();
-      } else if (path) {
-        const index = [...path.commands]
-          .map((command, index) => ({ command, index }))
-          .reverse()
-          .find(({ command }) => command.kind !== 'M' && command.kind !== 'Z')?.index;
-        if (index !== undefined) editor.execute(deletePathNode(path.id, index));
-      } else {
-        editor.execute(removeElements(editor.selection));
-        editor.clearSelection();
-      }
-    } else if (
-      editor.nodeSelection.pathId &&
-      editor.nodeSelection.keys.size &&
-      ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
-    ) {
-      event.preventDefault();
-      const path = editor.document.elements.find((item) => item.id === editor.nodeSelection.pathId);
-      if (path?.type === 'path') {
-        const nodes = [...editor.nodeSelection.keys].map((key) => {
-          const [commandIndex, valueOffset] = key.split(':').map(Number);
-          return { commandIndex, valueOffset };
-        });
-        const step = event.shiftKey ? 1 : 0.1;
-        editor.execute(
-          movePathNodes(path.id, nodes, {
-            x: event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0,
-            y: event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0,
-          }),
-        );
-      }
-    } else if (editor.selection.size && (event.key === '[' || event.key === ']')) {
-      event.preventDefault();
-      rotateSelection((event.key === ']' ? 1 : -1) * (event.shiftKey ? 1 : 15));
-    } else if (
-      editor.selection.size &&
-      modifier &&
-      event.altKey &&
-      ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
-    ) {
-      event.preventDefault();
-      rotateSelection(event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1);
-    } else if (
-      editor.selection.size &&
-      modifier &&
-      ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
-    ) {
-      event.preventDefault();
-      const step = event.shiftKey ? 1 : 0.1;
-      resizeSelection(
-        event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0,
-        event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0,
-      );
-    } else if (editor.selection.size && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
-      event.preventDefault();
-      const step = event.shiftKey ? 1 : 0.1;
-      executeSelectionRequest(editor, {
-        kind: 'move',
-        ids: editor.selection,
-        delta: {
-          x: event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0,
-          y: event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0,
-        },
-      });
-    }
-  }
+    },
+  });
   /** What a deprecated `personalPanel` receives: This browser's saved resources and a way to keep a copy. */
   const personalContext = $derived<PersonalAssetContext>({
     active: activeTab === 'assets' && sidebarOpen,
