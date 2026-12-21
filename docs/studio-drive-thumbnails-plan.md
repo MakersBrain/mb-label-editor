@@ -85,6 +85,30 @@ cannot change the version Studio just saved.
 - [ ] Roll out on subsequent saves only. To roll back, omit the hint and
       restore the existing upload paths. Existing documents need no migration.
 
+## Studio packages (`.mbs`)
+
+Epic E3 adds the zip package `.mbs`, with the media type
+`application/vnd.makersbrain.studio+zip`
+([plan 5.1][package], decided in story E1-20). The package may carry its
+own `thumbnail.png` for file managers and a future thumbnail service
+([package contract][contract], P18). Drive does not look inside the zip for
+it: Drive makes thumbnails only for file types it knows, and otherwise
+shows the hint an app supplies ([upload thumbnails][hints]). So a package
+is handled the same way as a flat file:
+
+- Each explicit Drive save of a package attaches the PNG as
+  `contentHints.thumbnail` in the same upload, as in section 3, and keeps
+  the file ID. A large package takes the resumable path of section 3,
+  where the hint goes in the initial request.
+- The hint and the `thumbnail.png` entry are separate outputs. The hint
+  follows section 2 (about 1,600 pixels wide, under 2 MB); the entry is at
+  most 1,024 pixels on its long side and 512 KiB. E3 can render once from
+  the safe snapshot of section 2 and scale the image down for the entry.
+- Drive may show the zip's contents or no preview in its full-screen
+  viewer, as it may show JSON for a flat file.
+- Repeat the grid check of section 1 with a package copy before the E3
+  release.
+
 [template]: ../integrations/google-sheets/atelier-products.mbs.json
 [hints]: https://developers.google.com/workspace/drive/api/guides/file-metadata#upload-thumbnails
 [uploads]: https://developers.google.com/workspace/drive/api/guides/manage-uploads
@@ -97,3 +121,5 @@ cannot change the version Studio just saved.
 [library-tests]: ../tests/browser/google-drive-library.spec.ts
 [mock]: ../tests/browser/mock-drive.ts
 [guide]: user-guide.md
+[package]: universal-editor-plan.md#51-native-file-a-zip-package
+[contract]: https://github.com/MakersBrain/mb-printer-sdk/blob/main/schema/studio-package.md
