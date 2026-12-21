@@ -4,10 +4,11 @@
 
 Decision record for spike S4 of the [universal editor
 plan](../universal-editor-plan.md#103-spikes). Spike code: branch
-`spike/s4-pdf-backend` of `mb-printer-sdk`, commit `70fab8b`, folder
+`spike/s4-pdf-backend` of `mb-printer-sdk`, commit `dcb23dc`, folder
 `spikes/s4/` (a standalone cargo workspace from the SDK pin `b7a5d36`), with
-logs and PDFs in `spikes/s4/evidence/`. Run on 2026-12-21, revised the same day
-after a review.
+logs in `spikes/s4/evidence/`. The PDFs are not committed, because the SDK
+forbids PDFs in its history; `tools/run-native.sh` writes them again. Run on
+2026-12-21, revised the same day after a review.
 
 ## Question
 
