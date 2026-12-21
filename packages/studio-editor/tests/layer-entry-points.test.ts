@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { readdirSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
  * Each layer's `index.ts` is the entry point `@makersbrain/studio-editor/<layer>`. It exports every runtime name its
  * modules declare, and leaves a name that a module re-exports from a lower layer to that layer's entry point, so no
- * name comes from two entry points. The generated OpenAPI schemas export only types. Type-only names leave nothing to
- * compare at runtime; `npm run check` type-checks the indexes.
+ * name comes from two entry points. The generated OpenAPI schemas stay internal. The runtime check compares module
+ * values; the type check below compares every name, type-only ones included, with the TypeScript compiler.
  */
 const MAY_IMPORT = {
   model: [],
@@ -46,5 +50,60 @@ describe('layer entry points', () => {
     for (const layer of Object.keys(MAY_IMPORT) as Layer[])
       for (const name of Object.keys(indexOf(layer))) owners.set(name, [...(owners.get(name) ?? []), layer]);
     expect([...owners].filter(([, layers]) => layers.length > 1)).toEqual([]);
+  });
+});
+
+describe('layer entry point types', () => {
+  // Generated OpenAPI types; their clients are the public API.
+  const INTERNAL = ['output/cloud-print/schema.ts', 'sources/asset-catalog/schema.ts'];
+  const src = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
+  const files = (Object.keys(MAY_IMPORT) as Layer[]).flatMap((layer) =>
+    readdirSync(join(src, layer), { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.d.ts'))
+      .map((file) => join(src, layer, file)),
+  );
+  const program = ts.createProgram(files, {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    target: ts.ScriptTarget.ES2022,
+    resolveJsonModule: true,
+    strict: true,
+    noEmit: true,
+    skipLibCheck: true,
+  });
+  const checker = program.getTypeChecker();
+  // Each exported name with the symbol that declares it, so that a re-export counts as the same name.
+  const exportsOf = (file: string) => {
+    const module = checker.getSymbolAtLocation(program.getSourceFile(file)!)!;
+    return checker
+      .getExportsOfModule(module)
+      .map(
+        (symbol) =>
+          [symbol.name, symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol] as const,
+      );
+  };
+  const path = (file: string) => relative(src, file).split(sep).join('/');
+  const entry = Object.fromEntries(
+    (Object.keys(MAY_IMPORT) as Layer[]).map((layer) => [layer, new Map(exportsOf(join(src, layer, 'index.ts')))]),
+  ) as Record<Layer, Map<string, ts.Symbol>>;
+
+  it.each(Object.keys(MAY_IMPORT) as Layer[])('%s/index.ts exports every name its layer declares', (layer) => {
+    const missing: string[] = [];
+    for (const file of files) {
+      const name = path(file);
+      if (name.split('/')[0] !== layer || name === `${layer}/index.ts` || INTERNAL.includes(name)) continue;
+      for (const [exported, symbol] of exportsOf(file)) {
+        if (MAY_IMPORT[layer].some((lower) => entry[lower].get(exported) === symbol)) continue;
+        if (entry[layer].get(exported) !== symbol) missing.push(`${name}: ${exported}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it.each(Object.keys(MAY_IMPORT) as Layer[])('%s/index.ts exports no name of another layer', (layer) => {
+    const foreign = [...entry[layer]]
+      .map(([exported, symbol]) => [exported, path(symbol.declarations![0].getSourceFile().fileName)] as const)
+      .filter(([, declared]) => !declared.startsWith('../') && declared.split('/')[0] !== layer);
+    expect(foreign).toEqual([]);
   });
 });
