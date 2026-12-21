@@ -1039,4 +1039,8 @@ No success measures are defined for release 1.
   `ui/default-services.ts`, and `LabelEditor` resolves its services there and
   passes the same values to unchanged child components. `App.svelte` gives
   its services through context and no longer passes service props; the
-  Sheets editor keeps the deprecated props until E0-15.
+  Sheets editor keeps the deprecated props until E0-15. After review,
+  `resolveServices` reads the context by property access, so a group given
+  as a class instance (Svelte class `$state` fields included) keeps its
+  accessors, and a test-only host (`?test-host=services`, test mode only)
+  lets a browser test prove that a `LabelEditor` prop wins over the context.
