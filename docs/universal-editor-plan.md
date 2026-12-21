@@ -817,7 +817,7 @@ with another repository). Each item gives a recommended answer to start from.
 | Epic | Phase | Release | Blocked by | Stories can be written |
 | --- | --- | --- | --- | --- |
 | E0 Layers and component split | 0 | 1.0 | nothing | written: [stories/e0-layers.md](stories/e0-layers.md) |
-| E1 v6 schema and contracts | 1 | 1.0 | S1 | after the schema workshop |
+| E1 v6 schema and contracts | 1 | 1.0 | S1 | written: [stories/e1-v6-schema.md](stories/e1-v6-schema.md) |
 | E2 SDK split and engine | 2 | 1.0 | S3, C1 | after S3 |
 | E3 Editor on v6: pages, profiles, package | 3 | 1.0 | E1, S7, C3, C4, X2 | after E1 |
 | E4 Scene and backends | 4 | 1.0 | S2, S4, X5 | after S2 and S4 |
@@ -1215,3 +1215,18 @@ No success measures are defined for release 1.
   `<name>.worker-<hash>.js`; the service worker still caches them on first
   use (it precaches only the shell), and every reader still works after
   an offline reload. The browser specs are unchanged.
+- 2026-12-21 — Wrote the E1 stories in `docs/stories/e1-v6-schema.md`: 18
+  stories in three tracks (7 S, 8 M, 3 L, about 21 to 32 developer days),
+  five of them in both repositories. They pick the type generators after a
+  trial on the draft (typify after a normalisation step for Rust,
+  json-schema-to-typescript for `src/model/generated.ts`, and the
+  `jsonschema` crate for validation), create the render crate in
+  mb-printer-sdk, so C1's crate name is needed in E1, and port the editor
+  state decoder into the converter, because only TypeScript reads it today.
+  The review found five schema changes (a page raster default on the
+  profile, `lineHeight` left out meaning the v4 layout, crop and path
+  generator units, no marks on thermal output) and fifteen places where the
+  plan differs from the code, including printing through the agent and the
+  cloud, which still needs v5 after E3 deletes `sdk-document.ts`. Nothing
+  changes for users, so the user guide is unchanged. Next: answer the ten
+  open questions; questions 1 to 4 block E1-01 and E1-02.
