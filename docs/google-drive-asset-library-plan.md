@@ -464,7 +464,7 @@ file pickers.
 | 3. First usable release | Add an optional library interface to `packages/studio-editor/src/lib/components/LabelEditor.svelte` and `AssetPanel.svelte`. Implement image upload, reuse, search, validation and cache isolation. | Upload a logo on device A, place it on B, then reopen and print a locally saved label offline. |
 | 4. Remaining asset types | Extend `imports.ts`, `asset-placement.ts` and `asset-library.svelte.ts` under the package's `src/lib/`. Cover fonts, links, favorites and explicit local copies. | A saved link creates an editable QR code. A font renders consistently after reopening. |
 | 5. Document destinations | Integrate `LibraryPanel.svelte`, Drive saves, Data selection and `apps/pwa/src/google-sheets/templates.ts`. | Reuse a template in Design and Sheets without leaking records or changing the original label's target. |
-| 6. Preference snapshots | Add a separate settings adapter and connect it to `apps/pwa/src/preference-persistence.svelte.ts`. Update Google consent and deployment instructions. | Restore a verified snapshot in a clean browser. A failed backup preserves earlier snapshots. Denying the extra scope leaves the library usable. |
+| 6. Preference snapshots | Add a separate settings adapter and connect it to `apps/pwa/src/app/preference-persistence.svelte.ts`. Update Google consent and deployment instructions. | Restore a verified snapshot in a clean browser. A failed backup preserves earlier snapshots. Denying the extra scope leaves the library usable. |
 
 Keep Google-specific types, grants and HTTP calls in the PWA. Give the
 reusable component an optional typed interface for listing, reading,

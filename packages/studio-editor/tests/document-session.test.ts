@@ -4,7 +4,7 @@ import { flushSync } from 'svelte';
 import {
   createDocumentSession,
   type DocumentSessionDependencies,
-} from '../../../apps/pwa/src/document-session.svelte.js';
+} from '../../../apps/pwa/src/app/document-session.svelte.js';
 import { createEditorStore, defaultDocument, updateDocument, type LabelDocument } from '../src/index.js';
 import { effectScope } from './helpers/runes.svelte.js';
 

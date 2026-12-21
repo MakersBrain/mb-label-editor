@@ -66,7 +66,7 @@
     externalAssetSources,
     setStudioServices,
   } from '@makersbrain/studio-editor';
-  import { createDocumentFileService } from './document-files.js';
+  import { createDocumentFileService } from './app/document-files.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
   import { configuredDrive } from './google-drive/index.js';
   import { takeDriveLaunch } from './google-drive/launch.js';
@@ -79,8 +79,8 @@
   import { createDriveAssetSource } from './google-drive/asset-source.js';
   import StorageSync from './storage/StorageSync.svelte';
   import { libraryText } from './locale.js';
-  import { createDocumentSession } from './document-session.svelte.js';
-  import { createPreferencePersistence } from './preference-persistence.svelte.js';
+  import { createDocumentSession } from './app/document-session.svelte.js';
+  import { createPreferencePersistence } from './app/preference-persistence.svelte.js';
   import { loadPrinterSdk, sdkBuildLabel } from './sdk.js';
   /** Catalog server URL and token; "Storage and sync" can reach them through resourceSettings.catalogServer(). */
   const resourceSettings = loadExternalResourceSettings(localStorage, {

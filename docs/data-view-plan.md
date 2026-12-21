@@ -241,6 +241,6 @@ final count and return to edit a selection without losing their layout.
 [values]: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/get
 [bridge]: ../apps/pwa/src/google-sheets/handoff.ts
 [draft]: ../apps/pwa/src/google-sheets/editing.ts
-[session]: ../apps/pwa/src/document-session.svelte.ts
+[session]: ../apps/pwa/src/app/document-session.svelte.ts
 [batch]: ../packages/studio-editor/src/output/print/batch.ts
 [pdf]: ../packages/studio-editor/src/output/print/batch-pdf.ts
