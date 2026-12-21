@@ -8,10 +8,11 @@ import { describe, expect, it } from 'vitest';
 /**
  * Each layer's `index.ts` is the entry point `@makersbrain/studio-editor/<layer>`. It exports every runtime name its
  * modules declare, and leaves a name that a module re-exports from a lower layer to that layer's entry point, so no
- * name comes from two entry points. The generated OpenAPI schemas stay internal. The runtime check compares module
- * values; the type check below compares every name, type-only ones included, with the TypeScript compiler. The data
- * file workers in `data/workers/` are entry points of their own (`/data/workers/<name>`): `/data` leaves them out, so
- * that it loads none of their readers.
+ * name comes from two entry points. The generated OpenAPI schemas and the generated v6 document types
+ * (`model/generated.ts`, until E3) stay internal. The runtime check compares module values; the type check below
+ * compares every name, type-only ones included, with the TypeScript compiler. The data file workers in
+ * `data/workers/` are entry points of their own (`/data/workers/<name>`): `/data` leaves them out, so that it loads
+ * none of their readers.
  */
 const MAY_IMPORT = {
   model: [],
