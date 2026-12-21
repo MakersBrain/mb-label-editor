@@ -11,7 +11,13 @@
  *   wrote it (Appendix D, P7, of docs/stories/e1-v6-schema.md).
  * - `import` turns a file into content placed on the current page, in the shape `Engine.importPdf` returns. The font
  *   adapter's `import` adds faces instead, and places nothing.
- * - `export` writes a document as one file. Several files, such as one SVG per page, come as one zip.
+ * - `export` writes a document as one file. Several files, such as one SVG per page, come as one zip. It takes the
+ *   document and its blobs, the same pair `open` returns, because the native formats and SVG write the resources'
+ *   bytes themselves: a flat file inlines each as `dataBase64` (rule 7 of mb-printer-sdk's `schema/studio-v6.md`), a
+ *   package stores `resources/<sha256>` (P15 of `schema/studio-package.md`), and `exportSvg` inlines them today
+ *   (`formats/svg-export.ts:133`). The engine has no way to read a resource back. A parameter, not a reader on the
+ *   context, because a map of `Blob`s is structured-cloneable and so reaches a worker adapter as is, and a `Blob`
+ *   from IndexedDB is a handle that is read only when an adapter asks for its bytes.
  * - `fidelity` says how a file's content arrives, and is shown to the user before an import. An adapter that opens
  *   or imports content must declare it; the font adapter and an adapter that only exports cannot (`FormatAdapter`
  *   is the union of the three kinds).
@@ -39,7 +45,14 @@
  *   (`formats/imports.ts:97-104`).
  * - `laposte` (`raster`, open, `explicit`): `inspectLaPosteSheet` and `selectedDocuments`
  *   (`output/laposte/workflow.ts:13`, `:33`), one page per stamp. Its PDF download (`exportLaPostePdf`, `:40`) is a
- *   `pdf` export, and `printLaPoste` (`:43`) is output.
+ *   `pdf` export, and `printLaPoste` (`:43`) is output. La Poste is two steps today
+ *   (`ui/components/LaPostePanel.svelte:28-43`): inspecting the sheet gives slots, with occupied flags and previews the
+ *   user toggles; then the selected slots become documents, which are printed or exported and never replace the
+ *   editor's document. Recommended for E5: the panel keeps the first step and the selection, calling
+ *   `Engine.importLaPoste` for the stamps and their previews; it then calls this adapter's `open` with the format and
+ *   the selected stamps (`settings: { format, stamps: [{ sourcePage, slot }] }`) and hands the result to the `pdf`
+ *   export or the printer, never to the editor. Selecting by deleting pages would turn a checkbox into an editing step,
+ *   and calling the engine alone would leave La Poste outside the registry.
  *
  * Paths the story did not list, which the code shows. They map to the ids above; no other adapter is needed:
  * - `mbs-json`: Export JSON and Export JSON with records (`App.svelte:305-317`); the PWA's open and save service
@@ -58,13 +71,25 @@
  * - Data files (CSV, XLSX, SQLite, Parquet, JSON and Sheets) stay in the `data` layer and its `data/workers/`.
  * - Private asset collections (`.mb-assets`, `ui/components/AssetPanel.svelte:228-245`) and Drive link files
  *   (`.mb-link.json`, `google-drive/assets.ts:56`) are catalogues of the `sources` layer, not documents or content.
- * - `exportPng` for printing (`output/print/current-label.ts:42`, `google-sheets/thermal.ts:59`, `:78`), the data
+ * - The `.mb-assets` download (`ui/components/AssetImport.svelte:70`, `AssetPanel.svelte:239-245`) is the same
+ *   catalogue, written.
+ * - `exportPng` for printing (`output/print/current-label.ts:42`, `google-sheets/thermal.ts:59`, `:78`), with the
+ *   `importAsset` that turns the rotated PNG back into a resource to print (`current-label.ts:53`), the data
  *   mapping preview (`exportSvg` in `ui/data/DataMapping.svelte:86`) and the print serialisations (`toSdkDocument` in
  *   `output/print/direct.ts:112`, `local-api.ts:330`, `cloud.ts:142`, `:186`) produce no file for the user: they
  *   become `Engine.renderPage` and `PrinterClient` calls of the output layer (plan 3.7).
  *
- * Open for E5: `ImportedContent` (engine/engine.ts) carries pages and resources but no stories or fonts, so an
- * editable import with text, such as a PDF page in plan 5.2, cannot return the stories its text frames show yet.
+ * Bytes: an import's resources are `Uint8Array`, because they come out of the engine as bytes (`Engine.importPdf`)
+ * and go straight to `Engine.putResource`; an open's and an export's resources are `Blob`s, which persistence stores
+ * as is and an adapter reads only when it needs the bytes.
+ *
+ * Open for E3 and E5:
+ * - Adapters take a whole `File` and export a whole `Uint8Array`. That rules out plan 5.1's lazy Drive reads with
+ *   HTTP range requests and makes the `mbs` export assemble the zip in memory. Acceptable for now; revisit when E3
+ *   writes the package reader and writer and E5 the registry.
+ * - A `runsIn: 'worker'` adapter cannot receive the page's `FormatContext`: the engine object, the `AbortSignal` and
+ *   the `onProgress` callback do not cross `postMessage`. The registry needs a page-side stub that forwards the call,
+ *   the cancellation and the progress, as the engine's envelope does (E5).
  */
 import type {
   Engine,
@@ -101,7 +126,7 @@ export interface ReadOptions {
   dpi?: number;
   /** 1-based pages of a multi-page source. Absent: every page for `open`, the first page for `import`. */
   pages?: number[];
-  /** The adapter's own settings, which its `readOptionsSchema` describes, such as the La Poste sheet format. */
+  /** The adapter's own settings, which its `readOptionsSchema` describes, such as the La Poste format and stamps. */
   settings?: Record<string, unknown>;
 }
 
@@ -184,10 +209,17 @@ export interface FormatAdapterInfo {
   readonly readOptionsSchema?: unknown;
   readonly runsIn: FormatRuntime;
   /** Writes a document in this format. */
-  export?(document: StudioDocument, options: ExportOptions, context: FormatContext): Promise<ExportResult>;
+  export?: ExportMethod;
 }
 
-/** The file becomes the document. */
+/** Writes the document, with the bytes of the resources it lists (the pair `open` returns), as one file. */
+export type ExportMethod = (
+  document: StudioDocument,
+  blobs: ReadonlyMap<Sha256, Blob>,
+  options: ExportOptions,
+  context: FormatContext,
+) => Promise<ExportResult>;
+/** The file becomes a document: the editor's, except for `laposte`, whose document goes to output. */
 export type OpenMethod = (file: File, options: ReadOptions, context: FormatContext) => Promise<OpenResult>;
 /** The file's content is placed on the current page. */
 export type ImportMethod = (file: File, options: ReadOptions, context: FormatContext) => Promise<ImportResult>;
@@ -216,11 +248,14 @@ export interface ExportAdapter extends FormatAdapterInfo {
   readonly fidelity?: never;
   open?: never;
   import?: never;
-  export(document: StudioDocument, options: ExportOptions, context: FormatContext): Promise<ExportResult>;
+  export: ExportMethod;
 }
 
 /** A format adapter: one of the three kinds. */
 export type FormatAdapter = ContentAdapter | FontAdapter | ExportAdapter;
+
+/** An adapter of any kind that exports. */
+export type ExportingAdapter = FormatAdapter & { export: ExportMethod };
 
 /** The adapters that can read a file: the content adapters and the font adapter. */
 export type ReadingAdapter = ContentAdapter | FontAdapter;
@@ -238,7 +273,7 @@ export interface FormatRegistry {
   match(file: File, operation: 'open'): Promise<ContentAdapter[]>;
   match(file: File, operation: 'import'): Promise<ReadingAdapter[]>;
   /** The adapters that export, for the File menu's Export and the export dialog. */
-  exporters(): FormatAdapter[];
+  exporters(): ExportingAdapter[];
   /** Opens with the adapter `id`, or else the best match. */
   open(file: File, options: ReadOptions, context: FormatContext, id?: string): Promise<OpenResult>;
   /** Imports with the adapter `id`, or else the best match. */
@@ -248,5 +283,11 @@ export interface FormatRegistry {
     context: FormatContext,
     id?: string,
   ): Promise<ImportResult | FontImportResult>;
-  export(id: string, document: StudioDocument, options: ExportOptions, context: FormatContext): Promise<ExportResult>;
+  export(
+    id: string,
+    document: StudioDocument,
+    blobs: ReadonlyMap<Sha256, Blob>,
+    options: ExportOptions,
+    context: FormatContext,
+  ): Promise<ExportResult>;
 }

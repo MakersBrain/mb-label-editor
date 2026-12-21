@@ -4,6 +4,8 @@ import type { Engine, EngineCall, EngineError, ImportedContent } from '../src/en
 import type {
   ContentAdapter,
   ExportAdapter,
+  ExportingAdapter,
+  ExportMethod,
   ExportOptions,
   ExportResult,
   Fidelity,
@@ -18,7 +20,7 @@ import type {
   OpenResult,
   ReadingAdapter,
 } from '../src/formats/format-adapter.js';
-import type { Sha256, StudioDocument } from '../src/model/generated.js';
+import type { Font, Sha256, Story, StudioDocument, Swatch } from '../src/model/generated.js';
 
 /**
  * The format adapter contract of E1-10 (src/formats/format-adapter.ts). The fakes below declare an adapter of each
@@ -73,8 +75,17 @@ const mbsJson: ContentAdapter = {
     if (!result.valid) throw result.errors[0];
     return { document: result.document, blobs: new Map([[hash, new Blob([bytes])]]), fidelity: 'editable', notices };
   },
-  async export(source) {
-    const text = JSON.stringify(source);
+  async export(source, blobs) {
+    // A flat file carries every resource's bytes inline, as `dataBase64` (rule 7 of `schema/studio-v6.md`).
+    const resources = await Promise.all(
+      (source.resources ?? []).map(async (resource) => {
+        const blob = blobs.get(resource.sha256);
+        if (!blob) throw { version: 1, code: 'resource.missing', message: 'A resource has no bytes.' } as EngineError;
+        const data = new Uint8Array(await blob.arrayBuffer());
+        return { ...resource, dataBase64: btoa(String.fromCharCode(...data)) };
+      }),
+    );
+    const text = JSON.stringify({ ...source, resources });
     return {
       name: `${source.title}.mbs.json`,
       mediaType: 'application/json',
@@ -109,7 +120,7 @@ const pdf: ContentAdapter = {
     );
     return { ...content, fidelity: 'raster', notices };
   },
-  async export(source, options, context) {
+  async export(source, _blobs, options, context) {
     const data = await context.engine.export(source, { format: 'pdf', profile: options.profile ?? 'pdf' }, context);
     return { name: 'label.pdf', mediaType: 'application/pdf', bytes: data, notices };
   },
@@ -123,7 +134,7 @@ const laposte: ContentAdapter = {
   explicit: true,
   fidelity: 'raster',
   runsIn: 'render-wasm',
-  readOptionsSchema: { type: 'object', required: ['format'] },
+  readOptionsSchema: { type: 'object', required: ['format', 'stamps'] },
   open: () => Promise.resolve({ document, blobs: new Map(), fidelity: 'raster', notices }),
 };
 
@@ -148,7 +159,7 @@ const png: ExportAdapter = {
   mimeTypes: ['image/png'],
   runsIn: 'render-wasm',
   optionsSchema: { type: 'object', properties: { dpi: { type: 'integer' } } },
-  async export(source, options, context) {
+  async export(source, _blobs, options, context) {
     const data = await context.engine.export(
       source,
       { format: 'png', profile: options.profile ?? 'pdf', ...(options.dpi ? { dpi: options.dpi } : {}) },
@@ -204,7 +215,17 @@ describe('FormatAdapter types', () => {
     expectTypeOf<NonNullable<ContentAdapter['open']>>().toEqualTypeOf<OpenMethod>();
     expectTypeOf<ImportResult>().toMatchTypeOf<ImportedContent>();
     expectTypeOf<FontAdapter['import']>().returns.toEqualTypeOf<Promise<FontImportResult>>();
-    expectTypeOf<ExportAdapter['export']>().returns.toEqualTypeOf<Promise<ExportResult>>();
+    expectTypeOf<ExportAdapter['export']>().toEqualTypeOf<ExportMethod>();
+    expectTypeOf<ExportMethod>().parameter(1).toEqualTypeOf<ReadonlyMap<Sha256, Blob>>();
+    expectTypeOf<ExportMethod>().returns.toEqualTypeOf<Promise<ExportResult>>();
+    expectTypeOf<ReturnType<FormatRegistry['exporters']>>().toEqualTypeOf<ExportingAdapter[]>();
+    expectTypeOf<ExportingAdapter['export']>().toEqualTypeOf<ExportMethod>();
+  });
+
+  it('imports the stories, fonts and swatches of editable content', () => {
+    expectTypeOf<ImportResult['stories']>().toEqualTypeOf<Story[] | undefined>();
+    expectTypeOf<ImportResult['fonts']>().toEqualTypeOf<Font[] | undefined>();
+    expectTypeOf<ImportResult['swatches']>().toEqualTypeOf<Swatch[] | undefined>();
   });
 
   it('hands adapters the engine and the call options of engine.ts', () => {
@@ -232,9 +253,19 @@ describe('FormatAdapter fakes', () => {
     expect((await pdf.import!(file('a.pdf', 'application/pdf'), { dpi: 203 }, context)).fidelity).toBe('raster');
     expect((await image.import!(file('a.png', 'image/png'), {}, context)).pages[0].elements[0].type).toBe('image');
     expect((await font.import(file('a.woff2', 'font/woff2'), {}, context)).fonts[0].source).toEqual({ resource: hash });
-    expect((await png.export(document, { dpi: 300 }, context)).bytes).toBe(bytes);
+    expect((await png.export(document, new Map(), { dpi: 300 }, context)).bytes).toBe(bytes);
+    const flat = await mbsJson.export!(document, opened.blobs, {}, context);
+    const written = JSON.parse(new TextDecoder().decode(flat.bytes)) as StudioDocument;
+    expect(written.resources?.[0].dataBase64).toBe(btoa(String.fromCharCode(...bytes)));
+    await expect(mbsJson.export!(document, new Map(), {}, context)).rejects.toMatchObject({ code: 'resource.missing' });
     expect(
-      (await laposte.open!(file('a.pdf', 'application/pdf'), { settings: { format: 'L24A' } }, context)).fidelity,
+      (
+        await laposte.open!(
+          file('a.pdf', 'application/pdf'),
+          { settings: { format: 'L24A', stamps: [{ sourcePage: 1, slot: 0 }] } },
+          context,
+        )
+      ).fidelity,
     ).toBe('raster');
   });
 });
