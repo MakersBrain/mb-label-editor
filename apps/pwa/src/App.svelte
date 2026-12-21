@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { onMount } from 'svelte';
   import { BrandLockup } from '@makersbrain/ui/svelte';
   import {
@@ -8,8 +8,6 @@
     DataView,
     emptyLayout,
     reviewQuantities,
-    type DataDraft,
-    type LabelDocument,
     CloudPrintClient,
     CloudPrintPanel,
     CloudPrintRoute,
@@ -55,71 +53,21 @@
     insertGraphic,
     templateDocument,
     type AssetInsertRequest,
-    type AssetKind,
     setStudioServices,
   } from '@makersbrain/studio-editor';
   import { createApp } from './app/create-app.svelte.js';
+  import { createRoutes } from './app/routes.svelte.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
   import { takeDriveLaunch } from './google-drive/launch.js';
   import StudioHome, { type NewDesign } from './home/StudioHome.svelte';
   import HomeAssets from './home/HomeAssets.svelte';
-  import ReviewView, { type ReviewTab } from './review/ReviewView.svelte';
+  import ReviewView from './review/ReviewView.svelte';
   import DriveAssets from './google-drive/DriveAssets.svelte';
   import DriveSettings from './google-drive/DriveSettings.svelte';
   import StorageSync from './storage/StorageSync.svelte';
   import { libraryText } from './locale.js';
   import { sdkBuildLabel } from './sdk.js';
   const original = createEditorStore(defaultDocument());
-  let temporary = $state.raw<typeof original>();
-  const editor = $derived(temporary ?? original);
-  let browsing = $state(false);
-  let dataStarted = $state(false);
-  const quantityField = $derived(editor.document.template?.quantityField);
-  const reviewCount = $derived(
-    quantityField
-      ? reviewQuantities(editor.document.template?.records ?? [], quantityField).total
-      : (editor.document.template?.records.length ?? 0),
-  );
-  /** Data always returns to Design, also when it is chosen from Review. */
-  function chooseData() {
-    reviewing = '';
-    dataStarted = true;
-    browsing = true;
-  }
-  /** Review is a page over the hidden editor, which keeps its selection, zoom and inspector page. */
-  let reviewing = $state<ReviewTab | ''>('');
-  async function leaveReview() {
-    reviewing = '';
-    await tick();
-    (document.querySelector('[data-workspace="review"]') as HTMLElement | null)?.focus();
-  }
-  /** Leaving the data view remounts the editor, so focus goes back to the switch that opened it. */
-  async function returnToDesign() {
-    browsing = false;
-    await tick();
-    [...document.querySelectorAll<HTMLElement>('[data-workspace="data"]')]
-      .find((button) => button.checkVisibility?.() ?? true)
-      ?.focus();
-  }
-  function useData(draft: DataDraft) {
-    // Applying data from Home lands in the editor, so Return to original shows the label, not Home.
-    leaveHome();
-    // The original store continues to own the autosave and the linked Drive file.
-    const working = createEditorStore(draft.document);
-    working.setView({ ...editor.view, zoomMode: 'fit' });
-    temporary = working;
-    void returnToDesign();
-    status = 'Editing a temporary copy. Your original label is still open.';
-  }
-  function endData() {
-    if (
-      !confirm('Close this working copy and return to the original label? Unsaved edits and records will be discarded.')
-    )
-      return;
-    temporary = undefined;
-    dataStarted = false;
-    status = 'Returned to the original label.';
-  }
   function changeCount(row: number, value: string) {
     const template = editor.document.template;
     const field = quantityField;
@@ -166,10 +114,12 @@
   let defaultRoute = $state('local-api');
   let sheet = $state.raw<SheetPreferencesV1 | undefined>();
   let updateAvailable = $state(false);
+  /** The footer's status line, which the services and the routes report to. */
+  const statusLine = { get: () => status, set: (value: string) => (status = value) };
   /** The PWA's services: the database, the document and Drive sessions, the asset sources, preferences, the SDK. */
   const app = createApp({
     editor: original,
-    status: { get: () => status, set: (value) => (status = value) },
+    status: statusLine,
     prepare: (document) => prepareCurrent(true, selectedPrinterDefinition, document),
     online: () => online,
     printerId: () => printerId,
@@ -177,9 +127,9 @@
     host: {
       onStorageSettings: () => (dialog = 'storage'),
       get persistData() {
-        return !temporary;
+        return !routes.workingCopy;
       },
-      onChooseData: chooseData,
+      onChooseData: () => routes.chooseData(),
     },
     preferences: {
       read: preferences,
@@ -200,6 +150,22 @@
     ensureSdk,
     refreshExternalSources,
   } = app;
+  /** Home, Design, Data, Review, the working copy and the Drive launch dialog. */
+  const routes = createRoutes({
+    original,
+    database,
+    drive,
+    status: statusLine,
+    launch: takeDriveLaunch(),
+  });
+  /** The store the pages edit: the working copy while one is open, otherwise the original. */
+  const editor = $derived(routes.editor);
+  const quantityField = $derived(editor.document.template?.quantityField);
+  const reviewCount = $derived(
+    quantityField
+      ? reviewQuantities(editor.document.template?.records ?? [], quantityField).total
+      : (editor.document.template?.records.length ?? 0),
+  );
   const resourceManager = resourceSettings.manager;
   const sdk = $derived(app.sdk);
   const printers = $derived(app.printers);
@@ -239,97 +205,21 @@
   const primaryPrintLabel = $derived(
     selectedRoute.id === 'cloud-api' && !cloudPrinter?.online ? 'Queue print' : 'Print',
   );
-  let launch = $state.raw(takeDriveLaunch());
-  let launchError = $state('');
-  /**
-   * Studio Home is the landing page. A reload returns to the editor when the user left it there, and a
-   * Drive launch goes straight to the file.
-   */
-  const viewKey = 'mb-studio:view';
-  let home = $state(
-    (() => {
-      if (untrack(() => launch)) return false;
-      try {
-        return globalThis.localStorage?.getItem(viewKey) !== 'editor';
-      } catch {
-        return true;
-      }
-    })(),
-  );
-  /** The inspector page the editor opens on when Home hands over, such as Assets. */
-  let startTab = $state<'assets' | undefined>();
-  /** Home shows the chooser as a page of its own, on the tab its button or card asked for. */
-  let homeAssets = $state(false);
-  let homeAssetKind = $state<AssetKind>('graphic');
-  /** The Home button that opened the chooser, which gets focus back when it closes. */
-  let homeAssetsOpener: AssetKind = 'graphic';
-  function openHomeAssets(kind: AssetKind) {
-    homeAssetKind = kind;
-    homeAssetsOpener = kind;
-    homeAssets = true;
-  }
-  async function closeHomeAssets() {
-    homeAssets = false;
-    await tick();
-    document.querySelector<HTMLElement>(`.studio-home [data-home-return="${homeAssetsOpener}"]`)?.focus();
-  }
   /** From Home, a graphic or font starts a blank design with it, and a template opens as a copy. */
   async function insertFromHome({ item, source, content, profile }: AssetInsertRequest) {
     if (content.kind === 'template') {
       editor.replace(templateDocument(content.document, item.title));
-      homeAssets = false;
-      leaveHome();
+      routes.dismissHomeAssets();
+      routes.leaveHome();
       status = `Opened ${item.title} as a new design.`;
       return status;
     }
     createDesign({ title: 'Design', width: 148, height: 105 });
-    homeAssets = false;
+    routes.dismissHomeAssets();
     if (content.kind === 'graphic') await insertGraphic(editor, content.resource, sdk, undefined, profile);
     else applyFontContent(editor, content);
     status = `Started a design with ${item.title} from ${source.label}.`;
     return status;
-  }
-  let recent = $state.raw<LabelDocument[]>([]);
-  $effect(() => {
-    const view = home ? 'home' : 'editor';
-    try {
-      globalThis.localStorage?.setItem(viewKey, view);
-    } catch {
-      /* storage unavailable */
-    }
-  });
-  $effect(() => {
-    if (!home) return;
-    void database
-      .listDocuments()
-      .then((documents) => (recent = documents.slice(0, 6)))
-      .catch(() => (recent = []));
-  });
-  function leaveHome(tab?: 'assets') {
-    startTab = tab;
-    home = false;
-  }
-  /** The editor reads the start tab once on mount; later remounts keep the saved inspector page. */
-  $effect(() => {
-    if (!home && startTab) queueMicrotask(() => (startTab = undefined));
-  });
-  async function openRecent(document: LabelDocument) {
-    editor.replace(structuredClone(document));
-    leaveHome();
-    status = `Opened ${document.title} from this browser.`;
-    await database
-      .saveRecent({ id: document.id, kind: 'document', openedAt: new Date().toISOString() })
-      .catch(() => {});
-  }
-  async function openDriveLaunch() {
-    if (!drive || !launch || launch === 'invalid' || drive.busy) return;
-    launchError = '';
-    if (await drive.open(undefined, launch)) launch = undefined;
-    else if (launch) launchError = status;
-  }
-  function cancelDriveLaunch() {
-    if (drive?.busy) drive.disconnect();
-    launch = undefined;
   }
   async function restorePortable(next: EditorPreferences) {
     await database.savePreferences(next);
@@ -406,10 +296,6 @@
   async function open(event?: Event) {
     await session.open((event?.currentTarget as HTMLInputElement)?.files?.[0]);
   }
-  /** New opens Home, which offers blank designs, labels, templates and data. */
-  function newDocument() {
-    home = true;
-  }
   function createDesign({ title, width, height, label }: NewDesign) {
     const document = defaultDocument();
     document.title = title;
@@ -428,7 +314,7 @@
       registrationMarks: !!label?.marks,
     };
     editor.replace(document);
-    leaveHome();
+    routes.leaveHome();
     const stockPrinter = label?.printerId && printers.find((item) => item.id === label.printerId);
     if (stockPrinter && stockPrinter.id !== printerId) selectPrinter(stockPrinter.id);
     status = stockPrinter ? `Created ${title} for ${stockPrinter.displayName}.` : `Created ${title}.`;
@@ -707,7 +593,7 @@
 </script>
 
 {#snippet batchOutput()}
-  {#if temporary}<p class="pending">
+  {#if routes.workingCopy}<p class="pending">
       Review the batch before printing. Printer recovery may retain submitted labels.
     </p>{/if}
   {#if selectedRoute.id === 'cloud-api' && !cloudPrinter?.online}<p class="pending">
@@ -752,18 +638,23 @@
 {#snippet workspaceSwitch()}
   <!-- Design, Data and Review keep the same document and rows; Data and Review return to Design. -->
   <div class="workspace-switch" role="group" aria-label="Workspace">
-    <button type="button" aria-current={reviewing ? undefined : 'page'} onclick={() => reviewing && leaveReview()}
-      >Design</button
+    <button
+      type="button"
+      aria-current={routes.reviewing ? undefined : 'page'}
+      onclick={() => routes.reviewing && routes.leaveReview()}>Design</button
     >
-    <button type="button" data-workspace="data" disabled={!temporary && !session.ready} onclick={chooseData}
-      >Data</button
+    <button
+      type="button"
+      data-workspace="data"
+      disabled={!routes.workingCopy && !session.ready}
+      onclick={routes.chooseData}>Data</button
     >
     <button
       type="button"
       data-workspace="review"
-      class:primary={!!temporary && !reviewing}
-      aria-current={reviewing ? 'page' : undefined}
-      onclick={() => (reviewing ||= 'print')}
+      class:primary={!!routes.workingCopy && !routes.reviewing}
+      aria-current={routes.reviewing ? 'page' : undefined}
+      onclick={() => routes.openReview()}
       >{reviewCount ? `Review ${reviewCount} ${reviewCount === 1 ? 'label' : 'labels'}` : 'Review'}</button
     >
   </div>
@@ -771,8 +662,8 @@
 
 <svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
 <div class="app">
-  {#if dataStarted}
-    <div hidden={!browsing} class="browse">
+  {#if routes.dataStarted}
+    <div hidden={!routes.browsing} class="browse">
       <DataView
         current={editor.document}
         accept={dataFileAccept}
@@ -780,23 +671,23 @@
         openDrive={drive?.openData}
         pickTemplate={drive?.pickTemplate}
         openTemplate={async (file) => (await files.open(file)).document}
-        onCancel={returnToDesign}
-        onApply={useData}
+        onCancel={routes.returnToDesign}
+        onApply={routes.useData}
       />
     </div>
   {/if}
-  {#if !browsing && home && !temporary && homeAssets && assetSources}
+  {#if !routes.browsing && routes.home && !routes.workingCopy && routes.homeAssets && assetSources}
     <HomeAssets
       registry={assetSources}
-      bind:kind={homeAssetKind}
+      bind:kind={routes.homeAssetKind}
       onInsert={insertFromHome}
-      onClose={closeHomeAssets}
+      onClose={routes.closeHomeAssets}
       onSettings={() => (dialog = 'storage')}
       revision={assetRevision}
     >
       {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
     </HomeAssets>
-  {:else if !browsing && home && !temporary}
+  {:else if !routes.browsing && routes.home && !routes.workingCopy}
     <StudioHome
       formats={blankFormats}
       labelDefaults={{
@@ -806,50 +697,50 @@
       current={editor.document.elements.length
         ? { title: editor.document.title, elements: editor.document.elements.length }
         : undefined}
-      {recent}
+      recent={routes.recent}
       dataReady={session.ready}
       onCreate={createDesign}
-      onResume={() => leaveHome()}
-      onOpenRecent={openRecent}
+      onResume={() => routes.leaveHome()}
+      onOpenRecent={routes.openRecent}
       onOpenFile={async (file) => {
-        if (await session.open(file)) leaveHome();
+        if (await session.open(file)) routes.leaveHome();
       }}
       onOpenDrive={drive?.connected
         ? async () => {
-            if (await drive.open()) leaveHome();
+            if (await drive.open()) routes.leaveHome();
           }
         : undefined}
-      onData={chooseData}
+      onData={routes.chooseData}
       onStorage={() => (dialog = 'storage')}
-      onAssets={() => (assetSources ? openHomeAssets('graphic') : leaveHome('assets'))}
-      onTemplates={assetSources ? () => openHomeAssets('template') : undefined}
+      onAssets={() => (assetSources ? routes.openHomeAssets('graphic') : routes.leaveHome('assets'))}
+      onTemplates={assetSources ? () => routes.openHomeAssets('template') : undefined}
       loadStock={async () => loadStockGroups(await ensureSdk(), printers, printerId)}
     >
       {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
     </StudioHome>
-  {:else if !browsing}
-    <div class="design" class:working={!!temporary} hidden={!!reviewing}>
-      {#if temporary}
+  {:else if !routes.browsing}
+    <div class="design" class:working={!!routes.workingCopy} hidden={!!routes.reviewing}>
+      {#if routes.workingCopy}
         <nav class="batch-nav mb-studio" aria-label="Label workflow">
           <span>Session only · Autosave off</span>
-          <button onclick={endData}>Return to original</button>
+          <button onclick={routes.endData}>Return to original</button>
         </nav>
       {/if}
       {#key editor}
         <LabelEditor
           {editor}
-          saveState={temporary ? 'Working copy' : saveState}
-          initialTab={temporary ? 'data' : startTab}
+          saveState={routes.workingCopy ? 'Working copy' : saveState}
+          initialTab={routes.workingCopy ? 'data' : routes.startTab}
         >
           {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
           {#snippet menuStart()}<Menu label="File">
-              {#if temporary}
+              {#if routes.workingCopy}
                 <button onclick={() => saveCopy(false)}>Save template</button>
                 <button onclick={() => saveCopy(true)}>Save with records</button>
                 <button onclick={exportJson} disabled={!!outputSettingsError}>Export JSON with records</button>
-                <button onclick={endData}>Return to original</button>
+                <button onclick={routes.endData}>Return to original</button>
               {:else}
-                <button onclick={newDocument} title="Start a new design from Home">New</button>
+                <button onclick={routes.openHome} title="Start a new design from Home">New</button>
                 <hr />
                 <button onclick={() => open()}>Open picker</button>
                 <label class="file"
@@ -971,9 +862,9 @@
                 title={outputSettingsError || undefined}
                 >{primaryPrintLabel} current label via {selectedRoute.label}</button
               >
-              <button onclick={() => (reviewing = 'print')}>Batch printing…</button>
-              <button onclick={() => (reviewing = 'sheet')}>Label sheet…</button>
-              <button onclick={() => (reviewing = 'laposte')}>La Poste sheets…</button>
+              <button onclick={() => routes.openReview('print')}>Batch printing…</button>
+              <button onclick={() => routes.openReview('sheet')}>Label sheet…</button>
+              <button onclick={() => routes.openReview('laposte')}>La Poste sheets…</button>
               <hr />
               <button onclick={() => (dialog = 'service')}>Local service…</button>
               <button onclick={() => (dialog = cloudRoute ? 'cloud' : 'cloud-connect')}>Cloud printers…</button>
@@ -1028,12 +919,12 @@
         </LabelEditor>
       {/key}
     </div>
-    {#if reviewing}
+    {#if routes.reviewing}
       <ReviewView
         title={editor.document.title}
-        active={reviewing}
-        onSelect={(tab) => (reviewing = tab)}
-        onBack={leaveReview}
+        active={routes.reviewing}
+        onSelect={(tab) => routes.openReview(tab)}
+        onBack={routes.leaveReview}
       >
         {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
         {#snippet workspace()}{@render workspaceSwitch()}{/snippet}
@@ -1056,7 +947,7 @@
               >
               <button onclick={exportSvgFile}>Export SVG</button>
               <button onclick={exportJson} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
-                >{temporary ? 'Export JSON with records' : 'Export JSON'}</button
+                >{routes.workingCopy ? 'Export JSON with records' : 'Export JSON'}</button
               >
             </div>
           </div>
@@ -1077,10 +968,14 @@
   <Modal open={!!printFailure} title="Print problem" onClose={() => (printFailure = '')}>
     <p class="pending" role="alert">{printFailure}</p>
   </Modal>
-  {#if launch}
-    <Modal open title={libraryText('Open from Google Drive', 'Ouvrir depuis Google Drive')} onClose={cancelDriveLaunch}>
+  {#if routes.launch}
+    <Modal
+      open
+      title={libraryText('Open from Google Drive', 'Ouvrir depuis Google Drive')}
+      onClose={routes.cancelDriveLaunch}
+    >
       <section class="cloud-connect">
-        {#if launch === 'invalid'}
+        {#if routes.launch === 'invalid'}
           <p role="alert">
             {libraryText(
               'Select a single .mbs.json file in Drive and try again.',
@@ -1098,14 +993,14 @@
               'Ouvrir le fichier Studio sélectionné dans cet onglet ? Utilisez « Enregistrer dans Drive » pour y enregistrer les modifications.',
             )}
           </p>
-          {#if launchError}<p role="alert">{launchError}</p>{/if}
-          <button disabled={!session.ready || drive.busy} onclick={openDriveLaunch}>
+          {#if routes.launchError}<p role="alert">{routes.launchError}</p>{/if}
+          <button disabled={!session.ready || drive.busy} onclick={routes.openDriveLaunch}>
             {drive.busy
               ? libraryText('Opening…', 'Ouverture…')
               : libraryText('Open Studio file', 'Ouvrir le fichier Studio')}
           </button>
         {/if}
-        <button onclick={cancelDriveLaunch}>{libraryText('Cancel', 'Annuler')}</button>
+        <button onclick={routes.cancelDriveLaunch}>{libraryText('Cancel', 'Annuler')}</button>
       </section>
     </Modal>
   {/if}
@@ -1158,7 +1053,7 @@
             library={drive.library}
             {editor}
             context={driveContext}
-            canInsert={!browsing && !reviewing && !(home && !temporary)}
+            canInsert={!routes.browsing && !routes.reviewing && !(routes.home && !routes.workingCopy)}
           />
           {#if driveSettings}
             <button disabled={drive.busy || !session.ready} onclick={() => (dialog = 'drive-settings')}
