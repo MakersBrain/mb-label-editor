@@ -1710,3 +1710,12 @@ the E1 stories' Appendix C.3).
   test. Open for E2 and E4: per-image raster hints, measuring `measureText`
   and on-page printing, store eviction and cancellation. Nothing changes
   for users.
+- 2026-12-21 — E1-10 is done, reviewed. `formats/format-adapter.ts` holds
+  the `FormatAdapter` and `FormatRegistry` contract types, internal until
+  E5: `open` returns the document structure and its resources as blobs by
+  hash, `export` takes the same pair, and imported content can carry
+  stories, fonts and swatches. Plan 5.2 maps each of today's open, import
+  and export paths to its adapter id, and settles La Poste as a selection
+  step in the panel followed by `laposte.open`. Open for E3 and E5: whole
+  files in and whole bytes out (no range reads of Drive files yet), and a
+  page-side stub for worker adapters. Nothing changes for users.

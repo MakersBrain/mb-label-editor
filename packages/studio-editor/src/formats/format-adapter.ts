@@ -71,7 +71,7 @@
  * - Data files (CSV, XLSX, SQLite, Parquet, JSON and Sheets) stay in the `data` layer and its `data/workers/`.
  * - Private asset collections (`.mb-assets`, `ui/components/AssetPanel.svelte:228-245`) and Drive link files
  *   (`.mb-link.json`, `google-drive/assets.ts:56`) are catalogues of the `sources` layer, not documents or content.
- * - The `.mb-assets` download (`ui/components/AssetImport.svelte:70`, `AssetPanel.svelte:239-245`) is the same
+ * - The `.mb-assets` download (`ui/components/AssetImport.svelte:70`, `AssetPanel.svelte:239-244`) is the same
  *   catalogue, written.
  * - `exportPng` for printing (`output/print/current-label.ts:42`, `google-sheets/thermal.ts:59`, `:78`), with the
  *   `importAsset` that turns the rotated PNG back into a resource to print (`current-label.ts:53`), the data
