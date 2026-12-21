@@ -89,7 +89,7 @@ cannot change the version Studio just saved.
 [hints]: https://developers.google.com/workspace/drive/api/guides/file-metadata#upload-thumbnails
 [uploads]: https://developers.google.com/workspace/drive/api/guides/manage-uploads
 [session]: ../apps/pwa/src/integrations/google-drive/session.svelte.ts
-[sdk]: ../apps/pwa/src/sdk.ts
+[sdk]: ../packages/studio-editor/src/engine/printer-sdk-adapter.ts
 [files]: ../apps/pwa/src/integrations/google-drive/index.ts
 [library]: ../apps/pwa/src/integrations/google-drive/library.svelte.ts
 [storage]: ../apps/pwa/src/integrations/google-drive/storage.ts
