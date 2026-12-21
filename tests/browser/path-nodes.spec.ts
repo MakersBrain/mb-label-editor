@@ -85,6 +85,14 @@ test('a double-click on a path segment inserts a node there', async ({ page }) =
   await page.mouse.dblclick(onTopEdge.x, onTopEdge.y);
   await expect(editor.locator('circle.anchor')).toHaveCount(5);
   await expect(pathData).not.toHaveValue('M0 0 L1 0 L1 1 L0 1 Z');
+  // The new node follows the first one, on the top segment, where the pointer was.
+  const [, x, y] = /^M0 0 L(\S+) (\S+) L1 0 /.exec(await pathData.inputValue()) ?? [];
+  expect(Number(x)).toBeCloseTo(0.5, 1);
+  expect(Number(y)).toBeGreaterThanOrEqual(0);
+  expect(Number(y)).toBeLessThan(0.05);
+  const inserted = (await editor.getByLabel('Anchor point 1:0').boundingBox())!;
+  expect(Math.abs(inserted.x + inserted.width / 2 - onTopEdge.x)).toBeLessThan(3);
+  expect(Math.abs(inserted.y + inserted.height / 2 - onTopEdge.y)).toBeLessThan(3);
   await expect(path).toHaveClass(/selected/);
   await expect(editor).toBeVisible();
 
