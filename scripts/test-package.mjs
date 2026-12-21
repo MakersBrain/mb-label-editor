@@ -21,6 +21,22 @@ const MAY_IMPORT = {
   data: ['model', 'core', 'engine', 'persistence', 'formats'],
 };
 const LAYERS = Object.keys(MAY_IMPORT);
+// The data file workers: each entry point `/data/workers/<name>` exports its handler. Their readers are optional peer
+// dependencies that only these entries import (docs/stories/e0-layers.md, E0-17).
+const WORKERS = {
+  duckdb: { handler: 'readDuckdbFile', readers: ['@duckdb/duckdb-wasm'] },
+  excel: { handler: 'readExcelFile', readers: ['fflate', 'ssf'] },
+  parquet: { handler: 'readParquetFile', readers: ['hyparquet', 'hyparquet-compressors'] },
+  sqlite: { handler: 'readSqliteFile', readers: ['sql.js'] },
+  text: { handler: 'readTextFile', readers: [] },
+};
+const READERS = ['@duckdb/duckdb-wasm', 'fflate', 'hyparquet', 'hyparquet-compressors', 'sql.js', 'ssf'];
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+// An import of a reader or one of its files, static, dynamic or in a declaration: the second group names the reader.
+const READER_IMPORT = new RegExp(
+  `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*)(['"])(${READERS.map(escapeRegex).join('|')})(?:/[^'"]*)?\\1`,
+  'g',
+);
 // Relative specifiers in emitted code and declarations: `from '...'`, `import '...'`, `import('...')` (declarations
 // name inferred types this way) and `new URL('...', import.meta.url)`.
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*|\bnew\s+URL\(\s*)(['"])(\.{1,2}\/[^'"]*)\1/g;
@@ -132,6 +148,40 @@ try {
   }
   if (crossings.length) throw new Error(`packed layer files leave their layer rules:\n  ${crossings.join('\n  ')}`);
 
+  // The data worker entries are in the exports and the tarball, the readers are optional peer dependencies, and only
+  // the worker entries import them.
+  for (const name of Object.keys(WORKERS)) {
+    const entry = manifest.exports?.[`./data/workers/${name}`];
+    const expected = { types: `./dist/data/workers/${name}.d.ts`, default: `./dist/data/workers/${name}.js` };
+    if (JSON.stringify(entry) !== JSON.stringify(expected))
+      throw new Error(
+        `packed package exports ./data/workers/${name} as ${JSON.stringify(entry)}, not ${JSON.stringify(expected)}`,
+      );
+    for (const file of Object.values(expected)) await readFile(join(output, file), 'utf8');
+  }
+  for (const reader of READERS) {
+    for (const field of ['dependencies', 'optionalDependencies'])
+      if (manifest[field]?.[reader]) throw new Error(`packed package lists the data file reader ${reader} in ${field}`);
+    if (!manifest.peerDependencies?.[reader] || manifest.peerDependenciesMeta?.[reader]?.optional !== true)
+      throw new Error(`packed package must list the data file reader ${reader} as an optional peer dependency`);
+  }
+  const readerImports = [];
+  for (const file of await readdir(join(output, 'dist'), { recursive: true })) {
+    if (!/\.(?:js|d\.ts|svelte)$/.test(file)) continue;
+    const text = await readFile(join(output, 'dist', file), 'utf8');
+    for (const reader of new Set([...text.matchAll(READER_IMPORT)].map((match) => match[2])))
+      readerImports.push(`dist/${file.split('\\').join('/')} imports ${reader}`);
+  }
+  const expectedReaderImports = Object.entries(WORKERS).flatMap(([name, { readers }]) =>
+    readers.map((reader) => `dist/data/workers/${name}.js imports ${reader}`),
+  );
+  if (JSON.stringify(readerImports.sort()) !== JSON.stringify(expectedReaderImports.sort()))
+    throw new Error(
+      `only the data worker entries may import the data file readers. Expected:\n  ${expectedReaderImports.join(
+        '\n  ',
+      )}\nFound:\n  ${readerImports.join('\n  ')}`,
+    );
+
   // The model and core layers are pure: plain Node loads them from the tarball, without Vite, and a resolve hook
   // fails the import if they reach Svelte, a component or a runes module.
   await writeFile(
@@ -167,6 +217,51 @@ console.log(Object.keys(model).length + ' model and ' + Object.keys(core).length
   const pure = await exec(process.execPath, ['--import', './register.mjs', 'pure.mjs'], { cwd: temporary });
   console.log(`plain Node loaded ${pure.stdout.trim()} from the packed tarball`);
 
+  // /data loads in plain Node without a reader: a resolve hook fails the import if it reaches one. Then each worker
+  // entry loads with the readers the workspace installs, as a host would, and exports only its handler, and the text
+  // reader reads a CSV file.
+  await writeFile(
+    join(temporary, 'reject-readers.mjs'),
+    `const READERS = ${JSON.stringify(READERS)};
+export async function resolve(specifier, context, next) {
+  if (READERS.some((reader) => specifier === reader || specifier.startsWith(reader + '/')))
+    throw new Error(\`\${context.parentURL} imports \${specifier}, a data file reader that only the worker entries load\`);
+  return next(specifier, context);
+}
+`,
+  );
+  await writeFile(
+    join(temporary, 'register-readers.mjs'),
+    "import{register}from'node:module';register('./reject-readers.mjs',import.meta.url);",
+  );
+  await writeFile(
+    join(temporary, 'data.mjs'),
+    `import * as data from '@makersbrain/studio-editor/data';
+if (typeof data.openDataFile !== 'function' || typeof data.normalizeTable !== 'function')
+  throw new Error('/data lacks openDataFile or normalizeTable');
+console.log(Object.keys(data).length);
+`,
+  );
+  const data = await exec(process.execPath, ['--import', './register-readers.mjs', 'data.mjs'], { cwd: temporary });
+  const handlers = Object.fromEntries(Object.entries(WORKERS).map(([name, { handler }]) => [name, handler]));
+  await writeFile(
+    join(temporary, 'workers.mjs'),
+    `for (const [name, handler] of Object.entries(${JSON.stringify(handlers)})) {
+  const entry = await import('@makersbrain/studio-editor/data/workers/' + name);
+  if (Object.keys(entry).join() !== handler || typeof entry[handler] !== 'function')
+    throw new Error('/data/workers/' + name + ' exports ' + Object.keys(entry).join() + ', not ' + handler);
+}
+const { readTextFile } = await import('@makersbrain/studio-editor/data/workers/text');
+const table = await readTextFile({ file: new File(['SKU,Product\\n0018,Mug\\n'], 'mugs.csv'), options: {} });
+if (JSON.stringify(table.rows) !== '[["0018","Mug"]]') throw new Error('the text reader read ' + JSON.stringify(table));
+`,
+  );
+  await exec(process.execPath, ['workers.mjs'], { cwd: temporary });
+  console.log(
+    `plain Node loaded ${data.stdout.trim()} /data exports without a data file reader and the ` +
+      `${Object.keys(WORKERS).length} data worker entries with their handlers`,
+  );
+
   await writeFile(join(temporary, 'index.html'), '<div id="app"></div><script type="module" src="/main.js"></script>');
   await writeFile(
     join(temporary, 'main.js'),
@@ -175,6 +270,13 @@ console.log(Object.keys(model).length + ' model and ' + Object.keys(core).length
       LAYERS.map((layer) => `import*as ${layer} from'@makersbrain/studio-editor/${layer}';`).join('') +
       "import'@makersbrain/studio-editor/core.css';import'@makersbrain/studio-editor/themes/standalone.css';" +
       `globalThis.studioLayers={${LAYERS.join(',')}};` +
+      // Start each data worker the way a host does, so that its entry and its readers must bundle as a worker.
+      `globalThis.studioWorkers={${Object.keys(WORKERS)
+        .map(
+          (name) =>
+            `${name}:()=>new Worker(new URL('@makersbrain/studio-editor/data/workers/${name}',import.meta.url),{type:'module'})`,
+        )
+        .join(',')}};` +
       "mount(LabelEditor,{target:document.querySelector('#app'),props:{editor:createEditorStore(defaultDocument())}});",
   );
   await build({
@@ -184,8 +286,13 @@ console.log(Object.keys(model).length + ' model and ' + Object.keys(core).length
     build: { outDir: join(temporary, 'consumer-dist') },
   });
   await readFile(join(temporary, 'consumer-dist', 'index.html'), 'utf8');
+  const chunks = await readdir(join(temporary, 'consumer-dist', 'assets'));
+  for (const name of Object.keys(WORKERS))
+    if (!chunks.some((chunk) => chunk.startsWith(`${name}-`) && chunk.endsWith('.js')))
+      throw new Error(`the consumer build emitted no worker chunk for /data/workers/${name}: ${chunks.join(', ')}`);
   console.log(
-    `dependency-free standalone, no printer SDK dependency, optional MB UI and ${LAYERS.length} layer entry point boundaries passed`,
+    `dependency-free standalone, no printer SDK dependency, optional MB UI, ${LAYERS.length} layer entry point ` +
+      `boundaries and ${Object.keys(WORKERS).length} data worker entries with optional readers passed`,
   );
 } finally {
   await rm(temporary, { recursive: true, force: true });
