@@ -60,8 +60,9 @@ describe('layer entry points', () => {
 });
 
 describe('layer entry point types', () => {
-  // Generated OpenAPI types; their clients are the public API.
-  const INTERNAL = ['output/cloud-print/schema.ts', 'sources/asset-catalog/schema.ts'];
+  // Generated types no entry point exports: the OpenAPI types, whose clients are the public API, and the v6
+  // document types, which stay internal until E3 moves the editor to them.
+  const INTERNAL = ['output/cloud-print/schema.ts', 'sources/asset-catalog/schema.ts', 'model/generated.ts'];
   const src = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
   const files = (Object.keys(MAY_IMPORT) as Layer[]).flatMap((layer) =>
     readdirSync(join(src, layer), { recursive: true, encoding: 'utf8' })
