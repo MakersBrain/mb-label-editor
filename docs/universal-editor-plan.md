@@ -1216,8 +1216,11 @@ No success measures are defined for release 1.
   use (it precaches only the shell), and every reader still works after
   an offline reload. The browser specs are unchanged.
 - 2026-12-21 — E0 follow-ups: a node marquee keeps its path selected
-  with the marqueed nodes selected, and a real double-click on a path
+  with the marqueed nodes selected, and releasing a dragged 3D Box
+  vanishing point keeps the box selected. A real double-click on a path
   segment inserts a node (the node editor overlay covered the outline).
+  The node editor shows the editor's node selection, so Escape clears
+  what it highlights and Delete removes it.
   `test:pwa-release` opens Data from Home again and reads a CSV, Parquet,
   Excel, DuckDB and SQLite file online and then offline, with the test
   server down so the service worker cannot fetch an uncached reader. The
