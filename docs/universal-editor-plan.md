@@ -304,7 +304,7 @@ interface Engine {
   measureText(document: StudioDocument, frame: Id): TextMetrics;
   // Worker host: asynchronous, heavy
   validate(json: Uint8Array, options: ValidateOptions, call?: EngineCall): Promise<ValidationResult>;
-  measure(document: StudioDocument, options: MeasureOptions, call?: EngineCall): Promise<DocumentMeasurement>;
+  measure(document: StudioDocument, options: MeasureOptions, call?: EngineCall): Promise<MeasureResult>;
   renderPage(document: StudioDocument, page: Id, options: RenderOptions, call?: EngineCall): Promise<RgbaImage>;
   export(document: StudioDocument, request: ExportRequest, call?: EngineCall): Promise<Uint8Array>; // pdf, svg, png, cut
   materialize(document: StudioDocument, request: MaterializeRequest, call?: EngineCall): Promise<StudioDocument[]>;
