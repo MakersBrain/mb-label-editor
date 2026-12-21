@@ -78,6 +78,7 @@ const COMPILER_ACCEPTS = [
   'fractional-micrometre', // integer
   'makersbrain-extension', // extension key pattern
   'no-output-profile', // item count: at least one output
+  'output-empty-pages', // item count: a profile's pages list is not empty
   'raster-threshold-out-of-range', // numeric range
   'swatch-with-alpha', // string pattern
   'thermal-in-colour', // the output profile's if/then
