@@ -1413,3 +1413,18 @@ the E1 stories' Appendix C.3).
   `document.json` follows I-JSON. Nothing changes for users. Next: E1-05
   validates documents, and its `validate` replaces the reader's schema
   check.
+- 2026-12-21 — E1-08 is done, reviewed. mb-printer-sdk's
+  `schema/studio-output-profile.md` says who checks each output profile
+  field (the schema, the model rules or mb-printer-core at job time) and
+  lists the 21 printer models and their media presets; a test in
+  `mb-studio-render` checks every model and preset in the fixtures against
+  mb-printer-core's catalogue, and the converter's tests will reuse it.
+  `output/output-binding.ts` holds the `OutputBinding` types with today's
+  route ids, and section 6 says where today's printer settings go:
+  `defaultPrinterId` is a printer model, so it picks the thermal profile,
+  and the device comes from what each route saves. No preference code
+  changes. The review found gaps that later work takes: density capped at
+  8 in the schema, printable bounds and sheet slots as E1-05 rules, a sheet
+  preset catalogue (E7, E6a), Phomemo preset ids that repeat within a model
+  (mb-printer-core, before E6a), and `colour.icc` (E9). Nothing changes for
+  users.
