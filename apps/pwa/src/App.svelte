@@ -64,6 +64,7 @@
     createAssetSourceRegistry,
     createBrowserAssetSource,
     externalAssetSources,
+    setStudioServices,
   } from '@makersbrain/studio-editor';
   import { createDocumentFileService } from './document-files.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
@@ -293,6 +294,43 @@
       ({ createFakeAssetRegistry }) => (assetSources = createFakeAssetRegistry()),
       (error: unknown) => (status = message(error)),
     );
+  /** The editor's services. Getters let the editor follow the printer, the sources and a working copy. */
+  setStudioServices({
+    printing: {
+      get sdk() {
+        return sdk;
+      },
+      get materializer() {
+        return sdk;
+      },
+      get printers() {
+        return printers;
+      },
+      get printerId() {
+        return printerId;
+      },
+      onPrinter: selectPrinter,
+    },
+    assets: {
+      get resourceProvider() {
+        return resourceProvider;
+      },
+      get sources() {
+        return assetSources;
+      },
+      library: assetLibrary,
+      get revision() {
+        return assetRevision;
+      },
+    },
+    host: {
+      onStorageSettings: () => (dialog = 'storage'),
+      get persistData() {
+        return !temporary;
+      },
+      onChooseData: chooseData,
+    },
+  });
   /** Home shows the chooser as a page of its own, on the tab its button or card asked for. */
   let homeAssets = $state(false);
   let homeAssetKind = $state<AssetKind>('graphic');
@@ -905,20 +943,8 @@
       {#key editor}
         <LabelEditor
           {editor}
-          {sdk}
-          materializer={sdk}
-          {resourceProvider}
-          {assetSources}
-          {assetLibrary}
-          {assetRevision}
-          onStorageSettings={() => (dialog = 'storage')}
-          {printers}
-          {printerId}
-          onPrinter={selectPrinter}
           saveState={temporary ? 'Working copy' : saveState}
-          persistData={!temporary}
           initialTab={temporary ? 'data' : startTab}
-          onChooseData={chooseData}
         >
           {#snippet brand()}<BrandLockup product="Studio" href="./" />{/snippet}
           {#snippet menuStart()}<Menu label="File">
