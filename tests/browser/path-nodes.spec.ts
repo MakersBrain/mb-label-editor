@@ -137,3 +137,33 @@ test('Escape clears the marqueed nodes and Delete removes them', async ({ page }
   await page.keyboard.press('Escape');
   await expect(editor.locator('circle.selected')).toHaveCount(0);
 });
+
+test('releasing a dragged 3D box vanishing point keeps the box selected', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto('/');
+  await page.getByRole('button', { name: '3D Box', exact: true }).click();
+  const media = page.locator('.media');
+  await (await media.elementHandle())!.waitForElementState('stable');
+  const box = (await media.boundingBox())!;
+  const start = { x: box.x + box.width * 0.3, y: box.y + box.height * 0.3 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + box.width * 0.3, start.y + box.height * 0.4, { steps: 5 });
+  await page.mouse.up();
+  const shape = page.locator('.element.path');
+  await expect(shape).toHaveCount(1);
+  await expect(shape).toHaveClass(/selected/);
+  const handle = page.getByRole('button', { name: 'Primary vanishing point' });
+  await expect(handle).toBeVisible();
+  const before = (await handle.boundingBox())!;
+  const from = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 30, from.y + 20, { steps: 5 });
+  await page.mouse.up();
+  // The release ends in a click on the node editor, which is canvas chrome, not empty label space.
+  await expect(shape).toHaveClass(/selected/);
+  await expect(handle).toBeVisible();
+  const after = (await handle.boundingBox())!;
+  expect(after.x - before.x).toBeGreaterThan(10);
+});
