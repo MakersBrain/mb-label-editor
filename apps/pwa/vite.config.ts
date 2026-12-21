@@ -3,7 +3,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { driveConfig } from './src/google-drive/config.js';
+import { driveConfig } from './src/integrations/google-drive/config.js';
 /** Short commit identifier shown in the editor footer; MB_BUILD_TAG overrides git for builds without a repository. */
 function buildTag(): string {
   const explicit = process.env.MB_BUILD_TAG?.trim();

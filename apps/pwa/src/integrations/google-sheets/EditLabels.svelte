@@ -3,8 +3,8 @@
   import { onMount, untrack } from 'svelte';
   import { BrandLockup } from '@makersbrain/ui/svelte';
   import { LabelEditor, createEditorStore } from '@makersbrain/studio-editor';
-  import { tr } from '../locale.js';
-  import { loadPrinterSdk, type BrowserSdk } from '../sdk.js';
+  import { tr } from '../../locale.js';
+  import { loadPrinterSdk, type BrowserSdk } from '../../sdk.js';
   import type { SheetDraft } from './editing.js';
   import { invalidMediaMessage, validMedia } from './preview.js';
 

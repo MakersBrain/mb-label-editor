@@ -3,7 +3,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { EditorDatabase, type LabelDocument } from '@makersbrain/studio-editor';
   import { configuredDrive, driveMessage, DriveError } from '../google-drive/index.js';
-  import { tr } from '../locale.js';
+  import { tr } from '../../locale.js';
   import { describeLayout, readLayout } from './templates.js';
   import { maxTemplateBytes, mediaSize, validMedia } from './preview.js';
   import type { TemplateRef } from './handoff.js';

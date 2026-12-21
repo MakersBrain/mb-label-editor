@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { DriveError, folderType } from './google.js';
 import { invalid, type Account, type Storage, type StorageFile } from './storage.js';
-import { libraryText as tr } from '../locale.js';
+import { libraryText as tr } from '../../locale.js';
 
 export const directories = {
   logos: 'Logos',

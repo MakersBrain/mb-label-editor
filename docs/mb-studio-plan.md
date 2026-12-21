@@ -38,7 +38,7 @@ This browser (IndexedDB library, shipped artwork and fonts, saved designs as
 templates) and for each external resource connection: the default catalog
 connection is the MakersBrain library, with graphics and the full font
 catalog searched in place, and other connections are external sources. The
-[Drive adapter](../apps/pwa/src/google-drive/asset-source.ts) stays in the
+[Drive adapter](../apps/pwa/src/integrations/google-drive/asset-source.ts) stays in the
 PWA; it connects only through `connect()`, and Save offline writes the
 verified file to the Drive cache. Inserted resources record `origin`
 (`{ key, source }`), saved in `.mbs.json` as the optional `resourceOrigins`
@@ -179,7 +179,7 @@ what passed and the next task. Keep credentials and user files out of it.
   the Studio-only migration can run.
 
 [library]: ../packages/studio-editor/src/ui/assets/asset-library.svelte.ts
-[drive]: ../apps/pwa/src/google-drive/
+[drive]: ../apps/pwa/src/integrations/google-drive/
 [test]: ../tests/browser/google-drive-library.spec.ts
 [provider]: ../packages/studio-editor/src/sources/external-resources/types.ts
 [changes]: ../CHANGELOG.md

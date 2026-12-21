@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { mount } from 'svelte';
 import App from './App.svelte';
-import GoogleSheets from './google-sheets/GoogleSheets.svelte';
+import GoogleSheets from './integrations/google-sheets/GoogleSheets.svelte';
 import './theme.css';
 import { language, sheetsReview } from './locale.js';
 if (sheetsReview) document.documentElement.lang = language;

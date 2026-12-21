@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
   import { uuid } from '@makersbrain/studio-editor';
-  import { libraryText as tr } from '../locale.js';
+  import { libraryText as tr } from '../../locale.js';
   import { driveUrl, type StorageFile } from './storage.js';
   import { sharing, type Setup } from './folders.js';
   import type { PersonalLibrary } from './library.svelte.js';

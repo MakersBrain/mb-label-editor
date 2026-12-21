@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { language, tr } from '../locale.js';
+import { language, tr } from '../../locale.js';
 import type { DriveConfig } from './config.js';
 
 export const fileScope = 'https://www.googleapis.com/auth/drive.file';

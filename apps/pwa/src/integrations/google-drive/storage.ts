@@ -2,7 +2,7 @@
 import { sha256 } from '@makersbrain/studio-editor';
 import { folderType, DriveError } from './google.js';
 import type { DriveFile } from './index.js';
-import { tr } from '../locale.js';
+import { tr } from '../../locale.js';
 
 export type StorageFile = DriveFile & {
   mimeType: string;

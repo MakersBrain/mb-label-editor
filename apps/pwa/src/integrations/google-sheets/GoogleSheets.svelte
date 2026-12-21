@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { language, tr, sheetsPicker } from '../locale.js';
+  import { language, tr, sheetsPicker } from '../../locale.js';
   import { onMount } from 'svelte';
   import { BrandLockup } from '@makersbrain/ui/svelte';
   import { connectPicker, receiveSnapshot, type Snapshot, type TemplateRef } from './handoff.js';

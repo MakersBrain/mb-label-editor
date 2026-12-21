@@ -2,7 +2,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { type EditorPreferences } from '@makersbrain/studio-editor';
-  import { libraryText as tr } from '../locale.js';
+  import { libraryText as tr } from '../../locale.js';
   import { driveMessage, DriveExpired, type GoogleDriveService } from './index.js';
   import { requireConfirmation } from './folders.js';
   import { settingsStore, type Snapshot, type Verified } from './settings.js';

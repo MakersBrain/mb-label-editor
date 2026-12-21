@@ -13,7 +13,7 @@ import {
   type LabelDocument,
 } from '@makersbrain/studio-editor';
 import { DriveError } from './google.js';
-import { libraryText as tr } from '../locale.js';
+import { libraryText as tr } from '../../locale.js';
 import { checkEmbedded } from './assets.js';
 import type { PersonalLibrary, LibraryFile } from './library.svelte.js';
 import type { Category } from './folders.js';

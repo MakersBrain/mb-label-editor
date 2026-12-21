@@ -21,7 +21,7 @@ import {
 } from '@makersbrain/studio-editor';
 import { DriveError } from './google.js';
 import { invalid, type StorageFile } from './storage.js';
-import { libraryText as tr } from '../locale.js';
+import { libraryText as tr } from '../../locale.js';
 import { requireConfirmation, type Category } from './folders.js';
 
 export const labelLimit = 8 * 1024 * 1024;

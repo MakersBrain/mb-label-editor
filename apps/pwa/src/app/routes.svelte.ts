@@ -21,8 +21,8 @@ import {
   type LabelDocument,
 } from '@makersbrain/studio-editor';
 import type { EditorDatabase } from '@makersbrain/studio-editor/persistence';
-import type { DriveLaunch } from '../google-drive/launch.js';
-import type { DriveSession } from '../google-drive/session.svelte.js';
+import type { DriveLaunch } from '../integrations/google-drive/launch.js';
+import type { DriveSession } from '../integrations/google-drive/session.svelte.js';
 import type { ReviewTab } from '../review/ReviewView.svelte';
 
 /** The saved view: `editor` returns a reload to the editor, anything else to Home. */

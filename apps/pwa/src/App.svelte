@@ -58,12 +58,12 @@
   import { createApp } from './app/create-app.svelte.js';
   import { createRoutes } from './app/routes.svelte.js';
   import { dataFileAccept, openDataFile } from './data/files.js';
-  import { takeDriveLaunch } from './google-drive/launch.js';
+  import { takeDriveLaunch } from './integrations/google-drive/launch.js';
   import StudioHome, { type NewDesign } from './home/StudioHome.svelte';
   import HomeAssets from './home/HomeAssets.svelte';
   import ReviewView from './review/ReviewView.svelte';
-  import DriveAssets from './google-drive/DriveAssets.svelte';
-  import DriveSettings from './google-drive/DriveSettings.svelte';
+  import DriveAssets from './integrations/google-drive/DriveAssets.svelte';
+  import DriveSettings from './integrations/google-drive/DriveSettings.svelte';
   import StorageSync from './storage/StorageSync.svelte';
   import { libraryText } from './locale.js';
   import { sdkBuildLabel } from './sdk.js';

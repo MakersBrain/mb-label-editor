@@ -6,7 +6,7 @@ import {
   type EditorPreferences,
   type SheetPreferencesV1,
 } from '@makersbrain/studio-editor';
-import { libraryText as tr } from '../locale.js';
+import { libraryText as tr } from '../../locale.js';
 import { DriveError } from './google.js';
 import type { GoogleDriveService } from './index.js';
 import type { DriveSession } from './session.svelte.js';

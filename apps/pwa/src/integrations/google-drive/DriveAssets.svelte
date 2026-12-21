@@ -2,7 +2,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { type EditorStore, type PersonalAssetContext, sha256 } from '@makersbrain/studio-editor';
-  import { libraryText as tr } from '../locale.js';
+  import { libraryText as tr } from '../../locale.js';
   import { driveMessage, DriveError, DriveExpired } from './index.js';
   import { invalid, driveUrl, type StorageFile } from './storage.js';
   import type { DriveSession } from './session.svelte.js';

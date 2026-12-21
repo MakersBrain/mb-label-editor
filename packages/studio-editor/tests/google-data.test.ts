@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /// <reference types="vite/client" />
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as google from '../../../apps/pwa/src/google-drive/google.js';
-import { createDrive, DriveExpired } from '../../../apps/pwa/src/google-drive/index.js';
-import { createDriveSession } from '../../../apps/pwa/src/google-drive/session.svelte.js';
+import * as google from '../../../apps/pwa/src/integrations/google-drive/google.js';
+import { createDrive, DriveExpired } from '../../../apps/pwa/src/integrations/google-drive/index.js';
+import { createDriveSession } from '../../../apps/pwa/src/integrations/google-drive/session.svelte.js';
 import { createEditorStore, defaultDocument, type LabelDocument } from '../src/index.js';
 
 const sheet = { id: 'products', version: '4', name: 'Stock', mimeType: google.spreadsheetType };

@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { tr } from '../locale.js';
+  import { tr } from '../../locale.js';
   import { labels, copies } from './counts.js';
   import { onMount, onDestroy } from 'svelte';
-  import { loadPrinterSdk, type BrowserSdk } from '../sdk.js';
+  import { loadPrinterSdk, type BrowserSdk } from '../../sdk.js';
   import {
     createSession,
     interrupted,

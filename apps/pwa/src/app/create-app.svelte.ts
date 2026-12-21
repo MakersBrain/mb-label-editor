@@ -25,9 +25,9 @@ import {
   type StudioServices,
 } from '@makersbrain/studio-editor';
 import { EditorDatabase } from '@makersbrain/studio-editor/persistence';
-import { createDriveAssetSource } from '../google-drive/asset-source.js';
-import { configuredDrive } from '../google-drive/index.js';
-import { createDriveSession } from '../google-drive/session.svelte.js';
+import { createDriveAssetSource } from '../integrations/google-drive/asset-source.js';
+import { configuredDrive } from '../integrations/google-drive/index.js';
+import { createDriveSession } from '../integrations/google-drive/session.svelte.js';
 import { loadPrinterSdk } from '../sdk.js';
 import { createDocumentFileService } from './document-files.js';
 import { createDocumentSession } from './document-session.svelte.js';

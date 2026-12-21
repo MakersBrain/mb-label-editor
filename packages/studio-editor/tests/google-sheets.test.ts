@@ -3,10 +3,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
-import { validSnapshot, type InventoryRow, type MappedSnapshot } from '../../../apps/pwa/src/google-sheets/handoff.js';
-import { reviewInventory, reviewMapped } from '../../../apps/pwa/src/google-sheets/inventory.js';
-import { reviewDraft, startDraft } from '../../../apps/pwa/src/google-sheets/editing.js';
-import { preparePreviews } from '../../../apps/pwa/src/google-sheets/preview.js';
+import {
+  validSnapshot,
+  type InventoryRow,
+  type MappedSnapshot,
+} from '../../../apps/pwa/src/integrations/google-sheets/handoff.js';
+import { reviewInventory, reviewMapped } from '../../../apps/pwa/src/integrations/google-sheets/inventory.js';
+import { reviewDraft, startDraft } from '../../../apps/pwa/src/integrations/google-sheets/editing.js';
+import { preparePreviews } from '../../../apps/pwa/src/integrations/google-sheets/preview.js';
 import { bundledFace, withThermalFallback } from '../src/sources/fonts/bundled-fonts.js';
 import { defaultDocument, type TextElement } from '../src/model/model.js';
 

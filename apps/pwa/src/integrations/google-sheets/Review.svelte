@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-  import { language, tr } from '../locale.js';
+  import { language, tr } from '../../locale.js';
   import { labels, copies, summary } from './counts.js';
   import { onDestroy, onMount, untrack } from 'svelte';
   import PrintPanel from './PrintPanel.svelte';
-  import workshop from '../../../../integrations/google-sheets/example-label.json?raw';
+  import workshop from '../../../../../integrations/google-sheets/example-label.json?raw';
   import {
     EditorDatabase,
     DataGrid,
@@ -18,7 +18,7 @@
     type DataTable,
     type RasterPreview,
   } from '@makersbrain/studio-editor';
-  import { loadPrinterSdk } from '../sdk.js';
+  import { loadPrinterSdk } from '../../sdk.js';
   import { configuredDrive, driveMessage } from '../google-drive/index.js';
   import type { Snapshot, InventoryRow } from './handoff.js';
   import { mappedLayout, readLayout } from './templates.js';

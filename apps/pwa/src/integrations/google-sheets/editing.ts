@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { emptyLayout, type LabelDocument } from '@makersbrain/studio-editor';
-import { tr } from '../locale.js';
+import { tr } from '../../locale.js';
 import { reviewMapped, type Review } from './inventory.js';
 
 export interface SheetDraft {

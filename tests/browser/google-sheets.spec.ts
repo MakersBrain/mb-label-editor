@@ -913,7 +913,7 @@ test('Sheets reuses large artwork and preserves preview pixels and printer comma
   await page.goto('/#google-sheets');
   const result = await page.evaluate(async () => {
     const { loadPrinterSdk, imageDocument } = await import('/src/sdk.js');
-    const { sheetRenderer } = await import('/src/google-sheets/thermal.js');
+    const { sheetRenderer } = await import('/src/integrations/google-sheets/thermal.js');
     const sdk = await loadPrinterSdk();
     const canvas = new OffscreenCanvas(768, 513);
     const ctx = canvas.getContext('2d')!;

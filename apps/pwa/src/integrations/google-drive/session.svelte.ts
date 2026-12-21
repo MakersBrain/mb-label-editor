@@ -12,10 +12,10 @@ import {
   type EditorStore,
   type LabelDocument,
 } from '@makersbrain/studio-editor';
-import { maxDataFileBytes, openDataFile } from '../data/files.js';
-import type { DocumentSessionDependencies } from '../app/document-session.svelte.js';
+import { maxDataFileBytes, openDataFile } from '../../data/files.js';
+import type { DocumentSessionDependencies } from '../../app/document-session.svelte.js';
 import { maxTemplateBytes } from '../google-sheets/preview.js';
-import { libraryText, tr } from '../locale.js';
+import { libraryText, tr } from '../../locale.js';
 import type { DriveLaunch } from './launch.js';
 import { spreadsheetType } from './google.js';
 import { personalLibrary, type LibraryFile } from './library.svelte.js';

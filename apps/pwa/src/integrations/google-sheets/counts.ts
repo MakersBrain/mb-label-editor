@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { tr } from '../locale.js';
+import { tr } from '../../locale.js';
 
 export function labels(n: number) {
   return n + ' ' + (n === 1 ? tr('label', 'étiquette') : tr('labels', 'étiquettes'));

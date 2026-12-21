@@ -235,12 +235,12 @@ final count and return to edit a selection without losing their layout.
 [guide]: user-guide.md#choose-data-for-a-batch
 [addon]: https://developers.google.com/workspace/add-ons/guides/editor-restrictions
 [handoff]: ../integrations/google-sheets/addon/README.md
-[drive]: ../apps/pwa/src/google-drive/google.ts
+[drive]: ../apps/pwa/src/integrations/google-drive/google.ts
 [access]: https://developers.google.com/workspace/drive/api/guides/api-specific-auth
 [tabs]: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/get
 [values]: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/get
-[bridge]: ../apps/pwa/src/google-sheets/handoff.ts
-[draft]: ../apps/pwa/src/google-sheets/editing.ts
+[bridge]: ../apps/pwa/src/integrations/google-sheets/handoff.ts
+[draft]: ../apps/pwa/src/integrations/google-sheets/editing.ts
 [session]: ../apps/pwa/src/app/document-session.svelte.ts
 [batch]: ../packages/studio-editor/src/output/print/batch.ts
 [pdf]: ../packages/studio-editor/src/output/print/batch-pdf.ts

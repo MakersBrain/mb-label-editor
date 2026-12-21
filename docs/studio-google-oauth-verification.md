@@ -191,8 +191,8 @@ deployment or login prompt alone does not establish verification.
 [clients]: https://console.cloud.google.com/auth/clients?project=makersbrain-production
 [center]: https://console.cloud.google.com/auth/verification?project=makersbrain-production
 [search]: https://search.google.com/search-console
-[scopes]: ../apps/pwa/src/google-drive/google.ts
-[auth]: ../apps/pwa/src/google-drive/index.ts
+[scopes]: ../apps/pwa/src/integrations/google-drive/google.ts
+[auth]: ../apps/pwa/src/integrations/google-drive/index.ts
 [manifest]: ../integrations/google-sheets/appsscript.json
 [guide]: user-guide.md
 [label]: ../integrations/google-sheets/atelier-products.mbs.json

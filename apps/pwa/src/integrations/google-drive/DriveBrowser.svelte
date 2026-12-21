@@ -9,7 +9,7 @@
     type EditorStore,
     type Point,
   } from '@makersbrain/studio-editor';
-  import { libraryText as tr } from '../locale.js';
+  import { libraryText as tr } from '../../locale.js';
   import { directories, requireConfirmation } from './folders.js';
   import { placeAsset } from './assets.js';
   import { driveUrl } from './storage.js';

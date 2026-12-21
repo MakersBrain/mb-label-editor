@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { documentInputs, emptyLayout, openDocument, type LabelDocument } from '@makersbrain/studio-editor';
-import { tr } from '../locale.js';
-import { loadPrinterSdk } from '../sdk.js';
+import { tr } from '../../locale.js';
+import { loadPrinterSdk } from '../../sdk.js';
 import { validTemplate, type TemplateRef } from './handoff.js';
 import { invalidMediaMessage, maxTemplateBytes, validMedia } from './preview.js';
 
