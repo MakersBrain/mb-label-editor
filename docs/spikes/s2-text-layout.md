@@ -4,9 +4,10 @@
 
 Decision record for spike S2 of the [universal editor
 plan](../universal-editor-plan.md#103-spikes). Spike code: branch
-`spike/s2-text-layout` of `mb-printer-sdk`, commits `38129ea` and `3b8b551`
+`spike/s2-text-layout` of `mb-printer-sdk`, commits `44d8a91` and `e02f794`
 (after review), folder `spikes/s2/` (a standalone cargo workspace from the SDK
-pin `b7a5d36`). Run on 2026-12-21.
+pin `b7a5d36`). The demo PDFs are not committed, because the SDK forbids PDFs
+in its history; the demo commands write them again. Run on 2026-12-21.
 
 ## Question
 
