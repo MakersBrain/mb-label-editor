@@ -1064,5 +1064,7 @@ No success measures are defined for release 1.
   the viewport's pointer and pen key handling, the selection marquee and the
   screen chrome. Markup, classes and styles are unchanged: the browser and
   visual suites pass, and the canvas DOM and computed styles match the
-  pre-split build across 51 probed states (selection, guides, node editing,
-  drawing previews, pen drafts, inline text editing, thermal and continuous).
+  pre-split build across 51 probed states (selection, guides, node selection
+  and drags, drawing previews, pen drafts, inline text editing, thermal and
+  continuous). The review checked node insertion with a separate probe;
+  embedded font registration is covered by the browser suite.

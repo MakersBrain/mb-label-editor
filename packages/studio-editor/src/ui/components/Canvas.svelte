@@ -247,6 +247,7 @@
     pointer-events: none;
     font-size: var(--mble-text-micro);
   }
+  /* DrawPreview.svelte repeats these declarations as `span.draw-preview`: change both together. */
   .chrome > span {
     position: absolute;
     max-width: 40%;
