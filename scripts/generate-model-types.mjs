@@ -35,25 +35,66 @@ try {
 }
 const schema = JSON.parse(text);
 
+// Keywords whose value maps names to schemas: a key in such a map is a name, never a keyword.
+const SCHEMA_MAPS = new Set(['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas']);
+
+/** The schema of property `name` in an `allOf` entry, following a local `$ref`. */
+function propertyOf(entry, name) {
+  const target = entry.$ref
+    ? entry.$ref
+        .replace(/^#\//, '')
+        .split('/')
+        .reduce((node, key) => node?.[key], schema)
+    : entry;
+  return target?.properties?.[name];
+}
+
 /**
  * Shapes the schema for the generator without changing what a valid document looks like:
  * - `if`/`then`/`else` only add rules on top of the shape; left in, they turn into `[k: string]: unknown`.
- *   An `allOf` entry that held nothing else is dropped with them.
+ *   An `allOf` entry that held nothing else is dropped with them. A property of that name stays.
+ * - A `required` beside an `allOf` names properties the generator cannot see, so it leaves them optional
+ *   (a story's `defaults` would lose `font` and `size`). It moves into an `allOf` entry of its own that
+ *   repeats those properties' schemas.
+ * - An item count turns an array into a tuple, which `map` and `filter` cannot return. Only a fixed count
+ *   stays a tuple (path values, CMYK, Lab, and the empty `Z` values); other counts are left to validation.
  * - A `$ref` with sibling keywords makes the generator copy the target under a new name (`Stroke1`) or
  *   intersect it with the default's type (`Permille & number`). The `default` goes; a `description` stays
  *   for the doc comment, with the reference moved into an `allOf` so the named type is kept.
  */
-function normalise(node) {
-  if (Array.isArray(node)) return node.map(normalise);
+function normalise(node, isMap = false) {
+  if (Array.isArray(node)) return node.map((entry) => normalise(entry));
   if (node === null || typeof node !== 'object') return node;
   const result = {};
   for (const [key, value] of Object.entries(node)) {
+    if (isMap) {
+      result[key] = normalise(value);
+      continue;
+    }
     if (key === 'if' || key === 'then' || key === 'else') continue;
-    result[key] = normalise(value);
+    result[key] = normalise(value, SCHEMA_MAPS.has(key));
   }
+  if (isMap) return result;
   if (Array.isArray(result.allOf)) {
     result.allOf = result.allOf.filter((entry) => Object.keys(entry).length > 0);
     if (result.allOf.length === 0) delete result.allOf;
+  }
+  if (Array.isArray(result.allOf) && Array.isArray(result.required) && !result.properties) {
+    const properties = {};
+    for (const name of result.required) {
+      const found = result.allOf.map((entry) => propertyOf(entry, name)).find(Boolean);
+      if (!found) throw new Error(`required property ${name} is in none of the allOf entries`);
+      // The shape only: the description is the optional property's, such as "Absent: the default font".
+      const shape = { ...found };
+      delete shape.description;
+      properties[name] = normalise(shape);
+    }
+    result.allOf.push({ type: 'object', required: result.required, properties });
+    delete result.required;
+  }
+  if (result.type === 'array' && result.minItems !== result.maxItems && result.maxItems !== 0) {
+    delete result.minItems;
+    delete result.maxItems;
   }
   if (result.$ref && Object.keys(result).length > 1) {
     const { $ref, ...annotations } = result;
@@ -81,10 +122,12 @@ const banner = `// SPDX-License-Identifier: AGPL-3.0-or-later
  * Generator: scripts/generate-model-types.mjs with json-schema-to-typescript ${generatorVersion}
  *
  * The types carry the shape the schema describes, not every rule of it. The rules JSON Schema expresses
- * but TypeScript cannot (string patterns and formats, numeric ranges and integers, lengths and item limits,
- * unique items, the extension key pattern, the output profile's if/then rules) and the document rules of
- * E1-05 are checked by validation, not by the compiler. A value of these types is not a valid document
- * until it has been validated.
+ * but TypeScript cannot (string patterns and formats, numeric ranges and integers, string lengths, item
+ * counts other than a fixed one, unique items, the extension key pattern, the output profile's if/then
+ * rules) and the document rules of E1-05 are checked by validation, not by the compiler. A \`oneOf\` whose
+ * alternatives share no tag is a plain union, not an exclusive one: a font source with both a resource and
+ * a builtin name, or a sheet with both a preset and kind grid, compiles. A value of these types is not a
+ * valid document until it has been validated.
  */`;
 
 const generated = await compile(normalised, 'StudioDocument', {

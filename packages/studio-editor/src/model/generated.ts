@@ -7,10 +7,12 @@
  * Generator: scripts/generate-model-types.mjs with json-schema-to-typescript 15.0.4
  *
  * The types carry the shape the schema describes, not every rule of it. The rules JSON Schema expresses
- * but TypeScript cannot (string patterns and formats, numeric ranges and integers, lengths and item limits,
- * unique items, the extension key pattern, the output profile's if/then rules) and the document rules of
- * E1-05 are checked by validation, not by the compiler. A value of these types is not a valid document
- * until it has been validated.
+ * but TypeScript cannot (string patterns and formats, numeric ranges and integers, string lengths, item
+ * counts other than a fixed one, unique items, the extension key pattern, the output profile's if/then
+ * rules) and the document rules of E1-05 are checked by validation, not by the compiler. A `oneOf` whose
+ * alternatives share no tag is a plain union, not an exclusive one: a font source with both a resource and
+ * a builtin name, or a sheet with both a preset and kind grid, compiles. A value of these types is not a
+ * valid document until it has been validated.
  */
 
 export type Id = string;
@@ -28,33 +30,13 @@ export type Paint =
        * Linear gradients only.
        */
       angle?: Millidegrees;
-      /**
-       * @minItems 2
-       * @maxItems 32
-       */
-      stops: [
-        {
-          offset: Permille;
-          /**
-           * Transparency comes from the colour's alpha.
-           */
-          color: ColorRef;
-        },
-        {
-          offset: Permille;
-          /**
-           * Transparency comes from the colour's alpha.
-           */
-          color: ColorRef;
-        },
-        ...{
-          offset: Permille;
-          /**
-           * Transparency comes from the colour's alpha.
-           */
-          color: ColorRef;
-        }[],
-      ];
+      stops: {
+        offset: Permille;
+        /**
+         * Transparency comes from the colour's alpha.
+         */
+        color: ColorRef;
+      }[];
     }
   | {
       type: 'pattern';
@@ -170,11 +152,7 @@ export type Star = Common &
 export type Path = Common &
   ShapePaint & {
     type: 'path';
-    /**
-     * @minItems 1
-     * @maxItems 100000
-     */
-    commands: [PathCommand, ...PathCommand[]];
+    commands: PathCommand[];
     fillRule?: 'nonzero' | 'evenodd';
     /**
      * Present when the path was made by converting text to outlines.
@@ -242,42 +220,16 @@ export type PathGenerator =
       perspective: 'one-point' | 'two-point';
       /**
        * Vanishing points in thousandths of the element box from its top-left corner, as the editor stores them. A point may lie outside the box, from -1000 to 2000 on each axis.
-       *
-       * @minItems 1
-       * @maxItems 2
        */
-      vanishing:
-        | [
-            {
-              x: BoxThousandths;
-              y: BoxThousandths;
-            },
-          ]
-        | [
-            {
-              x: BoxThousandths;
-              y: BoxThousandths;
-            },
-            {
-              x: BoxThousandths;
-              y: BoxThousandths;
-            },
-          ];
+      vanishing: {
+        x: BoxThousandths;
+        y: BoxThousandths;
+      }[];
       /**
        * The editor's depth times 1,000: from 50 to 2000, 1000 by default.
        */
       depth: number;
-      /**
-       * @maxItems 6
-       */
-      faceFills?:
-        | []
-        | [ColorRef]
-        | [ColorRef, ColorRef]
-        | [ColorRef, ColorRef, ColorRef]
-        | [ColorRef, ColorRef, ColorRef, ColorRef]
-        | [ColorRef, ColorRef, ColorRef, ColorRef, ColorRef]
-        | [ColorRef, ColorRef, ColorRef, ColorRef, ColorRef, ColorRef];
+      faceFills?: ColorRef[];
     }
   | {
       kind: 'dipPen';
@@ -326,10 +278,7 @@ export type Qr = Common & {
 };
 export type Group = Common & {
   type: 'group';
-  /**
-   * @minItems 1
-   */
-  children: [Id, ...Id[]];
+  children: Id[];
 };
 
 export interface StudioDocument {
@@ -346,21 +295,15 @@ export interface StudioDocument {
     unit?: 'mm' | 'cm' | 'in' | 'pt' | 'px';
     pxPerInch?: number;
   };
-  /**
-   * @minItems 1
-   * @maxItems 200
-   */
-  pages: [Page, ...Page[]];
+  pages: Page[];
   stories?: Story[];
   resources?: Resource[];
   fonts?: Font[];
   swatches?: Swatch[];
   /**
    * At least one (decision W10). Home creates a pdf profile for a blank design and a thermal profile for a label.
-   *
-   * @minItems 1
    */
-  outputs: [OutputProfile, ...OutputProfile[]];
+  outputs: OutputProfile[];
   /**
    * Profile used when the user prints or exports without choosing. Absent: the first profile.
    */
@@ -402,8 +345,6 @@ export interface Page {
   }[];
   /**
    * Every element of the page, groups and their children included. Array order is paint order, bottom first.
-   *
-   * @maxItems 10000
    */
   elements: Element[];
 }
@@ -486,34 +427,29 @@ export interface Story {
   /**
    * Every story names its font, so the canvas and every output draw the same face (decision W7).
    */
-  defaults: CharStyle & ParagraphStyle;
+  defaults: CharStyle &
+    ParagraphStyle & {
+      font: Id;
+      size: UmPositive;
+    };
   /**
    * The whole story. A line feed separates paragraphs. May contain {{field}} expressions.
    */
   text: string;
   /**
    * Styled pieces whose texts join to exactly text. Each falls back to defaults for what it leaves out. Absent: the whole text uses defaults.
-   *
-   * @minItems 1
    */
-  runs?: [
-    {
-      text: string;
-    } & CharStyle,
-    ...({
-      text: string;
-    } & CharStyle)[],
-  ];
+  runs?: ({
+    text: string;
+  } & CharStyle)[];
   /**
    * Settings of each paragraph, in order. Absent or shorter than the text: defaults apply.
    */
   paragraphs?: ParagraphStyle[];
   /**
    * Reserved for flow mode: the threaded frames that show this story, in reading order. Absent: one frame shows it.
-   *
-   * @minItems 2
    */
-  frames?: [Id, Id, ...Id[]];
+  frames?: Id[];
 }
 export interface CharStyle {
   /**
@@ -683,11 +619,7 @@ export interface SheetExplicit {
   kind: 'explicit';
   paperWidth: UmPositive;
   paperHeight: UmPositive;
-  /**
-   * @minItems 1
-   * @maxItems 1000
-   */
-  slots: [Bounds, ...Bounds[]];
+  slots: Bounds[];
 }
 export interface Continuous {
   lengthMode: 'fixed' | 'fit-content';
@@ -699,9 +631,6 @@ export interface Continuous {
   batchLength?: 'per-record' | 'uniform-longest';
 }
 export interface Data {
-  /**
-   * @maxItems 512
-   */
   fields: {
     key: string;
     label?: string;
