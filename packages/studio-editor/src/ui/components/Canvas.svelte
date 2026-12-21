@@ -4,44 +4,29 @@
   import {
     CANVAS_PX_PER_MM,
     box3dPathCommands,
-    hitTestElement,
-    pathSubpaths,
     smoothFreehandPoints,
     spiralPathCommands,
     type ResizeHandle,
   } from '../../core/geometry/canvas-geometry.js';
-  import { evaluateTemplate } from '../../core/template/evaluate.js';
   import {
     elementRootBounds,
     elementRootOffset,
     selectionBounds as rootSelectionBounds,
   } from '../../core/geometry/zones.js';
   import type { DocumentMaterializer } from '../../engine/materialization.js';
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
   import { labelToScreen, screenToLabel, PX_PER_MM, RULER_SIZE } from '../../core/view.js';
-  import { fontStack } from '../../sources/fonts/fonts.js';
-  import { currentResolvedRecord } from '../../core/template/derived.js';
   import { deletePathNode, insertPathNode, patchElement, updateGeneratedPath } from '../../core/commands.js';
   import Viewport from '../canvas/Viewport.svelte';
   import PageView from '../canvas/PageView.svelte';
   import ProofPreview from '../canvas/ProofPreview.svelte';
+  import ElementLayer from '../canvas/ElementLayer.svelte';
   import type { PrinterDefinition, PrinterSdk } from '../../engine/sdk-types.js';
   import RichTextEditor from './RichTextEditor.svelte';
-  import { elementRuns, resolveRun, runLines } from '../../core/text/text-runs.js';
-  import { mergeText } from '../../core/template/materialize.js';
-  import type {
-    Bounds,
-    FontResource,
-    LabelDocument,
-    LabelElement,
-    Point,
-    Resource,
-    TextElement,
-    TextRun,
-  } from '../../model/model.js';
-  import { elementAncestry, isEffectivelyLocked, isEffectivelyVisible } from '../../model/model.js';
-  import { shapePathData, shapeVertices } from '../../core/geometry/shape-geometry.js';
+  import type { Bounds, LabelDocument, LabelElement, Point, TextElement } from '../../model/model.js';
+  import { isEffectivelyLocked } from '../../model/model.js';
+  import { shapeVertices } from '../../core/geometry/shape-geometry.js';
   import { rebasePathCommands } from '../../core/geometry/path-operations.js';
   import type { InsertType } from '../../core/insert.js';
   interface Props {
@@ -97,92 +82,6 @@
     previousTool = tool;
   });
   const pxPerMm = CANVAS_PX_PER_MM;
-  let cycleState: { x: number; y: number; ids: string[]; index: number } | undefined;
-  /** Groups are not drawn, so a click on a grouped child targets its outermost group unless the user already entered the group. */
-  function dragTargetFor(element: LabelElement, deep: boolean): LabelElement {
-    if (deep) return element;
-    const selected = editor.selection;
-    const chain = elementAncestry(editor.document, element);
-    return chain.find((item) => selected.has(item.id)) ?? chain[chain.length - 1];
-  }
-  function startDrag(event: PointerEvent, element: LabelElement) {
-    if (editor.tool === 'pen' || editor.tool === 'pencil' || editor.tool === 'nodes') return;
-    const viewportRect = viewportElement?.getBoundingClientRect();
-    if (viewportRect) {
-      const point = screenToLabel(
-        { x: event.clientX - viewportRect.left, y: event.clientY - viewportRect.top },
-        editor.view,
-        { width: editor.document.media.width, height: displayHeight },
-      );
-      const tolerance = Math.max(1.5 / editor.view.zoom, 0.35);
-      if (!event.altKey && !hitTestElement(element, point, tolerance)) {
-        const underlying = document
-          .elementsFromPoint(event.clientX, event.clientY)
-          .find((node) => node.classList.contains('element') && node !== event.currentTarget) as
-          HTMLElement | undefined;
-        const id = underlying?.dataset.id;
-        if (!element.groupId && id && id !== element.id) {
-          editor.select([id], event.shiftKey);
-          return;
-        }
-      }
-    }
-    const target =
-      !event.ctrlKey && !event.metaKey && element.groupId
-        ? (editor.document.elements.find((item) => item.id === element.groupId) ?? element)
-        : dragTargetFor(element, event.ctrlKey || event.metaKey);
-    if (isEffectivelyLocked(editor.document, target)) return;
-    const handle = event.currentTarget as HTMLElement;
-    handle.setPointerCapture(event.pointerId);
-    const current = editor.selection;
-    const ids = current.has(target.id) ? [...current] : event.shiftKey ? [...current, target.id] : [target.id];
-    editor.select([target.id], event.shiftKey);
-    interactions.beginMove(event, ids);
-    event.stopPropagation();
-  }
-  /** Double-clicking a grouped child enters the group and selects that child on its own. */
-  function enterElement(event: MouseEvent, element: LabelElement) {
-    editor.select([element.id]);
-    event.stopPropagation();
-  }
-  function clickElement(event: MouseEvent, element: LabelElement) {
-    if (event.detail > 1) return;
-    let target =
-      !event.ctrlKey && !event.metaKey && element.groupId
-        ? (editor.document.elements.find((item) => item.id === element.groupId) ?? element)
-        : dragTargetFor(element, event.ctrlKey || event.metaKey);
-    if (event.altKey && viewportElement) {
-      const rect = viewportElement.getBoundingClientRect();
-      const point = screenToLabel({ x: event.clientX - rect.left, y: event.clientY - rect.top }, editor.view, {
-        width: editor.document.media.width,
-        height: displayHeight,
-      });
-      const candidates = sortedElements
-        .filter((item) => isEffectivelyVisible(displayDocument, item) && !isEffectivelyLocked(displayDocument, item))
-        .filter((item) => hitTestElement(item, point, Math.max(1.5 / editor.view.zoom, 0.35)))
-        .map((item) =>
-          !event.ctrlKey && !event.metaKey && item.groupId
-            ? (editor.document.elements.find((candidate) => candidate.id === item.groupId) ?? item)
-            : item,
-        )
-        .filter((item, index, items) => items.findIndex((candidate) => candidate.id === item.id) === index);
-      const ids = candidates.map((item) => item.id);
-      const samePoint = cycleState && Math.hypot(cycleState.x - point.x, cycleState.y - point.y) < 0.01;
-      const sameCandidates =
-        samePoint && cycleState?.ids.length === ids.length && cycleState.ids.every((id, index) => id === ids[index]);
-      const index = sameCandidates
-        ? (cycleState!.index + 1) % Math.max(ids.length, 1)
-        : Math.max(0, ids.indexOf(target.id));
-      if (ids.length) {
-        cycleState = { x: point.x, y: point.y, ids, index };
-        target = candidates[index];
-      }
-    } else {
-      cycleState = undefined;
-    }
-    editor.select([target.id], event.shiftKey);
-    event.stopPropagation();
-  }
   /** The selection box is the only grab surface a group has, so dragging its interior moves the whole selection. */
   function startSelectionDrag(event: PointerEvent) {
     if (event.button !== 0) return;
@@ -328,84 +227,6 @@
   }
   /** Bound from the Viewport: pointer positions convert to label space from its box. */
   let viewportElement: HTMLElement | undefined = $state.raw();
-  function movesWithDrag(element: LabelElement): boolean {
-    return !!movedIds && elementAncestry(editor.document, element).some((item) => movedIds!.has(item.id));
-  }
-  /** `rank` is the element's dense position in paint order, so a stored zIndex can never outrank the canvas chrome. */
-  const styleFor = (element: LabelElement, offset: Point, preview: Point | undefined, rank: number) => {
-    const delta = preview ?? { x: 0, y: 0 };
-    const shape =
-      element.type === 'line' ||
-      element.type === 'rectangle' ||
-      element.type === 'ellipse' ||
-      element.type === 'triangle' ||
-      element.type === 'polygon' ||
-      element.type === 'star' ||
-      element.type === 'path'
-        ? element
-        : undefined;
-    const visual = shape
-      ? `--mb-fill:${shape.filled ? fillPaint(shape) : 'transparent'};--mb-stroke:${shape.strokeColor ?? 'black'};--mb-stroke-width:${shape.strokeWidth}px;--mb-stroke-style:${shape.strokeDash === 'dashed' ? 'dashed' : shape.strokeDash === 'dotted' ? 'dotted' : 'solid'};--mb-stroke-cap:${shape.strokeCap ?? 'butt'};--mb-stroke-join:${shape.strokeJoin ?? 'miter'};--mb-radius:${Math.max(0, ('cornerRadius' in shape ? shape.cornerRadius : 0) ?? 0) * pxPerMm}px;--mb-polygon:${polygonClip(shape)};`
-      : '';
-    return `${visual}left:${(element.transform.x + offset.x + delta.x) * pxPerMm}px;top:${(element.transform.y + offset.y + delta.y) * pxPerMm}px;width:${element.transform.width * pxPerMm}px;height:${element.transform.height * pxPerMm}px;transform:rotate(${element.transform.rotation}deg);opacity:${element.opacity ?? 1};z-index:${rank}${element.type === 'line' ? ';height:1px;transform-origin:50% 50%' : ''}`;
-  };
-  function fillPaint(
-    element: Extract<
-      LabelElement,
-      { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }
-    >,
-  ): string {
-    const pattern = element.fillPattern;
-    if (pattern) {
-      const scale = Math.max(0.5, Math.min(20, pattern.scale)) * pxPerMm;
-      if (pattern.type === 'dots')
-        return `radial-gradient(circle,${pattern.foreground} 0 ${Math.max(1, scale * 0.12)}px,transparent ${Math.max(1, scale * 0.13)}px) 0 0 / ${scale}px ${scale}px,${pattern.background}`;
-      if (pattern.type === 'diagonal')
-        return `repeating-linear-gradient(45deg,${pattern.background} 0 ${scale * 0.4}px,${pattern.foreground} ${scale * 0.4}px ${scale * 0.6}px)`;
-      return `repeating-linear-gradient(0deg,transparent 0 ${scale * 0.9}px,${pattern.foreground} ${scale * 0.9}px ${scale}px),repeating-linear-gradient(90deg,${pattern.background} 0 ${scale * 0.9}px,${pattern.foreground} ${scale * 0.9}px ${scale}px)`;
-    }
-    const gradient = element.fillGradient;
-    if (!gradient || gradient.stops.length < 2) return element.fillColor ?? 'black';
-    const stops = gradient.stops
-      .map((stop) => `${stop.color} ${Math.max(0, Math.min(100, stop.offset * 100))}%`)
-      .join(',');
-    return gradient.type === 'radial'
-      ? `radial-gradient(circle,${stops})`
-      : `linear-gradient(${gradient.angle}deg,${stops})`;
-  }
-  function polygonClip(
-    element: Extract<
-      LabelElement,
-      { type: 'line' | 'rectangle' | 'ellipse' | 'triangle' | 'polygon' | 'star' | 'path' }
-    >,
-  ): string {
-    if (element.type !== 'polygon' && element.type !== 'star') return 'none';
-    const points = shapeVertices(element).map(([x, y]) => `${(x * 100).toFixed(2)}% ${(y * 100).toFixed(2)}%`);
-    return `polygon(${points.join(',')})`;
-  }
-  function pathD(element: Extract<LabelElement, { type: 'path' }>): string {
-    return element.commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');
-  }
-  function pathDCommands(commands: import('../../model/model.js').PathCommand[]): string {
-    return commands.map((command) => `${command.kind}${command.values.join(' ')}`).join(' ');
-  }
-  function textPathFor(element: LabelElement): Extract<LabelElement, { type: 'path' }> | undefined {
-    if (element.type !== 'text' || !element.textPathId) return undefined;
-    const path = displayDocument.elements.find((item) => item.id === element.textPathId);
-    return path?.type === 'path' ? path : undefined;
-  }
-  function rootPathD(element: Extract<LabelElement, { type: 'path' }>): string {
-    const bounds = elementRootBounds(displayDocument, element);
-    return element.commands
-      .map((command) => {
-        if (command.kind === 'Z') return 'Z';
-        const values = command.values.map((value, index) =>
-          String((index % 2 ? bounds.y : bounds.x) + value * (index % 2 ? bounds.height : bounds.width)),
-        );
-        return `${command.kind}${values.join(' ')}`;
-      })
-      .join(' ');
-  }
   type PathNode = { key: string; commandIndex: number; valueOffset: number; x: number; y: number; control: boolean };
   type PathHandle = {
     key: string;
@@ -838,152 +659,6 @@
       .join(' ');
   }
   const displayDocument = $derived(dragPreview ?? editor.document);
-  const resourcesById = $derived(new Map(editor.document.resources.map((item) => [item.id, item])));
-  /** Data URLs are built once per resource object; rebuilding a base64 string per render made every element re-render pay for embedded images. */
-  const resourceUrls = new WeakMap<Resource, string>();
-  function resourceUrl(resource: Resource): string {
-    let url = resourceUrls.get(resource);
-    if (!url) {
-      url = `data:${resource.mimeType};base64,${resource.data}`;
-      resourceUrls.set(resource, url);
-    }
-    return url;
-  }
-  const sortedElements = $derived([...displayDocument.elements].sort((a, b) => a.zIndex - b.zIndex));
-  const movedIds = $derived(drag?.kind === 'move' ? new Set(drag.ids) : undefined);
-  const currentRecord = $derived(currentResolvedRecord(editor.document.template));
-  /** Text on the canvas shows the selected record's values; the raw expression stays editable in Properties. */
-  function merged(source: string): string {
-    if (!currentRecord || !source.includes('{{')) return source;
-    try {
-      return evaluateTemplate(source, { record: currentRecord, locale: globalThis.navigator?.language });
-    } catch {
-      return source;
-    }
-  }
-  const verticalPlacement: Record<string, string> = { top: 'flex-start', middle: 'center', bottom: 'flex-end' };
-  // Plain variable: it is created lazily from template expressions, where state writes are forbidden.
-  let measurer: CanvasRenderingContext2D | null | undefined;
-  /** Width in pixels of the widest line, at the element's own face and size. */
-  /** Widest line of a text run, memoised by font and text; cleared when an embedded face registers because its metrics change. */
-  const lineWidths = new Map<string, number>();
-  function lineWidth(element: Extract<LabelElement, { type: 'text' }>, text: string, size: number): number {
-    if (measurer === undefined)
-      measurer = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
-    if (!measurer || !text) return 0;
-    const font = `${element.fontWeight} ${size * pxPerMm}px ${element.fontFamily}`;
-    const key = `${font}\u0000${text}`;
-    const cached = lineWidths.get(key);
-    if (cached !== undefined) return cached;
-    if (lineWidths.size > 2000) lineWidths.clear();
-    measurer.font = font;
-    const width = Math.max(...text.split('\n').map((line) => measurer!.measureText(line).width));
-    lineWidths.set(key, width);
-    return width;
-  }
-  /** The runs the canvas shows: the selected record's values merged in, each keeping its run's style. */
-  function displayRuns(element: TextElement): TextRun[] {
-    if (!currentRecord || !element.text.includes('{{')) return elementRuns(element);
-    try {
-      const merged = mergeText(element, { record: currentRecord, locale: globalThis.navigator?.language });
-      return elementRuns({ ...element, ...merged });
-    } catch {
-      return elementRuns(element);
-    }
-  }
-  /** Widest line of styled runs in pixels, each run measured in its own face and size. */
-  function runsWidth(element: TextElement, runs: TextRun[]): number {
-    if (measurer === undefined)
-      measurer = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
-    if (!measurer) return 0;
-    let widest = 0;
-    for (const line of runLines(element, runs)) {
-      let width = 0;
-      for (const run of line) {
-        const style = resolveRun(element, run);
-        measurer.font = `${style.fontStyle === 'italic' ? 'italic ' : ''}${style.fontWeight} ${style.fontSize * pxPerMm}px ${style.fontFamily}`;
-        width += measurer.measureText(run.text).width + style.letterSpacing * pxPerMm * [...run.text].length;
-      }
-      widest = Math.max(widest, width);
-    }
-    return widest;
-  }
-  /** Shrink-to-fit scales every run alike, as the SDK does: the factor for the largest run. */
-  /**
-   * The body of styled text has no size of its own: with a line height in proportion, each line
-   * is then as tall as its largest run, as the printer lays it out, and never the box's size. Nor
-   * an underline: one on the body would run under every run, whatever the run says.
-   */
-  const RUNS_BODY = ';font-size:0;text-decoration:none';
-  /** `generation` changes when an embedded face finishes loading, so the fit is measured again. */
-  function runsFit(element: TextElement, runs: TextRun[], generation = 0): number {
-    void generation;
-    if (element.overflow !== 'shrink-to-fit') return 1;
-    const widest = runsWidth(element, runs);
-    const tallest = Math.max(...runs.map((run) => resolveRun(element, run).fontSize));
-    return Math.min(1, widest ? (element.transform.width * pxPerMm) / widest : 1, element.transform.height / tallest);
-  }
-  /** Each run's own settings as CSS, at the fitted scale. */
-  function runStyle(element: TextElement, run: TextRun, fit: number): string {
-    const style = resolveRun(element, run);
-    return `font-family:${fontStack(style.fontFamily)};font-weight:${style.fontWeight};font-size:${style.fontSize * fit * pxPerMm}px;letter-spacing:${style.letterSpacing * fit * pxPerMm}px;font-style:${style.fontStyle};text-decoration:${style.underline ? 'underline' : 'none'}${style.color ? `;color:${style.color}` : ''}`;
-  }
-  /** Mirrors the SDK's shrink-to-fit: one linear scale down to whichever of the box's width or height binds first. */
-  function fittedFontSize(element: Extract<LabelElement, { type: 'text' }>, text: string): number {
-    const widest = lineWidth(element, text, element.fontSize);
-    return (
-      element.fontSize *
-      Math.min(
-        1,
-        widest ? (element.transform.width * pxPerMm) / widest : 1,
-        element.transform.height / element.fontSize,
-      )
-    );
-  }
-  /** Vertical placement lives on the box; the line itself is a block so an over-long line clips from its trailing edge, the way the printer truncates it. */
-  const textBoxStyle = (element: Extract<LabelElement, { type: 'text' }>): string =>
-    `display:flex;align-items:${verticalPlacement[element.verticalAlign] ?? 'center'};overflow:${element.overflow === 'auto-height' ? 'visible' : 'hidden'}`;
-  /** The SDK owns the printed layout, so the canvas honours the same overflow rules instead of always wrapping and clipping. */
-  function textStyle(element: Extract<LabelElement, { type: 'text' }>, _generation = 0): string {
-    const text = merged(element.text);
-    const wraps = element.overflow === 'word-wrap' || element.overflow === 'auto-height';
-    const styled = element.runs?.length ? displayRuns(element) : undefined;
-    const fit = styled ? runsFit(element, styled) : 1;
-    const size = styled
-      ? element.fontSize * fit
-      : element.overflow === 'shrink-to-fit'
-        ? fittedFontSize(element, text)
-        : element.fontSize;
-    const width = styled ? runsWidth(element, styled) * fit : lineWidth(element, text, size);
-    // The printer truncates a long line from its tail, so an overflowing line is pinned to the start rather than centred.
-    const align = !wraps && width > element.transform.width * pxPerMm ? 'left' : element.horizontalAlign;
-    return `font-family:${fontStack(element.fontFamily)};font-weight:${element.fontWeight};font-size:${size * pxPerMm}px;letter-spacing:${(element.letterSpacing ?? 0) * pxPerMm}px;line-height:${element.lineHeight ?? 1.2};text-align:${align};white-space:${wraps ? 'pre-wrap' : 'pre'};overflow-wrap:${wraps ? 'anywhere' : 'normal'}${element.color ? `;color:${element.color}` : ''}${element.fontStyle === 'italic' ? ';font-style:italic' : ''}${element.underline ? ';text-decoration:underline' : ''}`;
-  }
-  const registeredFonts = new Set<string>();
-  /** An embedded face is only a byte array until it is registered, so the canvas would otherwise preview every label in the fallback font. */
-  async function registerFonts(fonts: FontResource[]) {
-    if (typeof FontFace !== 'function' || typeof document === 'undefined') return;
-    for (const font of fonts) {
-      if (registeredFonts.has(font.id)) continue;
-      registeredFonts.add(font.id);
-      try {
-        const face = new FontFace(font.family, `url(data:${font.mimeType};base64,${font.data})`, {
-          weight: String(font.weight),
-          style: font.style,
-        });
-        document.fonts.add(await face.load());
-        fontGeneration += 1;
-        lineWidths.clear();
-      } catch {
-        registeredFonts.delete(font.id);
-      }
-    }
-  }
-  let fontGeneration = $state(0);
-  $effect(() => {
-    const fonts = editor.document.fonts;
-    untrack(() => registerFonts(fonts)).catch(() => {});
-  });
   const selectionBounds = $derived(
     rootSelectionBounds(
       displayDocument,
@@ -1072,11 +747,6 @@
       height: root.height * PX_PER_MM * editor.view.zoom,
     };
   });
-  function startTextEdit(element: LabelElement) {
-    if (element.type !== 'text') return;
-    editingText = element.id;
-    editor.select([element.id]);
-  }
   /** The fields in-place editing changes: the text, its runs and the box's character settings. */
   const editedFields = [
     'text',
@@ -1105,13 +775,6 @@
   $effect(() => {
     if (editingText && !(editor.selection.size === 1 && editor.selection.has(editingText))) editingText = undefined;
   });
-  /** Double-click edits a text element that is already selectable on its own; inside a group it first selects the child. */
-  function activateElement(event: MouseEvent, element: LabelElement) {
-    if (element.type === 'text' && (!element.groupId || editor.selection.has(element.id))) {
-      event.stopPropagation();
-      startTextEdit(element);
-    } else enterElement(event, element);
-  }
   /** Screen anchors for the informational chrome, which is not scaled with the label. */
   const chromeAt = $derived((point: { x: number; y: number }) =>
     labelToScreen(point, editor.view, { width: editor.document.media.width, height: displayHeight }),
@@ -1144,140 +807,16 @@
       bind:previewError
       bind:previewWarning
     />
-    <div class="elements">
-      {#each sortedElements as element, rank (element.id)}
-        {#if element.type !== 'group' && isEffectivelyVisible(displayDocument, element)}
-          <button
-            type="button"
-            class:selected={editor.selection.has(element.id)}
-            class:locked={isEffectivelyLocked(displayDocument, element)}
-            class:exact={previewMode === 'thermal' && !!sdk}
-            class="element {element.type}"
-            data-id={element.id}
-            data-group-id={element.groupId}
-            style={styleFor(
-              element,
-              elementRootOffset(displayDocument, element),
-              movesWithDrag(element) ? dragPreviewDelta : undefined,
-              rank,
-            )}
-            onpointerdown={(event) => startDrag(event, element)}
-            onpointermove={moveDrag}
-            onpointerup={finishDrag}
-            onclick={(event) => clickElement(event, element)}
-            ondblclick={(event) => activateElement(event, element)}
-            aria-label={element.name}
-          >
-            {#if element.type === 'text' && !textPathFor(element)}<span
-                style={textBoxStyle(element)}
-                style:visibility={editingText === element.id ? 'hidden' : undefined}
-                ><span
-                  class="text-body"
-                  style={textStyle(element, fontGeneration) + (element.runs?.length ? RUNS_BODY : '')}
-                  >{#if element.runs?.length}{@const runs = displayRuns(element)}{@const fit = runsFit(
-                      element,
-                      runs,
-                      fontGeneration,
-                    )}{#each runs as run, index (index)}<span style={runStyle(element, run, fit)}>{run.text}</span
-                      >{/each}{:else}{merged(element.text)}{/if}</span
-                ></span
-              >
-            {:else if element.type === 'barcode'}<span class="placeholder" style:color={element.color}
-                >▥ {merged(element.value)}</span
-              >
-            {:else if element.type === 'qr'}<span class="placeholder" style:color={element.color}>▦</span>
-            {:else if element.type === 'rectangle'}<span class="shape-preview rectangle-preview"></span>
-            {:else if element.type === 'ellipse'}<span class="shape-preview ellipse-preview"></span>
-            {:else if element.type === 'triangle' || element.type === 'polygon' || element.type === 'star'}
-              <span class="shape-preview {element.type}-preview"></span><svg
-                class="shape-outline"
-                viewBox="0 0 1 1"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                ><path
-                  d={shapePathData(element)}
-                  fill={element.filled ? (element.fillColor ?? 'black') : 'none'}
-                  stroke={element.strokeColor ?? 'black'}
-                  stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)}
-                  stroke-linecap={element.strokeCap ?? 'butt'}
-                  stroke-linejoin={element.strokeJoin ?? 'miter'}
-                /></svg
-              >
-            {:else if element.type === 'line'}<span class="shape-preview line-preview"></span>
-            {:else if element.type === 'path'}<svg class="path-preview" viewBox="0 0 1 1" preserveAspectRatio="none"
-                ><defs
-                  >{#if element.fillGradient}<linearGradient
-                      id={`gradient-${element.id}`}
-                      x1="0"
-                      y1="0"
-                      x2="1"
-                      y2="0"
-                      gradientTransform={`rotate(${element.fillGradient.angle} .5 .5)`}
-                      >{#each element.fillGradient.stops as stop}<stop
-                          offset={stop.offset}
-                          stop-color={stop.color}
-                          stop-opacity={stop.opacity ?? 1}
-                        />{/each}</linearGradient
-                    >{/if}</defs
-                >{#if element.generator?.kind === 'box3d' && element.generator.faceFills?.length}{#each pathSubpaths(element.commands) as face, faceIndex}<path
-                      d={pathDCommands(face)}
-                      fill={element.generator.faceFills[faceIndex] ?? 'none'}
-                      stroke="none"
-                    />{/each}{/if}<!-- svelte-ignore a11y_no_static_element_interactions --><path
-                  d={pathD(element)}
-                  fill={element.generator?.kind === 'box3d' && element.generator.faceFills?.length
-                    ? 'none'
-                    : element.filled
-                      ? element.fillGradient
-                        ? `url(#gradient-${element.id})`
-                        : (element.fillColor ?? 'black')
-                      : 'none'}
-                  fill-rule={element.fillRule ?? 'nonzero'}
-                  stroke={element.strokeColor ?? 'black'}
-                  stroke-width={element.strokeWidth / Math.max(element.transform.width, element.transform.height)}
-                  stroke-linecap={element.strokeCap ?? 'butt'}
-                  stroke-linejoin={element.strokeJoin ?? 'miter'}
-                  ondblclick={(event) => insertPathNodeAt(event, element)}
-                /></svg
-              >
-            {:else if element.type === 'image' || element.type === 'svg'}
-              {@const resource = resourcesById.get(element.resourceId)}
-              {#if resource}<img
-                  class="asset"
-                  style={`object-fit:${element.type === 'image' && element.fit === 'stretch' ? 'fill' : element.type === 'image' && element.fit === 'cover' ? 'cover' : 'contain'};filter:${element.type === 'image' && element.invert ? 'invert(1)' : 'none'}`}
-                  alt={element.name}
-                  src={resourceUrl(resource)}
-                />{:else}<span class="placeholder">Missing asset</span>{/if}
-            {:else}<span class="placeholder">{element.type}</span>{/if}
-          </button>
-        {/if}
-      {/each}
-    </div>
-    <svg class="text-path-layer" viewBox={`0 0 ${editor.document.media.width} ${displayHeight}`} aria-hidden="true">
-      <defs
-        >{#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text'}{@const path =
-              textPathFor(pathOwner)}{#if path}<path
-                id={`canvas-text-path-${path.id}`}
-                d={rootPathD(path)}
-                fill="none"
-                transform={`rotate(${path.transform.rotation} ${elementRootBounds(displayDocument, path).x + elementRootBounds(displayDocument, path).width / 2} ${elementRootBounds(displayDocument, path).y + elementRootBounds(displayDocument, path).height / 2})`}
-              />{/if}{/if}{/each}</defs
-      >
-      {#each sortedElements as pathOwner (pathOwner.id)}{#if pathOwner.type === 'text' && isEffectivelyVisible(displayDocument, pathOwner)}{@const path =
-            textPathFor(pathOwner)}{#if path}<text
-              font-family={fontStack(pathOwner.fontFamily)}
-              font-size={pathOwner.fontSize}
-              font-weight={pathOwner.fontWeight}
-              letter-spacing={pathOwner.letterSpacing ?? 0}
-              fill={pathOwner.color ?? 'black'}
-              font-style={pathOwner.fontStyle ?? 'normal'}
-              text-decoration={pathOwner.underline ? 'underline' : undefined}
-              opacity={pathOwner.opacity ?? 1}
-              ><textPath href={`#canvas-text-path-${path.id}`} startOffset={`${pathOwner.textPathOffset ?? 0}%`}
-                >{merged(pathOwner.text)}</textPath
-              ></text
-            >{/if}{/if}{/each}
-    </svg>
+    <ElementLayer
+      {editor}
+      {displayDocument}
+      {displayHeight}
+      {interactions}
+      viewport={viewportElement}
+      exact={previewMode === 'thermal' && !!sdk}
+      bind:editingText
+      onpathdblclick={insertPathNodeAt}
+    />
     {#if selectionBounds && editor.tool !== 'nodes'}<div
         class="selection-box"
         style={`${boundsStyle(selectionBounds, drag?.kind === 'move' ? dragPreviewDelta : undefined)};${activeLine ? `transform:rotate(${activeLine.transform.rotation}deg);transform-origin:center` : ''};--inverse-zoom:${1 / editor.view.zoom}`}
@@ -1590,109 +1129,8 @@
 <style>
   /* The thermal preview hides the editing layers; the viewport (in Viewport.svelte) carries the mode. */
   :global(.viewport.thermal-mode) .chrome,
-  :global(.viewport.thermal-mode) .selection-box,
-  :global(.viewport.thermal-mode) .elements,
-  :global(.viewport.thermal-mode) .text-path-layer {
+  :global(.viewport.thermal-mode) .selection-box {
     display: none;
-  }
-  /* Elements stack among themselves only; the wrapper lets pointer events reach the label behind them. */
-  .elements {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    isolation: isolate;
-    pointer-events: none;
-  }
-  .element {
-    position: absolute;
-    pointer-events: auto;
-    margin: 0;
-    padding: 0;
-    overflow: visible;
-    border: 1px dashed transparent;
-    border-radius: 0;
-    background: transparent;
-    color: var(--mble-ink);
-    transform-origin: center;
-    cursor: move;
-  }
-  .element:hover {
-    background: transparent;
-  }
-  .element:not(.selected):hover {
-    border-color: var(--mble-border-strong);
-  }
-  .element.selected {
-    border-color: transparent;
-    outline: 0;
-  }
-  .element.locked {
-    cursor: not-allowed;
-  }
-  .element span {
-    display: flex;
-    width: 100%;
-    height: 100%;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-  }
-  .element span.text-body {
-    display: block;
-    width: 100%;
-    min-width: 0;
-    height: auto;
-    /* A font's strokes can extend past its line height. Only the outer text box should clip them. */
-    overflow: visible;
-    color: var(--mble-ink);
-    position: relative;
-    z-index: 1;
-  }
-  .element span.shape-preview {
-    box-sizing: border-box;
-    display: block;
-    border-width: var(--mb-stroke-width, 1px);
-    border-style: var(--mb-stroke-style, solid);
-    border-color: var(--mb-stroke, var(--mble-ink));
-    background: var(--mb-fill, transparent);
-  }
-  .rectangle-preview {
-    border-radius: var(--mb-radius, 0);
-  }
-  .ellipse-preview {
-    border-radius: 50%;
-  }
-  .triangle-preview {
-    clip-path: polygon(50% 0, 100% 100%, 0 100%);
-  }
-  .polygon-preview,
-  .star-preview {
-    clip-path: var(--mb-polygon);
-  }
-  .element span.triangle-preview,
-  .element span.polygon-preview,
-  .element span.star-preview {
-    border: 0;
-  }
-  .shape-outline {
-    position: absolute;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    pointer-events: none;
-  }
-  .element span.line-preview {
-    height: var(--mb-stroke-width, 1px);
-    margin-top: calc(50% - var(--mb-stroke-width, 1px) / 2);
-    border: 0;
-  }
-  .path-preview {
-    display: block;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
   }
   .shape-draft {
     display: block;
@@ -1706,15 +1144,6 @@
     stroke: var(--mble-primary);
     stroke-width: 1.5;
     vector-effect: non-scaling-stroke;
-  }
-  .text-path-layer {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    pointer-events: none;
-    z-index: 1;
   }
   .selection-box {
     position: absolute;
@@ -1857,27 +1286,6 @@
   .handle.line-end {
     right: -8px;
   }
-  .rectangle,
-  .ellipse,
-  .triangle {
-    border: 1px solid var(--mble-ink);
-  }
-  .rectangle {
-    border-radius: 0;
-  }
-  .ellipse {
-    border-radius: 50%;
-  }
-  .triangle {
-    clip-path: polygon(50% 0, 100% 100%, 0 100%);
-    background: var(--mble-ink);
-  }
-  .line {
-    background: var(--mble-ink);
-  }
-  .placeholder {
-    font-size: var(--mble-text-micro);
-  }
   .guide {
     position: absolute;
     background: var(--mble-guide);
@@ -1929,16 +1337,6 @@
     left: 0;
     right: 0;
     height: 1px;
-  }
-  /* With the exact printer raster on the label, the browser's own rendering stays hidden even when selected: the selection box marks the element and the inline editor takes over for text edits. */
-  .element.exact span,
-  .element.exact .asset {
-    visibility: hidden;
-  }
-  .asset {
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
   }
   .chrome {
     position: absolute;

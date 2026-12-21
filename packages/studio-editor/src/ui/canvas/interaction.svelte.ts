@@ -714,3 +714,5 @@ export function createCanvasInteractions(options: {
     dispose: cancelPendingMove,
   };
 }
+/** The controller a canvas creates, as its layers and overlays receive it. */
+export type CanvasInteractions = ReturnType<typeof createCanvasInteractions>;
