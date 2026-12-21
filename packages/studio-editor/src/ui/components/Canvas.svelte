@@ -16,8 +16,6 @@
     elementRootOffset,
     selectionBounds as rootSelectionBounds,
   } from '../../core/geometry/zones.js';
-  import { continuousSettings } from '../../output/continuous-media.js';
-  import { prepareDocumentForOutput } from '../../output/output-preparation.js';
   import type { DocumentMaterializer } from '../../engine/materialization.js';
   import { onDestroy, untrack } from 'svelte';
   import type { EditorStore } from '../store.svelte.js';
@@ -27,8 +25,8 @@
   import { deletePathNode, insertPathNode, patchElement, updateGeneratedPath } from '../../core/commands.js';
   import Viewport from '../canvas/Viewport.svelte';
   import PageView from '../canvas/PageView.svelte';
+  import ProofPreview from '../canvas/ProofPreview.svelte';
   import type { PrinterDefinition, PrinterSdk } from '../../engine/sdk-types.js';
-  import ThermalPreview from './ThermalPreview.svelte';
   import RichTextEditor from './RichTextEditor.svelte';
   import { elementRuns, resolveRun, runLines } from '../../core/text/text-runs.js';
   import { mergeText } from '../../core/template/materialize.js';
@@ -59,7 +57,6 @@
   let previewDocument = $state.raw<LabelDocument | undefined>();
   let previewError = $state('');
   let previewWarning = $state('');
-  let previewGeneration = $state(0);
   const resizeHandles: ResizeHandle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
   const interactions = createCanvasInteractions({
     get editor() {
@@ -1050,33 +1047,7 @@
   const rotateSelection = $derived(
     editor.selectedElements.some((item) => item.type !== 'group' && !isEffectivelyLocked(editor.document, item)),
   );
-  const rollSettings = $derived(continuousSettings(editor.document));
-  // The SDK preview depends on the document, printer and SDK only; selection, pan and zoom must not re-run it.
-  let previewTimer: ReturnType<typeof setTimeout> | undefined;
-  let previewInputs: [LabelDocument, string | undefined, PrinterSdk | undefined] | undefined;
-  $effect(() => {
-    const document = editor.document;
-    const printerId = printer?.id;
-    const currentSdk = sdk;
-    untrack(() => schedulePreview(document, printerId, currentSdk));
-  });
-  function schedulePreview(document: LabelDocument, printerId: string | undefined, currentSdk: PrinterSdk | undefined) {
-    if (
-      previewInputs &&
-      previewInputs[0] === document &&
-      previewInputs[1] === printerId &&
-      previewInputs[2] === currentSdk
-    )
-      return;
-    previewInputs = [document, printerId, currentSdk];
-    if (previewTimer) clearTimeout(previewTimer);
-    previewTimer = setTimeout(() => {
-      previewTimer = undefined;
-      void preparePreview();
-    }, 120);
-  }
   onDestroy(() => {
-    if (previewTimer) clearTimeout(previewTimer);
     interactions.dispose();
   });
   const displayHeight = $derived(previewDocument?.media.height ?? editor.document.media.height);
@@ -1145,55 +1116,6 @@
   const chromeAt = $derived((point: { x: number; y: number }) =>
     labelToScreen(point, editor.view, { width: editor.document.media.width, height: displayHeight }),
   );
-  async function preparePreview() {
-    const generation = ++previewGeneration;
-    if (!sdk) {
-      previewDocument = undefined;
-      previewError = '';
-      previewWarning = '';
-      return;
-    }
-    try {
-      const continuous = printer?.continuousMedia;
-      const prepared = await prepareDocumentForOutput(
-        editor.document,
-        {
-          materializer,
-          measurer: sdk.measure ? (sdk as import('../../output/continuous-media.js').DocumentMeasurer) : undefined,
-        },
-        {
-          limits: printer
-            ? {
-                minimumLengthMm: continuous?.minimumLengthMm ?? printer.media.minHeight,
-                maximumLengthMm: continuous?.maximumLengthMm ?? printer.media.maxHeight,
-                source: 'printer',
-                printerModel: printer.id,
-              }
-            : undefined,
-        },
-      );
-      if (generation === previewGeneration) {
-        previewDocument = prepared.document;
-        previewError = '';
-        const warnings = prepared.warnings.filter((item) => item.severity === 'warning').map((item) => item.message);
-        if (
-          rollSettings.lengthMode === 'fixed' &&
-          prepared.contentBounds &&
-          prepared.contentBounds.y + prepared.contentBounds.height > prepared.resolvedLengthMm &&
-          !warnings.some((item) => item.includes('fixed cut line'))
-        )
-          warnings.push('Visible content extends past the fixed cut line.');
-        previewWarning = warnings.join(' ');
-      }
-    } catch (error) {
-      if (generation === previewGeneration) {
-        previewDocument = undefined;
-        previewWarning = '';
-        previewError = error instanceof Error ? error.message : String(error);
-        console.error('Label preview failed', error);
-      }
-    }
-  }
 </script>
 
 <Viewport
@@ -1212,14 +1134,16 @@
   onguideend={endGuide}
 >
   <PageView {editor} {displayHeight} bind:element={mediaElement}>
-    {#if previewMode === 'thermal' && sdk && previewDocument}<ThermalPreview
-        {sdk}
-        document={previewDocument}
-        zoom={editor.view.zoom}
-      />{/if}
-    {#if previewMode === 'thermal' && !sdk}<div class="thermal-empty">
-        Select a printer to load its thermal preview.
-      </div>{/if}
+    <ProofPreview
+      {editor}
+      {sdk}
+      {printer}
+      {materializer}
+      {previewMode}
+      bind:previewDocument
+      bind:previewError
+      bind:previewWarning
+    />
     <div class="elements">
       {#each sortedElements as element, rank (element.id)}
         {#if element.type !== 'group' && isEffectivelyVisible(displayDocument, element)}
@@ -1670,16 +1594,6 @@
   :global(.viewport.thermal-mode) .elements,
   :global(.viewport.thermal-mode) .text-path-layer {
     display: none;
-  }
-  .thermal-empty {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    padding: 1rem;
-    color: var(--mble-text-muted);
-    text-align: center;
-    pointer-events: none;
   }
   /* Elements stack among themselves only; the wrapper lets pointer events reach the label behind them. */
   .elements {
