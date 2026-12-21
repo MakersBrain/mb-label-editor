@@ -1030,3 +1030,13 @@ No success measures are defined for release 1.
   `/model` and `/core` in plain Node, which needed `text-outline.ts` to parse
   fonts through the Node-safe `core/text/opentype.ts` wrapper. The package
   README and the changelog describe the entry points.
+- 2026-12-21 — E0-08 done: `src/services.ts` describes the editor's 16
+  service and host props as `StudioServices` (`printing`, `assets`, `host`;
+  ui adds the asset library and the deprecated personal panel by module
+  augmentation), and `resolveServices` lets an explicit prop win over the
+  context. `setStudioServices` and `getStudioServices` live in
+  `ui/services-context.ts`, the fallback library and sources moved into
+  `ui/default-services.ts`, and `LabelEditor` resolves its services there and
+  passes the same values to unchanged child components. `App.svelte` gives
+  its services through context and no longer passes service props; the
+  Sheets editor keeps the deprecated props until E0-15.
