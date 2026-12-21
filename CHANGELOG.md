@@ -119,6 +119,15 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   `onOpenTemplate`, `onChooseData` and `persistData`). They keep working
   until the next major release, and a prop wins over the same service given
   through `setStudioServices`.
+- The adapter from the printer SDK's WebAssembly module is in `/engine`:
+  `createPrinterSdk(wasm, { diagnostics, onCall })` adapts the module the
+  host loads (`PrinterSdkWasm` types it), and the package no longer depends
+  on `@makersbrain/printer-sdk`. On the unreleased layer entry points,
+  `isSheetPlan`, `SheetPlan`, `SheetPlanInput`, `SheetOptions`,
+  `SheetDefinition`, `SheetGridDefinition`, `SheetExplicitDefinition`,
+  `SheetSlot`, `SheetFillOrder`, `SheetExporter` and `SheetDiagnostic`
+  moved from `/output` to `/engine`, and `assertDocumentReadyForOutput` to
+  `/core`. The root entry is unchanged.
 
 ## 0.1.0 - 2026-08-29
 
