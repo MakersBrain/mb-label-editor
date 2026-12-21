@@ -207,7 +207,8 @@
                   element,
                   runs,
                   fontGeneration,
-                )}{#each runs as run, index (index)}<span style={runStyle(element, run, fit)}>{run.text}</span
+                )}{#each runs as run, index (index)}<span class="text-run" style={runStyle(element, run, fit)}
+                    >{run.text}</span
                   >{/each}{:else}{merged(element.text)}{/if}</span
             ></span
           >
@@ -368,6 +369,14 @@
     color: var(--mble-ink);
     position: relative;
     z-index: 1;
+  }
+  /* Styled runs flow inline inside the text body: the `.element span` rule above would make each run a
+     full-width flex box of its own line, centred whatever the text's alignment. */
+  .element span.text-run {
+    display: inline;
+    width: auto;
+    height: auto;
+    overflow: visible;
   }
   .element span.shape-preview {
     box-sizing: border-box;
