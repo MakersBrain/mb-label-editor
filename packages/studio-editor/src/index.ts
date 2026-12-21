@@ -43,6 +43,7 @@ export * from './core/clipboard.js';
 export * from './persistence/database.js';
 export * from './preferences.js';
 export * from './services.js';
+export { getStudioServices, setStudioServices } from './ui/services-context.js';
 export * from './core/template/csv.js';
 export * from './data/source.js';
 export type { DataDraft } from './data/mapping.js';
