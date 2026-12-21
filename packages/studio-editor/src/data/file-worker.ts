@@ -12,7 +12,10 @@ export interface FileReaderUrls {
   worker?: string;
 }
 
-/** The message a host posts to a data file worker. A worker answers one request: this first message is its only one. */
+/**
+ * The message a host posts to a data file worker. An installed worker answers every message it gets, each with its
+ * own URLs; `openDataFile` sends one request per worker and then terminates it.
+ */
 export interface FileRequest {
   file: File;
   options: DataReadOptions;
