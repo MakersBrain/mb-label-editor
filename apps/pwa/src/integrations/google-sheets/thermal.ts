@@ -8,7 +8,7 @@ import {
   type PrinterSdk,
   type Resource,
 } from '@makersbrain/studio-editor';
-import { decodePng, imageDocument, pngResource } from '../../app/printer-sdk.js';
+import { decodePng, imageDocument, pngResource } from '@makersbrain/studio-editor/engine';
 
 type Renderer = Pick<PrinterSdk, 'exportPng' | 'measure'>;
 

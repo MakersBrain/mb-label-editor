@@ -3,7 +3,8 @@
   import { tr } from '../../locale.js';
   import { labels, copies } from './counts.js';
   import { onMount, onDestroy } from 'svelte';
-  import { loadPrinterSdk, type BrowserSdk } from '../../app/printer-sdk.js';
+  import type { BrowserSdk } from '@makersbrain/studio-editor/engine';
+  import { loadPrinterSdk } from '../../app/printer-sdk.js';
   import {
     createSession,
     interrupted,

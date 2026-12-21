@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { StudioServices } from '@makersbrain/studio-editor';
-import type { BrowserSdk } from '../../app/printer-sdk.js';
+import type { BrowserSdk } from '@makersbrain/studio-editor/engine';
 
 /**
  * The services `EditLabels` gives its editor: the printer SDK once it loaded, which also materialises records, and

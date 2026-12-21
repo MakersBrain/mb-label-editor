@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { editLabelServices } from '../../../apps/pwa/src/integrations/google-sheets/edit-services.js';
-import type { BrowserSdk } from '../../../apps/pwa/src/app/printer-sdk.js';
+import type { BrowserSdk } from '../src/engine/printer-sdk-adapter.js';
 import { resolveServices } from '../src/index.js';
 import { servicesFromProps } from '../src/ui/services-context.js';
 import { derivedValue, reactiveValue } from './helpers/runes.svelte.js';

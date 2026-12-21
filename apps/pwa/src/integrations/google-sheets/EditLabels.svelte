@@ -4,7 +4,8 @@
   import { BrandLockup } from '@makersbrain/ui/svelte';
   import { LabelEditor, createEditorStore, setStudioServices } from '@makersbrain/studio-editor';
   import { tr } from '../../locale.js';
-  import { loadPrinterSdk, type BrowserSdk } from '../../app/printer-sdk.js';
+  import type { BrowserSdk } from '@makersbrain/studio-editor/engine';
+  import { loadPrinterSdk } from '../../app/printer-sdk.js';
   import { editLabelServices } from './edit-services.js';
   import type { SheetDraft } from './editing.js';
   import { invalidMediaMessage, validMedia } from './preview.js';
