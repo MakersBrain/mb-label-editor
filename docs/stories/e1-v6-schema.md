@@ -921,7 +921,9 @@ and E4 has v6 labels with known thermal output.
   3. In mb-studio, write the conversion runbook in
      `docs/v6-schema/README.md`: what E3 runs, on which files (Appendix A),
      with which `--converted-at`, and how the team finds and converts its
-     own Drive files (D6). Do not replace any file yet: E3 does that.
+     own Drive files (D6). The runbook updates each of the team's Drive
+     files' content in place, keeping its Drive file id, so saved `drive`
+     references keep working. Do not replace any file yet: E3 does that.
 - **Acceptance criteria:**
   - Every golden output passes E1-05's validation and is byte-identical
     when the converter runs twice.
@@ -1371,3 +1373,12 @@ the first stories.
     chosen above. Hand-written Rust types with a conformance test are the
     fallback, and the choice stays reversible because validation runs
     before the types are used.
+
+E1-19 raised one more question, which the product owner decided on
+2026-12-21: documents stored in the browser (the library, autosaves, the
+recent list and the `makersbrain.sheets.layout` key) hold today's editor
+model or point at it, and no story converts them. Decided: nothing is
+migrated, converted or exported. Studio v6 clears that storage, since it
+does not open v5 content (D6). Users start from their v6 files and choose
+Sheets library templates again, since mappings saved against them stop
+working.

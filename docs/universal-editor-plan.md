@@ -853,7 +853,13 @@ browser suite. Commit each move separately from behaviour changes, as the
    templates such as `atelier-products.mbs.json`, the test fixtures, and any
    v5 files in the team's own Drive folders. When someone opens a v5 file
    later, Studio says that the file uses an old format and cannot be opened.
-   Then delete the converter.
+   Then delete the converter. Decided 2026-12-21: documents stored in the
+   browser (library, autosaves, recent list and the
+   `makersbrain.sheets.layout` key) are not migrated, converted or
+   exported. Studio v6 clears that storage, since it does not open v5
+   content (D6). Users start from their v6 files and choose Sheets library
+   templates again, because mappings saved against them stop working
+   ([Sheets template contract](../integrations/google-sheets/README.md#template-contract-for-v6-c3)).
 4. **Scene and backends.** Add the scene, native drawing of every element
    kind, RGBA rendering, the vector PDF backend with sRGB, grey and spot
    channels, and the SVG backend. Delete `svg-export.ts` and
@@ -1506,3 +1512,13 @@ the E1 stories' Appendix C.3).
   installed-user test after E3 stays open), and a package save attaches
   the Drive thumbnail hint like a flat file. Plan 5.1 lists every place E3
   changes. Nothing changes for users.
+- 2026-12-21 — E1-19's written part is done, reviewed. The Sheets README
+  records the v6 template contract (C3): flat `.mbs.json` v6 templates keep
+  their id and title, one page, the DPI of the default thermal output, and
+  a reference's fields are the inputs of stories, barcode and QR data and
+  their derived columns; the add-on's reference format does not change.
+  Decided by the product owner: nothing stored in the browser is migrated,
+  converted or exported at the v6 switch, and users pick Sheets library
+  templates again; E1-18's runbook updates the team's Drive files in place.
+  The acceptance tests follow once E1-18's goldens exist. Nothing changes
+  for users.
