@@ -1215,18 +1215,22 @@ No success measures are defined for release 1.
   `<name>.worker-<hash>.js`; the service worker still caches them on first
   use (it precaches only the shell), and every reader still works after
   an offline reload. The browser specs are unchanged.
-- 2026-12-21 — Wrote the E1 stories in `docs/stories/e1-v6-schema.md`: 18
-  stories in three tracks (7 S, 8 M, 3 L, about 21 to 32 developer days),
-  five of them in both repositories. They pick the type generators after a
-  trial on the draft (typify after a normalisation step for Rust,
+- 2026-12-21 — Wrote the E1 stories in `docs/stories/e1-v6-schema.md`: 20
+  stories in three tracks (7 S, 11 M, 2 L, about 22 to 35 developer days),
+  six of them in both repositories. They pick the type generators after a
+  trial on the draft (typify after a normalisation step for Rust, with
+  hand-named re-exports and hand-written types as the fallback,
   json-schema-to-typescript for `src/model/generated.ts`, and the
   `jsonschema` crate for validation), create the render crate in
   mb-printer-sdk, so C1's crate name is needed in E1, and port the editor
   state decoder into the converter, because only TypeScript reads it today.
-  The review found five schema changes (a page raster default on the
-  profile, `lineHeight` left out meaning the v4 layout, crop and path
-  generator units, no marks on thermal output) and fifteen places where the
-  plan differs from the code, including printing through the agent and the
-  cloud, which still needs v5 after E3 deletes `sdk-document.ts`. Nothing
-  changes for users, so the user guide is unchanged. Next: answer the ten
-  open questions; questions 1 to 4 block E1-01 and E1-02.
+  The converter is deterministic (no clock, kept document ids, a defined
+  serialisation) and takes the thermal baseline from the editor's print
+  path, which differs from the saved file. The review found five schema
+  changes (a page raster default on the profile, `lineHeight` left out
+  meaning the v4 layout, crop and path generator units, no marks on thermal
+  output) and fifteen places where the plan differs from the code,
+  including printing through the agent and the cloud, which still needs v5
+  after E3 deletes `sdk-document.ts`. Nothing changes for users, so the user
+  guide is unchanged. Next: answer the twelve open questions; questions 1
+  to 4, 11 and 12 block E1-01, E1-02 and E1-04.
