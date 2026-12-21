@@ -8,12 +8,10 @@ import { describe, expect, it } from 'vitest';
 /**
  * Each layer's `index.ts` is the entry point `@makersbrain/studio-editor/<layer>`. It exports every runtime name its
  * modules declare, and leaves a name that a module re-exports from a lower layer to that layer's entry point, so no
- * name comes from two entry points. The generated OpenAPI schemas, the generated v6 document types
- * (`model/generated.ts`, until E3) and the output binding types (`output/output-binding.ts`, until E6a) stay
- * internal. The runtime check compares module values; the type check below compares every name, type-only ones
- * included, with the TypeScript compiler. The data file workers in
- * `data/workers/` are entry points of their own (`/data/workers/<name>`): `/data` leaves them out, so that it loads
- * none of their readers.
+ * name comes from two entry points. The modules in `INTERNAL` stay out of every entry point. The runtime check
+ * compares module values; the type check below compares every name, type-only ones included, with the TypeScript
+ * compiler. The data file workers in `data/workers/` are entry points of their own (`/data/workers/<name>`): `/data`
+ * leaves them out, so that it loads none of their readers.
  */
 const MAY_IMPORT = {
   model: [],
@@ -26,6 +24,17 @@ const MAY_IMPORT = {
   data: ['model', 'core', 'engine', 'persistence', 'formats'],
 } as const;
 type Layer = keyof typeof MAY_IMPORT;
+// Modules no entry point exports: the generated OpenAPI types, whose clients are the public API; the generated v6
+// document types, which stay internal until E3 moves the editor to them; the output binding, a contract of E1-08
+// that nothing uses until E6a stores bindings; and the engine contract of E1-09, which stays internal until E2
+// implements it.
+const INTERNAL = [
+  'output/cloud-print/schema.ts',
+  'sources/asset-catalog/schema.ts',
+  'model/generated.ts',
+  'output/output-binding.ts',
+  'engine/engine.ts',
+];
 type Exports = Record<string, unknown>;
 
 const modules = import.meta.glob<Exports>(
@@ -46,7 +55,8 @@ describe('layer entry points', () => {
     const lower = MAY_IMPORT[layer].map(indexOf);
     const declared = new Set<string>();
     for (const [path, exports] of Object.entries(modules)) {
-      if (layerOf(path) !== layer || path.endsWith('/index.ts')) continue;
+      if (layerOf(path) !== layer || path.endsWith('/index.ts') || INTERNAL.includes(path.slice('../src/'.length)))
+        continue;
       for (const [name, value] of Object.entries(exports))
         if (!lower.some((entry) => name in entry && entry[name] === value)) declared.add(name);
     }
@@ -62,15 +72,6 @@ describe('layer entry points', () => {
 });
 
 describe('layer entry point types', () => {
-  // Types no entry point exports: the generated OpenAPI types, whose clients are the public API; the generated v6
-  // document types, which stay internal until E3 moves the editor to them; and the output binding, a contract of
-  // E1-08 that nothing uses until E6a stores bindings.
-  const INTERNAL = [
-    'output/cloud-print/schema.ts',
-    'sources/asset-catalog/schema.ts',
-    'model/generated.ts',
-    'output/output-binding.ts',
-  ];
   const src = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
   const files = (Object.keys(MAY_IMPORT) as Layer[]).flatMap((layer) =>
     readdirSync(join(src, layer), { recursive: true, encoding: 'utf8' })
@@ -78,7 +79,16 @@ describe('layer entry point types', () => {
       .map((file) => join(src, layer, file))
       .filter((file) => !file.startsWith(join(src, 'data', 'workers') + sep)),
   );
-  const program = ts.createProgram(files, {
+  // Every entry point of the package: the root, each layer's index and the data workers.
+  const workers = join(src, 'data', 'workers');
+  const entries = [
+    join(src, 'index.ts'),
+    ...(Object.keys(MAY_IMPORT) as Layer[]).map((layer) => join(src, layer, 'index.ts')),
+    ...readdirSync(workers)
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.d.ts'))
+      .map((file) => join(workers, file)),
+  ];
+  const program = ts.createProgram([...files, ...entries], {
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     target: ts.ScriptTarget.ES2022,
@@ -114,6 +124,19 @@ describe('layer entry point types', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('exports no name of an internal module from any entry point', () => {
+    const leaked = entries.flatMap((file) =>
+      exportsOf(file)
+        .filter(([, symbol]) =>
+          symbol.declarations?.some((declaration) => INTERNAL.includes(path(declaration.getSourceFile().fileName))),
+        )
+        .map(([exported]) => `${path(file)}: ${exported}`),
+    );
+    expect(leaked).toEqual([]);
+    // The root entry imports Svelte components the compiler here cannot read; its other exports must still resolve.
+    expect(exportsOf(join(src, 'index.ts')).length).toBeGreaterThan(200);
   });
 
   it.each(Object.keys(MAY_IMPORT) as Layer[])('%s/index.ts exports no name of another layer', (layer) => {

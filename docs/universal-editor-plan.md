@@ -288,39 +288,91 @@ Rendering rules:
 
 ### 3.3 Engine API across WASM
 
-The about 30 JSON-string functions become a small stateful API. Artwork
-crosses the boundary once. The document structure, which is small without
-the artwork, travels with each call.
+The 31 JSON-string functions become a small stateful API. Artwork crosses the
+boundary once. The document structure, which is small without the artwork,
+travels with each call. The contract is
+`packages/studio-editor/src/engine/engine.ts` (types only, internal until E2),
+and mb-printer-sdk's `docs/engine-api.md` names the Rust export behind each
+method and maps each of today's 31 functions to a method or drops it (E1-09).
 
 ```ts
 interface Engine {
-  putResource(sha256: string, bytes: Uint8Array): Promise<void>;     // once per resource, transferred
+  readonly buildInfo: BuildInfo;
+  putResource(sha256: Sha256, mediaType: string, bytes: Uint8Array, call?: EngineCall): Promise<void>; // once, transferred
   // Inline host: synchronous, small, for the canvas while editing
   evaluate(source: string, context: EvaluationContext): string;
-  measureText(element: TextElement, page: PageRef): TextMetrics;
+  measureText(document: StudioDocument, frame: Id): TextMetrics;
   // Worker host: asynchronous, heavy
-  renderPage(doc: StudioDocument, page: Id, options: { dpi: number; profile: Id; record?: number }): Promise<RgbaImage>;
-  export(doc: StudioDocument, request: ExportRequest): Promise<Uint8Array>;  // pdf, svg, png, cut; pages, records, copies
-  materialize(doc: StudioDocument, records: number[]): Promise<StudioDocument[]>;
-  importPdf(bytes: Uint8Array, options: PdfImportOptions): Promise<ImportedContent>;
+  validate(json: Uint8Array, options: ValidateOptions, call?: EngineCall): Promise<ValidationResult>;
+  measure(document: StudioDocument, options: MeasureOptions, call?: EngineCall): Promise<MeasureResult>;
+  renderPage(document: StudioDocument, page: Id, options: RenderOptions, call?: EngineCall): Promise<RgbaImage>;
+  export(document: StudioDocument, request: ExportRequest, call?: EngineCall): Promise<Uint8Array>; // pdf, svg, png, cut
+  materialize(document: StudioDocument, request: MaterializeRequest, call?: EngineCall): Promise<StudioDocument[]>;
+  planZoneBatch(document: StudioDocument, request: ZoneBatchRequest, call?: EngineCall): Promise<ZoneBatchPlan>;
+  materializeZoneBatch(document: StudioDocument, request: ZoneBatchMaterializeRequest, call?: EngineCall): Promise<StudioDocument[]>;
+  planSheet(request: SheetPlanRequest, call?: EngineCall): Promise<SheetPlan>;
+  importPdf(bytes: Uint8Array, options: PdfImportOptions, call?: EngineCall): Promise<ImportedContent>;
+  importLaPoste(bytes: Uint8Array, options: LaPosteImportOptions, call?: EngineCall): Promise<LaPosteStamp[]>;
 }
 
 interface PrinterClient {
+  readonly buildInfo: PrinterBuildInfo;
   definitions(): Promise<PrinterDefinition[]>;
   mediaPresets(model: string): Promise<MediaPreset[]>;
-  plan(pages: PrinterPage[], media: MediaSpec, options: JobOptions): Promise<ProtocolPlan>;
+  matchMedia(model: string, reported: { widthMm: number; lengthMm: number }): Promise<MediaPreset | undefined>;
+  prepare(pages: PrinterPage[], raster: RasterSettings): Promise<PrinterPage[]>;
+  plan(model: string, pages: PrinterPage[], media: MediaSpec, options: JobOptions): Promise<ProtocolPlan>;
   statusPlan(model: string): Promise<ProtocolPlan | undefined>;
   parseStatus(model: string, frames: Uint8Array[]): Promise<PrinterStatus>;
   execute: ProtocolPlanExecutor;
 }
 ```
 
+- [ ] **What the editor calls today.** Beyond the first draft of this API:
+      `validate`, `measure` (fit-content continuous labels), the zone batches,
+      `planSheet` for the sheet preview, `importLaPoste` and `buildInfo` on
+      both clients, plus `matchMedia` on `PrinterClient`. `measureText` takes
+      the document and the frame's id, because a v6 frame shows a story and
+      reads the document's fonts. `plan` takes the printer model, which the
+      draft left out. `prepare` turns pages into the dots that print, for the
+      thermal preview, because dithering happens only in `mb-printer-core`
+      (3.2). `materialize` takes record indices or rows, because a job's rows
+      need not be saved with the design (W13). `JobOptions` carries the
+      operator's extra feed before and after each continuous label
+      (`extraFeedBefore`, `extraFeedAfter`), which the print panels send
+      today and which is not the profile's layout margins.
 - [ ] **Two hosts, one module.** The same WASM module runs inline on the main
       thread for small synchronous calls, such as template previews while
       typing and text metrics, and in a worker for renders, exports, imports
-      and batches. Each host keeps its own resource store, keyed by hash.
+      and batches. Each host keeps its own resource store, keyed by hash: the
+      inline host keeps the fonts its calls read (`putResource` takes the
+      media type), the worker every resource. The worker compiles the module,
+      makes each inline call once, then posts the compiled module to the
+      page, which only instantiates it (spike S3); until Firefox and Safari
+      are proven, the inline host may compile the module itself.
+      PDF import (hayro) is a second module that only the worker loads.
+      `PrinterClient` runs on the page, where the transports are.
+- [ ] **Worker messages** carry only structured-clone data and transferable
+      buffers: requests, cancellation, progress, results and errors. An
+      `AbortSignal` and a progress callback stay on the page (`EngineCall`).
+      A type test checks every message; proving the worker host in every X1
+      browser is E2's work.
 - [ ] Errors use the typed codes in section 8.2 of the
-      [architecture review plan](label-printing-editor-architecture-plan.md).
+      [architecture review plan](label-printing-editor-architecture-plan.md):
+      every method rejects (or, inline, throws) an `EngineError`, which
+      `isEngineError` checks.
+- [ ] **Open for E2 and E4.** An image's `rasterHint` overrides the
+      profile's `raster` for that image, but `prepare` and `plan` take one
+      setting per call; the fuller fix is an optional list of regions, each
+      with its own setting, on grey and RGBA `PrinterPage`s. `measureText`
+      runs inline and serialises the whole document on each keystroke:
+      measure it on a 200-page document against the 16 ms budget, or narrow
+      it to the story, the frame and their styles. `prepare` and `plan` run
+      on the page: measure a 1,000-record batch, and if it stalls, run the
+      printer module in the worker too and keep only `execute` on the page.
+      Contract fixtures cover every exported error code (8.2).
+      `EvaluationContext` moves out of `core/template/evaluate.ts` before E3
+      deletes that file.
 
 ### 3.4 TypeScript layers
 
@@ -1532,3 +1584,12 @@ the E1 stories' Appendix C.3).
   two repositories in step, and the tool goes with the converter (D6). It
   found that a partial crop of a small image fails to print today
   (MakersBrain/mb-printer-sdk#31). Nothing changes for users.
+- 2026-12-21 — E1-09 is done, reviewed. `engine/engine.ts` holds the
+  `Engine` and `PrinterClient` contract types, internal until E2, with
+  worker messages that admit only structured-clone data, and plan 3.3
+  matches it. mb-printer-sdk's `docs/engine-api.md`
+  (MakersBrain/mb-printer-sdk#30) names the Rust function behind each
+  method and maps all 31 of today's WebAssembly functions, checked by a
+  test. Open for E2 and E4: per-image raster hints, measuring `measureText`
+  and on-page printing, store eviction and cancellation. Nothing changes
+  for users.

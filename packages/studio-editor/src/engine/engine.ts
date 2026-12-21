@@ -1,0 +1,524 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * The engine contract of the universal editor plan (3.3, story E1-09): the API that epic E2 implements over the two
+ * WebAssembly modules, written against the generated v6 types. Types only, except the type guard of the wire error.
+ *
+ * - `Engine` is the Studio module (`mb-studio-wasm`, `@makersbrain/studio-sdk`). It runs in two hosts with one
+ *   module: inline on the page for the small synchronous calls (`evaluate`, `measureText`) and in a worker for
+ *   everything else. The editor holds one `Engine` and never sees the hosts; the methods are routed by `HostOf`.
+ * - `PrinterClient` is the printer module (`mb-printer-wasm`, `@makersbrain/printer-sdk`). It runs on the page,
+ *   because `execute` drives the page's transports (Web Bluetooth, WebUSB, Web Serial, the local agent).
+ * - `EngineMessage` is the worker message envelope. It carries only structured-clone data and transferable
+ *   buffers: `IsStructuredClone` states the rule, and tests/engine-contract.test.ts checks it for every message.
+ * - `EngineError` is the safe wire error of the architecture review plan (8.2), with `isEngineError`.
+ *
+ * mb-printer-sdk's `docs/engine-api.md` names the Rust function E2 exports for each method, describes the resource
+ * store, the synchronous calls and what crosses as bytes, and maps each of today's 31 WebAssembly functions to a
+ * method here. Nothing implements these types yet, and no entry point exports them until E2
+ * (tests/layer-entry-points.test.ts lists the file as internal). Besides the model and core types, the file reuses
+ * the printer, plan and sheet types of `sdk-types.ts` and `materialization.ts`, which hold no document.
+ * `EvaluationContext` comes from `core/template/evaluate.ts`, the TypeScript evaluator that E3 deletes once
+ * templates are evaluated by the engine: the type moves to `core` or `model` before that file goes.
+ */
+import type { EvaluationContext } from '../core/template/evaluate.js';
+import type {
+  Bounds,
+  Continuous,
+  Element,
+  Id,
+  OutputProfile,
+  Resource,
+  Sha256,
+  Size,
+  StudioDocument,
+  Um,
+} from '../model/generated.js';
+import type { ZoneBatchPlan } from './materialization.js';
+import type {
+  ContinuousCutMode,
+  LaPosteFormat,
+  MediaPreset,
+  PrinterDefinition,
+  PrinterStatus,
+  ProtocolPlan,
+  ProtocolPlanExecutor,
+  SheetPlan,
+} from './sdk-types.js';
+
+// ---------------------------------------------------------------------------------------------------------------
+// Errors
+
+/** Where an error is. A closed, bounded set: never document data, user ids, paths, tokens or printer frames. */
+export interface EngineErrorDetails {
+  /** Index of the item (record, document, resource) in the request. */
+  item?: number;
+  /** Index of the page in the document's `pages`, or of the page in the request. */
+  page?: number;
+  /** Index of the action in a protocol plan. */
+  action?: number;
+  /** A JSON pointer of schema property names and array indices, such as `/pages/0/elements/3`. */
+  field?: string;
+}
+
+/**
+ * The one error every engine and printer client method rejects (or, for the synchronous calls, throws) with: the
+ * versioned safe wire error of the architecture review plan, section 8.2. A plain object, so that it crosses the
+ * worker as is. `code` is a dotted code such as `document.reference` (`mb_studio_render::model::ErrorCode`),
+ * `request.too_large` or `resource.hash_mismatch`; `message` is fixed English text for the code.
+ */
+export interface EngineError {
+  version: 1;
+  code: string;
+  message: string;
+  details?: EngineErrorDetails;
+}
+
+const ERROR_KEYS = new Set(['version', 'code', 'message', 'details']);
+const DETAIL_KEYS = new Set(['item', 'page', 'action', 'field']);
+const ERROR_CODE = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/;
+const MAX_CODE = 64;
+const MAX_MESSAGE = 1_024;
+const MAX_FIELD = 256;
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== 'object' || value === null) return false;
+  const prototype = Object.getPrototypeOf(value) as unknown;
+  return prototype === Object.prototype || prototype === null;
+};
+const isIndex = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
+const isDetails = (value: unknown) =>
+  isPlainObject(value) &&
+  Object.keys(value).every((key) => DETAIL_KEYS.has(key)) &&
+  (value.item === undefined || isIndex(value.item)) &&
+  (value.page === undefined || isIndex(value.page)) &&
+  (value.action === undefined || isIndex(value.action)) &&
+  (value.field === undefined ||
+    (typeof value.field === 'string' && value.field.length <= MAX_FIELD && /^(?:\/[^/]+)*$/.test(value.field)));
+
+/**
+ * Whether `value` is an `EngineError` as it arrives from a host: a plain object of version 1 with no other key, a
+ * dotted lower-case code of at most 64 characters, a message of at most 1,024, and details of only the four
+ * bounded keys. A value that fails is not shown or logged as is: the caller reports an unknown error instead.
+ */
+export function isEngineError(value: unknown): value is EngineError {
+  return (
+    isPlainObject(value) &&
+    Object.keys(value).every((key) => ERROR_KEYS.has(key)) &&
+    value.version === 1 &&
+    typeof value.code === 'string' &&
+    value.code.length <= MAX_CODE &&
+    ERROR_CODE.test(value.code) &&
+    typeof value.message === 'string' &&
+    value.message.length <= MAX_MESSAGE &&
+    (value.details === undefined || isDetails(value.details))
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Requests and results
+
+/** Identity of a WebAssembly build, as its `buildInfo` export reports it. */
+export interface BuildInfo {
+  /** Cargo package name of the bindings crate. */
+  name: string;
+  version: string;
+  /** Full git commit the module was compiled from, or `unknown`. */
+  commit: string;
+  /** Whether tracked files were modified when the module was compiled. */
+  dirty: boolean;
+}
+/** The printer module also names the reference protocol implementation it stamps into every plan. */
+export interface PrinterBuildInfo extends BuildInfo {
+  protocolSourceCommit: string;
+}
+
+/** A data row, field key to value, as `data.records` stores it. */
+export type DataRecord = Record<string, string>;
+/**
+ * The records of a call: indices into the document's `data.records`, or rows of a data source that the document
+ * does not store. At most 1,000 per job (plan 10.6, X3).
+ */
+export type RecordSelection = { indices: number[] } | { rows: DataRecord[] };
+
+/** Where the document bytes come from; rule 7 of `schema/studio-v6.md` differs between the two. */
+export interface ValidateOptions {
+  /** `flat`: a `.mbs.json` file, resources inline. `package`: the `document.json` of a `.mbs` package. */
+  container: 'flat' | 'package';
+}
+/** The outcome of `validate`: the document as the model types, or at most 100 errors. */
+export type ValidationResult = { valid: true; document: StudioDocument } | { valid: false; errors: EngineError[] };
+
+/** One element's laid-out bounds, for fit-content continuous media and the output checks. */
+export interface MeasuredElement {
+  element: Id;
+  /** The zone the element was placed in, for a zone batch page. */
+  zone?: Id;
+  bounds: Bounds;
+}
+export interface MeasuredPage {
+  page: Id;
+  elements: MeasuredElement[];
+  /** The union of the printed elements' bounds. Absent: the page prints nothing. */
+  contentBounds?: Bounds;
+}
+export interface MeasureOptions {
+  /** The output profile the pages are laid out for. */
+  profile: Id;
+  /** Absent: the profile's pages. */
+  pages?: Id[];
+}
+/** What `measure` returns. Not today's `DocumentMeasurement` of `sdk-types.ts`, which is per v5 document. */
+export interface MeasureResult {
+  pages: MeasuredPage[];
+  /** Changes whenever the layout of the same document could change, so a cached measurement can be checked. */
+  layoutVersion: string;
+}
+
+/** One laid-out line of a story. Offsets count UTF-16 code units of the story's `text`, as JavaScript strings do. */
+export interface TextLine {
+  start: number;
+  end: number;
+  /** Baseline, from the top of the frame's content box. */
+  baseline: Um;
+  width: Um;
+}
+/** The layout of one text frame (spike S2: a layout call, never a raster measure). */
+export interface TextMetrics {
+  lines: TextLine[];
+  /** Height the story needs at the frame's width: what `auto-height` sizes the frame to. */
+  height: Um;
+  /** The story does not fit the frame (it is clipped, or shrunk for `shrink-to-fit`). */
+  overflows: boolean;
+  /** `shrink-to-fit` only: the scale in permille applied to the story's sizes. */
+  scale?: number;
+}
+
+/** Options of `renderPage`; plan 3.3 lists `dpi`, `profile` and `record`. */
+export interface RenderOptions {
+  dpi: number;
+  /** The output profile whose colour space, marks and bleed the page is drawn for. */
+  profile: Id;
+  /** The record whose fields fill the page: an index into `data.records`, or a row the document does not store. */
+  record?: number | DataRecord;
+}
+/** A rendered page: sRGB, straight alpha, rows top to bottom, 4 bytes per pixel, no padding (as `ImageData`). */
+export interface RgbaImage {
+  width: number;
+  height: number;
+  dpi: number;
+  pixels: Uint8Array;
+}
+
+/** What `export` writes: pdf, svg, png or a cut file, with its pages, records and copies (plan 3.3). */
+export interface ExportRequest {
+  format: 'pdf' | 'svg' | 'png' | 'cut';
+  /** The output profile: colour, marks, imposition for a label sheet, dpi for a raster. */
+  profile: Id;
+  /** Absent: the profile's pages. `png` and `svg` write one page. */
+  pages?: Id[];
+  /** Absent: the document as stored. Each record repeats the pages; `png` and `svg` take one record. */
+  records?: RecordSelection;
+  /** Copies of each record. Absent: 1. */
+  copies?: number;
+  /** `png` only. Absent: the profile's dpi. */
+  dpi?: number;
+  /** A `label-sheet` profile: the first free slot of the first sheet, overriding the profile's `firstSlot`. */
+  firstSlot?: number;
+}
+
+export interface MaterializeRequest {
+  records: RecordSelection;
+  /** BCP 47 locale of the date and number formats. Absent: the document's default. */
+  locale?: string;
+  /** ISO date that `{{date}}` expressions read. Absent: today in the host's time zone. */
+  currentDate?: string;
+}
+/** A zone batch: how many records fill which zones of which pages (`planZoneBatch`). */
+export interface ZoneBatchRequest {
+  recordCount: number;
+  zones: Id[];
+}
+export interface ZoneBatchMaterializeRequest extends MaterializeRequest {
+  zones: Id[];
+}
+
+/** A sheet plan for the preview: where each item lands on which sheet (`planSheet`). */
+export interface SheetPlanRequest {
+  itemCount: number;
+  /** Size of one item, the page being imposed. */
+  label: Size;
+  /** The `label-sheet` profile's imposition. */
+  imposition: NonNullable<OutputProfile['imposition']>;
+}
+
+export interface PdfImportOptions {
+  /** Resolution at which pages are rasterised, as `normalizePdf` does today. */
+  dpi: number;
+  /** 1-based source pages. Absent: every page, up to the page limit. */
+  pages?: number[];
+}
+/** A resource with its bytes, keyed by hash, ready for `putResource` and the blob store. */
+export interface ImportedResource {
+  resource: Resource;
+  bytes: Uint8Array;
+}
+export interface ImportedPage {
+  /** 1-based page of the source file. */
+  sourcePage: number;
+  size: Size;
+  /** The page's content. A rasterised page is one image element. */
+  elements: Element[];
+}
+/** What an import returns: the structure and its resources as blobs by hash (plan 3.7), not a whole document. */
+export interface ImportedContent {
+  pages: ImportedPage[];
+  resources: ImportedResource[];
+}
+
+export interface LaPosteImportOptions {
+  format: LaPosteFormat;
+  /** Absent: 203, the dpi of the thermal printers. */
+  dpi?: number;
+  /** 1-based source pages. Absent: every page. */
+  pages?: number[];
+}
+/** One stamp cut from a La Poste PDF, as a PNG resource. */
+export interface LaPosteStamp {
+  sourcePage: number;
+  slot: number;
+  size: Size;
+  image: ImportedResource;
+}
+
+/** Progress of a long call, such as a 100-page export (X2 wants it shown). */
+export interface EngineProgress {
+  done: number;
+  total: number;
+}
+/** Per-call options of the asynchronous methods. They stay on the page: the envelope carries a cancel message. */
+export interface EngineCall {
+  signal?: AbortSignal;
+  onProgress?: (progress: EngineProgress) => void;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Engine
+
+/**
+ * The Studio engine. Created once both hosts are ready, so the synchronous calls never wait. Every asynchronous
+ * method runs in the worker and rejects with an `EngineError`; the synchronous ones run inline and throw one.
+ */
+export interface Engine {
+  /** The Studio module's build, read when the engine starts. */
+  readonly buildInfo: BuildInfo;
+
+  /**
+   * Stores a resource's bytes under their SHA-256, once per resource. Idempotent; refuses bytes whose hash is not
+   * `sha256` (`resource.hash_mismatch`). `mediaType` is the resource's `mediaType`: each host keeps its own store,
+   * the inline host only what its calls read (`font/*`), then the bytes are transferred to the worker, so the call
+   * detaches the caller's `bytes`.
+   */
+  putResource(sha256: Sha256, mediaType: string, bytes: Uint8Array, call?: EngineCall): Promise<void>;
+
+  // Inline host: synchronous, small, for the canvas while editing.
+  /** Evaluates a `{{field}}` template against a record. */
+  evaluate(source: string, context: EvaluationContext): string;
+  /** Lays out one text frame of `document`, with the fonts already in the inline store. */
+  measureText(document: StudioDocument, frame: Id): TextMetrics;
+
+  // Worker host: asynchronous, heavy.
+  /** Validates document bytes: limits, schema, model types and rules (`mb_studio_render::model::validate`). */
+  validate(json: Uint8Array, options: ValidateOptions, call?: EngineCall): Promise<ValidationResult>;
+  /** Lays out the pages for a profile and returns the element bounds, which fit-content continuous labels use. */
+  measure(document: StudioDocument, options: MeasureOptions, call?: EngineCall): Promise<MeasureResult>;
+  renderPage(document: StudioDocument, page: Id, options: RenderOptions, call?: EngineCall): Promise<RgbaImage>;
+  export(document: StudioDocument, request: ExportRequest, call?: EngineCall): Promise<Uint8Array>;
+  /** One document per record, with every field resolved. */
+  materialize(document: StudioDocument, request: MaterializeRequest, call?: EngineCall): Promise<StudioDocument[]>;
+  planZoneBatch(document: StudioDocument, request: ZoneBatchRequest, call?: EngineCall): Promise<ZoneBatchPlan>;
+  /** One document per batch page, its zones filled with consecutive records. */
+  materializeZoneBatch(
+    document: StudioDocument,
+    request: ZoneBatchMaterializeRequest,
+    call?: EngineCall,
+  ): Promise<StudioDocument[]>;
+  /** The sheet plan the sheet preview shows. */
+  planSheet(request: SheetPlanRequest, call?: EngineCall): Promise<SheetPlan>;
+  /** Runs in the PDF import module, which only the worker loads, when the user first imports a PDF (spike S3). */
+  importPdf(bytes: Uint8Array, options: PdfImportOptions, call?: EngineCall): Promise<ImportedContent>;
+  /** The stamps of a La Poste PDF, through the PDF import module. */
+  importLaPoste(bytes: Uint8Array, options: LaPosteImportOptions, call?: EngineCall): Promise<LaPosteStamp[]>;
+}
+
+/** Where the engine's module runs. */
+export type EngineHost = 'inline' | 'worker';
+/** The methods the inline host runs, synchronously. */
+export type InlineMethod = 'evaluate' | 'measureText';
+/** The methods the worker host runs: every other method. `putResource` also fills the inline store. */
+export type WorkerMethod = Exclude<
+  { [M in keyof Engine]: Engine[M] extends (...args: never[]) => unknown ? M : never }[keyof Engine],
+  InlineMethod
+>;
+/** The host that runs method `M`. */
+export type HostOf<M extends InlineMethod | WorkerMethod> = M extends InlineMethod ? 'inline' : 'worker';
+
+// ---------------------------------------------------------------------------------------------------------------
+// Printer client
+
+/** A rendered page in the form a page language accepts (plan 3.2, `PrinterPage`): plain buffers, no document. */
+export type PrinterPage =
+  | ({ kind: 'rgba' } & RgbaImage)
+  /** One byte per dot, 0 black to 255 white. */
+  | { kind: 'grey'; width: number; height: number; dpi: number; pixels: Uint8Array }
+  /** One bit per dot, 1 for a printed dot, most significant bit first, each row padded to whole bytes. */
+  | { kind: 'mono'; width: number; height: number; dpi: number; pixels: Uint8Array }
+  | { kind: 'pdf'; bytes: Uint8Array };
+/** How grey and colour pages become dots: the profile's `raster` default. */
+export type RasterSettings = NonNullable<OutputProfile['raster']>;
+/** The stock a job prints on, from the output profile and the page size. */
+export interface MediaSpec {
+  size: Size;
+  /** A media preset id of `mediaPresets`. */
+  preset?: string;
+  continuous?: Continuous;
+}
+export interface JobOptions {
+  copies: number;
+  density?: number;
+  /** Brother raster: stream it and compress it with LZO. */
+  streaming?: boolean;
+  lzo?: boolean;
+  /** Continuous media only. */
+  cutMode?: ContinuousCutMode;
+  chainCopies?: boolean;
+  /**
+   * Continuous media only: the operator's extra feed before and after each label, which the print panels set today
+   * (`extraFeedBeforeUm`, `extraFeedAfterUm`). It adds to the profile's `leadingMargin` and `trailingMargin`, which
+   * are part of the layout, and the model's `continuousMedia` bounds it. Absent: 0.
+   */
+  extraFeedBefore?: Um;
+  extraFeedAfter?: Um;
+  /** How `plan` prepares grey and colour pages. Absent: the schema's defaults for an output profile's `raster`. */
+  raster?: RasterSettings;
+}
+
+/** The printers: catalogue, media, planning, status and execution. Every method rejects with an `EngineError`. */
+export interface PrinterClient {
+  /** The printer module's build, read when the client starts. */
+  readonly buildInfo: PrinterBuildInfo;
+  definitions(): Promise<PrinterDefinition[]>;
+  /** Media the model can carry, already filtered by head width and tape width. */
+  mediaPresets(model: string): Promise<MediaPreset[]>;
+  /** Names the media a printer reported in its status. Absent: no preset matches. */
+  matchMedia(model: string, reported: { widthMm: number; lengthMm: number }): Promise<MediaPreset | undefined>;
+  /**
+   * Turns grey and colour pages into the dots that print (mono pages), for the thermal preview. Open for E2 and E4:
+   * one `raster` setting per call cannot apply an image's own `rasterHint`, which overrides the profile's setting
+   * for that image (see `docs/engine-api.md`).
+   */
+  prepare(pages: PrinterPage[], raster: RasterSettings): Promise<PrinterPage[]>;
+  /** Plans a job on a printer model: pages prepared if needed, then the model's page language. */
+  plan(model: string, pages: PrinterPage[], media: MediaSpec, options: JobOptions): Promise<ProtocolPlan>;
+  /** Document-free plan that only asks the printer for its status. Absent when the protocol cannot answer. */
+  statusPlan(model: string): Promise<ProtocolPlan | undefined>;
+  /** Decodes the captured status replies; the status names the matched media. */
+  parseStatus(model: string, frames: Uint8Array[]): Promise<PrinterStatus>;
+  execute: ProtocolPlanExecutor;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Worker message envelope
+
+/**
+ * Whether a value of type `T` may be an engine message: primitives, `Date`, `ArrayBuffer`, typed arrays and
+ * `DataView`, and arrays and plain objects of these. `postMessage` would also clone a `Map`, a `Set`, a `Blob` or
+ * a `RegExp`, but the worker passes the arguments on into WASM as JSON, so those, like a function, a symbol or a
+ * class instance with methods, make it `false`. A union is `true` only when every member is. `WebAssembly.Module`,
+ * which is posted within the page's agent cluster, passes as what lib.dom declares it to be, an object with no
+ * properties; it cannot be listed as a leaf, because every object type extends an empty interface. `unknown`
+ * counts as JSON, because the only `unknown` in a message is a document's `extensions`, which was parsed from JSON.
+ */
+export type IsStructuredClone<T> = unknown extends T
+  ? true
+  : T extends CloneLeaf
+    ? true
+    : T extends ((...args: never[]) => unknown) | symbol
+      ? false
+      : T extends readonly (infer Item)[]
+        ? IsStructuredClone<Item>
+        : T extends object
+          ? false extends { [K in keyof T]-?: IsStructuredClone<T[K]> }[keyof T]
+            ? false
+            : true
+          : false;
+type CloneLeaf =
+  | string
+  | number
+  | boolean
+  | bigint
+  | null
+  | undefined
+  | void
+  | Date
+  | ArrayBuffer
+  | DataView
+  | Int8Array
+  | Uint8Array
+  | Uint8ClampedArray
+  | Int16Array
+  | Uint16Array
+  | Int32Array
+  | Uint32Array
+  | Float32Array
+  | Float64Array
+  | BigInt64Array
+  | BigUint64Array;
+
+/** The arguments of worker method `M` as they cross: the method's parameters without the page-side `EngineCall`. */
+export type EngineArgs<M extends WorkerMethod> =
+  Required<Parameters<Engine[M]>> extends [...infer Args, EngineCall] ? Args : never;
+
+/** Page to worker: call a worker method. The sender transfers the buffer of every `Uint8Array` argument. */
+export type EngineRequest = {
+  [M in WorkerMethod]: { type: 'call'; id: number; method: M; args: EngineArgs<M> };
+}[WorkerMethod];
+/** Page to worker: the call's `AbortSignal` fired. The worker answers with an `engine.cancelled` error. */
+export interface EngineCancel {
+  type: 'cancel';
+  id: number;
+}
+/**
+ * Worker to page, once: the module is compiled, instantiated and warmed up (spike S3), and posted for the inline
+ * host to instantiate, so the page never compiles it. `module` is absent where posting a compiled module is not yet
+ * proven (S3 follow-up 2: Firefox and Safari): the inline host then compiles the module itself.
+ */
+export interface EngineReady {
+  type: 'ready';
+  buildInfo: BuildInfo;
+  module?: WebAssembly.Module;
+}
+/** Worker to page, instead of `ready`: the module could not start. */
+export interface EngineStartFailed {
+  type: 'start-failed';
+  error: EngineError;
+}
+/** Worker to page: a call's result. The worker transfers the buffer of every `Uint8Array` in it. */
+export type EngineResult = {
+  [M in WorkerMethod]: { type: 'result'; id: number; method: M; value: Awaited<ReturnType<Engine[M]>> };
+}[WorkerMethod];
+/** Worker to page: a call failed. */
+export interface EngineFailure {
+  type: 'error';
+  id: number;
+  error: EngineError;
+}
+/** Worker to page: a long call's progress, at most a few times a second. */
+export interface EngineProgressMessage {
+  type: 'progress';
+  id: number;
+  progress: EngineProgress;
+}
+export type PageToWorker = EngineRequest | EngineCancel;
+export type WorkerToPage = EngineReady | EngineStartFailed | EngineResult | EngineFailure | EngineProgressMessage;
+/** Every message between the page and the engine worker. */
+export type EngineMessage = PageToWorker | WorkerToPage;
