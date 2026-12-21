@@ -334,6 +334,8 @@ Open questions for group 1, each with a recommended answer:
 Release 1.1 outputs (cutters) are hidden everywhere in 1.0: the output
 list, new outputs, swatch previews, the proof menu and Review. One
 prototype switch, in Output and in Review, shows them marked 1.1 (D3).
+`#spot` and `#proof-cut` open with that switch on, because they show the
+print-and-cut sample; there the cutter output appears without its 1.1 badge.
 
 Open questions for group 2, each with a recommended answer:
 
