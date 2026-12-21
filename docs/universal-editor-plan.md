@@ -1021,8 +1021,12 @@ No success measures are defined for release 1.
   ignores `.claude/`. The known gaps are listed in `eslint.config.js`.
 - 2026-12-21 — E0-07 done: each layer folder has an `index.ts`, published as
   `@makersbrain/studio-editor/model`, `/core`, `/engine`, `/persistence`,
-  `/formats`, `/output`, `/sources` and `/data`; a name is exported only from
-  the layer that declares it, and `tests/layer-entry-points.test.ts` guards
-  that. `npm run test:package` checks the 8 subpaths in the tarball and loads
+  `/formats`, `/output`, `/sources` and `/data`; a name, type-only names
+  included, is exported only from the layer that declares it, and
+  `tests/layer-entry-points.test.ts` guards that. `npm run test:package`
+  checks the 8 subpaths in the tarball, bundles all of them, fails when an
+  emitted layer file names a path outside its layer rules (three inferred
+  return types named the root entry and now have explicit types), and loads
   `/model` and `/core` in plain Node, which needed `text-outline.ts` to parse
-  fonts through the Node-safe `core/text/opentype.ts` wrapper.
+  fonts through the Node-safe `core/text/opentype.ts` wrapper. The package
+  README and the changelog describe the entry points.
