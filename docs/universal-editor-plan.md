@@ -1522,3 +1522,13 @@ the E1 stories' Appendix C.3).
   templates again; E1-18's runbook updates the team's Drive files in place.
   The acceptance tests follow once E1-18's goldens exist. Nothing changes
   for users.
+- 2026-12-21 — E1-11 is done, reviewed. `tools/convert-v5-corpus` builds a
+  v5 corpus with the editor's own code: fourteen files covering every
+  field, enum value and boolean of the v5 schema and the editor state, plus
+  the four known files, each with what the editor reads back and what it
+  prints. The corpus lives in mb-printer-sdk (`tools/convert-v5/fixtures/v5`,
+  MakersBrain/mb-printer-sdk#29), where a test records today's thermal
+  output for the print path and the saved file; `check:v5-corpus` keeps the
+  two repositories in step, and the tool goes with the converter (D6). It
+  found that a partial crop of a small image fails to print today
+  (MakersBrain/mb-printer-sdk#31). Nothing changes for users.
