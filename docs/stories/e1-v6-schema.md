@@ -692,7 +692,12 @@ and review the result.
        escaping non-ASCII; numbers as `serde_json` writes them (integers,
        and the shortest round-trip form for the path fractions of W5).
      - E3's writer can match this with `JSON.stringify` over recursively
-       sorted keys; E1-18's goldens are the byte-for-byte check.
+       sorted keys; E1-18's goldens are the byte-for-byte check. Two edge
+       cases differ: JavaScript writes large exponents as `1e+21` where
+       `serde_json` writes `1e21`, and its default sort compares UTF-16
+       code units, not code points, which matters only for keys outside
+       the Basic Multilingual Plane. E3 sorts by code point and formats
+       such numbers itself.
   5. Define the report: a list of notices, each with a stable code from
      Appendix C, a page and element index, and a message, for every value
      that is dropped, remapped or interpreted, in document order.
