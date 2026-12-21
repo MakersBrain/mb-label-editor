@@ -2,7 +2,8 @@
 /**
  * The editable points of a path: its anchors and control points, the handle lines between them,
  * pointer positions in the path's unit box and node insertion on a double-click. Used by the
- * node editor, and by Canvas, which wires node insertion to the element layer's path outlines.
+ * node editor, which inserts a node when its overlay over the selected path is double-clicked, and
+ * by Canvas, which wires node insertion to the element layer's path outlines.
  */
 import { CANVAS_PX_PER_MM } from '../../../core/geometry/canvas-geometry.js';
 import { elementRootOffset } from '../../../core/geometry/zones.js';

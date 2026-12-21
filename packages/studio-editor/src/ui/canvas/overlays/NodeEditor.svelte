@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
   The node editor over a selected path, in the unscaled chrome layer: with the Nodes tool its anchors,
-  control points and handle lines, node selection with Shift and a marquee, Alt-click deletion and
-  dragging; with the 3D Box tool the vanishing points of a generated box and their guides.
+  control points and handle lines, node selection with Shift and a marquee, Alt-click deletion,
+  dragging and node insertion with a double-click on a segment; with the 3D Box tool the vanishing
+  points of a generated box and their guides.
 -->
 <script lang="ts">
   import { CANVAS_PX_PER_MM } from '../../../core/geometry/canvas-geometry.js';
@@ -12,7 +13,7 @@
   import { labelToScreen } from '../../../core/view.js';
   import type { LabelElement, Point } from '../../../model/model.js';
   import type { EditorStore } from '../../store.svelte.js';
-  import { pathHandles, pathNodes, pathPoint, type PathHandle, type PathNode } from './path-nodes.js';
+  import { insertPathNodeAt, pathHandles, pathNodes, pathPoint, type PathHandle, type PathNode } from './path-nodes.js';
   interface Props {
     editor: EditorStore;
     /** Height in mm the page is shown at: the prepared length once a continuous label's preview is ready. */
@@ -31,13 +32,18 @@
       ? editor.selectedElements[0]
       : undefined,
   );
-  let selectedNodeKeys = $state<Set<string>>(new Set());
+  /**
+   * The selected nodes are the editor's node selection, the one the keyboard clears, deletes and nudges,
+   * so Escape and Delete act on what the canvas highlights.
+   */
+  const selectedNodeKeys: ReadonlySet<string> = $derived(
+    activePath && editor.nodeSelection.pathId === activePath.id ? editor.nodeSelection.keys : new Set<string>(),
+  );
   let selectedNodePathId = $state<string | undefined>();
   $effect(() => {
     const pathId = activePath?.id;
     if (pathId === selectedNodePathId) return;
     selectedNodePathId = pathId;
-    selectedNodeKeys = new Set();
     editor.clearNodeSelection();
   });
   const pathEditorStyle = (element: PathElement) => {
@@ -89,15 +95,15 @@
     event.preventDefault();
     event.stopPropagation();
     if (event.shiftKey) {
-      const next = new Set(selectedNodeKeys);
-      if (next.has(node.key)) next.delete(node.key);
-      else next.add(node.key);
-      selectedNodeKeys = next;
-      editor.setNodeSelection(activePath.id, next);
+      editor.setNodeSelection(
+        activePath.id,
+        selectedNodeKeys.has(node.key)
+          ? [...selectedNodeKeys].filter((key) => key !== node.key)
+          : [...selectedNodeKeys, node.key],
+      );
       return;
     }
-    selectedNodeKeys = new Set([node.key]);
-    editor.setNodeSelection(activePath.id, selectedNodeKeys);
+    editor.setNodeSelection(activePath.id, [node.key]);
     if (event.altKey && !node.control) {
       editor.execute(deletePathNode(activePath.id, node.commandIndex));
       return;
@@ -188,10 +194,16 @@
         return x >= left && x <= right && y >= top && y <= bottom;
       })
       .map((node) => node.key);
-    const next = nodeMarquee.additive ? new Set([...selectedNodeKeys, ...keys]) : new Set(keys);
-    selectedNodeKeys = next;
-    editor.setNodeSelection(activePath.id, next);
+    editor.setNodeSelection(activePath.id, nodeMarquee.additive ? [...selectedNodeKeys, ...keys] : keys);
     nodeMarquee = undefined;
+  }
+  /**
+   * The node editor covers the path's outline, so a double-click on a segment reaches it rather than the
+   * outline in the element layer: insert the node from here.
+   */
+  function insertNode(event: MouseEvent) {
+    if (!activePath || (event.target as Element).closest('circle')) return;
+    insertPathNodeAt(editor, media, event, activePath);
   }
 </script>
 
@@ -206,6 +218,7 @@
     onpointermove={moveNodeMarquee}
     onpointerup={finishNodeMarquee}
     onpointercancel={() => (nodeMarquee = undefined)}
+    ondblclick={insertNode}
   >
     <svg viewBox="0 0 1 1" preserveAspectRatio="none">
       {#if editor.tool === 'nodes'}{#if editor.toolDefaults.showNodeHandles}{#each pathHandles(activePath) as handle (handle.key)}<line

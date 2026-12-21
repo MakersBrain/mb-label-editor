@@ -124,7 +124,14 @@ export function createApp(config: AppConfig) {
     ...externalSources,
   ]);
   const fakeSources = import.meta.env.MODE === 'test' && storage.getItem('mb-studio:test-asset-sources') === '1';
-  let assetSources = $state.raw<AssetSourceRegistry | undefined>(fakeSources ? undefined : productionSources);
+  /** The test-mode stand-ins, once their module has loaded. */
+  let fakeRegistry: AssetSourceRegistry | undefined;
+  // The registry exists from the start in every mode, so Home and the editor never act as a build without
+  // asset sources while the stand-ins load. They join it when they arrive, and the revision bump makes an
+  // open chooser search again.
+  const assetSources: AssetSourceRegistry = fakeSources
+    ? createAssetSourceRegistry(() => fakeRegistry?.sources() ?? [])
+    : productionSources;
   let sourceStateRead = false;
   $effect(() => {
     // Connecting, choosing a library or going online changes what the chooser can search.
@@ -134,7 +141,10 @@ export function createApp(config: AppConfig) {
   });
   if (fakeSources)
     import('../testing/fake-asset-sources.js').then(
-      ({ createFakeAssetRegistry }) => (assetSources = createFakeAssetRegistry()),
+      ({ createFakeAssetRegistry }) => {
+        fakeRegistry = createFakeAssetRegistry();
+        assetRevision++;
+      },
       (error: unknown) => status(message(error)),
     );
 
@@ -202,7 +212,7 @@ export function createApp(config: AppConfig) {
     get printers() {
       return printers;
     },
-    /** Undefined while the test-mode stand-in sources load. */
+    /** In test mode with the stand-ins switched on, empty until they load. */
     get assetSources() {
       return assetSources;
     },

@@ -1215,6 +1215,20 @@ No success measures are defined for release 1.
   `<name>.worker-<hash>.js`; the service worker still caches them on first
   use (it precaches only the shell), and every reader still works after
   an offline reload. The browser specs are unchanged.
+- 2026-12-21 — E0 follow-ups: a node marquee keeps its path selected
+  with the marqueed nodes selected, and releasing a dragged 3D Box
+  vanishing point keeps the box selected. A real double-click on a path
+  segment inserts a node (the node editor overlay covered the outline).
+  The node editor shows the editor's node selection, so Escape clears
+  what it highlights and Delete removes it.
+  `test:pwa-release` opens Data from Home again and reads a CSV, Parquet,
+  Excel, DuckDB and SQLite file online and then offline, with the test
+  server down so the service worker cannot fetch an uncached reader. The
+  perf spec needs an SDK render in its warm-up (the thermal preview), so
+  an unwired counter fails it. The stray ">" left the text and shape
+  inspector sections (it predates E0-11). The Home asset chooser specs
+  no longer flake: the PWA has its asset registry before the test
+  stand-ins load.
 - 2026-12-21 — Wrote the E1 stories in `docs/stories/e1-v6-schema.md`: 20
   stories in three tracks (7 S, 11 M, 2 L, about 22 to 35 developer days),
   six of them in both repositories. They pick the type generators after a
