@@ -892,7 +892,7 @@ No success measures are defined for release 1.
 
 | # | Question | Done when | Blocks |
 | --- | --- | --- | --- |
-| S1 | v6 schema workshop: pages, stories, swatches, profiles, every element kind, units (the SDK stores integers in micrometres, the editor uses millimetre floats), ids unique across pages. Done: [v6-schema/](v6-schema/README.md). W1 to W14 are decided, and E1-01 applied the review changes S1 to S8 of the E1 stories' Appendix C with the decisions on questions 2 to 4 and 11, so the schema is no longer a draft. E1-03 moves it to mb-printer-sdk. | A `studio-v6.schema.json` with fixtures for a label, a two-page leaflet and a batch | E1 and everything after it |
+| S1 | v6 schema workshop: pages, stories, swatches, profiles, every element kind, units (the SDK stores integers in micrometres, the editor uses millimetre floats), ids unique across pages. Done: in mb-printer-sdk, [`schema/studio-v6.schema.json`](https://github.com/MakersBrain/mb-printer-sdk/blob/main/schema/studio-v6.schema.json), described in [`schema/studio-v6.md`](https://github.com/MakersBrain/mb-printer-sdk/blob/main/schema/studio-v6.md), with [`fixtures/v6/`](https://github.com/MakersBrain/mb-printer-sdk/tree/main/fixtures/v6) ([v6-schema/](v6-schema/README.md) points there). W1 to W14 are decided, and E1-01 applied the review changes S1 to S8 of the E1 stories' Appendix C with the decisions on questions 2 to 4 and 11, so the schema is no longer a draft. E1-03 moved it to mb-printer-sdk, its one owner, where CI validates every fixture. | A `studio-v6.schema.json` with fixtures for a label, a two-page leaflet and a batch | E1 and everything after it |
 | S2 | Text layout: can the canvas use the engine's line breaks for every text element at editing speed? Parley, cosmic-text, or rustybuzz with our own line breaker? | Measured on a phone with 200 text elements, with the same line breaks on the canvas, in the PDF and in thermal output. Done on throttled desktop Chromium; a phone run is still a gate before E4: [record](spikes/s2-text-layout.md). | E4, E10 |
 | S3 | Render WASM size and start-up. Can the inline host be the full module, or does it need a small build (templates and text metrics only)? | Size, cold and warm start time, offline cache behaviour. Done: [record](spikes/s3-wasm-size.md). | E2 |
 | S4 | PDF backend: krilla or pdf-writer. Check font subsetting, spot colours, embedded files (the Studio package), PDF/X readiness and WASM size. | A two-page PDF with text, a gradient, an image, a spot colour and the embedded package, checked in two PDF readers. Done: [record](spikes/s4-pdf-backend.md). | E4 |
@@ -1335,6 +1335,14 @@ the E1 stories' Appendix C.3).
   an empty `model` feature and a wasm32 clippy step in CI. Nothing changes
   for users, so the user guide is not touched. Next: E1-03 moves the schema
   and fixtures to mb-printer-sdk.
+- 2026-12-21 — E1-03 is done, reviewed. The v6 schema, its README and the
+  fixtures now live in mb-printer-sdk (`schema/studio-v6.schema.json`,
+  `schema/studio-v6.md`, `fixtures/v6/`, MakersBrain/mb-printer-sdk#24),
+  mirrored into `mb-studio-render`, whose tests check the metaschema, every
+  fixture, and that each invalid fixture is one change to a valid one.
+  `docs/v6-schema/` here is now a pointer, and `.github/sdk-ref` pins the
+  SDK commit that has the schema. Nothing changes for users. Next: E1-04
+  generates the Rust types.
 - 2026-12-21 — The product owner reviewed U1 to U6 and accepted the
   prototype and all 14 recommended answers. Plan 7 now has one undo history
   per document with selection per page, pasting in place across pages, an
