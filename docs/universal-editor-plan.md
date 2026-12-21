@@ -298,7 +298,7 @@ method and maps each of today's 31 functions to a method or drops it (E1-09).
 ```ts
 interface Engine {
   readonly buildInfo: BuildInfo;
-  putResource(sha256: Sha256, bytes: Uint8Array, call?: EngineCall): Promise<void>; // once per resource, transferred
+  putResource(sha256: Sha256, mediaType: string, bytes: Uint8Array, call?: EngineCall): Promise<void>; // once, transferred
   // Inline host: synchronous, small, for the canvas while editing
   evaluate(source: string, context: EvaluationContext): string;
   measureText(document: StudioDocument, frame: Id): TextMetrics;
@@ -337,14 +337,19 @@ interface PrinterClient {
       draft left out. `prepare` turns pages into the dots that print, for the
       thermal preview, because dithering happens only in `mb-printer-core`
       (3.2). `materialize` takes record indices or rows, because a job's rows
-      need not be saved with the design (W13).
+      need not be saved with the design (W13). `JobOptions` carries the
+      operator's extra feed before and after each continuous label
+      (`extraFeedBefore`, `extraFeedAfter`), which the print panels send
+      today and which is not the profile's layout margins.
 - [ ] **Two hosts, one module.** The same WASM module runs inline on the main
       thread for small synchronous calls, such as template previews while
       typing and text metrics, and in a worker for renders, exports, imports
       and batches. Each host keeps its own resource store, keyed by hash: the
-      inline host keeps the fonts its calls read, the worker every resource.
-      The worker compiles the module, makes each inline call once, then posts
-      the compiled module to the page, which only instantiates it (spike S3).
+      inline host keeps the fonts its calls read (`putResource` takes the
+      media type), the worker every resource. The worker compiles the module,
+      makes each inline call once, then posts the compiled module to the
+      page, which only instantiates it (spike S3); until Firefox and Safari
+      are proven, the inline host may compile the module itself.
       PDF import (hayro) is a second module that only the worker loads.
       `PrinterClient` runs on the page, where the transports are.
 - [ ] **Worker messages** carry only structured-clone data and transferable
@@ -356,6 +361,18 @@ interface PrinterClient {
       [architecture review plan](label-printing-editor-architecture-plan.md):
       every method rejects (or, inline, throws) an `EngineError`, which
       `isEngineError` checks.
+- [ ] **Open for E2 and E4.** An image's `rasterHint` overrides the
+      profile's `raster` for that image, but `prepare` and `plan` take one
+      setting per call; the fuller fix is an optional list of regions, each
+      with its own setting, on grey and RGBA `PrinterPage`s. `measureText`
+      runs inline and serialises the whole document on each keystroke:
+      measure it on a 200-page document against the 16 ms budget, or narrow
+      it to the story, the frame and their styles. `prepare` and `plan` run
+      on the page: measure a 1,000-record batch, and if it stalls, run the
+      printer module in the worker too and keep only `execute` on the page.
+      Contract fixtures cover every exported error code (8.2).
+      `EvaluationContext` moves out of `core/template/evaluate.ts` before E3
+      deletes that file.
 
 ### 3.4 TypeScript layers
 
