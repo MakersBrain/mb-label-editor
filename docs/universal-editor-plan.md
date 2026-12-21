@@ -1083,3 +1083,16 @@ No success measures are defined for release 1.
   73 probed states and 11 exports (every element type, multi-selection,
   groups, merge fields, nothing selected, inline text editing and edits
   through every input).
+- 2026-12-21 — E0-12 done: `LabelEditor.svelte` (1,160 to 809 lines; script
+  597 to 245 lines) only lays out the workspace. The window shortcuts and
+  the selection commands they call moved to `ui/shell/keyboard.ts` (261
+  lines, plain TypeScript: `createEditorKeys` takes the editor through a
+  getter, the root for the hidden-editor guard and a callback that toggles
+  the shortcut viewer). The side panel's open state per layout, its tabs
+  and rail pages, the way back, the rail buttons and the resizing moved to
+  `ui/shell/sidebar.svelte.ts` (209 lines, `createSidebar`) with the same
+  storage keys. Dialogs and the docked record sheet stay in the shell.
+  `tests/pure/keyboard.test.ts` (20 tests, both guards included) and
+  `tests/sidebar.test.ts` (10) cover them. Behaviour is unchanged: the
+  browser and visual suites pass, and a probe of every shortcut and side
+  panel path (111 states and an export) matches the pre-split build.
