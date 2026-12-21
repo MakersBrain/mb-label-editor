@@ -1719,3 +1719,12 @@ the E1 stories' Appendix C.3).
   step in the panel followed by `laposte.open`. Open for E3 and E5: whole
   files in and whole bytes out (no range reads of Drive files yet), and a
   page-side stub for worker adapters. Nothing changes for users.
+- 2026-12-22 — E1-12 is done, reviewed. mb-printer-sdk's `tools/convert-v5`
+  (MakersBrain/mb-printer-sdk#32) reads a v5 file, refuses any other
+  version, and writes the v6 header (rows H1 to H7) and a report of every
+  interpreted value, the same bytes on every run, without reading the
+  clock. Its output follows `JSON.stringify` with keys sorted by code
+  point, which E3's writer reproduces. E1-13 must read path numbers from
+  their text, because `serde_json` misreads some by one unit in the last
+  place. Pages, paints, text and outputs follow in E1-14 to E1-17. Nothing
+  changes for users.
