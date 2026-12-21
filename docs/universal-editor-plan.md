@@ -1249,3 +1249,8 @@ No success measures are defined for release 1.
   after E3 deletes `sdk-document.ts`. Nothing changes for users, so the user
   guide is unchanged. Next: answer the twelve open questions; questions 1
   to 4, 11 and 12 block E1-01, E1-02 and E1-04.
+- 2026-12-21 — U1 to U6 are ready for review in the prototype
+  (`single-inspector.html`). The views and open design questions, each
+  with a recommended answer, are in the
+  [redesign handoff](mb-studio-redesign-handoff.md#u1-to-u6-review-status).
+  Next: review U1 to U3, then U4 to U6.
