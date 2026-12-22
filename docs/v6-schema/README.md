@@ -76,15 +76,16 @@ its own files. Nothing here replaces a file before E3.
 The converter is `tools/convert-v5` in mb-printer-sdk, at the SDK commit that
 `.github/sdk-ref` pins, which must include story E1-18 (it has
 `fixtures/v6/converted/`). Its README, `tools/convert-v5/README.md`, gives
-every rule. Build it from a worktree of that commit, with the Rust toolchain
-that the SDK's `rust-toolchain.toml` pins, so the run uses exactly the
-reviewed converter:
+every rule. Build it from a worktree of that commit, so the run uses exactly
+the reviewed converter. Cargo runs inside the worktree, so that rustup
+applies the toolchain the SDK's `rust-toolchain.toml` pins (Rust 1.98.0); in
+a Nix shell, use one that provides that toolchain:
 
 ```sh
 SDK_REF="$(cat .github/sdk-ref)"
 git -C ../mb-printer-sdk fetch origin
 git -C ../mb-printer-sdk worktree add --detach ../convert-v5-sdk "$SDK_REF"
-cargo build --manifest-path ../convert-v5-sdk/Cargo.toml --release --locked -p convert-v5
+(cd ../convert-v5-sdk && cargo build --release --locked -p convert-v5)
 CONVERTER="$PWD/../convert-v5-sdk/target/release/convert-v5"
 ```
 
@@ -164,10 +165,15 @@ editor state, `document.id_derived` and two `document.time_assumed`.
 
 A refused file gets a message on stderr instead of a report, and no output:
 
-- `the file has no RFC 3339 ...`: give
-  `--converted-at`.
+- `the file is not JSON: ...` or `the file is not a JSON object`: it is not
+  a Studio file, or it is damaged. Leave it out of the list.
 - `convert-v5 reads version 5 files only ...`: the file is not v5. A v4
   file opens in today's Studio, which saves it as v5; convert that.
+- `the file says version 5 but is not a v5 document: ...` or `the file is a
+  v5 document that the SDK refuses: ...`: today's Studio could not open it
+  either. If it opens and saves after all, convert the saved file;
+  otherwise record it as not converted.
+- `the file has no RFC 3339 ...`: give `--converted-at`.
 - `the file cannot be converted without changing what it prints: ...`: v6
   cannot hold a value of the file, and the reason names which one, by index
   or length, never by its value. Among them: a data field key, derived
@@ -182,12 +188,16 @@ A refused file gets a message on stderr instead of a report, and no output:
   unclosed `{{` or an unknown transform such as `{{price | bogus}}`, in a
   text, a barcode or QR code's data or a derived column: today's Studio
   prints such text as typed without records, but cannot print any record
-  of it. Or it is a document larger than the 16 MiB a flat file may be,
-  which only large images make.
+  of it. Or it is a document larger than the 16 MiB a flat `.mbs.json` may
+  be (`document.too_large`), which only large images make; the message then
+  lists the document's other errors too.
 
 Fix a refused file in today's Studio (shorten the key, close or remove the
 braces, correct the media), save it and convert it again, or record it as
-not converted, with the reason.
+not converted, with the reason. Record a file over 16 MiB as "needs a
+package (E3)": the converter writes flat files only, and E3 writes such a
+document as a `.mbs` package. Or make it smaller first, by replacing its
+largest images in today's Studio with smaller ones.
 
 ### Before E3: the dry run
 
@@ -221,13 +231,18 @@ has a new id, and every reference to the old one breaks.
    files and exports may end in plain `.json`, and files uploaded by other
    tools may have the type `text/plain` or `application/octet-stream`, which
    Studio's Drive picker also lists. With the Drive API, list the files with
+   `files.list` and the query
    `trashed = false and mimeType = 'application/json'` (and the two other
-   types), and keep those whose name ends in `.json`. A file is a v5 Studio
+   types), with `corpora=allDrives`, `includeItemsFromAllDrives=true` and
+   `supportsAllDrives=true` so shared drives are searched too, and keep
+   those whose name ends in `.json`. A file is a v5 Studio
    file when it is a JSON object with `"version": 5` and a
    `coordinateSystem` member; a v6 file has `"format": "makersbrain.studio"`.
 2. **List them.** For each file record its Drive file id, name, folder,
-   owner, `version`, `modifiedTime` and `sha256Checksum` (`files.get`, with
-   `supportsAllDrives=true` for shared drives).
+   owner, `version`, `modifiedTime`, `sha256Checksum` and `headRevisionId`
+   (`files.get` with
+   `fields=id,name,parents,owners,version,modifiedTime,sha256Checksum,headRevisionId`
+   and `supportsAllDrives=true`, which every call on a shared drive needs).
 3. **Download them.** Save each file's content (`files.get` with
    `alt=media`) into one folder as `<drive file id>.mbs.json`: names may
    repeat across folders, ids do not, and the folder run then writes each
@@ -238,13 +253,25 @@ has a new id, and every reference to the old one breaks.
    whole seconds, such as `2027-01-15T09:00:00Z`. Record it in the list.
 5. **Review.** Read every report as above. Fix each refused file in today's
    Studio, then download and convert it again, or mark it as not converted.
-6. **Update in place, at E3's switch only.** For each converted file:
+6. **Update in place, at E3's switch only.** Today's Studio cannot open a
+   converted file, and Studio v6 does not open a v5 file, so the update runs
+   in one announced window, while nobody edits Studio files:
+   1. deploy Studio v6 and the Sheets add-on version that E3 ships with it;
+   2. right after, update every converted file as below. Until a file is
+      updated, Studio v6 says it uses an old format;
+   3. end the window when every file is updated or recorded as not
+      converted.
+
+   For each converted file:
    - check that it has not changed since it was downloaded: the same
-     `version` and `sha256Checksum`. If it changed, go back to step 3 for
-     it;
+     `version` and `sha256Checksum`. This is a check before the update,
+     not a compare-and-swap, which `files.update` does not offer, so it
+     holds only because nobody edits during the window. If the file
+     changed, download and convert it again;
    - keep its v5 content: Drive deletes a file's earlier revisions 30 days
-     after newer content is uploaded unless they are kept, so first mark the
-     head revision `keepForever: true` (`revisions.update`);
+     after newer content is uploaded unless they are kept, so first read
+     its `headRevisionId` (`files.get` with `fields=headRevisionId`) and
+     mark that revision `keepForever: true` (`revisions.update`);
    - upload the converted bytes as the file's new content (`files.update`):
      `PATCH https://www.googleapis.com/upload/drive/v3/files/<id>?uploadType=media&supportsAllDrives=true`
      with `Content-Type: application/json`. The id, name, folder, sharing and
@@ -253,7 +280,12 @@ has a new id, and every reference to the old one breaks.
      name and type stay right;
    - download it again, compare its SHA-256 with the converted file's, and
      open it in Studio v6.
-7. **Keep the record.** The list, with each file's outcome, the
+7. **Roll back if needed.** If E3's switch is undone, a file goes back by
+   uploading its v5 content the same way, `files.update` with
+   `uploadType=media`: the backup from step 3, or the kept revision
+   (`revisions.get` with `alt=media`). This keeps its id too. Roll the files
+   back together with today's Studio, which cannot open the converted ones.
+8. **Keep the record.** The list, with each file's outcome, the
    `--converted-at` time and the SDK commit, goes with E3's pull request.
 
 E3 chooses the tool that makes these Drive calls, run with the account of
