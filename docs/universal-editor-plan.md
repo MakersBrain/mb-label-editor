@@ -1765,3 +1765,12 @@ the E1 stories' Appendix C.3).
   `paint.unused_dropped` and `resource.name_cut`. Every area is now
   mapped: every converted corpus file passes the v6 validation. E1-18
   commits the golden outputs. Nothing changes for users.
+- 2026-12-22 — E1-18 is done, reviewed. mb-printer-sdk's converter
+  (MakersBrain/mb-printer-sdk#38) refuses any output that fails the v6
+  validation, and its output for every corpus file is committed and
+  checked byte for byte. The four known v5 labels, converted, with their
+  reports and thermal records, are in the SDK's `fixtures/v6/converted/`
+  for E4. `docs/v6-schema/README.md` holds the conversion runbook for E3,
+  including the team's Drive files, updated in place so their ids stay.
+  E1-18's acceptance criterion now names the reports' notices exactly.
+  The converter track of E1 is complete. Nothing changes for users.
