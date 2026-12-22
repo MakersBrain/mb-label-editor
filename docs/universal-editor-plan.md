@@ -1728,3 +1728,12 @@ the E1 stories' Appendix C.3).
   their text, because `serde_json` misreads some by one unit in the last
   place. Pages, paints, text and outputs follow in E1-14 to E1-17. Nothing
   changes for users.
+- 2026-12-22 — E1-14 is done, reviewed. mb-printer-sdk's converter
+  (MakersBrain/mb-printer-sdk#34) maps pages, positions, paint order,
+  groups, zones, shapes, barcodes and QR codes, so a converted label has
+  its elements where they printed. Polygons and stars keep the range the
+  editor draws, an element whose missing zone is dropped stays where it
+  printed, and element and zone ids are made valid here rather than in
+  E1-15. A file v6 cannot hold without printing differently is refused.
+  Appendix C rows M3, M13, M15 and M18 now say so, with the new notice
+  `qr.quiet_zone_clamped`. Nothing changes for users.
