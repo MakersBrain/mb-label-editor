@@ -874,7 +874,9 @@ byte-identical and new text never uses the bitmap face (W7).
   - Outlined text gets its `font` here, from the font resource that
     E1-14 records in `pages::Placement::outlined_fonts`.
   - `lineHeightPermille` becomes `lineHeight`. When it is absent, the story
-    leaves `lineHeight` out, which means the v4 stacked layout (question 3).
+    gets the line height the editor shows and sends to print: the editor
+    state's `lineHeight`, or else 1200 (`sdk-document.ts:83`), so the
+    converter always writes it (question 3, amended 2026-12-22).
   - A text path becomes the frame's `path` when its target is a path on the
     same page; the offset goes from a percentage to permille.
 - **Acceptance criteria:**
@@ -948,8 +950,10 @@ and E4 has v6 labels with known thermal output.
   - Every golden output passes E1-05's validation and is byte-identical
     when the converter runs twice.
   - The report of each known file lists every lossy step, and the reports
-    of the two Sheets templates are empty apart from the dropped editor
-    view state.
+    of the two Sheets templates hold only the dropped editor view state
+    and one `font.bitmap` for each text the editor showed in another
+    family (3 in `atelier-products`, 4 in `example-label`: they show
+    DejaVu Sans and print in the bitmap face).
 - **Test level:** contract.
 - **Size:** M.
 - **Depends on:** E1-15, E1-16, E1-17.
@@ -1228,13 +1232,13 @@ test asserts the code.
 | M8 | `transform` in mm and degrees | micrometres and millidegrees | | E1-14 |
 | M9 | `opacity` 0 to 1 | `opacity` in permille | | E1-14 |
 | M10 | constraints `aspect`, `zone`, `min-size`, `inside-media` | `preserveAspect`, `zone`; the other two dropped (W8). A group's `zone` stays on the group and applies to children without their own (S8). | `constraint.dropped` | E1-14 |
-| M11 | `filled`, `fillColor`, `fillGradient`, `fillPattern` | `fill`: solid, linear, radial or pattern; stop offsets 0 to 1 to permille; stop opacity into the colour's alpha; pattern scale to permille. A colour `sdkColour` cannot parse is left out, so it prints the default as today. | `colour.unparsed` | E1-15 |
-| M12 | `strokeWidth`, `strokeColor`, `strokeDash`, `strokeCap`, `strokeJoin` | `stroke`; a zero width with no colour means no stroke | | E1-15 |
+| M11 | `filled`, `fillColor`, `fillGradient`, `fillPattern` | `fill`: solid, linear, radial or pattern; stop offsets 0 to 1 to permille; stop opacity into the colour's alpha; pattern scale to permille. Colours are read as the print read them: `sdkColour` for shapes the SDK drew (opaque, and black when unreadable, as `render.rs` printed them), the SVG colour grammar for shapes printed as drawings (resvg: black fill, no stroke). A gradient or pattern that never painted (on an unfilled shape, or a gradient beside a pattern) is dropped. | `colour.unparsed`; `paint.unused_dropped` for a dropped gradient or pattern | E1-15 |
+| M12 | `strokeWidth`, `strokeColor`, `strokeDash`, `strokeCap`, `strokeJoin` | `stroke`; a zero width with no colour means no stroke. A rectangle the SDK drew gets the `miter` join, the square corners its outline printed (`render.rs:1366-1380`); a 3D box's face paths get a solid stroke, as printed | | E1-15 |
 | M13 | polygon and star `sides`, `innerRadius`, `rounded`, random; rectangle `cornerRadius` (editor paint, mm); path commands, `fillRule`, `sourceText`, generator (dipPen `widthMm`, `minWidth`, `maxWidth` in mm, `thinning` in percent) | the same fields (star `sides` becomes `points`); fractions to permille; `cornerRadius` in micrometres; commands unchanged (W5); `outlinedText`; generator units as S4, widths in micrometres, each value rounded half away from zero to its unit, a generator value outside the schema's range clamped; polygon and star values clamped to the range the editor draws and prints (`shape-geometry.ts:7-22`: `sides` and `points` rounded, then 3 to 24; `rounded` and `randomAmount` 0 to 450 permille; `innerRadius` 100 to 900 permille), and `randomSeed` written as `ToUint32` gives it, 1 when absent; a path without commands refuses the file | `generator.clamped` | E1-14 |
 | M14 | barcode `value`, `symbology` `upca`, `showText` | `data`, `upc-a`, `humanReadable` always written | | E1-14 |
 | M15 | `qr` `value`, `errorCorrection`, `quietZone`, `fitToBox` | `qr-code` `data`, `errorCorrection` (L, M, Q or H, required in both), `quietZone` (at most 16, as the SDK prints an unfitted code), `fitToBox` | `qr.quiet_zone_clamped` for a quiet zone above 16 | E1-14 |
 | M16 | image `resourceId`, `fit`, `crop`, `invert`; svg `resourceId` | `resource` by hash, `fit`, `crop` in permille (question 4), `rasterHint.invert`. Per-image dither: O7. | `image.crop_output_changes` for a partial crop of an image not 1,000 pixels on that side, and for a whole-image crop of an image larger than 1,000 pixels (question 4) | E1-15 |
-| M17 | `resources[]` and font resources with ids | `resources` keyed by SHA-256, merged by bytes (W6), name and origin of the first; unknown origin sources dropped | `resource.merged`, `resource.origin_dropped` | E1-15 |
+| M17 | `resources[]` and font resources with ids | `resources` keyed by SHA-256, merged by bytes (W6), name (cut to 256 characters) and origin of the first, the origin key made portable as the editor saves it; unknown origin sources dropped. A font the editor state holds is written from the state's bytes, which the editor printed. | `resource.merged`, `resource.origin_dropped`, `resource.name_cut` | E1-15 |
 | M18 | ids, other programs' `extensions`, `makersbrain.*` extensions | ids outside the v6 pattern replaced with every reference; other extensions kept; the three known `makersbrain.*` keys dropped after mapping (W14), any other `makersbrain.*` key dropped. Element and zone ids are replaced in E1-14, because the generated types cannot hold an invalid id; E1-15 does the extensions | `id.replaced`, `extension.dropped` | E1-14, E1-15 |
 | M19 | editor element `name`, `visible`, `locked` | `name` cut to 256 characters, intrinsic `visible` and `locked` | `element.name_cut` | E1-14 |
 | M20 | barcode and QR `color` | `color` as hex, through the `sdkColour` port | `colour.unparsed` | E1-15 |
@@ -1242,10 +1246,10 @@ test asserts the code.
 | T2 | `text`, `runs` | story `text` and `runs`; runs normalised as `normalizeRuns` does | | E1-16 |
 | T3 | `fontFamily`, `fontWeight`, `fontStyle`, `fontResourceId` | a document font and the story's default `font` | | E1-16 |
 | T4 | `fontResource: null` on the element or a run | a font with `builtin: bitmap-8x8` | `font.bitmap` when the editor showed another family | E1-16 |
-| T5 | `fontSize`, `color`, `italic`, `underline`, `letterSpacing` | story defaults or run fields, in micrometres and hex | | E1-16 |
-| T6 | `horizontalAlign`, `lineHeight` / `lineHeightPermille` | story defaults `align`, `lineHeight` in permille, or left out (S2) | | E1-16 |
+| T5 | `fontSize`, `color`, `italic`, `underline`, `letterSpacing` | story defaults or run fields, in micrometres and hex; a text colour is opaque, as the editor's print path sends it (`sdkColour` drops the alpha) | | E1-16 |
+| T6 | `horizontalAlign`, `lineHeight` / `lineHeightPermille` | story defaults `align`, and `lineHeight` in permille: the file's `lineHeightPermille`, else the editor state's `lineHeight`, else 1200, as the editor sends it to print (`sdk-document.ts:83`, `:255`); the converter never leaves it out (question 3) | | E1-16 |
 | T7 | `verticalAlign`, `overflow` | frame fields | | E1-16 |
-| T8 | `textPathId`, `textPathOffset` (percent) | frame `path.element` when it names a path, `path.offset` in permille; otherwise dropped | `text_path.dropped` | E1-16 |
+| T8 | `textPathId`, `textPathOffset` (percent) | frame `path.element` when it names a path, `path.offset` in permille; otherwise dropped. v5 never printed text on a path (P14); E4 keeps text in the bitmap face straight, so its output stays byte-identical | `text_path.dropped` | E1-16 |
 | T9 | a run's face that differs from the element's | the run's `font` | | E1-16 |
 | O1 | (every document) | one `thermal` profile, `colour.space: mono`, `defaultOutput` left out | | E1-17 |
 | O2 | `media.dpi`, `printableBounds` | profile `dpi`; `media.printableBounds` when it differs from the page | | E1-17 |
@@ -1254,7 +1258,7 @@ test asserts the code.
 | O5 | `registrationMarks` | profile `marks.registration: generic` (S5) | | E1-17 |
 | O6 | printer model, density | left out: the file does not hold them | | E1-17 |
 | O7 | image `dither` | `rasterHint.dither` when it equals the profile's `raster`: the same algorithm and the same threshold, a missing threshold read as 128 on either side; otherwise dropped, because v5 never printed it | `image.dither_unused` | E1-15 |
-| D1 | `fields` and `template.fields`, `fieldLabels` | `data.fields` with `label` | | E1-17 |
+| D1 | `fields` and `template.fields`, `fieldLabels` | `data.fields` with `label`, cut to 256 characters; a derived column's own label is dropped, because v6 derived columns have none. A field key over 128 characters refuses the file until S13 lands | `data.label_cut` when cut, `data.label_dropped` for a derived column's label that differs from its name | E1-17 |
 | D2 | `template.derived` | `data.derived`; derived columns that v5 flattened into the fields are removed again, as `restoreTemplate` does | | E1-17 |
 | D3 | `quantityField`, `records` | `data.quantityField`, `data.records` | | E1-17 |
 | D4 | `currentRecord` | `data.previewRecord` | | E1-17 |
@@ -1273,13 +1277,15 @@ them; they go into the SDK schema as one small change.
 
 ### C.4 Schema changes from the E1 reviews
 
-Found while reviewing E1-05 and E1-08 on 2026-12-21. Unlike C.3, S11
-changes a bound, so the Rust and TypeScript types are generated again.
+Found while reviewing E1-05 and E1-08 on 2026-12-21, and E1-17 on
+2026-12-22. Unlike C.3, S11 and S13 change bounds, so the Rust and
+TypeScript types are generated again.
 
 | # | Change | Why |
 | --- | --- | --- |
 | S11 | `printer.density`: maximum 8 instead of 15. | `protocol::plan` refuses anything outside 1 to 8 (`protocol.rs:280-281`) and maps 1 to 8 onto each model's own scale, so 9 to 15 pass the schema and fail the job. |
 | S12 | `colour.icc`: the description no longer says "CMYK only". | Nothing enforces it, and grey profiles and RGB output intents exist. E9 decides. |
+| S13 | `data.fields[].key`, `data.derived[].name` and `data.quantityField`: maximum 1,024 characters instead of 128. Found in the E1-17 review. | The editor accepts table headers up to 1,024 characters (`data/table.ts:17-18`) and uses them as keys (`mapping.ts:42-46`), for example a Google Forms export's question text; v5 has no limit. Until S13 lands the converter refuses such a file (D1). |
 
 Found at the same time and left where they belong: a sheet preset catalogue
 for `imposition.sheet.preset` (E7, E6a; the fixture's `a4-4up-a6` must then
@@ -1307,7 +1313,7 @@ neither.
 | P11 | Phase 3 deletes `sdk-document.ts`; C2, the cloud job v2, comes with E6b in release 1.1. | Printing through the local agent and the cloud sends v5 documents, or v4 ones after `downgradeSdkDocument` (`local-api.ts:329-350`, `cloud.ts:142`, `:186`), and mb-print-cloud accepts only version 4 (`src/api.rs:582-584`). mb-printer-cli also builds v4 from editor jobs (`src/api.rs:1728`). E3 needs a v6 to v5 print projection until C2, or C2 moves into 1.0. Question 7. |
 | P12 | C3: the Sheets add-on only ever reads and writes flat `.mbs.json` templates (10.5). | The Apps Script add-on never reads a template. It stores a reference with up to 64 field names (`Addon.gs:110-136`), which the PWA computes with `documentInputs` (`templates.ts:24`) and, for a library template, keys by the document id (`templates.ts:22`). The PWA's Review reads the file (`templates.ts:8-16`). E1-19. |
 | P13 | X3: 200 pages and 50 MB per resource; 1,000 records per job "as today" (10.6). | The 1,000 per job matches `maxBatchLabels` (`quantities.ts:3`) and `WireLimits` (`limits.rs:15`). Pages and resource sizes are not as today: `ProcessingLimits` allows 100 pages and 8 MiB per resource (`limits.rs:49`, `:44`). E1-05 sets the document limits; E4 raises the rendering limits. Question 10. |
-| P14 | Thermal output stays byte-identical (3.2, 10.7). | v5 prints some shapes and every fitted QR code from editor SVG drawings through resvg (`thermal-svg.ts:13-23`, `thermal-qr.ts`, `sdk-document.ts:299-302`), never prints text paths (`sdk-document.ts:250`) and reads crops as source pixels (`render.rs:1278-1293`). The print path also differs from the saved file (the dither default, E1-11). Where v6 draws the editor's intent, output can change. E1-11 records the output users get and which corpus elements are affected; of the four known files, only the fitted QR code of `atelier-products` is. Decided 2026-12-21: outline-font text is re-baselined once in E4; the bitmap face stays byte-identical. |
+| P14 | Thermal output stays byte-identical (3.2, 10.7). | v5 prints some shapes and every fitted QR code from editor SVG drawings through resvg (`thermal-svg.ts:13-23`, `thermal-qr.ts`, `sdk-document.ts:299-302`), never prints text paths (`sdk-document.ts:250`) and reads crops as source pixels (`render.rs:1278-1293`). The print path also differs from the saved file (the dither default, E1-11). Where v6 draws the editor's intent, output can change. E1-11 records the output users get and which corpus elements are affected; of the four known files, only the fitted QR code of `atelier-products` is. Decided 2026-12-21: outline-font text is re-baselined once in E4; the bitmap face stays byte-identical. Found in the E1-15 review: a 3D box with face fills printed its face paths without the element's opacity (`thermal-svg.ts:51-55`; the element sent to print leaves it out, `sdk-document.ts:233-236`), while every other drawing carries it; v6 keeps it, so E4 re-baselines such boxes. |
 | P15 | C4: register the package MIME type (10.5). | Today Drive registers the extension `mbs.json` with plain `application/json` (`DEPLOYMENT.md:104-109`); there is no Studio media type yet. E1-20. |
 
 ### D.2 The draft schema and its README
@@ -1348,7 +1354,15 @@ the first stories.
    `raster`, and a per-image dither is kept only where it printed.
 3. **`lineHeight` left out (blocks E1-01, E1-16).** Decided: it means
    the v4 layout, so converted labels without it print the same; Studio
-   always writes `lineHeight` for new text (1200, as today).
+   always writes `lineHeight` for new text (1200, as today). Amended
+   2026-12-22 by E1-16: the editor sends 1200 to print when the field is
+   absent (`sdk-document.ts:83`, `:255`), and shows 1.2 on screen, so
+   direct and v5 local printing used 1200; only cloud prints and local
+   agents without `document-v5` printed the v4 layout, because
+   `downgradeSdkDocument` removes the field (`sdk-document.ts:122-132`,
+   `:160`). The converter therefore writes the editor's line height, 1200
+   when the file has none. A `lineHeight` left out still means the v4
+   layout (S2) for any other writer.
 4. **What `crop` means (blocks E1-01, E1-15).** Decided: permille of
    the source, as the editor shows it. Printing then follows the editor,
    which changes the dots for every partial crop of an image that is not
