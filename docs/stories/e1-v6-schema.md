@@ -842,7 +842,9 @@ artwork.
   - Resources keyed by hash, merged when two ids hold the same bytes (W6);
     an origin whose source is outside the schema's list is dropped.
   - Ids that do not match the v6 pattern are replaced, with every reference
-    updated. The document id is kept (H1).
+    updated. The document id is kept (H1). E1-14 already replaces element
+    and zone ids; E1-15 takes them from `pages::Placement` and replaces the
+    ids that remain, in resources and extensions.
 - **Acceptance criteria:**
   - Every row has a corpus file and an assertion, and each lossy row
     (marked in Appendix C) asserts its notice code.
@@ -869,6 +871,8 @@ byte-identical and new text never uses the bitmap face (W7).
     resource becomes a font with that resource, and its family, weight and
     style come from the editor state, or else from the font's name table.
     The converter never adds DejaVu Sans: that is for new text in E3.
+  - Outlined text gets its `font` here, from the font resource that
+    E1-14 records in `pages::Placement::outlined_fonts`.
   - `lineHeightPermille` becomes `lineHeight`. When it is absent, the story
     leaves `lineHeight` out, which means the v4 stacked layout (question 3).
   - A text path becomes the frame's `path` when its target is a path on the
@@ -1216,7 +1220,7 @@ test asserts the code.
 | H8 | a field of `extensions["makersbrain.editor:state"]` that the editor's decoder drops or clamps (`editor-metadata.ts:267-480`, `core/document-settings.ts:52-98`, `core/resources.ts:41-45`) | dropped or clamped as the editor does, and reported only where the editor goes on to use the field; the file's own value or the editor's default is read instead | `editor_state.field_invalid` | E1-13 |
 | M1 | `media.width`, `height` | `pages[0].size` | | E1-14 |
 | M2 | `media.shape` `round` / `rectangle` / `continuous` | `trim.shape` round or left out; continuous: rectangle, and the profile gets `media.continuous` (O3) | | E1-14 |
-| M3 | `bleedMm`, `safeArea`, `paperColor`, `media.background` | page `bleed`, `safeArea`, `paperColor` (opaque hex), `background` as a solid paint | | E1-14 |
+| M3 | `bleedMm`, `safeArea`, `paperColor`, `media.background` | page `bleed`, `safeArea`, `paperColor` (opaque hex), `background` as a solid paint | `colour.unparsed` for a paper colour the editor's colour reader cannot read | E1-14 |
 | M4 | `media.zones` with `cloneOf` | page `zones`; the name is left out (v5 zones have none) | | E1-14 |
 | M5 | `orientation`, `coordinateSystem`, `showCutLine` | dropped (`showCutLine` is view state) | `view.dropped` for `showCutLine` | E1-14 |
 | M6 | elements and `zIndex` / `zOrder` | `pages[0].elements`, stable sort by `zIndex` | | E1-14 |
@@ -1226,12 +1230,12 @@ test asserts the code.
 | M10 | constraints `aspect`, `zone`, `min-size`, `inside-media` | `preserveAspect`, `zone`; the other two dropped (W8). A group's `zone` stays on the group and applies to children without their own (S8). | `constraint.dropped` | E1-14 |
 | M11 | `filled`, `fillColor`, `fillGradient`, `fillPattern` | `fill`: solid, linear, radial or pattern; stop offsets 0 to 1 to permille; stop opacity into the colour's alpha; pattern scale to permille. A colour `sdkColour` cannot parse is left out, so it prints the default as today. | `colour.unparsed` | E1-15 |
 | M12 | `strokeWidth`, `strokeColor`, `strokeDash`, `strokeCap`, `strokeJoin` | `stroke`; a zero width with no colour means no stroke | | E1-15 |
-| M13 | polygon and star `sides`, `innerRadius`, `rounded`, random; rectangle `cornerRadius` (editor paint, mm); path commands, `fillRule`, `sourceText`, generator (dipPen `widthMm`, `minWidth`, `maxWidth` in mm, `thinning` in percent) | the same fields (star `sides` becomes `points`); fractions to permille; `cornerRadius` in micrometres; commands unchanged (W5); `outlinedText`; generator units as S4, widths in micrometres, each value rounded half away from zero to its unit, a value outside the schema's range clamped | `generator.clamped` | E1-14 |
+| M13 | polygon and star `sides`, `innerRadius`, `rounded`, random; rectangle `cornerRadius` (editor paint, mm); path commands, `fillRule`, `sourceText`, generator (dipPen `widthMm`, `minWidth`, `maxWidth` in mm, `thinning` in percent) | the same fields (star `sides` becomes `points`); fractions to permille; `cornerRadius` in micrometres; commands unchanged (W5); `outlinedText`; generator units as S4, widths in micrometres, each value rounded half away from zero to its unit, a generator value outside the schema's range clamped; polygon and star values clamped to the range the editor draws and prints (`shape-geometry.ts:7-22`: `sides` and `points` rounded, then 3 to 24; `rounded` and `randomAmount` 0 to 450 permille; `innerRadius` 100 to 900 permille), and `randomSeed` written as `ToUint32` gives it, 1 when absent; a path without commands refuses the file | `generator.clamped` | E1-14 |
 | M14 | barcode `value`, `symbology` `upca`, `showText` | `data`, `upc-a`, `humanReadable` always written | | E1-14 |
-| M15 | `qr` `value`, `errorCorrection`, `quietZone`, `fitToBox` | `qr-code` `data`, `errorCorrection` (L, M, Q or H, required in both), `quietZone`, `fitToBox` | | E1-14 |
+| M15 | `qr` `value`, `errorCorrection`, `quietZone`, `fitToBox` | `qr-code` `data`, `errorCorrection` (L, M, Q or H, required in both), `quietZone` (at most 16, as the SDK prints an unfitted code), `fitToBox` | `qr.quiet_zone_clamped` for a quiet zone above 16 | E1-14 |
 | M16 | image `resourceId`, `fit`, `crop`, `invert`; svg `resourceId` | `resource` by hash, `fit`, `crop` in permille (question 4), `rasterHint.invert`. Per-image dither: O7. | `image.crop_output_changes` for a partial crop of an image not 1,000 pixels on that side, and for a whole-image crop of an image larger than 1,000 pixels (question 4) | E1-15 |
 | M17 | `resources[]` and font resources with ids | `resources` keyed by SHA-256, merged by bytes (W6), name and origin of the first; unknown origin sources dropped | `resource.merged`, `resource.origin_dropped` | E1-15 |
-| M18 | ids, other programs' `extensions`, `makersbrain.*` extensions | ids outside the v6 pattern replaced with every reference; other extensions kept; the three known `makersbrain.*` keys dropped after mapping (W14), any other `makersbrain.*` key dropped | `id.replaced`, `extension.dropped` | E1-15 |
+| M18 | ids, other programs' `extensions`, `makersbrain.*` extensions | ids outside the v6 pattern replaced with every reference; other extensions kept; the three known `makersbrain.*` keys dropped after mapping (W14), any other `makersbrain.*` key dropped. Element and zone ids are replaced in E1-14, because the generated types cannot hold an invalid id; E1-15 does the extensions | `id.replaced`, `extension.dropped` | E1-14, E1-15 |
 | M19 | editor element `name`, `visible`, `locked` | `name` cut to 256 characters, intrinsic `visible` and `locked` | `element.name_cut` | E1-14 |
 | M20 | barcode and QR `color` | `color` as hex, through the `sdkColour` port | `colour.unparsed` | E1-15 |
 | T1 | text element | `text` frame plus a story with one frame | | E1-16 |
