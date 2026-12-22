@@ -189,8 +189,8 @@ A refused file gets a message on stderr instead of a report, and no output:
   text, a barcode or QR code's data or a derived column: today's Studio
   prints such text as typed without records, but cannot print any record
   of it. Or it is a document larger than the 16 MiB a flat `.mbs.json` may
-  be (`document.too_large`), which only large images make; the message then
-  lists the document's other errors too.
+  be (`document.too_large`), which only large images or fonts make; the
+  message then lists the document's other errors too.
 
 Fix a refused file in today's Studio (shorten the key, close or remove the
 braces, correct the media), save it and convert it again, or record it as
@@ -241,8 +241,10 @@ has a new id, and every reference to the old one breaks.
 2. **List them.** For each file record its Drive file id, name, folder,
    owner, `version`, `modifiedTime`, `sha256Checksum` and `headRevisionId`
    (`files.get` with
-   `fields=id,name,parents,owners,version,modifiedTime,sha256Checksum,headRevisionId`
+   `fields=id,name,parents,owners,driveId,version,modifiedTime,sha256Checksum,headRevisionId`
    and `supportsAllDrives=true`, which every call on a shared drive needs).
+   A file on a shared drive has no `owners`: record its drive (`driveId`)
+   instead.
 3. **Download them.** Save each file's content (`files.get` with
    `alt=media`) into one folder as `<drive file id>.mbs.json`: names may
    repeat across folders, ids do not, and the folder run then writes each
