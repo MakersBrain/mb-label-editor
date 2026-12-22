@@ -1745,3 +1745,23 @@ the E1 stories' Appendix C.3).
   E1-15. A file v6 cannot hold without printing differently is refused.
   Appendix C rows M3, M13, M15 and M18 now say so, with the new notice
   `qr.quiet_zone_clamped`. Nothing changes for users.
+- 2026-12-22 — E1-17 is done, reviewed. mb-printer-sdk's converter
+  (MakersBrain/mb-printer-sdk#35) gives each converted document one
+  thermal output profile with its DPI, printable bounds, continuous
+  settings, registration marks and the dither the editor prints with, and
+  its data fields, derived columns, records and preview record. Row D1
+  gains `data.label_cut` and `data.label_dropped`, and S13 raises the data
+  key limits to the editor's 1,024 characters. Nothing changes for users.
+- 2026-12-22 — E1-16 is done, reviewed. mb-printer-sdk's converter
+  (MakersBrain/mb-printer-sdk#36) gives each text frame its story, runs
+  and fonts: text without a font resource gets the built-in 8x8 bitmap
+  face, and no DejaVu Sans is added. Question 3 is amended: the converter
+  writes the line height the editor shows and prints with, 1200 when the
+  file has none, so converted text prints as direct printing did. Nothing
+  changes for users.
+- 2026-12-22 — E1-15 is done, reviewed. mb-printer-sdk's converter
+  (MakersBrain/mb-printer-sdk#37) maps fills, strokes, colours, images,
+  resources and extensions as v5 printed them, with the new notices
+  `paint.unused_dropped` and `resource.name_cut`. Every area is now
+  mapped: every converted corpus file passes the v6 validation. E1-18
+  commits the golden outputs. Nothing changes for users.
