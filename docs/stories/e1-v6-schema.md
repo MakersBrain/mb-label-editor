@@ -874,7 +874,9 @@ byte-identical and new text never uses the bitmap face (W7).
   - Outlined text gets its `font` here, from the font resource that
     E1-14 records in `pages::Placement::outlined_fonts`.
   - `lineHeightPermille` becomes `lineHeight`. When it is absent, the story
-    leaves `lineHeight` out, which means the v4 stacked layout (question 3).
+    gets the line height the editor shows and sends to print: the editor
+    state's `lineHeight`, or else 1200 (`sdk-document.ts:83`), so the
+    converter always writes it (question 3, amended 2026-12-22).
   - A text path becomes the frame's `path` when its target is a path on the
     same page; the offset goes from a percentage to permille.
 - **Acceptance criteria:**
@@ -948,8 +950,10 @@ and E4 has v6 labels with known thermal output.
   - Every golden output passes E1-05's validation and is byte-identical
     when the converter runs twice.
   - The report of each known file lists every lossy step, and the reports
-    of the two Sheets templates are empty apart from the dropped editor
-    view state.
+    of the two Sheets templates hold only the dropped editor view state
+    and one `font.bitmap` for each text the editor showed in another
+    family (3 in `atelier-products`, 4 in `example-label`: they show
+    DejaVu Sans and print in the bitmap face).
 - **Test level:** contract.
 - **Size:** M.
 - **Depends on:** E1-15, E1-16, E1-17.
@@ -1242,10 +1246,10 @@ test asserts the code.
 | T2 | `text`, `runs` | story `text` and `runs`; runs normalised as `normalizeRuns` does | | E1-16 |
 | T3 | `fontFamily`, `fontWeight`, `fontStyle`, `fontResourceId` | a document font and the story's default `font` | | E1-16 |
 | T4 | `fontResource: null` on the element or a run | a font with `builtin: bitmap-8x8` | `font.bitmap` when the editor showed another family | E1-16 |
-| T5 | `fontSize`, `color`, `italic`, `underline`, `letterSpacing` | story defaults or run fields, in micrometres and hex | | E1-16 |
-| T6 | `horizontalAlign`, `lineHeight` / `lineHeightPermille` | story defaults `align`, `lineHeight` in permille, or left out (S2) | | E1-16 |
+| T5 | `fontSize`, `color`, `italic`, `underline`, `letterSpacing` | story defaults or run fields, in micrometres and hex; a text colour is opaque, as the editor's print path sends it (`sdkColour` drops the alpha) | | E1-16 |
+| T6 | `horizontalAlign`, `lineHeight` / `lineHeightPermille` | story defaults `align`, and `lineHeight` in permille: the file's `lineHeightPermille`, else the editor state's `lineHeight`, else 1200, as the editor sends it to print (`sdk-document.ts:83`, `:255`); the converter never leaves it out (question 3) | | E1-16 |
 | T7 | `verticalAlign`, `overflow` | frame fields | | E1-16 |
-| T8 | `textPathId`, `textPathOffset` (percent) | frame `path.element` when it names a path, `path.offset` in permille; otherwise dropped | `text_path.dropped` | E1-16 |
+| T8 | `textPathId`, `textPathOffset` (percent) | frame `path.element` when it names a path, `path.offset` in permille; otherwise dropped. v5 never printed text on a path (P14); E4 keeps text in the bitmap face straight, so its output stays byte-identical | `text_path.dropped` | E1-16 |
 | T9 | a run's face that differs from the element's | the run's `font` | | E1-16 |
 | O1 | (every document) | one `thermal` profile, `colour.space: mono`, `defaultOutput` left out | | E1-17 |
 | O2 | `media.dpi`, `printableBounds` | profile `dpi`; `media.printableBounds` when it differs from the page | | E1-17 |
@@ -1254,7 +1258,7 @@ test asserts the code.
 | O5 | `registrationMarks` | profile `marks.registration: generic` (S5) | | E1-17 |
 | O6 | printer model, density | left out: the file does not hold them | | E1-17 |
 | O7 | image `dither` | `rasterHint.dither` when it equals the profile's `raster`: the same algorithm and the same threshold, a missing threshold read as 128 on either side; otherwise dropped, because v5 never printed it | `image.dither_unused` | E1-15 |
-| D1 | `fields` and `template.fields`, `fieldLabels` | `data.fields` with `label` | | E1-17 |
+| D1 | `fields` and `template.fields`, `fieldLabels` | `data.fields` with `label`, cut to 256 characters; a derived column's own label is dropped, because v6 derived columns have none. A field key over 128 characters refuses the file until S13 lands | `data.label_cut` when cut, `data.label_dropped` for a derived column's label that differs from its name | E1-17 |
 | D2 | `template.derived` | `data.derived`; derived columns that v5 flattened into the fields are removed again, as `restoreTemplate` does | | E1-17 |
 | D3 | `quantityField`, `records` | `data.quantityField`, `data.records` | | E1-17 |
 | D4 | `currentRecord` | `data.previewRecord` | | E1-17 |
@@ -1273,13 +1277,15 @@ them; they go into the SDK schema as one small change.
 
 ### C.4 Schema changes from the E1 reviews
 
-Found while reviewing E1-05 and E1-08 on 2026-12-21. Unlike C.3, S11
-changes a bound, so the Rust and TypeScript types are generated again.
+Found while reviewing E1-05 and E1-08 on 2026-12-21, and E1-17 on
+2026-12-22. Unlike C.3, S11 and S13 change bounds, so the Rust and
+TypeScript types are generated again.
 
 | # | Change | Why |
 | --- | --- | --- |
 | S11 | `printer.density`: maximum 8 instead of 15. | `protocol::plan` refuses anything outside 1 to 8 (`protocol.rs:280-281`) and maps 1 to 8 onto each model's own scale, so 9 to 15 pass the schema and fail the job. |
 | S12 | `colour.icc`: the description no longer says "CMYK only". | Nothing enforces it, and grey profiles and RGB output intents exist. E9 decides. |
+| S13 | `data.fields[].key`, `data.derived[].name` and `data.quantityField`: maximum 1,024 characters instead of 128. Found in the E1-17 review. | The editor accepts table headers up to 1,024 characters (`data/table.ts:17-18`) and uses them as keys (`mapping.ts:42-46`), for example a Google Forms export's question text; v5 has no limit. Until S13 lands the converter refuses such a file (D1). |
 
 Found at the same time and left where they belong: a sheet preset catalogue
 for `imposition.sheet.preset` (E7, E6a; the fixture's `a4-4up-a6` must then
@@ -1348,7 +1354,15 @@ the first stories.
    `raster`, and a per-image dither is kept only where it printed.
 3. **`lineHeight` left out (blocks E1-01, E1-16).** Decided: it means
    the v4 layout, so converted labels without it print the same; Studio
-   always writes `lineHeight` for new text (1200, as today).
+   always writes `lineHeight` for new text (1200, as today). Amended
+   2026-12-22 by E1-16: the editor sends 1200 to print when the field is
+   absent (`sdk-document.ts:83`, `:255`), and shows 1.2 on screen, so
+   direct and v5 local printing used 1200; only cloud prints and local
+   agents without `document-v5` printed the v4 layout, because
+   `downgradeSdkDocument` removes the field (`sdk-document.ts:122-132`,
+   `:160`). The converter therefore writes the editor's line height, 1200
+   when the file has none. A `lineHeight` left out still means the v4
+   layout (S2) for any other writer.
 4. **What `crop` means (blocks E1-01, E1-15).** Decided: permille of
    the source, as the editor shows it. Printing then follows the editor,
    which changes the dots for every partial crop of an image that is not
