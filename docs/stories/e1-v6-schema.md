@@ -1212,7 +1212,8 @@ test asserts the code.
 | H4 | `version` 5 | `format: makersbrain.studio`, `version: 6` | | E1-12 |
 | H5 | (no display unit: v5 `media.unit` is the storage unit, `micrometre`; the editor always shows millimetres, `model.ts:38`) | `display` left out, which means millimetres | | E1-12 |
 | H6 | (output) | canonical serialisation as in E1-12, task 4 | | E1-12 |
-| H7 | `extensions["makersbrain.editor:state"]` that is not an object | ignored, as the editor ignores it (`editor-metadata.ts:270-275`); the file is read as one without editor state | `editor_state.ignored` | E1-12 |
+| H7 | `extensions["makersbrain.editor:state"]` that is not an object | ignored, as the editor ignores it (`editor-metadata.ts:268`); the file is read as one without editor state | `editor_state.ignored` | E1-12 |
+| H8 | a field of `extensions["makersbrain.editor:state"]` that the editor's decoder drops or clamps (`editor-metadata.ts:267-480`, `core/document-settings.ts:52-98`, `core/resources.ts:41-45`) | dropped or clamped as the editor does, and reported only where the editor goes on to use the field; the file's own value or the editor's default is read instead | `editor_state.field_invalid` | E1-13 |
 | M1 | `media.width`, `height` | `pages[0].size` | | E1-14 |
 | M2 | `media.shape` `round` / `rectangle` / `continuous` | `trim.shape` round or left out; continuous: rectangle, and the profile gets `media.continuous` (O3) | | E1-14 |
 | M3 | `bleedMm`, `safeArea`, `paperColor`, `media.background` | page `bleed`, `safeArea`, `paperColor` (opaque hex), `background` as a solid paint | | E1-14 |

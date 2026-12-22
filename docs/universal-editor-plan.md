@@ -1728,3 +1728,11 @@ the E1 stories' Appendix C.3).
   their text, because `serde_json` misreads some by one unit in the last
   place. Pages, paints, text and outputs follow in E1-14 to E1-17. Nothing
   changes for users.
+- 2026-12-22 — E1-13 is done, reviewed. mb-printer-sdk's converter
+  (MakersBrain/mb-printer-sdk#33) reads the editor state as Studio does and
+  gives an `EditorView` equal to the editor's own reading of every corpus
+  file, path values bit for bit, through its own exact JSON reader.
+  Appendix C gains row H8 (`editor_state.field_invalid`). Before E3, run
+  the converter over the team's real files and look for that notice on
+  fallbacks, which files saved by older Studio versions may carry. Nothing
+  changes for users.
