@@ -11,6 +11,9 @@ interface ImportMetaEnv {
 }
 /** Present only under `vite --mode test`; see apps/pwa/src/app/printer-sdk.ts. */
 interface Window {
-  /** SDK calls by kind, counted as they are posted, and the module functions the page itself called, by name. */
-  __mbPerf?: { render: number; measure: number; materialize: number; page: string[]; reset(): void };
+  /**
+   * SDK calls by kind, counted as they are posted, and the module functions the page itself and the engine worker
+   * called, by name, in the order they started.
+   */
+  __mbPerf?: { render: number; measure: number; materialize: number; page: string[]; worker: string[]; reset(): void };
 }

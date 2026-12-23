@@ -19,6 +19,10 @@ export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): 
   return (instance ??= (async () => {
     // Started first, so the worker loads its module while the page loads its own.
     const worker = new Worker(new URL('./engine-worker.ts', import.meta.url), { type: 'module' });
+    if (perf)
+      worker.addEventListener('message', ({ data }: MessageEvent<{ type?: unknown; name?: unknown } | null>) => {
+        if (data?.type === 'mb-perf-worker-call' && typeof data.name === 'string') perf.worker.push(data.name);
+      });
     try {
       await init();
     } catch (error) {
@@ -45,8 +49,8 @@ function countedOnPage(module: PrinterSdkWasm, calls: string[]): PrinterSdkWasm 
 }
 
 /**
- * Call counters read by tests/browser/perf.spec.ts, and the module functions the page called, read by
- * tests/browser/engine-worker.spec.ts; compiled out of production builds.
+ * Call counters read by tests/browser/perf.spec.ts, and the module functions the page and the worker called, in order,
+ * read by tests/browser/engine-worker.spec.ts; compiled out of production builds.
  */
 const perf =
   import.meta.env.MODE === 'test'
@@ -55,11 +59,13 @@ const perf =
         measure: 0,
         materialize: 0,
         page: [],
+        worker: [],
         reset() {
           this.render = 0;
           this.measure = 0;
           this.materialize = 0;
           this.page.length = 0;
+          this.worker.length = 0;
         },
       })
     : undefined;
