@@ -285,6 +285,87 @@ describe('continuous settings serialization', () => {
   });
 });
 
+describe('cancelled output preparation (E2-30)', () => {
+  /** A measurer whose calls wait until the test settles them, recording each call's signal. */
+  function heldMeasurer() {
+    const calls: { signal?: AbortSignal; resolve: (value: DocumentMeasurement) => void }[] = [];
+    return {
+      calls,
+      measurer: {
+        measure: (_document: unknown, call?: { signal?: AbortSignal }) =>
+          new Promise<DocumentMeasurement>((resolve, reject) => {
+            calls.push({ signal: call?.signal, resolve });
+            call?.signal?.addEventListener('abort', () => reject(new DOMException('cancelled', 'AbortError')));
+          }),
+      },
+    };
+  }
+
+  it('passes the signal to the materialization and rejects with an AbortError', async () => {
+    const source = continuous();
+    source.template = { fields: [], records: [{ name: 'a' }], currentRecord: 0, derived: [] } as never;
+    const controller = new AbortController();
+    const signals: (AbortSignal | undefined)[] = [];
+    const preparing = prepareDocumentForOutput(
+      source,
+      {
+        materializer: {
+          materializeRecord: async (document, _record, _options, call) => {
+            signals.push(call?.signal);
+            controller.abort();
+            call?.signal?.throwIfAborted();
+            return document;
+          },
+        },
+      },
+      { signal: controller.signal },
+    );
+    await expect(preparing).rejects.toMatchObject({ name: 'AbortError' });
+    expect(signals).toEqual([controller.signal]);
+  });
+
+  it('cancels a measurement no other preparation waits for, and measures again next time', async () => {
+    const { calls, measurer } = heldMeasurer();
+    const controller = new AbortController();
+    const document = continuous();
+    const first = prepareDocumentForOutput(document, { measurer }, { signal: controller.signal });
+    await Promise.resolve();
+    expect(calls).toHaveLength(1);
+    controller.abort();
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+    expect(calls[0].signal?.aborted).toBe(true);
+
+    const second = prepareDocumentForOutput(document, { measurer });
+    await Promise.resolve();
+    expect(calls).toHaveLength(2);
+    calls[1].resolve(measurement(25));
+    expect((await second).resolvedLengthMm).toBe(28);
+  });
+
+  it('keeps a measurement another preparation waits for, and gives it the result', async () => {
+    const { calls, measurer } = heldMeasurer();
+    const controller = new AbortController();
+    const document = continuous();
+    const cancelled = prepareDocumentForOutput(document, { measurer }, { signal: controller.signal });
+    const kept = prepareDocumentForOutput(document, { measurer });
+    await Promise.resolve();
+    expect(calls).toHaveLength(1);
+    controller.abort();
+    await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+    expect(calls[0].signal?.aborted).toBe(false);
+    calls[0].resolve(measurement(25));
+    expect((await kept).resolvedLengthMm).toBe(28);
+  });
+
+  it('rejects at once for a signal that has already fired', async () => {
+    const { calls, measurer } = heldMeasurer();
+    await expect(
+      prepareDocumentForOutput(continuous(), { measurer }, { signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe('layout fingerprint', () => {
   it('is stable across key order and memoised settings, and changes when layout changes', () => {
     const base = defaultDocument('2026-01-01T00:00:00Z');
