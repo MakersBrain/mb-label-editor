@@ -7,7 +7,7 @@ import { materializeBatchPages } from '../src/output/print/batch-documents.js';
 import { exportBatchPdf } from '../src/output/print/batch-pdf.js';
 import { executeBatch } from '../src/output/print/batch.js';
 import { reviewQuantities } from '../src/output/print/quantities.js';
-import type { PrinterDefinition } from '../src/engine/sdk-types.js';
+import type { PrinterDefinition, SdkCall } from '../src/engine/sdk-types.js';
 import type { PrintRequest } from '../src/output/print-types.js';
 
 const records = (...values: string[]) => values.map((copies) => ({ copies }));
@@ -50,12 +50,14 @@ function dataLabel(): LabelDocument {
 
 function materializer() {
   return {
-    materializeRecord: vi.fn(async (_layout: LabelDocument, row: Record<string, string>) => ({
-      ...defaultDocument(),
-      title: row.sku,
-    })),
+    materializeRecord: vi.fn(
+      async (_layout: LabelDocument, row: Record<string, string>, _options?: unknown, _call?: SdkCall) => ({
+        ...defaultDocument(),
+        title: row.sku,
+      }),
+    ),
     materializeZoneBatch: vi.fn(
-      async (_layout: LabelDocument, rows: Record<string, string>[], options: { zoneIds: string[] }) =>
+      async (_layout: LabelDocument, rows: Record<string, string>[], options: { zoneIds: string[] }, _call?: SdkCall) =>
         Array.from({ length: Math.ceil(rows.length / options.zoneIds.length) }, () => defaultDocument()),
     ),
     planZoneBatch: vi.fn(),
@@ -89,7 +91,9 @@ describe('materialization for review, PDF and print', () => {
       controller.abort();
       return defaultDocument();
     });
-    await expect(materializeBatchPages(dataLabel(), sdk, [], 'copies', controller.signal)).rejects.toMatchObject({
+    await expect(
+      materializeBatchPages(dataLabel(), sdk, [], 'copies', { signal: controller.signal }),
+    ).rejects.toMatchObject({
       name: 'AbortError',
     });
     expect(sdk.materializeRecord).toHaveBeenCalledOnce();
@@ -107,6 +111,36 @@ describe('materialization for review, PDF and print', () => {
     expect(pages).toHaveLength(101);
     expect(pages[99]).toMatchObject({ record: 1, copies: 1 });
     expect(pages[100]).toMatchObject({ record: 2, copies: 1 });
+  });
+
+  it('reports progress between chunks and passes the signal to each SDK call (E2-30)', async () => {
+    const records = Array.from({ length: 45 }, (_, index) => ({ sku: String(index), value: '1', copies: '1' }));
+    const label = { ...dataLabel(), template: { ...dataLabel().template!, records } };
+    const { signal } = new AbortController();
+    const sdk = materializer();
+    const progress: { done: number; total: number }[] = [];
+    await materializeBatchPages(label, sdk, [], 'copies', { signal, onProgress: (step) => progress.push(step) });
+    expect(progress).toEqual([
+      { done: 20, total: 45 },
+      { done: 40, total: 45 },
+      { done: 45, total: 45 },
+    ]);
+    expect(sdk.materializeRecord.mock.calls.every((call) => call[3]?.signal === signal)).toBe(true);
+
+    const zoned = materializer();
+    const zones: { done: number; total: number }[] = [];
+    label.template.records = Array.from({ length: 250 }, (_, index) => ({
+      sku: String(index),
+      value: '1',
+      copies: '1',
+    }));
+    await materializeBatchPages(label, zoned, ['a'], 'copies', { signal, onProgress: (step) => zones.push(step) });
+    expect(zones).toEqual([
+      { done: 100, total: 250 },
+      { done: 200, total: 250 },
+      { done: 250, total: 250 },
+    ]);
+    expect(zoned.materializeZoneBatch.mock.calls.map((call) => call[3]?.signal)).toEqual([signal, signal, signal]);
   });
 
   it('ignores a column named copies for ordinary editor batches', async () => {

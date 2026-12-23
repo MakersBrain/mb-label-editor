@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { LabelDocument } from '../model/model.js';
+import type { SdkCall } from './sdk-types.js';
 
 export interface MaterializeOptions {
   locale?: string;
@@ -26,12 +27,14 @@ export interface DocumentMaterializer {
     document: LabelDocument,
     record: Record<string, string>,
     options?: MaterializeOptions,
+    call?: SdkCall,
   ): Promise<LabelDocument>;
   planZoneBatch(document: LabelDocument, input: ZoneBatchInput): Promise<ZoneBatchPlan>;
   materializeZoneBatch(
     document: LabelDocument,
     records: Record<string, string>[],
     options: ZoneBatchOptions,
+    call?: SdkCall,
   ): Promise<LabelDocument[]>;
 }
 export class DocumentMaterializationError extends Error {

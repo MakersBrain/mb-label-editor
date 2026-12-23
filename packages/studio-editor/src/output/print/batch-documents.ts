@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { EngineCall } from '../../engine/engine.js';
 import type { DocumentMaterializer } from '../../engine/materialization.js';
 import type { LabelDocument } from '../../model/model.js';
 import { resolveRecord } from '../../core/template/derived.js';
@@ -14,14 +15,22 @@ export interface BatchPage {
  * Materialize only printable records. Repeated copies share a document unless
  * the layout packs several records into a page, in which case copies occupy
  * consecutive zones before the SDK lays them out.
+ *
+ * Each record, or each zone batch of up to 100 pages, is one SDK call, which the
+ * engine worker runs on its own (story E2-30): a preview asked for meanwhile runs
+ * before the next call. Between chunks (20 records, or one zone batch) the batch
+ * stops if `call.signal` has fired, rejecting with its reason, and reports the
+ * records done to `call.onProgress`, a count that only rises and ends at the total.
+ * The signal also cancels the call under way.
  */
 export async function materializeBatchPages(
   document: LabelDocument,
   materializer: DocumentMaterializer,
   zoneIds: string[],
   quantityField?: string,
-  signal?: AbortSignal,
+  call: EngineCall = {},
 ): Promise<BatchPage[]> {
+  const { signal } = call;
   signal?.throwIfAborted();
   const { template } = document;
   if (!template?.records.length) throw new Error('Import records first.');
@@ -43,14 +52,26 @@ export async function materializeBatchPages(
     if (bytes > 128 * 1024 * 1024) throw new Error('Batch too large. Reduce image sizes or select fewer rows.');
     pages.push({ document: page, copies, record });
   }
+  const progress = (done: number, total: number) => {
+    try {
+      call.onProgress?.({ done, total });
+    } catch {
+      // Progress is advisory: a callback that throws does not stop the batch.
+    }
+  };
   if (!zoneIds.length) {
-    for (let index = 0; index < template.records.length; index++) {
+    const total = template.records.length;
+    for (let index = 0; index < total; index++) {
       const copies = quantities?.counts[index] ?? 1;
       if (!copies) continue;
-      if (pages.length && pages.length % 20 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+      if (pages.length && pages.length % 20 === 0) {
+        progress(index, total);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
       signal?.throwIfAborted();
-      add(await materializer.materializeRecord(layout, resolve(index), options), copies, index);
+      add(await materializer.materializeRecord(layout, resolve(index), options, { signal }), copies, index);
     }
+    progress(total, total);
     return pages;
   }
   // Keep each request on a page boundary. The SDK limits a single zone
@@ -62,9 +83,15 @@ export async function materializeBatchPages(
     if (start) await new Promise((resolve) => setTimeout(resolve, 0));
     signal?.throwIfAborted();
     const rows = slots.slice(start, start + size);
-    const documents = await materializer.materializeZoneBatch(layout, rows.map(resolve), { ...options, zoneIds });
+    const documents = await materializer.materializeZoneBatch(
+      layout,
+      rows.map(resolve),
+      { ...options, zoneIds },
+      { signal },
+    );
     if (documents.length !== Math.ceil(rows.length / zoneIds.length)) throw new Error('Incomplete zone batch.');
     documents.forEach((page, index) => add(page, 1, rows[index * zoneIds.length]));
+    progress(start + rows.length, slots.length);
   }
   return pages;
 }

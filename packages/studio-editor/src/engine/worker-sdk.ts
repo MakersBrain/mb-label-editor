@@ -23,9 +23,13 @@
  *   message is the thrown message, and the page throws the same kind again: the class with its `code`, the built-in
  *   class of that name, an `Error`, or the string itself, so `String(error)` reads as it did. A string stays a string
  *   because two call sites read the difference (`LaPostePanel.svelte` shows `String(error)`, the Sheets review shows
- *   only an `Error`'s message). Anything else, and the host's own `engine.cancelled` and `engine.unknown`, become an
- *   `Error` with the code's message, so no call site shows "[object Object]". `DocumentMaterializationError.details`
- *   does not cross: nothing reads it.
+ *   only an `Error`'s message). The host's own `engine.cancelled` becomes an `AbortError`, as on the page
+ *   (`callCancelled`). Anything else, and `engine.unknown`, become an `Error` with the code's message, so no call site
+ *   shows "[object Object]". `DocumentMaterializationError.details` does not cross: nothing reads it.
+ * - **Cancellation** (story E2-30). The preview's and the batches' methods take a last `SdkCall` (`CALL_PARAMETERS`),
+ *   which stays on the page: its `signal` cancels the host call, so a stale call still queued never reaches the
+ *   module, and the page's promise rejects at once. A long job is a loop of such calls on the page (a chunk of a batch
+ *   PDF or of a zone batch each), so whatever the page asks for while a chunk runs is queued before the next chunk.
  * - **Diagnostics.** The sheet methods report to the adapter's `diagnostics` callback, which cannot cross: the
  *   worker posts each event as a message of its own, before the call's answer, and the page calls the callback.
  * - **Call counts.** `onCall` counts on the page, before the call is posted.
@@ -36,9 +40,16 @@ import {
   type ContinuousErrorCode,
   type ResolutionStamp,
 } from '../core/continuous.js';
-import { DOCUMENT_METHODS, type DocumentMethod, type DocumentMethods } from './document-methods.js';
+import {
+  CALL_PARAMETERS,
+  DOCUMENT_METHODS,
+  type DocumentMethod,
+  type DocumentMethods,
+  type DocumentParameters,
+} from './document-methods.js';
 import { isEngineError, type EngineError } from './engine.js';
 import {
+  cancelledError,
   createHostClient,
   serveHost,
   unknownError,
@@ -48,6 +59,7 @@ import {
 } from './host.js';
 import { DocumentMaterializationError } from './materialization.js';
 import {
+  callCancelled,
   createPrinterSdk,
   type BrowserSdk,
   type PrinterSdkCall,
@@ -55,7 +67,7 @@ import {
   type PrinterSdkWasm,
   type SdkBuildInfo,
 } from './printer-sdk-adapter.js';
-import type { SheetDiagnostic } from './sdk-types.js';
+import type { SdkCall, SheetDiagnostic } from './sdk-types.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Errors
@@ -160,6 +172,7 @@ function builtIn(name: string, message: string): Error {
 function adapterThrown(error: EngineError): unknown {
   const { code, message } = error;
   if (code === TEXT) return message;
+  if (code === cancelledError().code) return callCancelled();
   if (code.startsWith(MATERIALIZATION)) return new DocumentMaterializationError(code.slice(MATERIALIZATION.length));
   if (code.startsWith(CONTINUOUS))
     return new ContinuousMediaError(code.slice(CONTINUOUS.length) as ContinuousErrorCode, message);
@@ -326,19 +339,26 @@ export function createWorkerSdk(
 
   const call =
     <M extends DocumentMethod>(method: M) =>
-    async (...args: DocumentMethods[M]['args']): Promise<DocumentMethods[M]['result']> => {
+    async (...args: DocumentParameters<M>): Promise<DocumentMethods[M]['result']> => {
+      // The `SdkCall`, where the method takes one, stays here: only the arguments before it cross.
+      const index: number | undefined = Object.hasOwn(CALL_PARAMETERS, method)
+        ? CALL_PARAMETERS[method as keyof typeof CALL_PARAMETERS]
+        : undefined;
+      const input = index === undefined ? args : args.slice(0, index);
+      const { signal } = (index === undefined ? undefined : (args[index] as SdkCall | undefined)) ?? {};
+      if (signal?.aborted) throw callCancelled();
       const counted = COUNTED[method];
       if (counted) onCall?.(counted);
       try {
         const stamps: WireStamp[] = [];
-        const plain = toWire(args, stamps) as DocumentMethods[M]['args'];
-        return await client.call(method, [plain, stamps] as WireMethods[M]['args']);
+        const plain = toWire(input, stamps) as DocumentMethods[M]['args'];
+        return await client.call(method, [plain, stamps] as WireMethods[M]['args'], { signal });
       } catch (error) {
         throw adapterThrown(isEngineError(error) ? error : unknownError());
       }
     };
   const documentMethods = Object.fromEntries(DOCUMENT_METHODS.map((method) => [method, call(method)])) as {
-    [M in DocumentMethod]: (...args: DocumentMethods[M]['args']) => Promise<DocumentMethods[M]['result']>;
+    [M in DocumentMethod]: (...args: DocumentParameters<M>) => Promise<DocumentMethods[M]['result']>;
   };
   return {
     ...documentMethods,

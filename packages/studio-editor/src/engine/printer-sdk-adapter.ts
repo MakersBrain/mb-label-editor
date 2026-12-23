@@ -9,6 +9,7 @@
  */
 import { assertDocumentReadyForOutput } from '../core/continuous.js';
 import { defaultDocument, uuid, type LabelDocument, type Resource } from '../model/model.js';
+import { cancelledError } from './host.js';
 import {
   DocumentMaterializationError,
   isZoneBatchPlanForRequest,
@@ -29,6 +30,7 @@ import {
   type PrinterSdk,
   type PrinterStatus,
   type RasterPreview,
+  type SdkCall,
   type SdkPlanAction,
   type SheetDiagnostic,
   type SheetExporter,
@@ -98,6 +100,18 @@ export type BrowserSdk = PrinterSdk &
   DocumentMaterializer &
   DocumentMeasurer & { readonly buildInfo: SdkBuildInfo };
 
+/**
+ * What a document call rejects with once its `SdkCall.signal` has fired, here and through the engine worker: an
+ * `AbortError`, as `fetch` rejects, with the message of the host's `engine.cancelled`.
+ */
+export function callCancelled(): DOMException {
+  return new DOMException(cancelledError().message, 'AbortError');
+}
+/** The module's functions run to their end once called, so a signal is read only before the call starts. */
+const throwIfCancelled = (call: SdkCall | undefined) => {
+  if (call?.signal?.aborted) throw callCancelled();
+};
+
 /** Adapts an initialised printer SDK module. Each adapter keeps its own cache of extracted La Poste stamps. */
 export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOptions = {}): BrowserSdk {
   const { diagnostics, onCall } = options;
@@ -124,11 +138,13 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
   };
   return {
     buildInfo: parseBuildInfo(wasm.buildInfo()),
-    async measure(document) {
+    async measure(document, call) {
+      throwIfCancelled(call);
       onCall?.('measure');
       return measurement(JSON.parse(wasm.measureDocument(JSON.stringify(toThermalDocument(document)))) as unknown);
     },
-    async materializeRecord(document, record, options) {
+    async materializeRecord(document, record, options, call) {
+      throwIfCancelled(call);
       onCall?.('materialize');
       try {
         return materializedDocument(
@@ -156,7 +172,8 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
         throw structuredMaterializationError(error);
       }
     },
-    async materializeZoneBatch(document, records, options) {
+    async materializeZoneBatch(document, records, options, call) {
+      throwIfCancelled(call);
       try {
         const pages = JSON.parse(
           wasm.materializeZoneBatch(
@@ -179,7 +196,8 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
       const errors = JSON.parse(wasm.validateDocument(JSON.stringify(toSdkDocument(document)))) as string[];
       return { valid: !errors.length, errors };
     },
-    async render(document) {
+    async render(document, _options, call) {
+      throwIfCancelled(call);
       onCall?.('render');
       assertDocumentReadyForOutput(document);
       return decodePng(wasm.renderPng(JSON.stringify(toThermalDocument(document))));
@@ -188,7 +206,8 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
       assertDocumentReadyForOutput(document);
       return wasm.renderPng(JSON.stringify(toThermalDocument(document)));
     },
-    async exportPdf(documents) {
+    async exportPdf(documents, call) {
+      throwIfCancelled(call);
       documents.forEach(assertDocumentReadyForOutput);
       return wasm.renderBatchPdf(JSON.stringify(documents.map(toThermalDocument)));
     },

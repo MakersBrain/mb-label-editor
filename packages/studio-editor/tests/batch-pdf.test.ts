@@ -30,6 +30,77 @@ describe('studio editor batch PDF', () => {
     );
   });
 
+  // Story E2-30: 300 records, three chunks of 100 pages.
+  const records = () =>
+    Array.from({ length: 300 }, (_, index) => ({ document: label(20 + (index % 7)), copies: index === 0 ? 2 : 1 }));
+  const nodeExport = () =>
+    vi.fn(async (documents: LabelDocument[], _call?: { signal?: AbortSignal }) =>
+      renderBatchPdf(JSON.stringify(documents.map(toThermalDocument))),
+    );
+
+  it('reports progress that only rises to the total, and gives the same bytes as without it', async () => {
+    const jobs = records();
+    const plain = await exportBatchPdf({ exportPdf: nodeExport() }, jobs);
+    const progress: { done: number; total: number }[] = [];
+    const exportPdf = nodeExport();
+    const signal = new AbortController().signal;
+    const reported = await exportBatchPdf({ exportPdf }, jobs, { signal, onProgress: (step) => progress.push(step) });
+    expect(Buffer.from(reported).equals(Buffer.from(plain))).toBe(true);
+    expect(exportPdf.mock.calls.map(([docs, call]) => [docs.length, call?.signal])).toEqual([
+      [100, signal],
+      [100, signal],
+      [100, signal],
+    ]);
+    expect(progress).toEqual([
+      { done: 101, total: 301 },
+      { done: 201, total: 301 },
+      { done: 301, total: 301 },
+    ]);
+  });
+
+  it('reports the whole export once when it takes a single request', async () => {
+    const progress: { done: number; total: number }[] = [];
+    await exportBatchPdf({ exportPdf: nodeExport() }, records().slice(1, 4), {
+      onProgress: (step) => progress.push(step),
+    });
+    expect(progress).toEqual([{ done: 3, total: 3 }]);
+  });
+
+  it('stops within one chunk after an abort, between chunks or during one', async () => {
+    const between = new AbortController();
+    const first = nodeExport();
+    const stopped = exportBatchPdf({ exportPdf: first }, records(), {
+      signal: between.signal,
+      onProgress: () => between.abort(),
+    });
+    await expect(stopped).rejects.toMatchObject({ name: 'AbortError' });
+    expect(first).toHaveBeenCalledOnce();
+
+    const during = new AbortController();
+    const second = nodeExport();
+    second.mockImplementation(async (documents) => {
+      if (second.mock.calls.length === 2) during.abort();
+      return renderBatchPdf(JSON.stringify(documents.map(toThermalDocument)));
+    });
+    await expect(exportBatchPdf({ exportPdf: second }, records(), { signal: during.signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(second).toHaveBeenCalledTimes(2);
+    await expect(
+      exportBatchPdf({ exportPdf: second }, records(), { signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(second).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes on when a progress callback throws', async () => {
+    const data = await exportBatchPdf({ exportPdf: nodeExport() }, records(), {
+      onProgress: () => {
+        throw new Error('ignored');
+      },
+    });
+    expect((await PDFDocument.load(data)).getPageCount()).toBe(301);
+  });
+
   it('rejects empty jobs, invalid quantities and more than 1,000 pages before rendering', async () => {
     const exportPdf = vi.fn();
     const document = label(30);

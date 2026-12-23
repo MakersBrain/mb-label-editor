@@ -227,16 +227,29 @@ export interface DocumentMeasurement {
   contentBounds?: Bounds;
   layoutVersion: string;
 }
+/**
+ * The per-call options of the document calls that a newer one can make stale (story E2-30): the preview's render,
+ * measurement and materialization, and each chunk of a batch. A call whose `signal` fires rejects at once with an
+ * `AbortError` (`DOMException`). In the engine worker, an aborted call that has not started is dropped from the queue;
+ * one that has started runs to its end there, and its answer is dropped.
+ */
+export interface SdkCall {
+  signal?: AbortSignal;
+}
 export interface DocumentMeasurer {
-  measure(document: LabelDocument): Promise<DocumentMeasurement>;
+  measure(document: LabelDocument, call?: SdkCall): Promise<DocumentMeasurement>;
 }
 export interface PrinterSdk extends Partial<DocumentMeasurer> {
   /** Validates an unmodified canonical value so schema-unknown fields cannot be lost by an adapter. */
   validateCanonical(value: unknown): Promise<{ valid: boolean; errors: string[] }>;
   validate(document: LabelDocument): Promise<{ valid: boolean; errors: string[] }>;
-  render(document: LabelDocument, options?: { exactThermal?: boolean; record?: number }): Promise<RasterPreview>;
+  render(
+    document: LabelDocument,
+    options?: { exactThermal?: boolean; record?: number },
+    call?: SdkCall,
+  ): Promise<RasterPreview>;
   exportPng(document: LabelDocument, options?: { record?: number }): Promise<Uint8Array>;
-  exportPdf(documents: LabelDocument[]): Promise<Uint8Array>;
+  exportPdf(documents: LabelDocument[], call?: SdkCall): Promise<Uint8Array>;
   plan(
     document: LabelDocument,
     printer: PrinterDefinition,
