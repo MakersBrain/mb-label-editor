@@ -9,6 +9,7 @@ on:
 permissions: { contents: read }
 env:
   RUST_TOOLCHAIN: 1.98.0
+  NODE_VERSION: 22
 # One run per pull request: a new push cancels the run it supersedes. Every commit on main
 # gets its own group, so main runs are never cancelled or skipped.
 concurrency:
@@ -35,7 +36,11 @@ jobs:
           if [[ "$EVENT" == pull_request ]] && git rev-parse --verify --quiet 'HEAD^2' > /dev/null; then
             # --no-renames lists both sides of a move, so moving a file into docs/ counts its old path.
             changed=$(git diff --name-only --no-renames 'HEAD^1' HEAD)
+            # File names come from the pull request; keep them from being read as workflow commands.
+            token=$(cat /proc/sys/kernel/random/uuid)
+            echo "::stop-commands::$token"
             printf 'Changed files:\n%s\n' "$changed"
+            echo "::$token::"
             # Markdown under docs/ and the top-level prose that no check, test or build in this
             # workflow reads (release.yml copies README, CHANGELOG and VERSIONING into its release
             # artifacts and runs its own checks). Not listed, so they run everything: THIRD_PARTY_NOTICES.md (check:licenses and the
@@ -50,7 +55,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: { node-version: 22 }
+        with: { node-version: '${{ env.NODE_VERSION }}' }
       - run: npm run test:sheets
       - name: Package standalone Sheets add-on
         run: |
@@ -67,7 +72,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: { node-version: 22, cache: npm }
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
       - run: npm ci --ignore-scripts
       - run: npm run format:check
   # Type checks, lint, policy checks, unit tests, the build and the package test.
@@ -104,7 +109,7 @@ jobs:
       - id: sdk_wasm
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          key: sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.ref }}-rust${{ env.RUST_TOOLCHAIN }}-node22
+          key: sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.ref }}-rust${{ env.RUST_TOOLCHAIN }}-node${{ env.NODE_VERSION }}
           path: |
             mb-printer-sdk/crates/mb-printer-wasm/pkg
             mb-printer-sdk/crates/mb-printer-wasm/dist
@@ -115,7 +120,7 @@ jobs:
         with: { toolchain: '${{ env.RUST_TOOLCHAIN }}', targets: wasm32-unknown-unknown }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version: '${{ env.NODE_VERSION }}'
           cache: npm
           cache-dependency-path: |
             mb-studio/package-lock.json
@@ -183,7 +188,7 @@ jobs:
       - id: sdk_wasm
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          key: sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.ref }}-rust${{ env.RUST_TOOLCHAIN }}-node22
+          key: sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.ref }}-rust${{ env.RUST_TOOLCHAIN }}-node${{ env.NODE_VERSION }}
           path: |
             mb-printer-sdk/crates/mb-printer-wasm/pkg
             mb-printer-sdk/crates/mb-printer-wasm/dist
@@ -199,7 +204,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 1 }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version: '${{ env.NODE_VERSION }}'
           cache: npm
           cache-dependency-path: |
             mb-studio/package-lock.json
