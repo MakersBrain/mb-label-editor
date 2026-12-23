@@ -17,7 +17,8 @@ serves "labels unchanged": its purpose is that today's labels print the same
 dots after the split. The maker persona (D2) is the user those workflows are
 for. Stories are in English (D7). Three stories write text that users can see:
 the build information in the footer (E2-18), the fixed message of each engine
-error (E2-36, E2-37) and one CLI error (E2-19). Each gives its English copy.
+error (E2-36, E2-37), the message shown when the engine worker dies (E2-32)
+and one CLI error (E2-19). Each gives its English copy.
 Users also download less from E2-18 on (a printers-only printer module) and
 from E2-38 on (PDF import in its own module); nothing they do changes.
 
@@ -28,7 +29,7 @@ editor pins `4b82961`, seven CI-only commits older), mb-printer-cli at
 `makersbrain` repository at `423ac1c`, and GitHub on the same day. The first
 review of these stories (2026-12-23) was checked the same way and its fixes
 are folded in; the CLI's open PR MakersBrain/mb-printer-cli#5 (head
-`b31e8ec`, the eight local commits plus fixes) is cited where its lines differ
+`5aa345f`, the eight local commits plus fixes, pinned to `97bbea4`) is cited where its lines differ
 from `origin/main`. Four
 research notes prepared the stories; where they disagreed with each other or
 with the code, the stories follow the code (Appendix D.2). Where the plan
@@ -104,7 +105,10 @@ These apply to every E2 story, in addition to its own criteria:
    `tests/release_gate.rs`. mb-studio-sdk: its own CI from E2-14 on.
 3. A move is committed separately from the changes that make it build: one
    commit of `git mv` only, then the fixes, so `git log --follow` and
-   `git blame -C -C` trace every moved line.
+   `git blame -C -C` trace every moved line. One known exception: E2-11
+   moves `tests/core.rs` whole and E2-43 copies its printer tests back, so
+   in mb-printer-sdk `git log --follow crates/mb-printer-core/tests/core.rs`
+   stops at E2-43; `git blame -C -C` still traces those lines.
 4. Owner actions (pushing to an empty repository, branch protection, secrets,
    org settings, tags, moving root gitlinks, landing the owner's own
    unpushed work) are manual steps in the acceptance criteria. Agents prepare
@@ -137,7 +141,7 @@ These apply to every E2 story, in addition to its own criteria:
 | browser | Playwright suite and visual baselines; from E2-33 one spec also in Firefox and WebKit (in CI only, see E2-33) |
 | perf | a timing measured at 4x CPU throttling: the median of at least 5 runs, recorded in the PR or by a separate perf job, never a required browser test, because shared runners vary (S3 measured on a desktop) |
 | release | `npm run test:pwa-release`, a production build under a sub-path with the service worker |
-| emulator | a print to `mb-printer-emulator` (M02, M110, QL-1110NWB profiles over Bluetooth), run by hand on a Linux machine |
+| emulator | a print to `mb-printer-emulator` (its M02, M110s and QL-1110NWB/QL-1115NWB profiles over Bluetooth), run by hand on a Linux machine |
 | manual | an owner step, or a check on a device that CI does not have |
 
 ## Where each contract lives
@@ -245,23 +249,24 @@ Track C, consumers            E2-01 (owner, in progress) -> E2-19
                               E2-18 + E2-21 -> E2-22 -> E2-23 -> E2-24 (owner)
 Track D, engine on today's    E2-25 -> E2-28 -> E2-29 -> E2-33 (also needs E2-27)
 package (mb-studio)           E2-28 -> E2-30;  E2-28 -> E2-31 -> E2-32
-                              E2-26 (done), E2-27 any time;  E2-29 also needs E2-05
+                              E2-26 (reviewed), E2-27 any time;  E2-29 also needs E2-05
 Track E, engine on the two    E2-18 + E2-29 -> E2-34 -> E2-35, E2-36, E2-38, E2-39
-packages                      E2-34 + E2-36 + E2-39 -> E2-40 -> E2-41
+packages                      E2-34 + E2-36 -> E2-40;  E2-39 + E2-40 -> E2-41
                               E2-23 -> E2-37;  E2-34 + E2-35 -> E2-42
 ```
 
 - **State on 2026-12-23:** E2-01 is with the owner (#41 merged, the CLI's #5
-  open). E2-02, E2-05, E2-25 and E2-27 are in progress. E2-26 is done and
-  reviewed (MakersBrain/mb-studio#60).
+  open at `5aa345f`, pinned to `97bbea4`). E2-02, E2-05 and E2-27 are in
+  progress. E2-26 and E2-25 are reviewed, as MakersBrain/mb-studio#60 and
+  #61.
 - **Can start immediately:** E2-03 and E2-04 (E2-03 merges after E2-02).
-  Nothing else waits on the product owner except the stories that read an
-  answer: E2-11 (question 2), E2-13 (questions 5, 6 and 13), E2-15
+  Nothing waits on the product owner: on 2026-12-23 the owner accepted every
+  recommended answer (see "Decisions on the open questions"). The stories
+  that read a decision are E2-11 (question 2), E2-13 (questions 5, 6 and 13), E2-15
   (questions 1 and 3), E2-17 and E2-20 (question 4), E2-04 (questions 7, 8
   and 15), E2-12 (question 14), E2-18 (questions 10 and 14), E2-22 (question
   1), E2-24 (questions 1 and 15), E2-27 (question 11), E2-36 and E2-37
-  (question 9), E2-40 (question 12). Each has a recommended answer, so work
-  can start on it.
+  (question 9) and E2-40 (question 12).
 - **Five agents.** One way to keep five busy: agent 1 takes the golden chain
   E2-02, E2-06, E2-07, E2-08, E2-09 and then E2-11 and E2-12; agent 2 takes
   E2-03, E2-04, then E2-19 once E2-01 lands, then E2-10 and E2-43; agent 3
@@ -385,14 +390,17 @@ that every later story proves that labels print the same dots and commands.
      crate mirror, so the printer side can check page to plan after the
      split without the renderer.
   5. In `wasm-node-equivalence.cjs`, check that the WASM build gives the
-     same raster and plan hashes for every case (hashes only; it takes
+     same plan hash, or the same error text, for every case (it takes
      seconds), because the records are produced natively and E2-05 changes
-     only the wasm32 build.
+     only the wasm32 build. The head-raster hash stays a native check: no
+     WASM export returns the head raster, and this story changes only tests
+     and fixtures. Nothing is lost, because the plan's raster writes carry
+     the head raster's rows.
 - **Acceptance criteria:**
   - At least 250 records. Every protocol, every continuous cut mode, both
     batch kinds and the three mixed batches appear, and `image-crop-small`
     records today's error (MakersBrain/mb-printer-sdk#31).
-  - The Node WASM build reproduces every record's hashes.
+  - The Node WASM build reproduces every record's plan hash or error text.
   - Two runs write the same file. Changing one byte of a render or a plan
     fails the test and names the case.
   - `page-plans.json` is under 500 KB (the history check refuses files over
@@ -517,7 +525,7 @@ copied.
     shipped), and has no name section.
   - `npm run test:wasm-node` and `npm run test:wasm-browser` pass; the WASM
     goldens are unchanged, and the Node build reproduces every E2-02 record
-    (E2-02 task 5).
+    (plan hashes and error texts, E2-02 task 5).
   - mb-studio pins the commit: the browser suite, the visual baselines and
     the budgets of `tests/browser/perf.spec.ts:10-18` pass (S3 measured the
     first render call 8 % slower).
@@ -749,7 +757,14 @@ printers and the extraction is a pure move with history.
      wuff, image, resvg, base64, tracing, at today's versions) and
      `import-pdf` (`v5` plus hayro and `pdf_import`), keeping
      `default = ["model"]`; delete `render_for_printer*` (E2-07), whose
-     composition moves into `mb-printer-wasm`'s glue; delete
+     composition moves into `mb-printer-wasm`'s glue (render, pack,
+     `page::fit_to_head`), and point E2-02's
+     `crates/mb-printer-wasm/tests/thermal_plan_records.rs` at that
+     composition for its head-raster hash; rewrite the printer test at
+     `tests/core.rs:285`
+     (`protocol_rejects_copy_action_and_owned_byte_limits_before_expansion`),
+     which calls `plan_with_limits(&ProcessingLimits)`, to
+     `plan_with(&PlanLimits)`; delete
      `ProcessingLimits::plan_limits()` and the two `*_with_limits` wrappers
      of E2-06 from core (the CLI cannot pin past this commit before E2-21
      anyway), so `mb-studio-render` never needs a normal dependency on core;
@@ -1093,7 +1108,11 @@ mb-printer-sdk and users download one full engine, not two.
      the printer package (E0-16).
   4. Every build of the printer package (CI, the three workflows, the
      `Dockerfile`, `build-public-editor.sh`) switches to E2-12's
-     printers-only build (question 14).
+     printers-only build (question 14). The feature set goes into the CI
+     cache key (for example `sdk-wasm-printers-v1-<os>-<ref>-...` beside
+     today's `sdk-wasm-v1-...`, `ci.yml:112`), so CI never restores E2-44's
+     full printer module, cached under the same pin, for the printers-only
+     build.
   5. The footer shows both builds (`App.svelte:779-781`, question 10).
      README, DEPLOYMENT and both THIRD_PARTY_NOTICES name both SDKs.
 - **Acceptance criteria:**
@@ -1279,7 +1298,7 @@ that work together.
     new CLI; the switched plan test passes on the records.
   - Manual emulator check, by the owner or the developer on a Linux machine
     with Bluetooth: one corpus label printed from the editor to
-    `mb-printer-emulator`'s M110 profile and one to its QL-1110NWB profile;
+    `mb-printer-emulator`'s M110s profile and one to its QL-1110NWB profile;
     the captured bytes equal the plan's writes.
   - Manual step, done by the owner: the root gitlinks of mb-studio,
     mb-printer-cli, mb-printer-sdk and mb-studio-sdk move to the commits of
@@ -1322,7 +1341,9 @@ a worker with cancellation, progress and typed errors.
 
 - **Repository:** mb-studio.
 - **Serves:** labels unchanged.
-- **State:** in progress on 2026-12-23.
+- **State:** reviewed, MakersBrain/mb-studio#61 (`engine/host.ts`,
+  `engine/document-methods.ts`; any error that is not an `EngineError`
+  becomes the new `engine.unknown`).
 - **Tasks:**
   1. Make the envelope of `engine.ts:494-533` generic over a method table
      (requests, results, `cancel`, `progress`, `ready`, `start-failed`,
@@ -1354,7 +1375,7 @@ the evaluator that E3 deletes, so that the engine contract keeps it.
 
 - **Repository:** mb-studio.
 - **Serves:** labels unchanged.
-- **State:** done and reviewed, MakersBrain/mb-studio#60. The type lives in
+- **State:** reviewed and approved, MakersBrain/mb-studio#60. The type lives in
   `core/template/context.ts`, and both root entry points export it
   (`src/index.ts`, `src/core/index.ts`), so
   `packages/studio-editor/tests/root-type-exports.ts:84`, which names it,
@@ -1436,7 +1457,18 @@ imports stop blocking the page.
      call it (`printer-sdk-adapter.ts:202-237`) run there, so the worker
      posts each diagnostics event to the page as a message and the page
      calls the callback.
-  3. Vite builds workers as ES modules (`worker: { format: 'es' }`), so the
+  3. Errors keep today's text until E2-36. The adapter throws `Error`s,
+     `DocumentMaterializationError`s (`materialization.ts:37`, with a
+     `code`) and the Rust error's text, and E2-25's `serveHost` would turn
+     each into `engine.unknown`. As `engine/document-methods.ts` (E2-25)
+     says, the worker maps each to an `EngineError` that carries today's
+     message, and the page proxy turns it back into an `Error`, or a
+     `DocumentMaterializationError` with its `code`, with that same message.
+     So call sites that show `error instanceof Error ? error.message :
+     String(error)` show what they show today, never "[object Object]" or
+     an unknown error. Question 9's fixed messages replace these texts in
+     E2-36.
+  4. Vite builds workers as ES modules (`worker: { format: 'es' }`), so the
      worker can load the PDF module later (E2-38).
 - **Acceptance criteria:**
   - Every browser test passes unchanged, including the 7 calls of
@@ -1448,6 +1480,9 @@ imports stop blocking the page.
   - A sheet PDF export still shows "Sheet PDF built in N ms." in the status
     line, and a failed one "Sheet export failed (code)."
     (`create-app.svelte.ts:80-81`).
+  - One known SDK error text (a Rust error string and one fixed adapter
+    message such as "PDF contains no page.", `printer-sdk-adapter.ts:358`)
+    reaches the status line or `previewError` exactly as today.
   - The equivalence fixture rendered through the worker gives the same
     bytes as on the page.
 - **Test level:** unit, browser.
@@ -1549,18 +1584,22 @@ editor without an engine.
 - **Repository:** mb-studio.
 - **Serves:** labels unchanged.
 - **Tasks:** when the worker dies (an `error` event, a trap, or a test-mode
-  hook that terminates it), pending calls reject with `engine.crashed`; the
-  next call starts a new worker, and resources come back on demand through
-  E2-31's retry. Add the code to `engine.ts`; `docs/engine-api.md` gains it
-  in E2-36.
+  hook that terminates it), the client rejects the pending calls with
+  `engine.crashed`; the next call starts a new worker, and resources come
+  back on demand through E2-31's retry. Add the code and its fixed message
+  to `engine.ts`; `docs/engine-api.md` gains it in E2-36. An `EngineError`
+  is a plain object, so `String(error)` would show "[object Object]": the
+  page proxy of E2-28 turns `engine.crashed` into an `Error` whose
+  `message` is the code's message, like every other error it maps.
 - **Acceptance criteria:**
   - A browser test kills the worker during a render: `ProofPreview`'s
-    `previewError` (`ProofPreview.svelte:109-114`) holds the crash message
-    once, and the next preview renders and clears it.
+    `previewError` (`ProofPreview.svelte:109-114`) holds "The label engine
+    stopped. Try again." once, and the next preview renders and clears it.
 - **Test level:** browser.
 - **Size:** S.
 - **Depends on:** E2-28, E2-31.
-- **English copy:** none.
+- **English copy:** "The label engine stopped. Try again." (the message of
+  `engine.crashed`, shown only when the worker dies).
 
 ### E2-33 Prove the worker host in Firefox and WebKit
 
@@ -1781,8 +1820,9 @@ engine for v6.
   with both containers, E1-05) in `mb-studio-wasm` and on the worker host,
   as `engine.ts` types it; export `engine.ts` from `/engine` and remove it
   from the internal list of
-  `packages/studio-editor/tests/layer-entry-points.test.ts`. `buildInfo`,
-  `putResource` (E2-35) and `evaluate` (E2-39) exist already; the v6
+  `packages/studio-editor/tests/layer-entry-points.test.ts`. `buildInfo`
+  exists already, and `putResource` (E2-35) and `evaluate` (E2-39) are
+  built beside it in their own stories, which E2-40 does not wait for; the v6
   `planSheet`, `importPdf` and `importLaPoste` move to E3, beside their v6
   callers (question 12). No call site uses `validate` before E3.
 - **Acceptance criteria:**
@@ -1860,7 +1900,9 @@ dependencies and every test sits on its own side.
 - **Tasks:**
   1. Split `crates/mb-studio-render/tests/v5_core.rs` and `v5_render.rs` by
      test function (Appendix B.3): the printer tests go back to
-     `crates/mb-printer-core/tests/core.rs` and a new `tests/raster.rs`; the
+     `crates/mb-printer-core/tests/core.rs` and a new `tests/raster.rs` (so
+     `git log --follow` on the printer `core.rs` starts here; shared
+     criterion 3 notes the exception); the
      two head raster tests (`render.rs:264`, `:274` today) stay in
      `mb-studio-render` as end-to-end tests on the core dev-dependency.
   2. Remove from `mb-printer-core`'s `Cargo.toml` every dependency only the
@@ -1946,8 +1988,8 @@ editor to it without touching the build.
 | E2-22 | Remove the Studio code from mb-printer-sdk | mb-printer-sdk | L | E2-13, E2-18, E2-21 |
 | E2-23 | Follow the printer SDK without the Studio code | mb-studio, mb-printer-cli | M | E2-22 |
 | E2-24 | First release of each SDK (owner) | both SDKs | S | E2-15, E2-22, E2-23 |
-| E2-25 | Build the engine message host (in progress) | mb-studio | M | none |
-| E2-26 | Move `EvaluationContext` out of the evaluator (done) | mb-studio | S | none |
+| E2-25 | Build the engine message host (reviewed, PR #61) | mb-studio | M | none |
+| E2-26 | Move `EvaluationContext` out of the evaluator (reviewed, PR #60) | mb-studio | S | none |
 | E2-27 | Precache the engine and keep it across releases (in progress) | mb-studio | M | none |
 | E2-28 | Run today's adapter in a worker | mb-studio | L | E2-25 |
 | E2-29 | Compile the module once, in the worker | mb-studio | M | E2-28, E2-05 |
@@ -1975,13 +2017,14 @@ editor to it without touching the build.
 
 That is 44 stories, about 52 to 84 developer days, counted as in E0 and E1
 (S as one day, M as one to two, L as two to three); two of them (E2-01,
-E2-24) are the owner's, and E2-26 is done. E2-43 and E2-44 were split off
+E2-24) are the owner's, and E2-25 and E2-26 are reviewed. E2-43 and E2-44 were split off
 E2-11 and E2-18 after the first review, which found both bigger than L; the
 ids of the other stories did not change. Nine agent stories change two
 repositories and need two linked issues and two PRs (E2-05, E2-13, E2-23,
 E2-35 to E2-40). The longest chain is E2-02, E2-06, E2-07, E2-08, E2-09,
 E2-11, E2-12, E2-13, E2-14, E2-17, E2-44 and E2-18, then either E2-22,
-E2-23 and E2-37 or E2-34, E2-35 and E2-42, about 21 to 34 days; with five
+E2-23 and E2-37 or E2-34, E2-35 and E2-42 (1 S, 9 M and 5 L), about 20 to
+34 days; with five
 agents the other tracks fit beside it.
 
 ## Appendix A: the WebAssembly functions by side
@@ -2164,8 +2207,9 @@ with the code in places. The stories follow the code:
 
 ## Questions for the product owner
 
-Each question has a recommended answer. The stories that read an answer can
-start from the recommendation.
+Each question has a recommended answer. All fifteen were decided on
+2026-12-23, when the product owner accepted every recommended answer; the
+last section records the decisions.
 
 1. **How do the versions move (E2-15, E2-22, E2-24)?** Nothing was ever
    published, so no public API breaks. Recommended: mb-printer-sdk goes from
@@ -2280,3 +2324,56 @@ start from the recommendation.
     in E2. The `v0.2.0` tag makes a GitHub release with the archives, the
     SBOM and provenance, and the registry steps are skipped; the owner
     publishes later, once a consumer outside the workspace needs it.
+
+## Decisions on the open questions
+
+The product owner accepted every recommended answer on 2026-12-23. Each
+answer below is now the decision.
+
+1. **Versions (E2-15, E2-22, E2-24).** Decided: mb-printer-sdk goes from
+   0.1.0 to 0.2.0 when the Studio code leaves it (E2-22); mb-studio-sdk
+   starts at 0.1.0, one lockstep version for `mb-studio-render`,
+   `mb-studio-wasm` and `@makersbrain/studio-sdk`. Consumers keep pinning
+   commits, and the CLI's path dependencies follow the printer SDK's
+   version (E2-23).
+2. **Where the v5 code lives (E2-11).** Decided:
+   `crates/mb-studio-render/src/v5/`, behind the features `v5` and
+   `import-pdf`, with `default = ["model"]`. No temporary crate.
+3. **npm for `@makersbrain/studio-sdk` (E2-15, E2-24).** Decided: not in
+   E2. Releases attach the npm tarball and the crate archives to the GitHub
+   release; the crates never go to crates.io.
+4. **Pin file names (E2-17, E2-20).** Decided: `.github/printer-sdk-ref` and
+   `.github/studio-sdk-ref`, in mb-studio and in the CLI.
+5. **Form of the core dev-dependency (E2-13, E2-14).** Decided: a git
+   revision of mb-printer-sdk `main`, as a dev-dependency only, which E2-14
+   checks is on `main`.
+6. **PDFs in the history check (E2-13).** Decided: `.pdf` allowed only under
+   `fixtures/` and `crates/*/fixtures/`; every other ban and the
+   1,000,000-byte limit stay; no protocol metadata check in mb-studio-sdk.
+7. **SBOM (E2-04).** Decided: Syft installed with the allowed sub-action
+   `anchore/sbom-action/download-syft` and run in a step; no org setting
+   changes.
+8. **Agent crates (E2-04).** Decided: `mb-printer-agent` and
+   `mb-printer-agent-proto` get `publish = false`.
+9. **Error text (E2-28, E2-36, E2-37).** Decided: the editor shows the fixed
+   English message of each error's code where it showed the Rust text, and
+   keeps its own messages where it had them. Until E2-36 lands, the worker
+   passes today's texts through unchanged (E2-28).
+10. **Footer (E2-18).** Decided: the visible label stays `sdk-<version>`
+    for the Studio SDK; the tooltip names both builds.
+11. **Offline PDF import (E2-27).** Decided: the PDF import module is not
+    precached; it is cached on the first PDF or La Poste import.
+12. **Which v6 methods E2 builds (E2-40).** Decided: only v6 `validate` and
+    the `/engine` export of the `Engine` contract; the v6 `planSheet`,
+    `importPdf` and `importLaPoste` go to E3.
+13. **Freeze of the Studio code in mb-printer-sdk (E2-13, E2-22).** Decided:
+    yes. After E2-13's source commit, mb-printer-sdk accepts no change under
+    the extracted Studio tree except E2-22's deletion, enforced by a CI
+    step.
+14. **Two engines between E2-18 and E2-23 (E2-12, E2-18).** Decided: option
+    (a), a printers-only build of `mb-printer-wasm` behind a default
+    `studio` feature, which mb-studio ships from E2-18 on; no deploy freeze.
+15. **First registry publish of the printer SDK (E2-04, E2-24).** Decided:
+    not in E2. The `v0.2.0` tag makes a GitHub release only, with the
+    registry steps gated off by the unset `PUBLISH_TO_REGISTRIES` variable;
+    the owner publishes later.
