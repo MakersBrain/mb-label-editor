@@ -89,9 +89,14 @@ export default defineConfig({
         },
         generateBundle(_options, bundle) {
           // E2-38 passes leaveOut for the PDF import module, which is cached on first use (question 11).
-          precache = precacheFiles(bundle, { root, base, engineDir, warn: (message) => this.warn(message) });
+          // The engine worker (E2-28) runs every document call, so the engine starts offline only with it.
+          const workers = [resolve(root, 'src/app/engine-worker.ts')];
+          precache = precacheFiles(bundle, { root, base, engineDir, workers, warn: (message) => this.warn(message) });
           if (!precache.some((file) => file.endsWith('.wasm'))) {
             throw new Error(`The service worker precache found no engine module in ${engineDir}.`);
+          }
+          if (!precache.some((file) => /(?:^|\/)engine-worker-[\w-]+\.js$/.test(file))) {
+            throw new Error('The service worker precache found no engine worker (src/app/engine-worker.ts).');
           }
         },
         closeBundle() {
@@ -117,5 +122,8 @@ export default defineConfig({
       ],
     },
   },
+  // Workers are ES modules, as the app starts them (`type: 'module'`), so that the engine worker can import more
+  // modules later, such as the PDF import module of E2-38.
+  worker: { format: 'es' },
   build: { target: 'es2022' },
 });

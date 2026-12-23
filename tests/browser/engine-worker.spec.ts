@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { expect, test } from '@playwright/test';
+import { openPanel } from './panels.js';
+
+/**
+ * The engine worker of E2-28: the printer SDK's document calls run in apps/pwa/src/app/engine-worker.ts, behind the
+ * `BrowserSdk` that `loadPrinterSdk()` returns, and give what they gave on the page. E2-33 runs this spec in Firefox
+ * and WebKit too.
+ */
+
+/** The module functions the page may call itself: the printer catalogue, media, status and execution. */
+const PRINTER_FUNCTIONS = [
+  'buildInfo',
+  'printerCapabilities',
+  'mediaPresets',
+  'matchMedia',
+  'statusPlan',
+  'parseBrotherStatus',
+  'parsePhomemoStatus',
+  'executePlan',
+];
+const root = new URL('../../', import.meta.url).pathname;
+/** The SDK glue the app imports, served by the dev server from where it resolves. */
+const glue = `/@fs${fileURLToPath(import.meta.resolve('@makersbrain/printer-sdk/web'))}`;
+
+test('no document call runs on the main thread', async ({ page }) => {
+  const fixture = await readFile(new URL('../fixtures/product-label.mbs.json', import.meta.url));
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  await page.locator('input[type=file][accept*=".mbs.json"]').setInputFiles({
+    name: 'fixture.mbs.json',
+    mimeType: 'application/json',
+    buffer: fixture,
+  });
+  await expect(page.locator('footer')).toContainText('Opened');
+  // The thermal preview renders through the SDK.
+  await page.getByRole('group', { name: 'Rendering mode' }).getByRole('button', { name: 'Thermal preview' }).click();
+  await expect.poll(() => page.evaluate(() => window.__mbPerf?.render ?? 0)).toBeGreaterThan(0);
+  await expect(page.locator('.media canvas')).toBeAttached({ timeout: 20000 });
+
+  // Every other document method, through the SDK the app holds.
+  const results = await page.evaluate(
+    async ({ base, source }) => {
+      const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
+      const { fromSdkDocument } = await import(`${base}packages/studio-editor/dist/engine/index.js`);
+      const { defaultDocument } = await import(`${base}packages/studio-editor/dist/model/index.js`);
+      const sdk = await loadPrinterSdk();
+      const label = fromSdkDocument(source);
+      const materialized = await sdk.materializeRecord(defaultDocument(), {});
+      const measured = await sdk.measure!(label);
+      const png = await sdk.exportPng(label);
+      const pdf = await sdk.exportPdf([label]);
+      const raster = await sdk.render(label);
+      const validation = await sdk.validate(label);
+      const printers = await sdk.printerDefinitions();
+      return {
+        materialized: materialized.media.width,
+        measured: measured.elements.length,
+        png: [...png.subarray(0, 4)],
+        pdf: [...pdf.subarray(0, 4)],
+        raster: raster.width > 0 && raster.rgba.length === raster.width * raster.height * 4,
+        valid: validation.valid,
+        printers: printers.length,
+        pageCalls: [...new Set(window.__mbPerf!.page)],
+      };
+    },
+    { base: `/@fs${root}`, source: JSON.parse(fixture.toString('utf8')) as unknown },
+  );
+  expect(results).toMatchObject({
+    png: [137, 80, 78, 71],
+    pdf: [37, 80, 68, 70],
+    raster: true,
+    valid: true,
+  });
+  expect(results.materialized).toBeGreaterThan(0);
+  expect(results.measured).toBeGreaterThan(0);
+  expect(results.printers).toBeGreaterThan(0);
+  expect(results.pageCalls).toContain('printerCapabilities');
+  expect(results.pageCalls.filter((name) => !PRINTER_FUNCTIONS.includes(name))).toEqual([]);
+});
+
+test('the equivalence fixture renders to the same bytes through the worker as on the page', async ({ page }) => {
+  const fixture = JSON.parse(
+    await readFile(new URL('../../../mb-printer-sdk/fixtures/wasm/equivalence.json', import.meta.url), 'utf8'),
+  ) as { document: Record<string, unknown>; expectedPackedHex: string };
+  await page.goto('/');
+  const result = await page.evaluate(
+    async ({ base, sdkGlue, document }) => {
+      const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
+      // The /engine entry the app loads, and an adapter on the page of the SDK glue the app loads.
+      const engine = await import(`${base}packages/studio-editor/dist/engine/index.js`);
+      const wasm = await import(sdkGlue);
+      await wasm.default();
+      const inline = engine.createPrinterSdk(wasm);
+      const worker = await loadPrinterSdk();
+      const label = engine.fromSdkDocument(document);
+      const hex = (bytes: Uint8Array) => [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+      // One bit per dot, set for a dark dot, rows padded to whole bytes: the fixture's packed raster.
+      const packed = ({ width, height, rgba }: { width: number; height: number; rgba: Uint8Array }) => {
+        const stride = Math.ceil(width / 8);
+        const bytes = new Uint8Array(stride * height);
+        for (let y = 0; y < height; y++)
+          for (let x = 0; x < width; x++)
+            if (rgba[(y * width + x) * 4] < 128) bytes[y * stride + (x >> 3)] |= 0x80 >> (x & 7);
+        return hex(bytes);
+      };
+      const raster = [await worker.render(label), await inline.render(label)];
+      return {
+        png: [hex(await worker.exportPng(label)), hex(await inline.exportPng(label))],
+        pdf: [hex(await worker.exportPdf([label])), hex(await inline.exportPdf([label]))],
+        rgba: raster.map((item) => hex(item.rgba)),
+        packed: raster.map(packed),
+      };
+    },
+    // The fixture is a v4 document; read as v5, its one filled rectangle is the same document.
+    { base: `/@fs${root}`, sdkGlue: glue, document: { ...fixture.document, version: 5 } },
+  );
+  expect(result.png[0].length).toBeGreaterThan(16);
+  expect(result.png[0]).toBe(result.png[1]);
+  expect(result.pdf[0]).toBe(result.pdf[1]);
+  expect(result.rgba[0]).toBe(result.rgba[1]);
+  expect(result.packed).toEqual([fixture.expectedPackedHex, fixture.expectedPackedHex]);
+});
+
+test('a sheet PDF export still reports its time, and a failed one its code, in the status line', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  // The panel replaces the diagnostics status with its own as soon as the PDF is built: keep every status shown.
+  await page.evaluate(() => {
+    const seen: string[] = ((window as unknown as { __statuses: string[] }).__statuses = []);
+    const footer = document.querySelector('footer')!;
+    new MutationObserver(() => seen.push(footer.textContent ?? '')).observe(footer, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+  await page.locator('.menubar').getByText('Print', { exact: true }).click();
+  await page.getByRole('button', { name: 'Label sheet…' }).click();
+  const dialog = page.getByRole('tabpanel', { name: 'Label sheet' });
+  await dialog.getByRole('combobox', { name: 'Label sheet' }).selectOption({ label: 'Custom grid…' });
+  await expect(dialog.getByText(/1 page · 24 labels per full sheet/)).toBeVisible();
+  const pending = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Export sheet PDF' }).click();
+  await pending;
+  await expect(page.locator('footer')).toContainText('Sheet PDF ready: 1 page.');
+  const statuses = await page.evaluate(() => (window as unknown as { __statuses: string[] }).__statuses);
+  expect(statuses.some((text) => /Sheet PDF built in \d+ ms\./.test(text))).toBe(true);
+
+  // A sheet export the SDK refuses: its diagnostics name the SDK's code. The SDK is the app's own, which reports to
+  // the status line: the module as the app loaded it (the dev server may add a query to its URL).
+  const error = await page.evaluate(async () => {
+    const url = performance
+      .getEntriesByType('resource')
+      .map((entry) => entry.name)
+      .find((name) => new URL(name).pathname === '/src/app/printer-sdk.ts')!;
+    const { loadPrinterSdk } = (await import(url)) as typeof import('../../apps/pwa/src/app/printer-sdk.js');
+    const sdk = await loadPrinterSdk();
+    const layout = {
+      kind: 'explicit' as const,
+      id: 'one-slot',
+      paperWidthUm: 210_000,
+      paperHeightUm: 297_000,
+      slots: [{ xUm: 0, yUm: 0, widthUm: 50_000, heightUm: 30_000 }],
+    };
+    return sdk.exportSheetPdf([], layout, { firstSlot: 0, dpi: 0 }).then(
+      () => 'resolved',
+      (reason: unknown) => [reason instanceof Error, reason instanceof Error ? reason.message : String(reason)],
+    );
+  });
+  expect(error).toEqual([true, 'sheet DPI must be positive']);
+  await expect(page.locator('footer')).toContainText('Sheet export failed (sheet.invalid_dpi).');
+});
+
+test("an SDK error reaches the status line with today's text", async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  const broken = { name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF') };
+  // The Rust error's text, which the SDK throws as a string: the asset import shows it as it is...
+  await openPanel(page, 'Assets');
+  await page.locator('input[type=file][accept*="application/pdf"]').first().setInputFiles(broken);
+  await expect(page.getByRole('status').filter({ hasText: 'PDF is malformed' })).toHaveText(
+    'PDF is malformed or unsupported',
+  );
+  // ...and so does the La Poste panel, which shows `String(error)`: a string, not an Error ("Error: ...").
+  await page.getByRole('group', { name: 'Workspace' }).getByRole('button', { name: 'Review', exact: true }).click();
+  await page.getByRole('tablist', { name: 'Output' }).getByRole('tab', { name: 'La Poste sheets' }).click();
+  const laposte = page.getByRole('tabpanel', { name: 'La Poste sheets' });
+  await laposte.locator('input[type=file]').setInputFiles(broken);
+  await expect(laposte).toContainText('PDF is malformed or unsupported');
+  await expect(laposte).not.toContainText('Error: PDF');
+});
+
+test("a fixed message of the adapter reaches the canvas's preview error", async ({ page }) => {
+  // The product label's fields are not in the imported CSV, so the preview's materialization fails in the worker with
+  // a DocumentMaterializationError, whose fixed message the canvas shows.
+  const fixture = await readFile(new URL('../fixtures/product-label.mbs.json', import.meta.url));
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  await page.locator('input[type=file][accept*=".mbs.json"]').setInputFiles({
+    name: 'fixture.mbs.json',
+    mimeType: 'application/json',
+    buffer: fixture,
+  });
+  await expect(page.locator('footer')).toContainText('Opened');
+  await openPanel(page, 'Records');
+  await page
+    .locator('#sidebar-panel-data input[type=file][accept*=".csv"]')
+    .setInputFiles({ name: 'other.csv', mimeType: 'text/csv', buffer: Buffer.from('other\n1\n') });
+  await expect(page.getByRole('alert').filter({ hasText: 'Fit preview unavailable' })).toHaveText(
+    'Fit preview unavailable: A template expression could not be evaluated.',
+  );
+  // It was the worker's call: the page called no materialize function itself.
+  const calls = await page.evaluate(() => ({
+    materialize: window.__mbPerf?.materialize ?? 0,
+    page: window.__mbPerf?.page ?? [],
+  }));
+  expect(calls.materialize).toBeGreaterThan(0);
+  expect(calls.page.filter((name) => !PRINTER_FUNCTIONS.includes(name))).toEqual([]);
+});

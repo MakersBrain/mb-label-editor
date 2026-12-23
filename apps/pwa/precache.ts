@@ -14,6 +14,12 @@ export interface PrecacheOptions {
    * caches them then. Question 11 leaves the PDF import module (E2-38) out.
    */
   leaveOut?: (source: string) => boolean;
+  /**
+   * Module workers whose built file to precache, by absolute source path, such as the engine worker (E2-28). Vite
+   * emits a worker into the page's bundle as an asset that names no source (`originalFileNames` is empty), so each is
+   * found by its file name, `<source name>-<hash>.js`, and only when a listed chunk names that file.
+   */
+  workers?: string[];
   /** Told about a stylesheet URL that names no file of the build, which is then not precached. */
   warn?: (message: string) => void;
 }
@@ -65,6 +71,22 @@ export function precacheFiles(bundle: Rollup.OutputBundle, options: PrecacheOpti
       if (output.isEntry || Object.keys(output.modules).some(fromEngine)) addChunk(output.fileName);
     } else if (output.originalFileNames.length && output.originalFileNames.every(fromEngine)) {
       files.add(output.fileName);
+    }
+  }
+  for (const source of options.workers ?? []) {
+    const name = posix.basename(source.split(sep).join('/')).replace(/\.[^.]+$/, '');
+    const escaped = name.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&');
+    // Vite's hash is base64url: letters, digits, `-` and `_`.
+    const pattern = new RegExp(`^${escaped}-[\\w-]+\\.js$`);
+    const named = (file: string) =>
+      [...files].some((listed) => {
+        const output = bundle[listed];
+        return output?.type === 'chunk' && String(output.code ?? '').includes(file);
+      });
+    for (const output of Object.values(bundle)) {
+      const file = posix.basename(output.fileName);
+      if (output.type === 'asset' && !output.originalFileNames.length && pattern.test(file) && named(file))
+        files.add(output.fileName);
     }
   }
   return [...files].sort();

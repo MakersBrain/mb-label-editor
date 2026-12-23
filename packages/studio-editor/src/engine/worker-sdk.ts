@@ -1,0 +1,353 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Today's printer SDK adapter in a worker (story E2-28). `serveEngine` runs in the engine worker: it adapts the
+ * module its host loads there (`createPrinterSdk`) and serves the v5 document methods (`DOCUMENT_METHODS`) over the
+ * dispatcher of `host.ts`. `createWorkerSdk` runs on the page: it returns a `BrowserSdk` whose document methods call
+ * the worker through the host client, and whose printer methods (`executePlan`, `statusPlan`, `parseStatus`,
+ * `mediaPresets`, `printerDefinitions`) and `buildInfo` are the page's own adapter's. The host loads the module on
+ * both sides, because this package does not depend on the SDK (E0-16).
+ *
+ * What crosses, besides the arguments and results the method table types:
+ *
+ * - **Resolution stamps and proxies.** The arguments are plain data, as the table types them. A continuous document
+ *   resolved for output also carries its stamp under a symbol (`RESOLVED_LABEL_DOCUMENT`), which a structured clone
+ *   drops, and an argument held in Svelte state (`$state`) is a proxy, which `postMessage` cannot clone at all; the
+ *   adapter on the page took both. So the page copies the arguments into plain arrays and objects, reading them as
+ *   the adapter would, and sends each stamp beside them with the path of its document; the worker attaches it again
+ *   under the symbol before it calls the adapter. Nothing in the arguments themselves is renamed or read as a stamp.
+ * - **Errors**, with today's text until E2-36 gives them fixed messages (question 9). The adapter throws
+ *   `DocumentMaterializationError`s, `ContinuousMediaError`s, other `Error`s (some with the SDK's `code`, such as the
+ *   sheet errors; some built-in, such as a `TypeError` or a `DOMException` from the canvas) and the Rust error's
+ *   text as a string. The worker sends each as an `EngineError` whose code names the kind (`v5.materialization.<code>`,
+ *   `v5.continuous.<code>`, `v5.error.<code>`, `v5.js.<name>`, `v5.dom.<name>`, `v5.error`, `v5.text`) and whose
+ *   message is the thrown message, and the page throws the same kind again: the class with its `code`, the built-in
+ *   class of that name, an `Error`, or the string itself, so `String(error)` reads as it did. A string stays a string
+ *   because two call sites read the difference (`LaPostePanel.svelte` shows `String(error)`, the Sheets review shows
+ *   only an `Error`'s message). Anything else, and the host's own `engine.cancelled` and `engine.unknown`, become an
+ *   `Error` with the code's message, so no call site shows "[object Object]". `DocumentMaterializationError.details`
+ *   does not cross: nothing reads it.
+ * - **Diagnostics.** The sheet methods report to the adapter's `diagnostics` callback, which cannot cross: the
+ *   worker posts each event as a message of its own, before the call's answer, and the page calls the callback.
+ * - **Call counts.** `onCall` counts on the page, before the call is posted.
+ */
+import {
+  ContinuousMediaError,
+  RESOLVED_LABEL_DOCUMENT,
+  type ContinuousErrorCode,
+  type ResolutionStamp,
+} from '../core/continuous.js';
+import { DOCUMENT_METHODS, type DocumentMethod, type DocumentMethods } from './document-methods.js';
+import { isEngineError, type EngineError } from './engine.js';
+import {
+  createHostClient,
+  serveHost,
+  unknownError,
+  type HostDispatcher,
+  type HostEndpoint,
+  type HostHandlers,
+} from './host.js';
+import { DocumentMaterializationError } from './materialization.js';
+import {
+  createPrinterSdk,
+  type BrowserSdk,
+  type PrinterSdkCall,
+  type PrinterSdkOptions,
+  type PrinterSdkWasm,
+  type SdkBuildInfo,
+} from './printer-sdk-adapter.js';
+import type { SheetDiagnostic } from './sdk-types.js';
+
+// ---------------------------------------------------------------------------------------------------------------
+// Errors
+
+const TEXT = 'v5.text';
+const ERROR = 'v5.error';
+const CODED = 'v5.error.';
+const MATERIALIZATION = 'v5.materialization.';
+const CONTINUOUS = 'v5.continuous.';
+const JS = 'v5.js.';
+const DOM = 'v5.dom.';
+/** The longest message `isEngineError` accepts. */
+const MAX_MESSAGE = 1_024;
+
+/**
+ * The built-in errors whose class crosses by name, so that `String(error)` keeps it ("TypeError: ..."). Codes are lower
+ * case, so each table maps the code's name back to the class's.
+ */
+const byCode = (names: string[]) => new Map(names.map((name) => [name.toLowerCase(), name]));
+const JS_ERRORS = byCode([
+  'EvalError',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'TypeError',
+  'URIError',
+  'CompileError',
+  'LinkError',
+  'RuntimeError',
+]);
+const WEBASSEMBLY_ERRORS = new Set(['CompileError', 'LinkError', 'RuntimeError']);
+const DOM_ERRORS = byCode([
+  'AbortError',
+  'DataCloneError',
+  'DataError',
+  'EncodingError',
+  'IndexSizeError',
+  'InvalidAccessError',
+  'InvalidCharacterError',
+  'InvalidStateError',
+  'NetworkError',
+  'NotAllowedError',
+  'NotFoundError',
+  'NotReadableError',
+  'NotSupportedError',
+  'OperationError',
+  'QuotaExceededError',
+  'SecurityError',
+  'SyntaxError',
+  'TimeoutError',
+  'UnknownError',
+]);
+const isDomException = (error: unknown): error is DOMException =>
+  typeof DOMException === 'function' && error instanceof DOMException;
+
+const wireError = (code: string, message: string): EngineError => ({
+  version: 1,
+  code,
+  message: message.length > MAX_MESSAGE ? `${message.slice(0, MAX_MESSAGE - 1)}…` : message,
+});
+
+/**
+ * The `EngineError` the worker answers with for a value the v5 adapter threw: its kind in the code, its message as
+ * it is (cut to 1,024 characters, the most the wire carries). A code the wire cannot carry falls back to the kind
+ * without it; a value of no known kind becomes `engine.unknown`.
+ */
+function adapterEngineError(error: unknown): EngineError {
+  let kind: string;
+  let code: string | undefined;
+  let message: string;
+  if (error instanceof DocumentMaterializationError)
+    [kind, code, message] = [MATERIALIZATION, error.code, error.message];
+  else if (error instanceof ContinuousMediaError) [kind, code, message] = [CONTINUOUS, error.code, error.message];
+  else if (isDomException(error) && DOM_ERRORS.has(error.name.toLowerCase()))
+    [kind, code, message] = [DOM, error.name.toLowerCase(), error.message];
+  else if (error instanceof Error) {
+    const own = (error as Error & { code?: unknown }).code;
+    if (typeof own === 'string') [kind, code, message] = [CODED, own, error.message];
+    else if (error.name !== 'Error' && JS_ERRORS.get(error.name.toLowerCase()) === error.name)
+      [kind, code, message] = [JS, error.name.toLowerCase(), error.message];
+    else [kind, message] = [ERROR, error.message];
+  } else if (typeof error === 'string') [kind, message] = [TEXT, error];
+  else return unknownError();
+  if (code !== undefined) {
+    const coded = wireError(kind + code, message);
+    if (isEngineError(coded)) return coded;
+  }
+  return wireError(kind === TEXT ? TEXT : ERROR, message);
+}
+
+/** The built-in error class named `name`, or `Error` where this realm has none (WebAssembly's, in an old browser). */
+function builtIn(name: string, message: string): Error {
+  const scope = (WEBASSEMBLY_ERRORS.has(name) ? globalThis.WebAssembly : globalThis) as unknown as Record<
+    string,
+    (new (message: string) => Error) | undefined
+  >;
+  const Class = scope?.[name];
+  return typeof Class === 'function' ? new Class(message) : Object.assign(new Error(message), { name });
+}
+
+/** What the page throws for an error from the worker: the kind the adapter threw there, with the same message. */
+function adapterThrown(error: EngineError): unknown {
+  const { code, message } = error;
+  if (code === TEXT) return message;
+  if (code.startsWith(MATERIALIZATION)) return new DocumentMaterializationError(code.slice(MATERIALIZATION.length));
+  if (code.startsWith(CONTINUOUS))
+    return new ContinuousMediaError(code.slice(CONTINUOUS.length) as ContinuousErrorCode, message);
+  if (code.startsWith(CODED)) return Object.assign(new Error(message), { code: code.slice(CODED.length) });
+  const js = code.startsWith(JS) ? JS_ERRORS.get(code.slice(JS.length)) : undefined;
+  if (js) return builtIn(js, message);
+  const dom = code.startsWith(DOM) ? DOM_ERRORS.get(code.slice(DOM.length)) : undefined;
+  if (dom)
+    return typeof DOMException === 'function'
+      ? new DOMException(message, dom)
+      : Object.assign(new Error(message), { name: dom });
+  return new Error(message);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Arguments
+
+/** A resolution stamp and where its document is in the arguments: array indices and object keys, from the top. */
+interface WireStamp {
+  path: (string | number)[];
+  stamp: ResolutionStamp;
+}
+/**
+ * What a call of the document methods posts: the arguments as plain data, and beside them the resolution stamps
+ * that a structured clone would drop.
+ */
+type WireMethods = {
+  [M in DocumentMethod]: {
+    args: [args: DocumentMethods[M]['args'], stamps: WireStamp[]];
+    result: DocumentMethods[M]['result'];
+  };
+};
+
+const isPlainObject = (value: object): value is Record<string, unknown> => {
+  const prototype = Object.getPrototypeOf(value) as unknown;
+  return prototype === Object.prototype || prototype === null;
+};
+
+/**
+ * The page's copy of a call's arguments, for the structured clone: plain arrays and objects, read through any proxy,
+ * with each resolution stamp found added to `stamps`. Other values are left to the clone, which copies bytes and
+ * dates; the arguments are plain data, as the method table types them.
+ */
+function toWire(value: unknown, stamps: WireStamp[], path: (string | number)[] = []): unknown {
+  if (typeof value !== 'object' || value === null) return value;
+  if (Array.isArray(value)) return value.map((item, index) => toWire(item, stamps, [...path, index]));
+  if (!isPlainObject(value)) return value;
+  const copy: Record<string, unknown> = {};
+  for (const key of Object.keys(value)) copy[key] = toWire(value[key], stamps, [...path, key]);
+  const stamp = Object.hasOwn(value, RESOLVED_LABEL_DOCUMENT)
+    ? (value as Record<symbol, ResolutionStamp>)[RESOLVED_LABEL_DOCUMENT]
+    : undefined;
+  if (stamp) stamps.push({ path, stamp: { ...stamp } });
+  return copy;
+}
+
+/** The worker's side of `toWire`: attaches each stamp to its document again, as `continuous-media.ts` attached it. */
+function restoreStamps(args: unknown, stamps: WireStamp[]): void {
+  for (const { path, stamp } of stamps) {
+    let target = args;
+    for (const step of path)
+      target = typeof target === 'object' && target !== null ? (target as Record<string, unknown>)[step] : undefined;
+    if (typeof target !== 'object' || target === null || Object.hasOwn(target, RESOLVED_LABEL_DOCUMENT)) continue;
+    Object.defineProperty(target, RESOLVED_LABEL_DOCUMENT, {
+      value: Object.freeze(stamp),
+      enumerable: false,
+      configurable: false,
+      writable: false,
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Worker and page
+
+/** Worker to page, beside the host's messages: an event for the page's `diagnostics` callback. */
+interface DiagnosticsMessage {
+  type: 'sdk-diagnostics';
+  event: SheetDiagnostic;
+}
+const isDiagnostics = (value: unknown): value is DiagnosticsMessage =>
+  typeof value === 'object' && value !== null && (value as { type?: unknown }).type === 'sdk-diagnostics';
+
+/**
+ * Serves today's adapter in the engine worker. `load` returns the printer SDK's module once its `init()` has run;
+ * `serveEngine` listens before it is called, so a call the page posts meanwhile waits in the queue. If `load` fails,
+ * every call fails with its error. `endpoint` is the worker's global scope unless a test passes a port.
+ */
+export function serveEngine(
+  load: () => PrinterSdkWasm | Promise<PrinterSdkWasm>,
+  endpoint: HostEndpoint = globalThis as unknown as HostEndpoint,
+): HostDispatcher {
+  const diagnostics = (event: SheetDiagnostic) => {
+    try {
+      endpoint.postMessage({ type: 'sdk-diagnostics', event } satisfies DiagnosticsMessage, []);
+    } catch {
+      // The page is gone: nobody reads the event, and the call goes on.
+    }
+  };
+  return serveHost<WireMethods, SdkBuildInfo>(endpoint, async () => {
+    let wasm: PrinterSdkWasm;
+    try {
+      wasm = await load();
+    } catch (error) {
+      throw adapterEngineError(error);
+    }
+    const sdk = createPrinterSdk(wasm, { diagnostics });
+    const handler =
+      (method: DocumentMethod) =>
+      async ([args, stamps]: [readonly unknown[], WireStamp[]]): Promise<unknown> => {
+        try {
+          restoreStamps(args, stamps);
+          const call = sdk[method] as (...input: unknown[]) => Promise<unknown>;
+          return await call(...args);
+        } catch (error) {
+          throw adapterEngineError(error);
+        }
+      };
+    const handlers = Object.fromEntries(DOCUMENT_METHODS.map((method) => [method, handler(method)]));
+    return { buildInfo: sdk.buildInfo, handlers: handlers as unknown as HostHandlers<WireMethods> };
+  });
+}
+
+/** The side of the engine worker the page uses: a `Worker`, or a port in tests. */
+export interface EngineWorkerEndpoint extends HostEndpoint {
+  /** `error`: the worker could not load or start. */
+  addEventListener(type: 'message' | 'messageerror' | 'error', listener: (event: MessageEvent) => void): void;
+  removeEventListener(type: 'message' | 'messageerror' | 'error', listener: (event: MessageEvent) => void): void;
+}
+
+/** The page's counter of each call `onCall` reports, by method. */
+const COUNTED: Partial<Record<DocumentMethod, PrinterSdkCall>> = {
+  render: 'render',
+  measure: 'measure',
+  materializeRecord: 'materialize',
+};
+
+/**
+ * The `BrowserSdk` the page uses: the document methods call `serveEngine` in the worker at `worker`, the printer
+ * methods and `buildInfo` are `page`'s, an adapter of the page's own module. `options` are what `createPrinterSdk`
+ * takes; the worker reports `diagnostics` through the page.
+ *
+ * Calls need not wait for the worker to start: it queues them. If the worker fails to load before it is ready, every
+ * call fails with `engine.unknown` (E2-32 replaces a worker that stops later).
+ */
+export function createWorkerSdk(
+  worker: EngineWorkerEndpoint,
+  page: BrowserSdk,
+  options: PrinterSdkOptions = {},
+): BrowserSdk {
+  const { diagnostics, onCall } = options;
+  const client = createHostClient<WireMethods, SdkBuildInfo>(worker, { transferArguments: false });
+  let started = false;
+  const settled = () => {
+    started = true;
+  };
+  client.ready.then(settled, settled);
+  worker.addEventListener('error', () => {
+    if (!started) client.close(unknownError());
+  });
+  worker.addEventListener('message', (event) => {
+    if (isDiagnostics(event.data)) diagnostics?.(event.data.event);
+  });
+
+  const call =
+    <M extends DocumentMethod>(method: M) =>
+    async (...args: DocumentMethods[M]['args']): Promise<DocumentMethods[M]['result']> => {
+      const counted = COUNTED[method];
+      if (counted) onCall?.(counted);
+      try {
+        const stamps: WireStamp[] = [];
+        const plain = toWire(args, stamps) as DocumentMethods[M]['args'];
+        return await client.call(method, [plain, stamps] as WireMethods[M]['args']);
+      } catch (error) {
+        throw adapterThrown(isEngineError(error) ? error : unknownError());
+      }
+    };
+  const documentMethods = Object.fromEntries(DOCUMENT_METHODS.map((method) => [method, call(method)])) as {
+    [M in DocumentMethod]: (...args: DocumentMethods[M]['args']) => Promise<DocumentMethods[M]['result']>;
+  };
+  return {
+    ...documentMethods,
+    buildInfo: page.buildInfo,
+    // The adapter's methods read only its closure, never `this`, so they are taken as they are.
+    executePlan: page.executePlan,
+    statusPlan: page.statusPlan,
+    parseStatus: page.parseStatus,
+    mediaPresets: page.mediaPresets,
+    printerDefinitions: page.printerDefinitions,
+  };
+}

@@ -25,3 +25,4 @@ export * from './sdk-types.js';
 export * from './text-runs-svg.js';
 export * from './thermal-qr.js';
 export * from './thermal-svg.js';
+export * from './worker-sdk.js';
