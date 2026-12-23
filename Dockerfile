@@ -60,8 +60,10 @@ ARG VITE_GOOGLE_PICKER_API_KEY=
 ARG VITE_GOOGLE_CLOUD_PROJECT_NUMBER=
 ARG MB_BUILD_TAG=
 ENV MB_BUILD_TAG=$MB_BUILD_TAG
+# nginx serves the .gz copies to clients that accept gzip (gzip_static in deploy/*.conf).
 RUN npm run build --workspace @makersbrain/studio-editor \
     && npm run build --workspace @makersbrain/studio-pwa \
+    && find apps/pwa/dist/assets -type f \( -name '*.wasm' -o -name '*.js' -o -name '*.css' \) -exec gzip -9 -k -n {} + \
     && chmod -R a+rX apps/pwa/dist
 
 # Public editor with no catalogue, proxy credentials or private network dependency.

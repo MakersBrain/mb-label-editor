@@ -1129,7 +1129,7 @@ with another repository). Each item gives a recommended answer to start from.
 | --- | --- | --- | --- | --- |
 | E0 Layers and component split | 0 | 1.0 | nothing | written: [stories/e0-layers.md](stories/e0-layers.md) |
 | E1 v6 schema and contracts | 1 | 1.0 | S1 | written: [stories/e1-v6-schema.md](stories/e1-v6-schema.md); its twelve questions decided |
-| E2 SDK split and engine | 2 | 1.0 | S3, C1 | after S3 |
+| E2 SDK split and engine | 2 | 1.0 | S3, C1 | written: [stories/e2-sdk-split.md](stories/e2-sdk-split.md); its fifteen questions decided |
 | E3 Editor on v6: pages, profiles, package | 3 | 1.0 | E1, S7, C3, C4, X2 | after E1 |
 | E4 Scene and backends | 4 | 1.0 | S2, S4, X5 | after S2 and S4 |
 | E5 Registries: formats and element kinds | 5 | 1.0 | E1, X6 | after E1 |
@@ -1196,7 +1196,7 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
 
 | # | Contract | With | Blocks |
 | --- | --- | --- | --- |
-| C1 | Create `mb-studio-sdk`, name the crates, set up two pins | `mb-printer-sdk`, `mb-printer-cli`, root repository | E2 |
+| C1 | Create `mb-studio-sdk`, name the crates, set up two pins. The names are settled (E1-02). The owner created `MakersBrain/mb-studio-sdk` on 2026-12-23, public and empty. E2-13 fills it with history, E2-16 adds it to the root, E2-17 and E2-20 set up the two pins. | `mb-printer-sdk`, `mb-printer-cli`, root repository | E2 |
 | C2 | Cloud print job v2: rendered pages and a profile instead of label documents | `mb-print-cloud`, `mb-printer-cli`, agent | E6b |
 | C3 | The Sheets add-on only ever reads and writes flat `.mbs.json` templates, in v6 | Sheets add-on, Gestion and Atelier workbooks | E3 |
 | C4 | Register the `.mbs` package MIME type for Drive **Open with** and thumbnails. Check whether the OAuth verification plan changes. Settled in 5.1 (E1-20): no new scope; the console change is a manual step with E3. | Google Cloud project, [OAuth plan](studio-google-oauth-verification.md) | E3 |
@@ -1796,3 +1796,35 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   the new `engine.unknown` for any error that is not an `EngineError`).
   Both modules stay internal until E2-28 runs the adapter in a worker.
   Nothing changes for users.
+- 2026-12-23 — The E2 stories are written in
+  [stories/e2-sdk-split.md](stories/e2-sdk-split.md) and reviewed twice:
+  44 stories (12 S, 24 M, 8 L), about 52 to 84 developer days, in five
+  tracks that five agents can run at once. E2-01, the owner's, is landing:
+  mb-printer-sdk#41 (`set_property`) merged as `97bbea4`, and the CLI's
+  local work is open as mb-printer-cli#5, pinned to it. E2-02, E2-05 and
+  E2-27 are in progress; E2-25 and E2-26 are reviewed (mb-studio#61, #60).
+  E2-02 first records what the editor prints as plan bytes; then cuts
+  inside mb-printer-sdk (limits, head fitting, planning from pages that
+  carry their own media) make the extraction a pure `git filter-repo`
+  move. Consumers switch in two passes; a printers-only build of the
+  printer package keeps users from downloading two engines meanwhile, and
+  a CI check freezes the Studio copy left in mb-printer-sdk. The engine
+  stories (worker host, module posting, resource store, typed errors, PDF
+  module, inline host, v6 `validate`) start on today's package. Dithering
+  stays on the Studio side until phase 4. The product owner accepted all
+  fifteen recommended answers the same day: among them mb-printer-sdk
+  0.2.0 and mb-studio-sdk 0.1.0, no registry publishing in E2, the pin
+  files `printer-sdk-ref` and `studio-sdk-ref`, the printers-only build and
+  the freeze. Nothing changes for users.
+- 2026-12-23 — E2-27 is done, reviewed. The service worker precaches the
+  engine at install (the build lists the WebAssembly module, the entry
+  chunk, its stylesheet and the interface fonts in `sw.js`, and fails when
+  it cannot), and a release keeps every unchanged file instead of
+  downloading it again. `npm run test:pwa-release` renders a thermal
+  preview offline right after install, with no document opened, and checks
+  that a rebuild fetches only the changed file. Both nginx sites serve the
+  module, JavaScript and CSS gzip-compressed from precompressed copies
+  (9,566,117 bytes to 3,220,722 for today's module). The public site
+  already compresses at Cloudflare, which sent brotli at 3,017,017 bytes;
+  check its `content-encoding` after the next deploy. Users of an
+  installed Studio can render offline sooner; nothing else changes.
