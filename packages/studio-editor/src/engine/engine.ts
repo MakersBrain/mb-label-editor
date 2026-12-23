@@ -20,7 +20,7 @@
  * `EvaluationContext` comes from `core/template/evaluate.ts`, the TypeScript evaluator that E3 deletes once
  * templates are evaluated by the engine: the type moves to `core` or `model` before that file goes.
  */
-import type { EvaluationContext } from '../core/template/evaluate.js';
+import type { EvaluationContext } from '../core/template/context.js';
 import type {
   Bounds,
   Continuous,

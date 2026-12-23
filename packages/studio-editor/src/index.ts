@@ -52,6 +52,7 @@ export { default as DataGrid } from './ui/data/DataGrid.svelte';
 export { reviewQuantities } from './output/print/quantities.js';
 export { documentInputs } from './core/template/placeholders.js';
 export { emptyLayout } from './core/template/layout.js';
+export * from './core/template/context.js';
 export * from './core/template/evaluate.js';
 export * from './core/template/materialize.js';
 export * from './ui/shortcuts.js';
