@@ -108,3 +108,35 @@ test('resolves stylesheet URLs against an absolute base, skips data: URLs and re
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /\/elsewhere\/missing\.png/);
 });
+
+test('lists the engine worker, which Vite emits as an asset naming no source, when a listed chunk loads it', () => {
+  // The main bundle holds a module worker as an asset with empty `names` and `originalFileNames` (E2-28).
+  const loader = (code) =>
+    chunk('assets/index-a.js', [`${root}/src/main.ts`, `${engineDir}/mb_printer_wasm.js`], {
+      isEntry: true,
+      code,
+      viteMetadata: { importedCss: new Set(), importedAssets: new Set() },
+    });
+  const workerAsset = asset('assets/engine-worker-Ab_9-z.js', []);
+  const workers = [`${root}/src/app/engine-worker.ts`];
+  const loads = 'new Worker(new URL("/assets/engine-worker-Ab_9-z.js", import.meta.url), { type: "module" })';
+  const options = { root, base: './', engineDir, workers };
+
+  assert.ok(precacheFiles(build(loader(loads), workerAsset), options).includes('assets/engine-worker-Ab_9-z.js'));
+  // Without the option, or when no listed chunk names the file, it is not listed.
+  assert.ok(
+    !precacheFiles(build(loader(loads), workerAsset), { root, base: './', engineDir }).includes(
+      'assets/engine-worker-Ab_9-z.js',
+    ),
+  );
+  assert.ok(!precacheFiles(build(loader(''), workerAsset), options).includes('assets/engine-worker-Ab_9-z.js'));
+  // Another worker, or a file only starting like the worker's name, is not the engine worker.
+  const others = build(
+    loader('"/assets/text-worker-q.js" "/assets/engine-worker-extra-r.css" "/assets/engine-workers-s.js"'),
+    asset('assets/text-worker-q.js', []),
+    asset('assets/engine-worker-extra-r.css', []),
+    asset('assets/engine-workers-s.js', []),
+  );
+  const listed = precacheFiles(others, options);
+  assert.ok(!listed.some((file) => /worker/.test(file)), JSON.stringify(listed));
+});

@@ -194,7 +194,9 @@ async function testEnginePrecache(url) {
     await readFile(join(dist, 'index.html'), 'utf8'),
   )?.[1];
   const module = precache.find((file) => /^assets\/mb_printer_wasm_bg-[^/]+\.wasm$/.test(file));
-  if (!cacheKey || !module || !entry || !precache.includes(entry)) {
+  // The engine worker runs every document call (E2-28): without it the thermal preview cannot render offline.
+  const engineWorker = precache.find((file) => /^assets\/engine-worker-[^/]+\.js$/.test(file));
+  if (!cacheKey || !module || !engineWorker || !entry || !precache.includes(entry)) {
     throw new Error(`the build did not list the engine for precaching: ${JSON.stringify(precache)}`);
   }
   const toUrl = (file) => new URL(file, url).href;
