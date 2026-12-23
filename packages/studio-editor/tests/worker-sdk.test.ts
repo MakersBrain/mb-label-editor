@@ -4,7 +4,7 @@ import { ContinuousMediaError, RESOLVED_LABEL_DOCUMENT } from '../src/core/conti
 import { DocumentMaterializationError } from '../src/engine/materialization.js';
 import { createPrinterSdk, type PrinterSdkWasm } from '../src/engine/printer-sdk-adapter.js';
 import type { SheetDiagnostic } from '../src/engine/sdk-types.js';
-import { createWorkerSdk, serveEngine, startWorkerSdk } from '../src/engine/worker-sdk.js';
+import { compileModule, createWorkerSdk, serveEngine, startWorkerSdk } from '../src/engine/worker-sdk.js';
 import { defaultDocument } from '../src/model/model.js';
 
 /**
@@ -415,6 +415,43 @@ describe('the module, compiled once in the worker (E2-29)', () => {
     expect(received).toEqual([undefined]);
     expect(worker.printerCapabilities).not.toHaveBeenCalled();
     expect(await ready.exportPdf([defaultDocument()])).toEqual(new Uint8Array([37, 80, 68, 70]));
+  });
+
+  describe('compileModule', () => {
+    const bytes = () => Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00);
+    const response = (body: Uint8Array<ArrayBuffer>, type: string, status = 200) =>
+      new Response(body, { status, headers: { 'Content-Type': type } });
+
+    it('compiles a module sent as application/wasm while it downloads', async () => {
+      const streaming = vi.spyOn(WebAssembly, 'compileStreaming');
+      cleanups.push(() => streaming.mockRestore());
+      expect(await compileModule(response(bytes(), 'application/wasm'))).toBeInstanceOf(WebAssembly.Module);
+      expect(streaming).toHaveBeenCalledTimes(1);
+    });
+
+    it('compiles from the bytes a module sent with another type, which compileStreaming refuses', async () => {
+      const compile = vi.spyOn(WebAssembly, 'compile');
+      cleanups.push(() => compile.mockRestore());
+      expect(await compileModule(Promise.resolve(response(bytes(), 'application/octet-stream')))).toBeInstanceOf(
+        WebAssembly.Module,
+      );
+      expect(compile).toHaveBeenCalledTimes(1);
+    });
+
+    it('compiles from the bytes where compileStreaming is missing', async () => {
+      const streaming = WebAssembly.compileStreaming;
+      // @ts-expect-error: a browser without compileStreaming (Safari before 15).
+      delete WebAssembly.compileStreaming;
+      cleanups.push(() => (WebAssembly.compileStreaming = streaming));
+      expect(await compileModule(response(bytes(), 'application/wasm'))).toBeInstanceOf(WebAssembly.Module);
+    });
+
+    it('fails for a broken module sent as application/wasm, and for a failed fetch', async () => {
+      await expect(compileModule(response(Uint8Array.of(1, 2, 3), 'application/wasm'))).rejects.toThrow(
+        WebAssembly.CompileError,
+      );
+      await expect(compileModule(response(bytes(), 'text/html', 404))).rejects.toThrow('failed to fetch Wasm: 404');
+    });
   });
 
   it('gives the page no module where the worker could not start, and the document calls fail as before', async () => {

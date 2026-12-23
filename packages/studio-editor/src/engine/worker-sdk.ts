@@ -268,6 +268,28 @@ export interface CompiledPrinterSdk {
   module: WebAssembly.Module;
 }
 
+const isCompiled = (loaded: PrinterSdkWasm | CompiledPrinterSdk): loaded is CompiledPrinterSdk =>
+  'module' in loaded && loaded.module instanceof WebAssembly.Module;
+
+/**
+ * Compiles the module a fetch gives, as the wasm-bindgen glue's `init()` does: while it downloads where the browser
+ * can (`compileStreaming`), and from its bytes where `compileStreaming` is missing (Safari before 15) or refuses a
+ * response the server did not send as `application/wasm`. A module sent as `application/wasm` that does not compile
+ * fails as it is; so does a fetch that did not succeed.
+ */
+export async function compileModule(source: Response | PromiseLike<Response>): Promise<WebAssembly.Module> {
+  const response = await source;
+  if (!response.ok)
+    throw new Error(`failed to fetch Wasm: ${response.status} ${response.statusText} fetching '${response.url}'`);
+  if (typeof WebAssembly.compileStreaming === 'function')
+    try {
+      return await WebAssembly.compileStreaming(response.clone());
+    } catch (error) {
+      if (response.headers.get('Content-Type') === 'application/wasm') throw error;
+    }
+  return WebAssembly.compile(await response.arrayBuffer());
+}
+
 /** A Brother status frame with a valid header and a 62 mm roll: the warm-up's status reading. */
 function warmUpStatus(): Uint8Array {
   const frame = new Uint8Array(32);
@@ -327,7 +349,7 @@ export function serveEngine(
     } catch (error) {
       throw adapterEngineError(error);
     }
-    const { wasm, module } = 'wasm' in loaded ? loaded : { wasm: loaded, module: undefined };
+    const { wasm, module } = isCompiled(loaded) ? loaded : { wasm: loaded, module: undefined };
     const sdk = createPrinterSdk(wasm, { diagnostics });
     if (module) await warmUp(sdk);
     const handler =
@@ -378,6 +400,9 @@ const COUNTED: Partial<Record<DocumentMethod, PrinterSdkCall>> = {
  *
  * Calls need not wait for the worker to start: it queues them. If the worker fails to load before it is ready, every
  * call fails with `engine.unknown` (E2-32 replaces a worker that stops later).
+ *
+ * The app uses `startWorkerSdk`, which makes `page` from the module the worker posts; `createWorkerSdk` serves tests
+ * and hosts that need no compiled module from the worker.
  */
 export function createWorkerSdk(
   worker: EngineWorkerEndpoint,
