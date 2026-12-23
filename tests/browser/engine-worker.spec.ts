@@ -224,12 +224,23 @@ test("a fixed message of the adapter reaches the canvas's preview error", async 
 // Story E2-30: stale previews are cancelled, and a batch runs chunk by chunk with progress. `window.__mbPerf.worker`
 // lists the module functions the engine worker called, in the order they started (test mode only).
 
-/** Opens the editor with one selected text element in the thermal preview, rendered once, and clears the counters. */
-async function thermalPreviewWithSelection(page: Page) {
+/**
+ * Opens the editor with one selected text element in the thermal preview, rendered once, and clears the counters.
+ * With `records`, the label first gets the sample CSV's records, so each preview's preparation materializes the current
+ * record in the worker before it renders.
+ */
+async function thermalPreviewWithSelection(page: Page, { records = false } = {}) {
   await page.goto('/');
   await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
   await page.getByRole('button', { name: 'Text', exact: true }).first().click();
   await expect(page.locator('.element.selected')).toHaveCount(1);
+  if (records) {
+    await openPanel(page, 'Records');
+    const panel = page.locator('#sidebar-panel-data');
+    await panel.getByRole('button', { name: 'Load sample CSV' }).click();
+    await expect(panel.getByText('3 records · 3 columns')).toBeVisible();
+    await expect(page.locator('.element.selected')).toHaveCount(1);
+  }
   await page.getByRole('group', { name: 'Rendering mode' }).getByRole('button', { name: 'Thermal preview' }).click();
   await expect
     .poll(() => page.evaluate(() => window.__mbPerf!.worker.filter((name) => name === 'renderPng').length))
@@ -267,10 +278,9 @@ test('ten edits within the debounce cause at most two worker renders', async ({ 
   expect(await page.locator('.element.selected').getAttribute('style')).not.toBe(before);
 });
 
-test('a preview superseded while the worker is busy never renders there', async ({ page }) => {
-  await thermalPreviewWithSelection(page);
-  // Keep the worker busy with batch PDF chunks posted at once, on the SDK the previews use.
-  await page.evaluate(
+/** Keeps the engine worker busy with 30 batch PDF chunks posted at once, on the SDK the previews use. */
+function keepWorkerBusy(page: Page) {
+  return page.evaluate(
     async ({ base }) => {
       const url = performance
         .getEntriesByType('resource')
@@ -286,13 +296,21 @@ test('a preview superseded while the worker is busy never renders there', async 
     },
     { base: `/@fs${root}` },
   );
+}
+const workerBusy = (page: Page) =>
+  page.evaluate(() => window.__mbPerf!.worker.filter((name) => name === 'renderBatchPdf').length);
+const busyDone = (page: Page) => page.evaluate(() => (window as unknown as { __busy: Promise<unknown> }).__busy);
+
+test('a preview superseded while the worker is busy never renders there', async ({ page }) => {
+  await thermalPreviewWithSelection(page);
+  await keepWorkerBusy(page);
   // Two edits, each past the debounce: the first preview's render waits behind the batch, and the second replaces it.
   await nudge(page, 1, 0);
   await page.waitForTimeout(300);
   await nudge(page, 1, 0);
   await page.waitForTimeout(300);
-  const busy = await page.evaluate(() => window.__mbPerf!.worker.filter((name) => name === 'renderBatchPdf').length);
-  await page.evaluate(() => (window as unknown as { __busy: Promise<unknown> }).__busy);
+  const busy = await workerBusy(page);
+  await busyDone(page);
   await expect.poll(() => workerRenders(page)).toBe(1);
   await page.waitForTimeout(500);
   const log = await page.evaluate(() => ({ posted: window.__mbPerf!.render, worker: [...window.__mbPerf!.worker] }));
@@ -302,6 +320,32 @@ test('a preview superseded while the worker is busy never renders there', async 
   expect(log.posted).toBe(2);
   expect(log.worker.filter((name) => name === 'renderPng')).toEqual(['renderPng']);
   expect(log.worker.lastIndexOf('renderBatchPdf')).toBeLessThan(log.worker.indexOf('renderPng'));
+});
+
+test("a superseded preview's preparation never materializes its record in the worker", async ({ page }) => {
+  await thermalPreviewWithSelection(page, { records: true });
+  await keepWorkerBusy(page);
+  // Two edits, each past the debounce: the first preparation's materialization waits behind the batch, and the
+  // second edit cancels that preparation.
+  await nudge(page, 1, 0);
+  await page.waitForTimeout(300);
+  await nudge(page, 1, 0);
+  await page.waitForTimeout(300);
+  const busy = await workerBusy(page);
+  await busyDone(page);
+  await expect.poll(() => workerRenders(page)).toBe(1);
+  await page.waitForTimeout(500);
+  const log = await page.evaluate(() => ({
+    posted: window.__mbPerf!.materialize,
+    worker: [...window.__mbPerf!.worker],
+  }));
+  // The batch was still running when the second preparation asked for its record...
+  expect(busy).toBeLessThan(30);
+  // ...two materializations were asked for, and only the second ran, after the batch, before its render.
+  expect(log.posted).toBe(2);
+  expect(log.worker.filter((name) => name === 'materializeRecord')).toEqual(['materializeRecord']);
+  expect(log.worker.lastIndexOf('renderBatchPdf')).toBeLessThan(log.worker.indexOf('materializeRecord'));
+  expect(log.worker.indexOf('materializeRecord')).toBeLessThan(log.worker.indexOf('renderPng'));
 });
 
 test('a 300-record batch export reports rising progress, stops within one chunk, and lets a preview in', async ({
