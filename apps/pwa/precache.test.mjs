@@ -43,7 +43,7 @@ const build = (...extra) =>
   );
 
 test('lists the entry, its imports, CSS and fonts, and the engine module, but no reader or label font', () => {
-  assert.deepEqual(precacheFiles(build(), { root, engineDir }), [
+  assert.deepEqual(precacheFiles(build(), { root, base: './', engineDir }), [
     'assets/index-a.js',
     'assets/index-c.css',
     'assets/mb_printer_wasm_bg-g.wasm',
@@ -60,7 +60,7 @@ test('lists a chunk that holds engine code outside the entry, with its imports',
       }),
       chunk('assets/protocol-j.js', [`${root}/src/protocol.ts`]),
     ),
-    { root, engineDir },
+    { root, base: './', engineDir },
   );
   assert.ok(files.includes('assets/engine-worker-i.js'));
   assert.ok(files.includes('assets/protocol-j.js'));
@@ -74,9 +74,9 @@ test('leaves out an engine file fetched on first use, such as the PDF import mod
       '../../../mb-printer-sdk/crates/mb-printer-wasm/pkg/web/mb_pdf_import_bg.wasm',
     ]),
   );
-  const all = precacheFiles(bundle, { root, engineDir });
+  const all = precacheFiles(bundle, { root, base: './', engineDir });
   assert.ok(all.includes('assets/pdf-import-k.js') && all.includes('assets/mb_pdf_import_bg-l.wasm'));
-  const files = precacheFiles(bundle, { root, engineDir, leaveOut: pdf });
+  const files = precacheFiles(bundle, { root, base: './', engineDir, leaveOut: pdf });
   assert.ok(!files.includes('assets/pdf-import-k.js'));
   assert.ok(!files.includes('assets/mb_pdf_import_bg-l.wasm'));
   assert.ok(files.includes('assets/mb_printer_wasm_bg-g.wasm'));
@@ -85,7 +85,26 @@ test('leaves out an engine file fetched on first use, such as the PDF import mod
 test('a sibling directory whose name starts like the engine directory is not the engine', () => {
   const files = precacheFiles(
     build(asset('assets/other-m.wasm', ['../../../mb-printer-sdk/crates/mb-printer-wasm/pkg/web-extra/other.wasm'])),
-    { root, engineDir },
+    { root, base: './', engineDir },
   );
   assert.ok(!files.includes('assets/other-m.wasm'));
+});
+
+test('resolves stylesheet URLs against an absolute base, skips data: URLs and reports the rest', () => {
+  const css = (source) =>
+    build(asset('assets/index-c.css', [], source), asset('assets/bitter-n.woff2', ['../../fonts/bitter.woff2']));
+  const warnings = [];
+  const options = { root, base: '/mb-studio/', engineDir, warn: (message) => warnings.push(message) };
+  const files = precacheFiles(
+    css(
+      '@font-face{src:url(/mb-studio/assets/plex-latin-e.woff2)}@font-face{src:url( "./bitter-n.woff2?v=1#x" )}' +
+        '.a{background:url(data:image/svg+xml;utf8,<svg/>)}.b{background:url(https://example.com/a.png)}' +
+        '.c{background:url(/elsewhere/missing.png)}',
+    ),
+    options,
+  );
+  assert.ok(files.includes('assets/plex-latin-e.woff2'));
+  assert.ok(files.includes('assets/bitter-n.woff2'));
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /\/elsewhere\/missing\.png/);
 });

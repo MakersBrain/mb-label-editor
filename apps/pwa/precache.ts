@@ -5,6 +5,8 @@ import type { Rollup } from 'vite';
 export interface PrecacheOptions {
   /** Vite's root; asset sources in the bundle are relative to it. */
   root: string;
+  /** Vite's `base`; a stylesheet names its files relative to itself when it is `./`, and from the base otherwise. */
+  base: string;
   /** Absolute directory of the engine's glue and WebAssembly module (the SDK's `pkg/web`). */
   engineDir: string;
   /**
@@ -12,6 +14,8 @@ export interface PrecacheOptions {
    * caches them then. Question 11 leaves the PDF import module (E2-38) out.
    */
   leaveOut?: (source: string) => boolean;
+  /** Told about a stylesheet URL that names no file of the build, which is then not precached. */
+  warn?: (message: string) => void;
 }
 
 /**
@@ -27,15 +31,26 @@ export function precacheFiles(bundle: Rollup.OutputBundle, options: PrecacheOpti
     const path = resolve(options.root, source.replace(/\?.*$/, ''));
     return path.startsWith(engineDir) && !leaveOut(path);
   };
+  const warn = options.warn ?? (() => {});
+  /** The bundle file a stylesheet URL names, or null for data:, other schemes, fragments and other origins. */
+  const cssAsset = (fileName: string, reference: string): string | null => {
+    const path = reference.trim().replace(/[?#].*$/, '');
+    if (!path || /^[a-z][a-z\d+.-]*:/i.test(path) || path.startsWith('//')) return null;
+    if (!path.startsWith('/')) return posix.join(posix.dirname(fileName), path);
+    // An absolute URL names a build file only below an absolute base, such as /mb-studio/assets/font.woff2.
+    return options.base.startsWith('/') && path.startsWith(options.base) ? path.slice(options.base.length) : path;
+  };
   const files = new Set<string>();
   const addCss = (fileName: string) => {
     const css = bundle[fileName];
     if (!css || css.type !== 'asset' || files.has(fileName)) return;
     files.add(fileName);
     // The fonts the stylesheet loads, so the interface keeps its type offline too.
-    for (const [, url] of String(css.source).matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) {
-      const asset = posix.join(posix.dirname(fileName), url);
+    for (const [, reference] of String(css.source).matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) {
+      const asset = cssAsset(fileName, reference);
+      if (asset === null) continue;
       if (bundle[asset]?.type === 'asset') files.add(asset);
+      else warn(`${fileName} loads ${reference}, which is not a file of this build, so it is not precached.`);
     }
   };
   const addChunk = (fileName: string) => {
