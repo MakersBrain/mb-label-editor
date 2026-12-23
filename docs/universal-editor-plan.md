@@ -1782,18 +1782,23 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   refuses long table headers. `.github/sdk-ref` and the generated
   TypeScript types follow. Nothing changes for users.
 - 2026-12-23 — The E2 stories are written in
-  [stories/e2-sdk-split.md](stories/e2-sdk-split.md): 42 stories (11 S,
-  24 M, 7 L), about 49 to 80 developer days, in five tracks that five
-  agents can run at once. Eight can start now, among them E2-01, the
-  owner's: land the CLI's eight local commits and pin it to SDK `main`,
-  which every CLI story needs. E2-02 first records what the editor prints
-  as plan bytes, then cuts inside mb-printer-sdk (limits, head fitting,
-  planning from pages) make the extraction a pure `git filter-repo` move.
-  Consumers switch in two passes, and the engine stories (worker host,
-  module posting, resource store, typed errors, PDF module, inline host)
-  start on today's package. Dithering stays on the Studio side until
-  phase 4. Twelve questions are open, each with a recommended answer:
-  versions, where the v5 code lands, registry publishing, pin names, the
-  core dev-dependency, PDFs in the history check, the SBOM action, the
-  agent crates, error text, the footer, offline PDF import and the v6
-  methods. Nothing changes for users.
+  [stories/e2-sdk-split.md](stories/e2-sdk-split.md) and reviewed once:
+  44 stories (12 S, 24 M, 8 L), about 52 to 84 developer days, in five
+  tracks that five agents can run at once. E2-01, the owner's, is landing:
+  mb-printer-sdk#41 (`set_property`) merged, and the CLI's local work is
+  open as mb-printer-cli#5 with its pin on #41's merge. E2-02, E2-05, E2-25
+  and E2-27 are in progress, and E2-26 is done. E2-02 first records what the
+  editor prints as plan bytes; then cuts inside mb-printer-sdk (limits,
+  head fitting, planning from pages that carry their own media) make the
+  extraction a pure `git filter-repo` move. Consumers switch in two passes;
+  a printers-only build of the printer package keeps users from downloading
+  two engines meanwhile, and a CI check freezes the Studio copy left in
+  mb-printer-sdk. The engine stories (worker host, module posting, resource
+  store, typed errors, PDF module, inline host, v6 `validate`) start on
+  today's package. Dithering stays on the Studio side until phase 4.
+  Fifteen questions are open, each with a recommended answer: versions,
+  where the v5 code lands, npm publishing of the Studio package, pin names,
+  the core dev-dependency, PDFs in the history check, the SBOM action, the
+  agent crates, error text, the footer, offline PDF import, which v6
+  methods E2 builds, the freeze, the printers-only build and the first
+  registry publish. Nothing changes for users.
