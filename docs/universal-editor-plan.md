@@ -1129,7 +1129,7 @@ with another repository). Each item gives a recommended answer to start from.
 | --- | --- | --- | --- | --- |
 | E0 Layers and component split | 0 | 1.0 | nothing | written: [stories/e0-layers.md](stories/e0-layers.md) |
 | E1 v6 schema and contracts | 1 | 1.0 | S1 | written: [stories/e1-v6-schema.md](stories/e1-v6-schema.md); its twelve questions decided |
-| E2 SDK split and engine | 2 | 1.0 | S3, C1 | after S3 |
+| E2 SDK split and engine | 2 | 1.0 | S3, C1 | written: [stories/e2-sdk-split.md](stories/e2-sdk-split.md) |
 | E3 Editor on v6: pages, profiles, package | 3 | 1.0 | E1, S7, C3, C4, X2 | after E1 |
 | E4 Scene and backends | 4 | 1.0 | S2, S4, X5 | after S2 and S4 |
 | E5 Registries: formats and element kinds | 5 | 1.0 | E1, X6 | after E1 |
@@ -1196,7 +1196,7 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
 
 | # | Contract | With | Blocks |
 | --- | --- | --- | --- |
-| C1 | Create `mb-studio-sdk`, name the crates, set up two pins | `mb-printer-sdk`, `mb-printer-cli`, root repository | E2 |
+| C1 | Create `mb-studio-sdk`, name the crates, set up two pins. The names are settled (E1-02). The owner created `MakersBrain/mb-studio-sdk` on 2026-12-23, public and empty. E2-13 fills it with history, E2-16 adds it to the root, E2-17 and E2-20 set up the two pins. | `mb-printer-sdk`, `mb-printer-cli`, root repository | E2 |
 | C2 | Cloud print job v2: rendered pages and a profile instead of label documents | `mb-print-cloud`, `mb-printer-cli`, agent | E6b |
 | C3 | The Sheets add-on only ever reads and writes flat `.mbs.json` templates, in v6 | Sheets add-on, Gestion and Atelier workbooks | E3 |
 | C4 | Register the `.mbs` package MIME type for Drive **Open with** and thumbnails. Check whether the OAuth verification plan changes. Settled in 5.1 (E1-20): no new scope; the console change is a manual step with E3. | Google Cloud project, [OAuth plan](studio-google-oauth-verification.md) | E3 |
@@ -1781,3 +1781,19 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   `data.quantityField` to 1,024 characters, so the converter no longer
   refuses long table headers. `.github/sdk-ref` and the generated
   TypeScript types follow. Nothing changes for users.
+- 2026-12-23 — The E2 stories are written in
+  [stories/e2-sdk-split.md](stories/e2-sdk-split.md): 42 stories (11 S,
+  24 M, 7 L), about 49 to 80 developer days, in five tracks that five
+  agents can run at once. Eight can start now, among them E2-01, the
+  owner's: land the CLI's eight local commits and pin it to SDK `main`,
+  which every CLI story needs. E2-02 first records what the editor prints
+  as plan bytes, then cuts inside mb-printer-sdk (limits, head fitting,
+  planning from pages) make the extraction a pure `git filter-repo` move.
+  Consumers switch in two passes, and the engine stories (worker host,
+  module posting, resource store, typed errors, PDF module, inline host)
+  start on today's package. Dithering stays on the Studio side until
+  phase 4. Twelve questions are open, each with a recommended answer:
+  versions, where the v5 code lands, registry publishing, pin names, the
+  core dev-dependency, PDFs in the history check, the SBOM action, the
+  agent crates, error text, the footer, offline PDF import and the v6
+  methods. Nothing changes for users.
