@@ -1787,4 +1787,12 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   read on the page only, because the WebAssembly evaluator takes
   `currentDate`. `git blame -C -C` traces the moved lines at the move
   commit; at the head, the field comments split them, so use `-C5 -C5`.
+- 2026-12-23 — E2-25 is done, reviewed. `engine/host.ts` holds a page
+  client and a worker dispatcher over a message envelope that is now
+  generic over a table of methods: the v6 `Engine` is one table, the v5
+  document methods of today's adapter (`engine/document-methods.ts`)
+  another. Calls run one at a time in order, and support cancellation,
+  progress, transferred buffers and typed errors (`engine.cancelled`, and
+  the new `engine.unknown` for any error that is not an `EngineError`).
+  Both modules stay internal until E2-28 runs the adapter in a worker.
   Nothing changes for users.
