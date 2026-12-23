@@ -9,15 +9,17 @@
  * - **Page to worker.** The page empties the data of each resource it shares and lists where it emptied it, with the
  *   store key. A resource the worker does not hold yet goes once, as a put beside the arguments of the call that
  *   first needs it; a later call carries only the key. Before it calls the adapter, the worker stores the puts and
- *   writes each listed resource's data back from its store. A byte argument of 64 KiB or more, such as the PDF that
- *   the La Poste workflow passes to `inspectLaPoste` and then to every `laPosteSlotDocument`, is shared the same way,
- *   under the SHA-256 the page computes.
+ *   writes each listed resource's data back from its store. For the methods the caller names, a byte argument of
+ *   64 KiB or more is shared the same way, under the SHA-256 of a copy the page takes when the call is made: the PDF
+ *   that the La Poste workflow passes to `inspectLaPoste` and then to every `laPosteSlotDocument`.
  * - **Worker to page.** In a result, the worker empties the data of each resource that equals the data the call's
  *   arguments shared under the same `sha256` (a materialized record keeps the template's artwork), and lists it; the
  *   page writes it back from the arguments it sent. A resource the worker made (a La Poste stamp) comes back whole.
  * - **A key the worker lacks.** The worker's store has a size cap and drops the resource used longest ago, and a new
  *   worker starts empty (E2-32). A call that names a key the store lacks fails with `resource.missing` before the
- *   adapter runs; the page forgets every key of that call, puts them all again and retries once.
+ *   adapter runs; the page forgets the keys of that call, puts them again and retries once. A key that another failed
+ *   call has already put again since this call was shared is not forgotten twice, so calls that fail together put
+ *   each resource again once.
  *
  * A resource's `sha256` is what its document says, not checked here (the module checks it, as today). So a key
  * stands for the exact text the page put under it: the page shares a resource only when its data is the text it put
@@ -162,6 +164,10 @@ class Lru<V> {
     this.#entries.set(key, entry);
     return entry.value;
   }
+  /** The value of `key`, without counting it as a use. */
+  peek(key: string): V | undefined {
+    return this.#entries.get(key)?.value;
+  }
   has(key: string) {
     return this.#entries.has(key);
   }
@@ -197,13 +203,17 @@ export interface SharedCall {
   resources: WireResources;
   /** The data of every key the call shares, to write a result's emptied resources back. */
   local: Map<string, string | Uint8Array>;
+  /** The order of this share among the sender's shares, for `forget`. */
+  serial: number;
 }
 /** The page's side: the keys it believes the worker holds. */
 export interface ResourceSender {
   /**
    * The SHA-256 of each byte argument of 64 KiB or more in `args`, by path (JSON of the path), or `undefined` when
-   * `args` has none, so that a call without one posts in the turn it is made. Asynchronous: the caller awaits it
-   * before `share`, which must post in the same turn as it decides.
+   * `args` has none, so that a call without one posts in the turn it is made. It first replaces each such argument in
+   * `args` (a copy the caller owns) with a copy of its bytes, and hashes that copy, so bytes the caller changes later
+   * reach neither the hash nor the store. Asynchronous: the caller awaits it before `share`, which must post in the
+   * same turn as it decides. Only byte arguments that `digest` hashed are shared.
    */
   digest(args: unknown): Promise<Map<string, string>> | undefined;
   /**
@@ -212,8 +222,11 @@ export interface ResourceSender {
    * call in the same turn.
    */
   share(args: unknown, digests: Map<string, string>): SharedCall;
-  /** Forgets that the worker holds `keys` (after `resource.missing`), so the next call puts them again. */
-  forget(keys: Iterable<string>): void;
+  /**
+   * Forgets that the worker holds `keys`, after `resource.missing` for the share of serial `serial`, so the next call
+   * puts them again. A key put by a later share (another failed call's retry) is kept: that put is on its way.
+   */
+  forget(keys: Iterable<string>, serial: number): void;
   /** Writes back, in a result, the data the worker emptied, from the arguments of its call. */
   restore(value: unknown, shared: WireResource[], local: Map<string, string | Uint8Array>): void;
 }
@@ -221,7 +234,8 @@ export interface ResourceSender {
 export function createResourceSender(budget = RESOURCE_STORE_BUDGET): ResourceSender {
   // A text key's data is kept to compare a resource's data with what was put under its hash; a byte key's hash is
   // the page's own, so only its size is kept.
-  const held = new Lru<string | undefined>(budget);
+  const held = new Lru<{ data?: string; serial: number }>(budget);
+  let serials = 0;
   const generations = new Map<string, number>();
   const textKey = (sha256: string) => {
     const generation = generations.get(sha256);
@@ -229,21 +243,27 @@ export function createResourceSender(budget = RESOURCE_STORE_BUDGET): ResourceSe
   };
   // A text key the page stops holding is never put again: the worker may still hold it, maybe for a call in flight,
   // so the hash goes under a new key next time. A byte key is the hash of the bytes themselves, and can be reused.
+  // A key that is no longer its hash's current one was retired already.
   const retire = (key: string) => {
     if (key.startsWith(BYTES)) return;
     const sha256 = key.slice(0, 64);
-    generations.set(sha256, (generations.get(sha256) ?? 0) + 1);
+    if (key === textKey(sha256)) generations.set(sha256, (generations.get(sha256) ?? 0) + 1);
   };
   return {
     digest(args) {
       const subtle = globalThis.crypto?.subtle;
       const found = subtle ? byteArguments(args) : [];
       if (!subtle || !found.length) return undefined;
+      // Copied in this turn, before anything else runs: the hash, the put and the call all read this copy.
+      const copies = found.map(({ parent, step, path }) => {
+        const bytes = (parent[step] as Uint8Array).slice();
+        parent[step] = bytes;
+        return { path, bytes };
+      });
       return (async () => {
         const digests = new Map<string, string>();
-        for (const { parent, step, path } of found) {
-          // `digest` reads the view's own bytes, whatever buffer is under it; bytes it refuses travel as they are.
-          const bytes = parent[step] as Uint8Array<ArrayBuffer>;
+        for (const { path, bytes } of copies) {
+          // Bytes `digest` refuses travel as they are.
           const digest = await subtle.digest('SHA-256', bytes).catch(() => undefined);
           if (digest) digests.set(JSON.stringify(path), hex(digest));
         }
@@ -251,6 +271,7 @@ export function createResourceSender(budget = RESOURCE_STORE_BUDGET): ResourceSe
       })();
     },
     share(args, digests) {
+      const serial = ++serials;
       const puts: WirePut[] = [];
       const shared: WireResource[] = [];
       const local = new Map<string, string | Uint8Array>();
@@ -267,10 +288,12 @@ export function createResourceSender(budget = RESOURCE_STORE_BUDGET): ResourceSe
       };
       for (const resource of textResources(args, MIN_SHARED_TEXT)) {
         const key = textKey(resource.sha256);
-        const own = local.get(key) ?? held.get(key);
+        const own = local.get(key) ?? held.peek(key)?.data;
         // Another text under a hash already put: a damaged document, sent as it is.
         if (own !== undefined && own !== resource.data) continue;
-        use(key, resource.data, resource.path, () => held.set(key, resource.data, resource.data.length));
+        use(key, resource.data, resource.path, () =>
+          held.set(key, { data: resource.data, serial }, resource.data.length),
+        );
         resource.owner[resource.dataKey] = '';
       }
       for (const { parent, step, path } of byteArguments(args)) {
@@ -278,14 +301,16 @@ export function createResourceSender(budget = RESOURCE_STORE_BUDGET): ResourceSe
         if (!digest) continue;
         const bytes = parent[step] as Uint8Array;
         const key = BYTES + digest;
-        use(key, bytes, path, () => held.set(key, undefined, bytes.byteLength));
+        use(key, bytes, path, () => held.set(key, { serial }, bytes.byteLength));
         parent[step] = new Uint8Array(0);
       }
       held.trim(new Set(local.keys())).forEach(retire);
-      return { resources: { puts, shared }, local };
+      return { resources: { puts, shared }, local, serial };
     },
-    forget(keys) {
+    forget(keys, serial) {
       for (const key of keys) {
+        const entry = held.peek(key);
+        if (entry && entry.serial > serial) continue;
         held.delete(key);
         retire(key);
       }

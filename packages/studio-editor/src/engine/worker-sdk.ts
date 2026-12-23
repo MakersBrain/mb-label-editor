@@ -28,10 +28,10 @@
  *   does not cross: nothing reads it.
  * - **Resources**, once each (story E2-31, `resource-store.ts`). A call posts its documents with the data of each
  *   resource and embedded font the worker already holds emptied, and a resource it does not hold yet beside them, once;
- *   a byte argument of 64 KiB or more, such as a La Poste PDF, goes once too. A materialized record comes back without
+ *   a La Poste PDF of 64 KiB or more goes once too, for the inspection and every slot. A materialized record comes back without
  *   the template's artwork, which the page writes back. A call that names a resource the worker lacks (a full store, a
  *   new worker) fails with `resource.missing` before the adapter runs, and the page sends the call again once, with
- *   every resource it names.
+ *   the resources it names; still missing, it fails with `engine.unknown`.
  * - **Diagnostics.** The sheet methods report to the adapter's `diagnostics` callback, which cannot cross: the
  *   worker posts each event as a message of its own, before the call's answer, and the page calls the callback.
  * - **Call counts.** `onCall` counts on the page, before the call is posted.
@@ -309,6 +309,13 @@ export interface EngineWorkerEndpoint extends HostEndpoint {
   removeEventListener(type: 'message' | 'messageerror' | 'error', listener: (event: MessageEvent) => void): void;
 }
 
+/**
+ * The methods whose byte arguments of 64 KiB or more are shared with the worker's store: the La Poste PDF, which the
+ * workflow passes to the inspection and then to every slot. A one-off import (`importFirstPdfPage`) is copied, as
+ * the store would keep it for nothing.
+ */
+const SHARED_BYTES = new Set<DocumentMethod>(['inspectLaPoste', 'laPosteSlotDocument']);
+
 /** The page's counter of each call `onCall` reports, by method. */
 const COUNTED: Partial<Record<DocumentMethod, PrinterSdkCall>> = {
   render: 'render',
@@ -350,23 +357,26 @@ export function createWorkerSdk(
       const counted = COUNTED[method];
       if (counted) onCall?.(counted);
       try {
-        let stamps: WireStamp[] = [];
-        let plain = toWire(args, stamps) as DocumentMethods[M]['args'];
-        const pending = resources.digest(plain);
+        // Copied in the turn of the call: what the caller changes later never crosses, a retry included.
+        const stamps: WireStamp[] = [];
+        const plain = toWire(args, stamps) as DocumentMethods[M]['args'];
+        const pending = SHARED_BYTES.has(method) ? resources.digest(plain) : undefined;
         const digests = pending ? await pending : new Map<string, string>();
         for (let attempt = 0; ; attempt++) {
           // Shared and posted in one turn: a resource put here is held for every call posted after this one.
-          const { resources: shared, local } = resources.share(plain, digests);
+          const { resources: shared, local, serial } = resources.share(plain, digests);
           try {
             const [value, back] = await client.call(method, [plain, stamps, shared] as WireMethods[M]['args']);
             resources.restore(value, back, local);
             return value;
           } catch (error) {
-            if (attempt > 0 || !isEngineError(error) || error.code !== RESOURCE_MISSING) throw error;
-            // The worker lacks a resource the page thought it held: send them all again, once.
-            resources.forget(local.keys());
-            stamps = [];
-            plain = toWire(args, stamps) as DocumentMethods[M]['args'];
+            if (!isEngineError(error) || error.code !== RESOURCE_MISSING) throw error;
+            // Still missing after the retry: nothing the page can do, and no message of its own to show.
+            if (attempt > 0) throw unknownError();
+            // The worker lacks a resource the page thought it held: put the call's resources again, once, from the
+            // same copy of the arguments, its emptied data written back.
+            resources.forget(local.keys(), serial);
+            resources.restore(plain, shared.shared, local);
           }
         }
       } catch (error) {

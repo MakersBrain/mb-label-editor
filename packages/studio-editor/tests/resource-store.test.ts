@@ -207,7 +207,7 @@ describe('resources sent to the engine worker once', () => {
     expect(traffic.sent[0]).toBeLessThanOrEqual(4_096);
   });
 
-  it("fails with the store's message when the worker still lacks a resource after the retry", async () => {
+  it('fails with an unknown error when the worker still lacks a resource after the retry', async () => {
     const module = spied();
     // Every put is lost on the way.
     const { sdk } = connect(module, (message) => {
@@ -217,7 +217,7 @@ describe('resources sent to the engine worker once', () => {
     });
     const error = await sdk.validate(label()).catch((thrown: unknown) => thrown);
     expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toBe('A resource the call refers to is not in the engine worker.');
+    expect((error as Error).message).toBe('The engine failed with an error it did not describe.');
     expect(module.validateDocument).not.toHaveBeenCalled();
   });
 
@@ -282,6 +282,95 @@ describe('resources sent to the engine worker once', () => {
     for (const [, bytes] of module.extractLaPostePdf.mock.calls) expect(bytes).toEqual(pdf);
     // The caller's bytes are neither emptied nor detached.
     expect(pdf.byteLength).toBe(200_000);
+  });
+});
+
+describe('resources sent again', () => {
+  it('puts each resource again once for calls that fail together on a new worker', async () => {
+    const module = spied();
+    const { sdk, traffic, restart } = connect(module);
+    const document = label();
+    await sdk.validate(document);
+    restart();
+    traffic.sent.length = 0;
+    // One call per record, as the sheet and batch panels make them.
+    const results = await Promise.all(Array.from({ length: 20 }, () => sdk.validate(document)));
+    expect(results.every((result) => result.valid)).toBe(true);
+    expect(traffic.sent.filter((size) => size > 100_000)).toHaveLength(1);
+    expect(module.validateDocument).toHaveBeenCalledTimes(21);
+    traffic.sent.length = 0;
+    await sdk.validate(document);
+    expect(traffic.sent).toHaveLength(1);
+    expect(traffic.sent[0]).toBeLessThanOrEqual(4_096);
+  });
+
+  it('retries with the arguments as they were when the call was made', async () => {
+    const module = spied();
+    const { sdk, restart } = connect(module);
+    const document = label();
+    await sdk.validate(document);
+    restart();
+    const validating = sdk.validate(document);
+    const { title } = document;
+    document.title = 'Changed after the call';
+    document.resources[0].data = document.resources[0].data.replace(/^iVBOR/, 'AAAAA');
+    expect(await validating).toEqual({ valid: true, errors: [] });
+    expect(module.validateDocument).toHaveBeenCalledTimes(2);
+    const sent = JSON.parse(module.validateDocument.mock.calls[1][0] as string) as {
+      name: string;
+      resources: { dataBase64: string }[];
+    };
+    expect(sent.name).toBe(title);
+    expect(sent.resources[0].dataBase64).toBe(FIXTURE.resources[0].dataBase64);
+  });
+
+  it('shares the bytes a La Poste call was made with, whatever the caller changes later', async () => {
+    const module = spied({ ...wasm, extractLaPostePdf: () => '[]' });
+    const { sdk, traffic } = connect(module);
+    const original = new Uint8Array(200_000).map((_, index) => index % 251);
+    const pdf = original.slice();
+    const inspecting = sdk.inspectLaPoste(pdf, 'L24A');
+    pdf.fill(0);
+    await inspecting;
+    // A later call with the original bytes finds them held, under their own hash.
+    await sdk.inspectLaPoste(original.slice(), 'L24A');
+    // And one with the changed bytes puts those.
+    await sdk.inspectLaPoste(pdf, 'L24A');
+    expect(traffic.sent.map((size) => size > 100_000)).toEqual([true, false, true]);
+    expect(module.extractLaPostePdf.mock.calls.map(([, bytes]) => (bytes as Uint8Array)[1])).toEqual([1, 1, 0]);
+  });
+
+  it('copies the bytes of a one-off PDF import instead of keeping them in the store', async () => {
+    const module = spied({ ...wasm, normalizePdf: () => '[]' });
+    const { sdk, traffic } = connect(module);
+    const pdf = new Uint8Array(200_000).map((_, index) => index % 251);
+    for (let call = 0; call < 2; call++) await sdk.importFirstPdfPage(pdf, 203).catch(() => undefined);
+    expect(traffic.sent.map((size) => size > 100_000)).toEqual([true, true]);
+  });
+
+  it('writes back a resource the module returns twice, at its own path and another', async () => {
+    const twice = (json: string) => {
+      const document = JSON.parse(json) as { resources: Record<string, unknown>[] };
+      document.resources.push({ ...document.resources[0], id: 'res-copy' });
+      return JSON.stringify(document);
+    };
+    const module = spied({
+      ...wasm,
+      materializeRecord: (document: string, record: string, options: string) =>
+        twice(wasm.materializeRecord(document, record, options)),
+    });
+    const { sdk, traffic } = connect(module);
+    const document = label();
+    await sdk.validate(document);
+    traffic.received.length = 0;
+    const materialized = await sdk.materializeRecord(document, record(1), OPTIONS);
+    const inline = await createPrinterSdk(module).materializeRecord(document, record(1), OPTIONS);
+    expect(materialized.resources.map(({ data }) => data)).toEqual([
+      FIXTURE.resources[0].dataBase64,
+      FIXTURE.resources[0].dataBase64,
+    ]);
+    expect({ ...materialized, id: '' }).toEqual({ ...inline, id: '' });
+    expect(traffic.received[0]).toBeLessThanOrEqual(4_096);
   });
 });
 
