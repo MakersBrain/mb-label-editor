@@ -65,7 +65,11 @@ function cloneBytes(value: unknown): number {
 
 /** The engine worker, with the size of each message posted to it and from it recorded (test mode only). */
 function countedWorker(worker: Worker, counters: NonNullable<Window['__mbPerf']>): EngineWorkerEndpoint {
-  worker.addEventListener('message', (event) => counters.received.push(cloneBytes(event.data)));
+  worker.addEventListener('message', (event) => {
+    // The test-mode call log is not an answer of the engine, so it is left out of the sizes.
+    if ((event.data as { type?: unknown } | null)?.type === 'mb-perf-worker-call') return;
+    counters.received.push(cloneBytes(event.data));
+  });
   return {
     postMessage(message, transfer) {
       counters.posted.push(cloneBytes(message));
