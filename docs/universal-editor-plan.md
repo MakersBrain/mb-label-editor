@@ -1828,3 +1828,24 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   already compresses at Cloudflare, which sent brotli at 3,017,017 bytes;
   check its `content-encoding` after the next deploy. Users of an
   installed Studio can render offline sooner; nothing else changes.
+- 2026-12-23 — The first SDK and CLI stories are done, reviewed. E2-02
+  records what the editor prints today as plan bytes (397 records and 12
+  page plans in mb-printer-sdk, replayed in Rust and in Node), and every
+  later cut must keep them byte for byte (mb-printer-sdk#43). E2-19 drops
+  the CLI's v3 fallback (mb-printer-cli#6); E2-03 then removes the v3
+  import from the SDK (mb-printer-sdk#45). E2-06 gives the printer side
+  its own `PlanLimits` (#46), E2-07 moves the head fitting into
+  `mb_printer_core::page` (#47), and E2-08 plans a job from pages that
+  carry their own media (in review). E2-04 fixes the release workflow
+  (publish order, agent crates not published, an allowed SBOM step,
+  registry publishing off) (#44), and E2-05 builds a smaller WebAssembly
+  module, 5,972,641 bytes instead of 9,509,562 (#42); mb-studio moves its
+  pin once it lands. Nothing changes for users.
+- 2026-12-23 — E2-28 is done, reviewed. The editor runs the printer SDK's
+  document calls (render, measure, materialize, export, sheets) in an
+  engine worker behind the same `BrowserSdk`; printer calls stay on the
+  page. Errors keep their class, code and text across the worker, a
+  continuous label's resolution stamp travels beside the arguments, and
+  the precache lists the worker chunk. The module is still fetched twice,
+  by the page and the worker, until E2-29. Nothing changes for users,
+  except that a long render no longer blocks the page.
