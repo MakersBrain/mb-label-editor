@@ -30,6 +30,7 @@
  *   which stays on the page: its `signal` cancels the host call, so a stale call still queued never reaches the
  *   module, and the page's promise rejects at once. A long job is a loop of such calls on the page (a chunk of a batch
  *   PDF or of a zone batch each), so whatever the page asks for while a chunk runs is queued before the next chunk.
+ *   A cancelled call may never have run, so the resources it put are put again by the next call that needs them.
  * - **Resources**, once each (story E2-31, `resource-store.ts`). A call posts its documents with the data of each
  *   resource and embedded font the worker already holds emptied, and a resource it does not hold yet beside them, once;
  *   a La Poste PDF of 64 KiB or more goes once too, for the inspection and every slot. A materialized record comes back
