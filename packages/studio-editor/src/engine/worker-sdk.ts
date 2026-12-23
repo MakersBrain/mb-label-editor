@@ -28,10 +28,10 @@
  *   does not cross: nothing reads it.
  * - **Resources**, once each (story E2-31, `resource-store.ts`). A call posts its documents with the data of each
  *   resource and embedded font the worker already holds emptied, and a resource it does not hold yet beside them, once;
- *   a La Poste PDF of 64 KiB or more goes once too, for the inspection and every slot. A materialized record comes back without
- *   the template's artwork, which the page writes back. A call that names a resource the worker lacks (a full store, a
- *   new worker) fails with `resource.missing` before the adapter runs, and the page sends the call again once, with
- *   the resources it names; still missing, it fails with `engine.unknown`.
+ *   a La Poste PDF of 64 KiB or more goes once too, for the inspection and every slot. A materialized record comes back
+ *   without the template's artwork, which the page writes back. A call that names a resource the worker lacks (a full
+ *   store, a new worker) fails with `resource.missing` before the adapter runs, and the page sends the call again
+ *   once, with the resources it names; still missing, it fails with `engine.unknown`.
  * - **Diagnostics.** The sheet methods report to the adapter's `diagnostics` callback, which cannot cross: the
  *   worker posts each event as a message of its own, before the call's answer, and the page calls the callback.
  * - **Call counts.** `onCall` counts on the page, before the call is posted.
