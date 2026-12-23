@@ -15,11 +15,11 @@
  * - **Worker to page.** In a result, the worker empties the data of each resource that equals the data the call's
  *   arguments shared under the same `sha256` (a materialized record keeps the template's artwork), and lists it; the
  *   page writes it back from the arguments it sent. A resource the worker made (a La Poste stamp) comes back whole.
- * - **A key the worker lacks.** The worker's store has a size cap and drops the resource used longest ago, and a new
- *   worker starts empty (E2-32). A call that names a key the store lacks fails with `resource.missing` before the
- *   adapter runs; the page forgets the keys of that call, puts them again and retries once. A key that another failed
- *   call has already put again since this call was shared is not forgotten twice, so calls that fail together put
- *   each resource again once.
+ * - **A key the worker lacks.** The worker's store has a size cap and drops the resource used longest ago. A call
+ *   that names a key the store lacks fails with `resource.missing` before the adapter runs; the page forgets the keys
+ *   of that call, puts them again and retries once. A key that another failed call has already put again since this
+ *   call was shared is not forgotten twice, so calls that fail together put each resource again once. A new worker
+ *   starts empty, and the page gives it a new sender, which holds nothing (E2-32).
  *
  * A resource's `sha256` is what its document says, not checked here (the module checks it, as today). So a key
  * stands for the exact text the page put under it: the page shares a resource only when its data is the text it put
