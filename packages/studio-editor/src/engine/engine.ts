@@ -69,7 +69,10 @@ export interface EngineErrorDetails {
  * The one error every engine and printer client method rejects (or, for the synchronous calls, throws) with: the
  * versioned safe wire error of the architecture review plan, section 8.2. A plain object, so that it crosses the
  * worker as is. `code` is a dotted code such as `document.reference` (`mb_studio_render::model::ErrorCode`),
- * `request.too_large` or `resource.hash_mismatch`; `message` is fixed English text for the code.
+ * `request.too_large` or `resource.hash_mismatch`; `message` is fixed English text for the code. The message host
+ * (`host.ts`) adds two codes of its own: `engine.cancelled`, for a call whose `AbortSignal` fired, and
+ * `engine.unknown`, which stands for any thrown or received value that is not an `EngineError`, so that value is never
+ * shown or logged. mb-printer-sdk's `docs/engine-api.md` lists `engine.cancelled` and gains `engine.unknown` in E2-36.
  */
 export interface EngineError {
   version: 1;
@@ -533,7 +536,11 @@ export interface HostStartFailed {
 export type HostResult<T extends MethodTable> = {
   [M in MethodOf<T>]: { type: 'result'; id: number; method: M; value: T[M]['result'] };
 }[MethodOf<T>];
-/** Worker to page: a call failed. */
+/**
+ * Worker to page: a call failed. `error` is the handler's `EngineError`, `engine.cancelled` for a cancelled call, or
+ * `engine.unknown` for anything else the handler threw; the page also reads an `error` that fails `isEngineError` as
+ * `engine.unknown`.
+ */
 export interface HostFailure {
   type: 'error';
   id: number;
