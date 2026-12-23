@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { openPanel } from './panels.js';
 
 /**
@@ -219,6 +219,250 @@ test("a fixed message of the adapter reaches the canvas's preview error", async 
   }));
   expect(calls.materialize).toBeGreaterThan(0);
   expect(calls.page.filter((name) => !PRINTER_FUNCTIONS.includes(name))).toEqual([]);
+});
+
+// Story E2-30: stale previews are cancelled, and a batch runs chunk by chunk with progress. `window.__mbPerf.worker`
+// lists the module functions the engine worker called, in the order they started (test mode only).
+
+/**
+ * Opens the editor with one selected text element in the thermal preview, rendered once, and clears the counters.
+ * With `records`, the label first gets the sample CSV's records, so each preview's preparation materializes the current
+ * record in the worker before it renders.
+ */
+async function thermalPreviewWithSelection(page: Page, { records = false } = {}) {
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  await page.getByRole('button', { name: 'Text', exact: true }).first().click();
+  await expect(page.locator('.element.selected')).toHaveCount(1);
+  if (records) {
+    await openPanel(page, 'Records');
+    const panel = page.locator('#sidebar-panel-data');
+    await panel.getByRole('button', { name: 'Load sample CSV' }).click();
+    await expect(panel.getByText('3 records · 3 columns')).toBeVisible();
+    await expect(page.locator('.element.selected')).toHaveCount(1);
+  }
+  await page.getByRole('group', { name: 'Rendering mode' }).getByRole('button', { name: 'Thermal preview' }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.__mbPerf!.worker.filter((name) => name === 'renderPng').length))
+    .toBeGreaterThan(0);
+  // Let the preview settle: the insert and the mode switch may each have asked for one.
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.__mbPerf!.reset());
+}
+
+/** Nudges the selection right once per delay, as `count` key presses on the page (not in a form field). */
+function nudge(page: Page, count: number, delayMs: number) {
+  return page.evaluate(
+    async ({ count, delayMs }) => {
+      for (let index = 0; index < count; index++) {
+        if (index) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      }
+    },
+    { count, delayMs },
+  );
+}
+
+const workerRenders = (page: Page) =>
+  page.evaluate(() => window.__mbPerf!.worker.filter((name) => name === 'renderPng').length);
+
+test('ten edits within the debounce cause at most two worker renders', async ({ page }) => {
+  await thermalPreviewWithSelection(page);
+  const before = await page.locator('.element.selected').getAttribute('style');
+  // Each edit 40 ms after the last, inside the preview's 120 ms debounce.
+  await nudge(page, 10, 40);
+  await expect.poll(() => workerRenders(page)).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
+  expect(await workerRenders(page)).toBeLessThanOrEqual(2);
+  // The edits landed.
+  expect(await page.locator('.element.selected').getAttribute('style')).not.toBe(before);
+});
+
+/** Keeps the engine worker busy with 30 batch PDF chunks posted at once, on the SDK the previews use. */
+function keepWorkerBusy(page: Page) {
+  return page.evaluate(
+    async ({ base }) => {
+      const url = performance
+        .getEntriesByType('resource')
+        .map((entry) => entry.name)
+        .find((name) => new URL(name).pathname === '/src/app/printer-sdk.ts')!;
+      const { loadPrinterSdk } = (await import(url)) as typeof import('../../apps/pwa/src/app/printer-sdk.js');
+      const { defaultDocument } = await import(`${base}packages/studio-editor/dist/model/index.js`);
+      const sdk = await loadPrinterSdk();
+      const labels = Array.from({ length: 100 }, () => defaultDocument());
+      (window as unknown as { __busy: Promise<unknown> }).__busy = Promise.all(
+        Array.from({ length: 30 }, () => sdk.exportPdf(labels)),
+      );
+    },
+    { base: `/@fs${root}` },
+  );
+}
+const workerBusy = (page: Page) =>
+  page.evaluate(() => window.__mbPerf!.worker.filter((name) => name === 'renderBatchPdf').length);
+const busyDone = (page: Page) => page.evaluate(() => (window as unknown as { __busy: Promise<unknown> }).__busy);
+
+test('a preview superseded while the worker is busy never renders there', async ({ page }) => {
+  await thermalPreviewWithSelection(page);
+  await keepWorkerBusy(page);
+  // Two edits, each past the debounce: the first preview's render waits behind the batch, and the second replaces it.
+  await nudge(page, 1, 0);
+  await page.waitForTimeout(300);
+  await nudge(page, 1, 0);
+  await page.waitForTimeout(300);
+  const busy = await workerBusy(page);
+  await busyDone(page);
+  await expect.poll(() => workerRenders(page)).toBe(1);
+  await page.waitForTimeout(500);
+  const log = await page.evaluate(() => ({ posted: window.__mbPerf!.render, worker: [...window.__mbPerf!.worker] }));
+  // The batch was still running when the second preview asked for its render...
+  expect(busy).toBeLessThan(30);
+  // ...two renders were asked for, and only the second ran, after the batch.
+  expect(log.posted).toBe(2);
+  expect(log.worker.filter((name) => name === 'renderPng')).toEqual(['renderPng']);
+  expect(log.worker.lastIndexOf('renderBatchPdf')).toBeLessThan(log.worker.indexOf('renderPng'));
+});
+
+test("a superseded preview's preparation never materializes its record in the worker", async ({ page }) => {
+  await thermalPreviewWithSelection(page, { records: true });
+  await keepWorkerBusy(page);
+  // Two edits, each past the debounce: the first preparation's materialization waits behind the batch, and the
+  // second edit cancels that preparation.
+  await nudge(page, 1, 0);
+  await page.waitForTimeout(300);
+  await nudge(page, 1, 0);
+  await page.waitForTimeout(300);
+  const busy = await workerBusy(page);
+  await busyDone(page);
+  await expect.poll(() => workerRenders(page)).toBe(1);
+  await page.waitForTimeout(500);
+  const log = await page.evaluate(() => ({
+    posted: window.__mbPerf!.materialize,
+    worker: [...window.__mbPerf!.worker],
+  }));
+  // The batch was still running when the second preparation asked for its record...
+  expect(busy).toBeLessThan(30);
+  // ...two materializations were asked for, and only the second ran, after the batch, before its render.
+  expect(log.posted).toBe(2);
+  expect(log.worker.filter((name) => name === 'materializeRecord')).toEqual(['materializeRecord']);
+  expect(log.worker.lastIndexOf('renderBatchPdf')).toBeLessThan(log.worker.indexOf('materializeRecord'));
+  expect(log.worker.indexOf('materializeRecord')).toBeLessThan(log.worker.indexOf('renderPng'));
+});
+
+test('a 300-record batch export reports rising progress, stops within one chunk, and lets a preview in', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  const result = await page.evaluate(
+    async ({ base, sdkGlue }) => {
+      const url = performance
+        .getEntriesByType('resource')
+        .map((entry) => entry.name)
+        .find((name) => new URL(name).pathname === '/src/app/printer-sdk.ts')!;
+      const { loadPrinterSdk } = (await import(url)) as typeof import('../../apps/pwa/src/app/printer-sdk.js');
+      const engine = await import(`${base}packages/studio-editor/dist/engine/index.js`);
+      const { defaultDocument } = await import(`${base}packages/studio-editor/dist/model/index.js`);
+      const { exportBatchPdf } = await import(`${base}packages/studio-editor/dist/output/print/batch-pdf.js`);
+      const { materializeBatchPages } = await import(
+        `${base}packages/studio-editor/dist/output/print/batch-documents.js`
+      );
+      const wasm = await import(sdkGlue);
+      await wasm.default();
+      const inline = engine.createPrinterSdk(wasm);
+      const sdk = await loadPrinterSdk();
+      const perf = window.__mbPerf!;
+
+      // A label with one field, and 300 records.
+      const label = defaultDocument();
+      label.template = {
+        fields: ['name'],
+        records: Array.from({ length: 300 }, (_, index) => ({ name: `Item ${index + 1}` })),
+        currentRecord: 0,
+      };
+      label.elements = [
+        {
+          id: 'name',
+          name: 'Name',
+          type: 'text',
+          text: '{{name}}',
+          fontFamily: 'sans-serif',
+          fontSize: 3,
+          fontWeight: 400,
+          horizontalAlign: 'left',
+          verticalAlign: 'top',
+          overflow: 'auto-height',
+          transform: { x: 2, y: 2, width: 30, height: 5, rotation: 0 },
+          zIndex: 0,
+          visible: true,
+          locked: false,
+        },
+      ];
+      const hex = (bytes: Uint8Array) => [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+      const steps = (log: { done: number; total: number }[]) => log.map(({ done, total }) => `${done}/${total}`);
+
+      // Materialize and export through the worker, reporting progress, and on the page as before.
+      perf.reset();
+      const materializing: { done: number; total: number }[] = [];
+      const pages = await materializeBatchPages(label, sdk, [], undefined, {
+        onProgress: (step: { done: number; total: number }) => materializing.push(step),
+      });
+      const jobs = pages.map(({ document }: { document: unknown }) => ({ document, copies: 1 }));
+      const exporting: { done: number; total: number }[] = [];
+      // A preview asked for while the first chunk runs in the worker: the page asks as the worker reports the chunk.
+      const push = perf.worker.push.bind(perf.worker);
+      let preview: Promise<unknown> | undefined;
+      perf.worker.push = (...names: string[]) => {
+        if (names.includes('renderBatchPdf')) preview ??= sdk.render(jobs[0].document);
+        return push(...names);
+      };
+      const pdf = await exportBatchPdf(sdk, jobs, {
+        signal: new AbortController().signal,
+        onProgress: (step: { done: number; total: number }) => exporting.push(step),
+      });
+      await preview;
+      perf.worker.push = push;
+      const order = perf.worker.filter((name) => name === 'renderBatchPdf' || name === 'renderPng');
+      const before = await exportBatchPdf(
+        inline,
+        (await materializeBatchPages(label, inline, [])).map(({ document }: { document: unknown }) => ({
+          document,
+          copies: 1,
+        })),
+      );
+
+      // Aborted as the first chunk's progress arrives: no other chunk starts.
+      perf.reset();
+      const controller = new AbortController();
+      const aborted = await exportBatchPdf(sdk, jobs, {
+        signal: controller.signal,
+        onProgress: () => controller.abort(),
+      }).then(
+        () => 'resolved',
+        (error: unknown) => (error instanceof DOMException ? error.name : String(error)),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return {
+        materializing: steps(materializing),
+        exporting: steps(exporting),
+        order,
+        same: hex(pdf) === hex(before),
+        bytes: pdf.byteLength,
+        aborted,
+        chunksAfterAbort: perf.worker.filter((name) => name === 'renderBatchPdf').length,
+      };
+    },
+    { base: `/@fs${root}`, sdkGlue: glue },
+  );
+  expect(result.materializing).toEqual([
+    ...Array.from({ length: 14 }, (_, index) => `${(index + 1) * 20}/300`),
+    '300/300',
+  ]);
+  expect(result.exporting).toEqual(['100/300', '200/300', '300/300']);
+  expect(result.order).toEqual(['renderBatchPdf', 'renderPng', 'renderBatchPdf', 'renderBatchPdf']);
+  expect(result.bytes).toBeGreaterThan(1000);
+  expect(result.same).toBe(true);
+  expect(result.aborted).toBe('AbortError');
+  expect(result.chunksAfterAbort).toBe(1);
 });
 
 test('each resource goes to the worker once: a later call of the product label posts at most 4 KB', async ({

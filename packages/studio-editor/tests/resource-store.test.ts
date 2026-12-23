@@ -414,3 +414,82 @@ describe('the store on each side', () => {
     expect(copy).toEqual(args);
   });
 });
+
+describe('cancelled calls and resources (E2-30)', () => {
+  it('forgets what a call cancelled while queued put: the next call puts it once and is not retried', async () => {
+    const module = spied();
+    const traffic: Traffic = { sent: [], received: [] };
+    const { port1, port2 } = new MessageChannel();
+    // The worker starts only when the test lets it: the calls posted meanwhile wait in its queue.
+    let start!: () => void;
+    const started = new Promise<void>((resolve) => (start = resolve));
+    const dispatcher = serveEngine(
+      async () => {
+        await started;
+        return module;
+      },
+      counting(port2, traffic.received),
+    );
+    const sdk = createWorkerSdk(counting<EngineWorkerEndpoint>(port1, traffic.sent), createPrinterSdk(wasm));
+    cleanups.push(() => {
+      dispatcher.close();
+      port1.close();
+      port2.close();
+    });
+    const document = label();
+    const controller = new AbortController();
+    const cancelled = sdk.measure!(document, { signal: controller.signal });
+    controller.abort();
+    await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+    start();
+    expect((await sdk.measure!(document)).elements.length).toBeGreaterThan(0);
+    // The cancelled call with the artwork, its cancel, then the next call with the artwork again: no retry.
+    expect(traffic.sent).toHaveLength(3);
+    expect(traffic.sent[0]).toBeGreaterThan(178_304);
+    expect(traffic.sent[2]).toBeGreaterThan(178_304);
+    expect(module.measureDocument).toHaveBeenCalledOnce();
+    traffic.sent.length = 0;
+    await sdk.measure!(document);
+    expect(traffic.sent).toHaveLength(1);
+    expect(traffic.sent[0]).toBeLessThanOrEqual(4_096);
+  });
+
+  it('keeps the call on the page and its signal on the retry of a call the worker could not resolve', async () => {
+    const module = spied();
+    let calls = 0;
+    let controller = new AbortController();
+    // Aborts as the retry is posted, when `abortOnRetry` says so.
+    let abortOnRetry = false;
+    // How many arguments each call posted: the call options never cross.
+    const posted: number[] = [];
+    const { sdk, restart } = connect(module, (message) => {
+      const call = message as { type: string; args: [unknown[]] };
+      if (call.type !== 'call') return message;
+      posted.push(call.args[0].length);
+      if (++calls === 2 && abortOnRetry) controller.abort();
+      return message;
+    });
+    const document = label();
+    await sdk.validate(document);
+    // A new worker lacks the artwork: the call fails with resource.missing, and the page retries it once.
+    restart();
+    calls = 0;
+    const materialized = await sdk.materializeRecord(document, record(1), OPTIONS, { signal: controller.signal });
+    expect(calls).toBe(2);
+    const inline = await createPrinterSdk(wasm).materializeRecord(document, record(1), OPTIONS);
+    // Each materialization gets a new id; the rest is the same.
+    expect({ ...materialized, id: '' }).toEqual({ ...inline, id: '' });
+
+    restart();
+    calls = 0;
+    abortOnRetry = true;
+    controller = new AbortController();
+    const error = await sdk
+      .materializeRecord(document, record(2), OPTIONS, { signal: controller.signal })
+      .catch((thrown: unknown) => thrown);
+    expect(calls).toBe(2);
+    expect(posted.slice(-4)).toEqual([3, 3, 3, 3]);
+    expect(error).toBeInstanceOf(DOMException);
+    expect(error).toMatchObject({ name: 'AbortError', message: 'The call was cancelled.' });
+  });
+});

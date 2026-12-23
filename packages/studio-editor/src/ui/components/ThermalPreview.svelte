@@ -10,15 +10,14 @@
   let source: HTMLCanvasElement | undefined;
   let crisp = $state(false);
   // Re-render only for a new prepared document; pan, zoom and selection never reach the WASM rasteriser.
+  // A newer document cancels the render under way, so a stale one still queued in the engine worker never runs.
   $effect(() => {
     const target = document;
-    let cancelled = false;
-    draw(target, () => cancelled).catch((reason: unknown) => {
-      if (!cancelled) error = reason instanceof Error ? reason.message : String(reason);
+    const controller = new AbortController();
+    draw(target, controller.signal).catch((reason: unknown) => {
+      if (!controller.signal.aborted) error = reason instanceof Error ? reason.message : String(reason);
     });
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   });
   $effect(() => {
     paint(canvas, zoom);
@@ -47,10 +46,14 @@
       media?.removeEventListener('change', onRatioChange);
     };
   });
-  async function draw(target: LabelDocument, isCancelled: () => boolean) {
+  async function draw(target: LabelDocument, signal: AbortSignal) {
     try {
-      const preview = await sdk.render(target, { exactThermal: true, record: target.template?.currentRecord });
-      if (isCancelled()) return;
+      const preview = await sdk.render(
+        target,
+        { exactThermal: true, record: target.template?.currentRecord },
+        { signal },
+      );
+      if (signal.aborted) return;
       await tick();
       const full = source ?? globalThis.document.createElement('canvas');
       full.width = preview.width;
@@ -62,7 +65,7 @@
       paint(canvas, zoom);
       error = '';
     } catch (reason) {
-      if (!isCancelled()) error = reason instanceof Error ? reason.message : String(reason);
+      if (!signal.aborted) error = reason instanceof Error ? reason.message : String(reason);
     }
   }
   /**

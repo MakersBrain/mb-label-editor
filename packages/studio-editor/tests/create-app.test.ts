@@ -22,6 +22,7 @@ declare global {
       measure: number;
       materialize: number;
       page: string[];
+      worker: string[];
       posted: number[];
       received: number[];
       reset(): void;

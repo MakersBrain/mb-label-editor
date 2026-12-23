@@ -4,6 +4,8 @@
   continuous label, the printer's limits) on a short debounce, and in thermal mode shows the printer
   SDK's raster of it through ThermalPreview. The prepared document, its error and its warning are bound
   back to the canvas, which sizes the page from the prepared length and shows the messages in its chrome.
+  A change cancels the preparation under way, so its SDK calls still queued in the engine worker never run
+  (story E2-30).
 -->
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
@@ -41,6 +43,7 @@
   const rollSettings = $derived(continuousSettings(editor.document));
   // The SDK preview depends on the document, printer and SDK only; selection, pan and zoom must not re-run it.
   let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  let previewController: AbortController | undefined;
   let previewInputs: [LabelDocument, string | undefined, PrinterSdk | undefined] | undefined;
   $effect(() => {
     const document = editor.document;
@@ -57,16 +60,22 @@
     )
       return;
     previewInputs = [document, printerId, currentSdk];
-    if (previewTimer) clearTimeout(previewTimer);
+    cancelPreview();
     previewTimer = setTimeout(() => {
       previewTimer = undefined;
-      void preparePreview();
+      previewController = new AbortController();
+      void preparePreview(previewController.signal);
     }, 120);
   }
-  onDestroy(() => {
+  /** Drops the scheduled preparation and cancels the one under way: the inputs it prepares are stale. */
+  function cancelPreview() {
     if (previewTimer) clearTimeout(previewTimer);
-  });
-  async function preparePreview() {
+    previewTimer = undefined;
+    previewController?.abort();
+    previewController = undefined;
+  }
+  onDestroy(cancelPreview);
+  async function preparePreview(signal: AbortSignal) {
     const generation = ++previewGeneration;
     if (!sdk) {
       previewDocument = undefined;
@@ -91,6 +100,7 @@
                 printerModel: printer.id,
               }
             : undefined,
+          signal,
         },
       );
       if (generation === previewGeneration) {
@@ -107,7 +117,8 @@
         previewWarning = warnings.join(' ');
       }
     } catch (error) {
-      if (generation === previewGeneration) {
+      // A cancelled preparation was replaced by a newer one, which sets the preview.
+      if (generation === previewGeneration && !signal.aborted) {
         previewDocument = undefined;
         previewWarning = '';
         previewError = error instanceof Error ? error.message : String(error);

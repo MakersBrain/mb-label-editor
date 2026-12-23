@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { DOCUMENT_METHODS, type DocumentMethod, type DocumentMethods } from '../src/engine/document-methods.js';
+import {
+  CALL_PARAMETERS,
+  DOCUMENT_METHODS,
+  type DocumentMethod,
+  type DocumentMethods,
+  type DocumentParameters,
+} from '../src/engine/document-methods.js';
 import {
   isEngineError,
   type BuildInfo,
@@ -27,6 +33,7 @@ import {
   type HostService,
 } from '../src/engine/host.js';
 import type { BrowserSdk, SdkBuildInfo } from '../src/engine/printer-sdk-adapter.js';
+import type { SdkCall } from '../src/engine/sdk-types.js';
 import type { LabelDocument } from '../src/model/model.js';
 import type { StudioDocument } from '../src/model/generated.js';
 
@@ -475,6 +482,23 @@ describe('engine host types', () => {
     }>();
     expectTypeOf<Extract<HostRequest<DocumentMethods>, { method: 'measure' }>['args']>().toEqualTypeOf<
       [document: LabelDocument]
+    >();
+  });
+
+  it('finds the SdkCall where CALL_PARAMETERS says, and leaves it out of the arguments that cross (E2-30)', () => {
+    type Calls = typeof CALL_PARAMETERS;
+    expectTypeOf<{ [M in keyof Calls]: DocumentParameters<M>[Calls[M]] }>().toEqualTypeOf<{
+      [M in keyof Calls]: SdkCall | undefined;
+    }>();
+    expectTypeOf<{ -readonly [M in keyof Calls]: DocumentMethods[M]['args']['length'] }>().toEqualTypeOf<{
+      render: 1 | 2;
+      exportPdf: 1;
+      measure: 1;
+      materializeRecord: 2 | 3;
+      materializeZoneBatch: 3;
+    }>();
+    expectTypeOf<DocumentMethods['render']['args']>().toEqualTypeOf<
+      [document: LabelDocument, options?: { exactThermal?: boolean; record?: number }]
     >();
   });
 });
