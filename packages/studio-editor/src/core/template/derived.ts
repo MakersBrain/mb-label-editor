@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { DerivedField, TemplateData } from '../../model/model.js';
-import { evaluateTemplate, type EvaluationContext } from './evaluate.js';
+import type { EvaluationContext } from './context.js';
+import { evaluateTemplate } from './evaluate.js';
 
 /** A derived field name: like a CSV header, no braces, pipes or leading @ (reserved for built-ins). */
 export const DERIVED_NAME = /^[^\s{}|@][^{}|]*$/;
