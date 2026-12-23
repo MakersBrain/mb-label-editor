@@ -75,11 +75,14 @@ export function transferablesOf(value: unknown): ArrayBuffer[] {
   return [...buffers];
 }
 
-/** The side of a `Worker`, a worker's global scope or a `MessagePort` that a host uses. */
+/**
+ * The side of a `Worker`, a worker's global scope or a `MessagePort` that a host uses. All three emit `messageerror`
+ * for a message that arrived but could not be deserialized; an endpoint that never emits it may ignore the listener.
+ */
 export interface HostEndpoint {
   postMessage(message: unknown, transfer: Transferable[]): void;
-  addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
-  removeEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
+  addEventListener(type: 'message' | 'messageerror', listener: (event: MessageEvent) => void): void;
+  removeEventListener(type: 'message' | 'messageerror', listener: (event: MessageEvent) => void): void;
   /** A `MessagePort` delivers nothing to `addEventListener` until it is started. */
   start?(): void;
 }
@@ -166,11 +169,25 @@ export function createHostClient<T extends MethodTable, Info extends BuildInfo =
         settle(message.id)?.reject(engineErrorOf(message.error));
         break;
       case 'progress':
-        pending.get(message.id)?.onProgress?.(message.progress);
+        try {
+          pending.get(message.id)?.onProgress?.(message.progress);
+        } catch {
+          // Progress is advisory: a callback that throws must not throw out of the listener, and the call goes on.
+        }
         break;
     }
   };
+  // A message from the worker that could not be deserialized. Before `ready` settles it can only have been `ready`
+  // (a module this page cannot receive) or `start-failed`, so `ready` rejects. After that it was a call's answer or
+  // progress, and the event does not say which call's: every pending call rejects with `unknownError()` rather than
+  // one of them waiting forever. Later calls go on as usual.
+  const deserializeFailed = () => {
+    if (!started) rejectReady(unknownError());
+    started = true;
+    for (const id of [...pending.keys()]) settle(id)?.reject(unknownError());
+  };
   endpoint.addEventListener('message', listener);
+  endpoint.addEventListener('messageerror', deserializeFailed);
   endpoint.start?.();
 
   return {
@@ -211,6 +228,7 @@ export function createHostClient<T extends MethodTable, Info extends BuildInfo =
       if (closed) return;
       closed = error;
       endpoint.removeEventListener('message', listener);
+      endpoint.removeEventListener('messageerror', deserializeFailed);
       if (!started) rejectReady(error);
       started = true;
       for (const id of [...pending.keys()]) settle(id)?.reject(error);
@@ -225,7 +243,10 @@ export function createHostClient<T extends MethodTable, Info extends BuildInfo =
 export interface HostCallContext {
   /** Fires when the page cancels the call. A long handler checks it between chunks and stops. */
   readonly signal: AbortSignal;
-  /** Posts the call's progress to the page, while the call runs and is not cancelled. */
+  /**
+   * Posts the call's progress to the page, while the call runs and is not cancelled. Each call posts one message:
+   * throttling is the handler's job, at most a few times a second (between chunks, for example).
+   */
   progress(progress: EngineProgress): void;
 }
 /**
@@ -253,7 +274,11 @@ type Outcome = { ok: true; value: unknown } | { ok: false; error: EngineError };
 /**
  * Serves table `T` on `endpoint`, from the worker. It listens at once, so that no call posted while `start` runs is
  * lost, and queues the calls until `start` resolves. Then it posts `ready` and runs the queue; if `start` fails, it
- * posts `start-failed` and answers every call, queued or later, with the same error.
+ * posts `start-failed` and answers every call, queued or later, with the same error. If the module cannot be posted,
+ * `ready` goes without it, and the page compiles the module itself (E2-29).
+ *
+ * A handler holds the queue until it returns: nothing else runs in the worker meanwhile, a preview included. So a
+ * long job, such as a batch export (E2-30), posts each chunk as its own call, and other calls run between chunks.
  */
 export function serveHost<T extends MethodTable, Info extends BuildInfo = BuildInfo>(
   endpoint: HostEndpoint,
@@ -285,6 +310,8 @@ export function serveHost<T extends MethodTable, Info extends BuildInfo = BuildI
     scheduled = false;
     runNext().catch(ignore);
   };
+  // Under Node the channel would keep the process alive by itself; the endpoint is what should.
+  for (const port of [tick.port1, tick.port2]) (port as MessagePort & { unref?: () => void }).unref?.();
 
   const run = async (call: HostRequest<T>, context: HostCallContext): Promise<Outcome> => {
     try {
@@ -347,16 +374,23 @@ export function serveHost<T extends MethodTable, Info extends BuildInfo = BuildI
   endpoint.addEventListener('message', listener);
   endpoint.start?.();
 
+  const ready = (service: HostService<T, Info>) => {
+    const message: HostReady<Info> = { type: 'ready', buildInfo: service.buildInfo };
+    if (service.module !== undefined)
+      try {
+        post({ ...message, module: service.module });
+        return;
+      } catch {
+        // The module cannot be posted from here: the handlers are ready all the same, and the page compiles it.
+      }
+    post(message);
+  };
   (async () => {
     try {
       const service = await start();
       if (closed) return;
       handlers = service.handlers;
-      post({
-        type: 'ready',
-        buildInfo: service.buildInfo,
-        ...(service.module === undefined ? {} : { module: service.module }),
-      });
+      ready(service);
     } catch (error) {
       startError = engineErrorOf(error);
       post({ type: 'start-failed', error: startError });

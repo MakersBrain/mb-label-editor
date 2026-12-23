@@ -74,6 +74,20 @@ function channel() {
   return { page, worker, received };
 }
 
+/** An endpoint the test drives by hand: it keeps what the client posts and emits what the test gives it. */
+function fakeEndpoint() {
+  const target = new EventTarget();
+  const posted: unknown[] = [];
+  const endpoint: HostEndpoint = {
+    postMessage: (message) => posted.push(message),
+    addEventListener: (type, listener) => target.addEventListener(type, listener as EventListener),
+    removeEventListener: (type, listener) => target.removeEventListener(type, listener as EventListener),
+  };
+  const emit = (type: 'message' | 'messageerror', data?: unknown) =>
+    target.dispatchEvent(new MessageEvent(type, { data }));
+  return { endpoint, emit, posted };
+}
+
 function connect<T extends MethodTable = TestMethods, Info extends BuildInfo = BuildInfo>(
   start: () => HostService<T, Info> | Promise<HostService<T, Info>>,
   options?: HostClientOptions,
@@ -285,6 +299,72 @@ describe('engine host', () => {
     const part = whole.subarray(1, 3);
     expect(await transferring.client.call('bytes', [part])).toEqual(new Uint8Array([7, 8]));
     expect(whole).toEqual(new Uint8Array([5, 6, 7, 8]));
+  });
+
+  it('keeps calling when a progress callback throws', async () => {
+    const { client } = connect(() => ({ buildInfo, handlers: testHandlers().handlers }));
+    const seen: number[] = [];
+    const result = await client.call('count', [3], {
+      onProgress: ({ done }) => {
+        seen.push(done);
+        throw new Error('The progress bar is gone.');
+      },
+    });
+    expect(result).toBe(3);
+    expect(seen).toEqual([1, 2, 3]);
+  });
+
+  it('posts ready without the module when the module cannot be posted, and serves the calls', async () => {
+    const { page, worker } = channel();
+    const module = new WebAssembly.Module(new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
+    const endpoint: HostEndpoint = {
+      postMessage(message, transfer) {
+        if ((message as EngineMessage).type === 'ready' && 'module' in (message as object))
+          throw new DOMException('The module cannot be cloned.', 'DataCloneError');
+        worker.postMessage(message, transfer);
+      },
+      addEventListener: (type, listener) => worker.addEventListener(type, listener),
+      removeEventListener: (type, listener) => worker.removeEventListener(type, listener),
+      start: () => worker.start(),
+    };
+    const dispatcher = serveHost<TestMethods>(endpoint, () => ({
+      buildInfo,
+      module,
+      handlers: testHandlers().handlers,
+    }));
+    const client = createHostClient<TestMethods>(page);
+    cleanups.unshift(() => {
+      dispatcher.close();
+      client.close(unknownError());
+    });
+    expect(await client.ready).toEqual({ type: 'ready', buildInfo });
+    expect(await client.call('echo', ['served'])).toBe('SERVED');
+  });
+
+  it('rejects ready with an unknown error when a message before it cannot be deserialized', async () => {
+    const { endpoint, emit } = fakeEndpoint();
+    const client = createHostClient<TestMethods>(endpoint);
+    const call = client.call('echo', ['x']);
+    emit('messageerror');
+    await expect(client.ready).rejects.toEqual(unknownError());
+    await expect(call).rejects.toEqual(unknownError());
+  });
+
+  it('rejects every pending call when a later message cannot be deserialized, and goes on', async () => {
+    const { endpoint, emit, posted } = fakeEndpoint();
+    const client = createHostClient<TestMethods>(endpoint);
+    emit('message', { type: 'ready', buildInfo });
+    await client.ready;
+    const first = client.call('echo', ['a']);
+    const second = client.call('count', [2]);
+    emit('messageerror');
+    await expect(first).rejects.toEqual(unknownError());
+    await expect(second).rejects.toEqual(unknownError());
+
+    const later = client.call('echo', ['b']);
+    emit('message', { type: 'result', id: (posted.at(-1) as { id: number }).id, method: 'echo', value: 'B' });
+    expect(await later).toBe('B');
+    expect(await client.ready).toEqual({ type: 'ready', buildInfo });
   });
 
   it('reports a start failure in place of ready, and answers every call with it', async () => {
