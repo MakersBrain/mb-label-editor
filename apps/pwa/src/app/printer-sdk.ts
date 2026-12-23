@@ -2,7 +2,7 @@
 import init, * as wasm from '@makersbrain/printer-sdk/web';
 import {
   createPrinterSdk,
-  createWorkerSdk,
+  startWorkerSdk,
   type BrowserSdk,
   type EngineWorkerEndpoint,
   type PrinterSdkWasm,
@@ -14,21 +14,24 @@ let instance: Promise<BrowserSdk> | undefined;
 /**
  * Loads the WebAssembly printer SDK once; later calls share the first adapter, and so its diagnostics callback. The
  * document calls (render, measure, materialize, export, import, plan) run in the engine worker (engine-worker.ts);
- * the printer calls run on the page, on a module of its own.
+ * the printer calls run on the page, on an instance of its own of the module the worker compiled and posted (story
+ * E2-29), so the page never compiles it. Where the worker posts no module, or could not start, the page compiles the
+ * module itself, as it did before.
  */
 export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): Promise<BrowserSdk> {
   return (instance ??= (async () => {
-    // Started first, so the worker loads its module while the page loads its own.
     const worker = new Worker(new URL('./engine-worker.ts', import.meta.url), { type: 'module' });
-    try {
-      await init();
-    } catch (error) {
-      worker.terminate();
-      throw error;
-    }
-    const page = createPrinterSdk(perf ? countedOnPage(wasm, perf.page) : wasm);
     const endpoint = perf ? countedWorker(worker, perf) : worker;
-    return createWorkerSdk(endpoint, page, { diagnostics, onCall: perf && ((call) => perf[call]++) });
+    const page = async (module: WebAssembly.Module | undefined) => {
+      try {
+        await init(module && { module_or_path: module });
+      } catch (error) {
+        worker.terminate();
+        throw error;
+      }
+      return createPrinterSdk(perf ? countedOnPage(wasm, perf.page) : wasm);
+    };
+    return startWorkerSdk(endpoint, page, { diagnostics, onCall: perf && ((call) => perf[call]++) });
   })());
 }
 

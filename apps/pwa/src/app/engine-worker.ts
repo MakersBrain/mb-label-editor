@@ -3,11 +3,18 @@
  * The engine worker (story E2-28): it loads the printer SDK's WebAssembly module and serves today's adapter's
  * document methods to the page (`loadPrinterSdk` in printer-sdk.ts). The worker lives in the app because the editor
  * package does not import the SDK; it passes the module to the package's `serveEngine`.
+ *
+ * The worker compiles the module, not the page (story E2-29): it compiles it while it downloads, instantiates it,
+ * and gives `serveEngine` the compiled `WebAssembly.Module` too, which makes the page's calls once and posts it in
+ * `ready` for the page to instantiate.
  */
 import init, * as wasm from '@makersbrain/printer-sdk/web';
+// The module the glue would fetch itself; vite.config.ts names it, since the package exports no path to it.
+import moduleUrl from '@makersbrain/printer-sdk/module.wasm?url';
 import { serveEngine } from '@makersbrain/studio-editor/engine';
 
 serveEngine(async () => {
-  await init();
-  return wasm;
+  const module = await WebAssembly.compileStreaming(fetch(moduleUrl));
+  await init({ module_or_path: module });
+  return { wasm, module };
 });

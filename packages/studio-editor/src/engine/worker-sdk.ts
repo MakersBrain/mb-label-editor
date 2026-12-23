@@ -5,7 +5,9 @@
  * dispatcher of `host.ts`. `createWorkerSdk` runs on the page: it returns a `BrowserSdk` whose document methods call
  * the worker through the host client, and whose printer methods (`executePlan`, `statusPlan`, `parseStatus`,
  * `mediaPresets`, `printerDefinitions`) and `buildInfo` are the page's own adapter's. The host loads the module on
- * both sides, because this package does not depend on the SDK (E0-16).
+ * both sides, because this package does not depend on the SDK (E0-16). The worker compiles it once (story E2-29):
+ * it makes the page's calls once and posts the `WebAssembly.Module` in `ready`, and `startWorkerSdk` makes the page's
+ * adapter from it, so the page never compiles it; where `ready` carries none, the page compiles the module itself.
  *
  * What crosses, besides the arguments and results the method table types:
  *
@@ -258,12 +260,56 @@ const isDiagnostics = (value: unknown): value is DiagnosticsMessage =>
   typeof value === 'object' && value !== null && (value as { type?: unknown }).type === 'sdk-diagnostics';
 
 /**
- * Serves today's adapter in the engine worker. `load` returns the printer SDK's module once its `init()` has run;
+ * What the engine worker's `load` gives when it compiled the module itself (story E2-29): the functions of the
+ * instance, and the `WebAssembly.Module` they come from, which `ready` posts for the page to instantiate.
+ */
+export interface CompiledPrinterSdk {
+  wasm: PrinterSdkWasm;
+  module: WebAssembly.Module;
+}
+
+/** A Brother status frame with a valid header and a 62 mm roll: the warm-up's status reading. */
+function warmUpStatus(): Uint8Array {
+  const frame = new Uint8Array(32);
+  frame.set([0x80, 0x20, 0x42, 0x34]);
+  frame[10] = 62;
+  return frame;
+}
+
+/**
+ * Makes the calls the page makes on its own instance once, in the worker, before the module is posted: V8 compiles
+ * each WebAssembly function on its first call and keeps the code in the module, so the page instantiates a module
+ * whose functions are compiled already, and its first calls do not stall it (spike S3). These are `buildInfo`, which
+ * `createPrinterSdk` called, the printer catalogue and, for one printer of each protocol, its media, its status plan
+ * and a status reading. A call that fails has compiled what it ran all the same. `executePlan` is left out: it needs a
+ * printer, and a print waits on the printer anyway.
+ */
+async function warmUp(sdk: BrowserSdk): Promise<void> {
+  const attempt = async (call: () => Promise<unknown> | undefined) => {
+    try {
+      await call();
+    } catch {
+      // What the call ran is compiled all the same.
+    }
+  };
+  const printers = await sdk.printerDefinitions().catch(() => []);
+  const byProtocol = new Map(printers.map((printer) => [printer.protocols[0], printer]));
+  for (const printer of byProtocol.values()) {
+    await attempt(() => sdk.mediaPresets?.(printer));
+    await attempt(() => sdk.statusPlan?.(printer));
+    await attempt(() => sdk.parseStatus?.(printer, [warmUpStatus()]));
+  }
+}
+
+/**
+ * Serves today's adapter in the engine worker. `load` returns the printer SDK's module once its `init()` has run, or
+ * that module with the `WebAssembly.Module` it compiled (`CompiledPrinterSdk`, story E2-29): then the worker makes the
+ * page's calls once (`warmUp`) and posts the module in `ready`, for the page to instantiate instead of compiling it.
  * `serveEngine` listens before it is called, so a call the page posts meanwhile waits in the queue. If `load` fails,
  * every call fails with its error. `endpoint` is the worker's global scope unless a test passes a port.
  */
 export function serveEngine(
-  load: () => PrinterSdkWasm | Promise<PrinterSdkWasm>,
+  load: () => PrinterSdkWasm | CompiledPrinterSdk | Promise<PrinterSdkWasm | CompiledPrinterSdk>,
   endpoint: HostEndpoint = globalThis as unknown as HostEndpoint,
 ): HostDispatcher {
   const diagnostics = (event: SheetDiagnostic) => {
@@ -275,13 +321,15 @@ export function serveEngine(
   };
   const store = createResourceStore();
   return serveHost<WireMethods, SdkBuildInfo>(endpoint, async () => {
-    let wasm: PrinterSdkWasm;
+    let loaded: PrinterSdkWasm | CompiledPrinterSdk;
     try {
-      wasm = await load();
+      loaded = await load();
     } catch (error) {
       throw adapterEngineError(error);
     }
+    const { wasm, module } = 'wasm' in loaded ? loaded : { wasm: loaded, module: undefined };
     const sdk = createPrinterSdk(wasm, { diagnostics });
+    if (module) await warmUp(sdk);
     const handler =
       (method: DocumentMethod) =>
       async ([args, stamps, resources]: [readonly unknown[], WireStamp[], WireResources]): Promise<unknown> => {
@@ -298,7 +346,7 @@ export function serveEngine(
         return [value, store.strip(value, received)];
       };
     const handlers = Object.fromEntries(DOCUMENT_METHODS.map((method) => [method, handler(method)]));
-    return { buildInfo: sdk.buildInfo, handlers: handlers as unknown as HostHandlers<WireMethods> };
+    return { buildInfo: sdk.buildInfo, module, handlers: handlers as unknown as HostHandlers<WireMethods> };
   });
 }
 
@@ -336,6 +384,31 @@ export function createWorkerSdk(
   page: BrowserSdk,
   options: PrinterSdkOptions = {},
 ): BrowserSdk {
+  return connectWorker(worker, options).withPage(page);
+}
+
+/**
+ * `createWorkerSdk` with the page's adapter made from the module the worker posts in `ready` (story E2-29), so the
+ * page never compiles it: `instantiate` gets that module, or `undefined` where `ready` carries none or the worker
+ * could not start, and then compiles the module itself. Resolves once the worker is ready and the page's adapter is
+ * made; a worker that failed to start fails the document calls as `createWorkerSdk` says, and the printer calls run
+ * on the page's own module.
+ */
+export async function startWorkerSdk(
+  worker: EngineWorkerEndpoint,
+  instantiate: (module: WebAssembly.Module | undefined) => Promise<BrowserSdk>,
+  options: PrinterSdkOptions = {},
+): Promise<BrowserSdk> {
+  const connection = connectWorker(worker, options);
+  const module = await connection.client.ready.then(
+    (ready) => (ready.module instanceof WebAssembly.Module ? ready.module : undefined),
+    () => undefined,
+  );
+  return connection.withPage(await instantiate(module));
+}
+
+/** The page's side of the worker: the host client, and the `BrowserSdk` made once the page's adapter is there. */
+function connectWorker(worker: EngineWorkerEndpoint, options: PrinterSdkOptions) {
   const { diagnostics, onCall } = options;
   const client = createHostClient<WireMethods, SdkBuildInfo>(worker, { transferArguments: false });
   const resources = createResourceSender();
@@ -386,7 +459,7 @@ export function createWorkerSdk(
   const documentMethods = Object.fromEntries(DOCUMENT_METHODS.map((method) => [method, call(method)])) as {
     [M in DocumentMethod]: (...args: DocumentMethods[M]['args']) => Promise<DocumentMethods[M]['result']>;
   };
-  return {
+  const withPage = (page: BrowserSdk): BrowserSdk => ({
     ...documentMethods,
     buildInfo: page.buildInfo,
     // The adapter's methods read only its closure, never `this`, so they are taken as they are.
@@ -395,5 +468,6 @@ export function createWorkerSdk(
     parseStatus: page.parseStatus,
     mediaPresets: page.mediaPresets,
     printerDefinitions: page.printerDefinitions,
-  };
+  });
+  return { client, withPage };
 }
