@@ -64,10 +64,19 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
       kept = await (await caches.open(key)).match(url);
       if (kept) break;
     }
-    // Only a cache cleared between install and activate leaves nothing to copy; the fetch handler caches the file
-    // on first use then.
-    if (kept) await cache.put(url, kept);
-    else await fetchAndCache(new Request(url, { credentials: 'same-origin' })).catch(() => undefined);
+    if (kept) {
+      await cache.put(url, kept);
+      continue;
+    }
+    // Only a cache cleared between install and activate leaves nothing to copy. Wait for the write, so activation
+    // ends with the file cached; offline, the fetch handler caches it on first use instead.
+    try {
+      const request = new Request(url, { credentials: 'same-origin' });
+      const response = await fetch(request);
+      if (cacheable(request, response)) await cache.put(request, response);
+    } catch {
+      // Keep activating: a failed download must not keep the old caches alive.
+    }
   }
   await Promise.all(previous.map(key => caches.delete(key)));
   await self.clients.claim();
