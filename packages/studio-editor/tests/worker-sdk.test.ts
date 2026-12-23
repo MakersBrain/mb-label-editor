@@ -627,13 +627,22 @@ describe('a worker that stops (E2-32)', () => {
    * never loads one where it returns `'never'`. A worker's `terminate` stops its dispatcher, as the browser stops a
    * worker.
    */
-  function restartable(prepare: (worker: FakeWasm, index: number) => void | 'never' = () => undefined) {
+  function restartable(prepare: (worker: FakeWasm, index: number) => void | 'never' | 'compiled' = () => undefined) {
     const workers: { wasm: FakeWasm; port: MessagePort; terminated: boolean }[] = [];
     const startWorker = (): EngineWorkerEndpoint => {
       const wasm = fakeWasm();
-      const never = prepare(wasm, workers.length) === 'never';
+      const how = prepare(wasm, workers.length);
       const { port1, port2 } = new MessageChannel();
-      const dispatcher = serveEngine(() => (never ? new Promise<never>(() => undefined) : wasm), port2);
+      const dispatcher = serveEngine(
+        () =>
+          how === 'never'
+            ? new Promise<never>(() => undefined)
+            : how === 'compiled'
+              ? // The smallest valid module, as E2-29's worker gives it: the worker warms the module up first.
+                { wasm, module: new WebAssembly.Module(Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00)) }
+              : wasm,
+        port2,
+      );
       const worker = { wasm, port: port1, terminated: false };
       workers.push(worker);
       cleanups.push(() => {
@@ -686,6 +695,64 @@ describe('a worker that stops (E2-32)', () => {
     expect(workers[0].terminated).toBe(true);
     expect(await sdk.validate(document)).toEqual({ valid: true, errors: [] });
     expect(workers).toHaveLength(2);
+  });
+
+  it('stops a worker whose module traps inside a call the adapter wraps in an error of its own', async () => {
+    // The adapter turns any error of these into a DocumentMaterializationError (`materialize.unknown`).
+    const { sdk, workers } = restartable((worker, index) => {
+      if (index === 0) worker.materializeRecord.mockImplementation(trap);
+      if (index === 1) worker.materializeZoneBatch.mockImplementation(trap);
+    });
+    const document = defaultDocument();
+    await expect(sdk.materializeRecord(document, {})).rejects.toThrow(STOPPED);
+    expect(workers[0].terminated).toBe(true);
+    await expect(sdk.materializeZoneBatch(document, [{}], { zoneIds: ['a'] })).rejects.toThrow(STOPPED);
+    expect(workers[1].terminated).toBe(true);
+    expect(await sdk.validate(document)).toEqual({ valid: true, errors: [] });
+    expect(workers).toHaveLength(3);
+    expect(workers[2].terminated).toBe(false);
+  });
+
+  it('counts a call stack that ran out as a trap, and leaves other RangeErrors as they are', async () => {
+    const recursion = Object.assign(new Error('too much recursion'), { name: 'InternalError' });
+    const { sdk, workers } = restartable((worker, index) => {
+      if (index === 0)
+        worker.renderPng.mockImplementation(() => {
+          throw new RangeError('Maximum call stack size exceeded');
+        });
+      if (index === 1)
+        worker.renderPng.mockImplementation(() => {
+          throw recursion;
+        });
+      if (index === 2)
+        worker.renderPng.mockImplementationOnce(() => {
+          throw new RangeError('Invalid array length');
+        });
+    });
+    const document = defaultDocument();
+    await expect(sdk.exportPng(document)).rejects.toThrow(STOPPED);
+    await expect(sdk.exportPng(document)).rejects.toThrow(STOPPED);
+    expect(workers.map((worker) => worker.terminated)).toEqual([true, true]);
+    const error = await sdk.exportPng(document).catch((thrown: unknown) => thrown);
+    expect(String(error)).toBe('RangeError: Invalid array length');
+    expect([...(await sdk.exportPng(document))]).toEqual([137, 80, 78, 71]);
+    expect(workers).toHaveLength(3);
+    expect(workers[2].terminated).toBe(false);
+  });
+
+  it('fails the start of a worker whose module traps in the warm-up, and does not replace it', async () => {
+    const { sdk, workers } = restartable((worker, index) => {
+      worker.mediaPresets.mockImplementation(trap);
+      return index === 0 ? 'compiled' : undefined;
+    });
+    const document = defaultDocument();
+    for (let index = 0; index < 5; index++) {
+      const error = await sdk.validate(document).catch((thrown: unknown) => thrown);
+      expect(String(error)).toBe('RuntimeError: unreachable');
+    }
+    expect(workers).toHaveLength(1);
+    expect(workers[0].wasm.mediaPresets).toHaveBeenCalledOnce();
+    expect(workers[0].wasm.validateDocument).not.toHaveBeenCalled();
   });
 
   it('answers every call after a trap with engine.crashed, without calling the module again', async () => {

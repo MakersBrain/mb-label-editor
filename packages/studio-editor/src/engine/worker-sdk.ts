@@ -346,13 +346,69 @@ async function warmUp(sdk: BrowserSdk): Promise<void> {
 }
 
 /**
- * Whether the module trapped: an `unreachable` (a Rust panic), an access out of its memory, and the like. Its memory
- * may then be left half-written, so no later call may run on it.
+ * Whether the module trapped: an `unreachable` (a Rust panic), an access out of its memory and the like
+ * (`WebAssembly.RuntimeError`), or the call stack ran out (V8's `RangeError` "Maximum call stack size exceeded",
+ * Firefox's `InternalError` "too much recursion"). Its memory, its own stack and the borrows it holds may then be left
+ * half-written, so no later call may run on it. Other `RangeError`s are the adapter's own, and stay as they are.
  */
 const isTrap = (error: unknown) =>
-  typeof WebAssembly === 'object' &&
-  typeof WebAssembly.RuntimeError === 'function' &&
-  error instanceof WebAssembly.RuntimeError;
+  (typeof WebAssembly === 'object' &&
+    typeof WebAssembly.RuntimeError === 'function' &&
+    error instanceof WebAssembly.RuntimeError) ||
+  (error instanceof RangeError && /call stack/i.test(error.message)) ||
+  (error instanceof Error && error.name === 'InternalError' && /recursion/i.test(error.message));
+
+/**
+ * The trap of a module whose functions `guard` wraps: once one of them traps, the guard keeps the error, and every
+ * later call of any of them throws `engine.crashed` without running. A trap is caught where the function returns,
+ * before the adapter can wrap it in an error of its own (`materialize.unknown`, for one).
+ */
+interface TrapGuard {
+  readonly trap: unknown;
+  readonly trapped: boolean;
+  guard(module: PrinterSdkWasm): PrinterSdkWasm;
+  /** Counts `error` as a trap where it is one, though no guarded function threw it (the adapter ran out of stack). */
+  note(error: unknown): void;
+}
+function trapGuard(): TrapGuard {
+  let trapped = false;
+  let trap: unknown;
+  const caught = (error: unknown) => {
+    if (!trapped && isTrap(error)) [trapped, trap] = [true, error];
+    return error;
+  };
+  return {
+    get trap() {
+      return trap;
+    },
+    get trapped() {
+      return trapped;
+    },
+    note: caught,
+    guard(module) {
+      const entries = Object.entries(module).map(([name, value]) => [
+        name,
+        typeof value === 'function'
+          ? (...args: unknown[]) => {
+              if (trapped) throw crashedError();
+              let result: unknown;
+              try {
+                result = (value as (...input: unknown[]) => unknown)(...args);
+              } catch (error) {
+                throw caught(error);
+              }
+              return result instanceof Promise
+                ? result.catch((error: unknown) => {
+                    throw caught(error);
+                  })
+                : result;
+            }
+          : value,
+      ]);
+      return Object.fromEntries(entries) as PrinterSdkWasm;
+    },
+  };
+}
 
 /**
  * Serves today's adapter in the engine worker. `load` returns the printer SDK's module once its `init()` has run, or
@@ -362,7 +418,8 @@ const isTrap = (error: unknown) =>
  * every call fails with its error. `endpoint` is the worker's global scope unless a test passes a port.
  *
  * A call in which the module traps fails with `engine.crashed` (story E2-32), and so does every later call, without
- * touching the module: the page then replaces the worker.
+ * touching the module: the page then replaces the worker. A trap in the warm-up fails the start with the trap's
+ * error, as a module that could not load does, so the page does not replace that worker again and again.
  */
 export function serveEngine(
   load: () => PrinterSdkWasm | CompiledPrinterSdk | Promise<PrinterSdkWasm | CompiledPrinterSdk>,
@@ -376,7 +433,7 @@ export function serveEngine(
     }
   };
   const store = createResourceStore();
-  let trapped = false;
+  const guard = trapGuard();
   return serveHost<WireMethods, SdkBuildInfo>(endpoint, async () => {
     let loaded: PrinterSdkWasm | CompiledPrinterSdk;
     try {
@@ -385,12 +442,13 @@ export function serveEngine(
       throw adapterEngineError(error);
     }
     const { wasm, module } = isCompiled(loaded) ? loaded : { wasm: loaded, module: undefined };
-    const sdk = createPrinterSdk(wasm, { diagnostics });
+    const sdk = createPrinterSdk(guard.guard(wasm), { diagnostics });
     if (module) await warmUp(sdk);
+    if (guard.trapped) throw adapterEngineError(guard.trap);
     const handler =
       (method: DocumentMethod) =>
       async ([args, stamps, resources]: [readonly unknown[], WireStamp[], WireResources]): Promise<unknown> => {
-        if (trapped) throw crashedError();
+        if (guard.trapped) throw crashedError();
         // Throws `resource.missing`, an `EngineError` the host passes on as it is.
         const received = store.receive(args, resources);
         let value: unknown;
@@ -399,9 +457,10 @@ export function serveEngine(
           const call = sdk[method] as (...input: unknown[]) => Promise<unknown>;
           value = await call(...args);
         } catch (error) {
-          if (!isTrap(error)) throw adapterEngineError(error);
-          trapped = true;
-          throw crashedError();
+          // The adapter may have wrapped the trap in an error of its own: the guard saw it first.
+          guard.note(error);
+          if (guard.trapped) throw crashedError();
+          throw adapterEngineError(error);
         }
         return [value, store.strip(value, received)];
       };
