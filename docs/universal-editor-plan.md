@@ -1816,3 +1816,15 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   0.2.0 and mb-studio-sdk 0.1.0, no registry publishing in E2, the pin
   files `printer-sdk-ref` and `studio-sdk-ref`, the printers-only build and
   the freeze. Nothing changes for users.
+- 2026-12-23 — E2-27 is done, reviewed. The service worker precaches the
+  engine at install (the build lists the WebAssembly module, the entry
+  chunk, its stylesheet and the interface fonts in `sw.js`, and fails when
+  it cannot), and a release keeps every unchanged file instead of
+  downloading it again. `npm run test:pwa-release` renders a thermal
+  preview offline right after install, with no document opened, and checks
+  that a rebuild fetches only the changed file. Both nginx sites serve the
+  module, JavaScript and CSS gzip-compressed from precompressed copies
+  (9,566,117 bytes to 3,220,722 for today's module). The public site
+  already compresses at Cloudflare, which sent brotli at 3,017,017 bytes;
+  check its `content-encoding` after the next deploy. Users of an
+  installed Studio can render offline sooner; nothing else changes.

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { defineConfig, searchForWorkspaceRoot } from 'vite';
+import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite';
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { driveConfig } from './src/integrations/google-drive/config.js';
+import { precacheFiles } from './precache.js';
 /** Short commit identifier shown in the editor footer; MB_BUILD_TAG overrides git for builds without a repository. */
 function buildTag(): string {
   const explicit = process.env.MB_BUILD_TAG?.trim();
@@ -58,15 +60,51 @@ export default defineConfig({
         }
       },
     },
-    {
-      name: 'mb-version-service-worker-cache',
-      closeBundle() {
-        const serviceWorkerPath = `${process.cwd()}/dist/sw.js`;
-        if (!existsSync(serviceWorkerPath)) return;
-        const source = readFileSync(serviceWorkerPath, 'utf8');
-        writeFileSync(serviceWorkerPath, source.replace(/const CACHE = '[^']+';/, `const CACHE = '${cacheKey}';`));
-      },
-    },
+    (() => {
+      let root = '';
+      let base = '';
+      let outDir = '';
+      let engineDir = '';
+      let precache: string[] = [];
+      /** Replaces the one line `pattern` matches in sw.js; a reformatted sw.js fails the build instead of shipping. */
+      const rewrite = (source: string, pattern: RegExp, line: string) => {
+        if (source.match(new RegExp(pattern, 'g'))?.length !== 1) {
+          throw new Error(`dist/sw.js must contain exactly one line matching ${pattern} for the build to fill in.`);
+        }
+        return source.replace(pattern, () => line);
+      };
+      return {
+        name: 'mb-version-service-worker-cache',
+        apply: 'build',
+        configResolved(config) {
+          root = config.root;
+          base = config.base;
+          outDir = resolve(config.root, config.build.outDir);
+        },
+        async buildStart() {
+          // The engine's glue and module live in the SDK package's web build; its files are found by that directory.
+          const glue = await this.resolve('@makersbrain/printer-sdk/web');
+          if (!glue) throw new Error('Cannot resolve the printer SDK web build to precache the engine.');
+          engineDir = dirname(glue.id);
+        },
+        generateBundle(_options, bundle) {
+          // E2-38 passes leaveOut for the PDF import module, which is cached on first use (question 11).
+          precache = precacheFiles(bundle, { root, base, engineDir, warn: (message) => this.warn(message) });
+          if (!precache.some((file) => file.endsWith('.wasm'))) {
+            throw new Error(`The service worker precache found no engine module in ${engineDir}.`);
+          }
+        },
+        closeBundle() {
+          const serviceWorkerPath = resolve(outDir, 'sw.js');
+          if (!existsSync(serviceWorkerPath))
+            throw new Error(`The build wrote no service worker at ${serviceWorkerPath}.`);
+          let source = readFileSync(serviceWorkerPath, 'utf8');
+          source = rewrite(source, /const CACHE = '[^']+';/, `const CACHE = '${cacheKey}';`);
+          source = rewrite(source, /const PRECACHE = \[[^\]]*\];/, `const PRECACHE = ${JSON.stringify(precache)};`);
+          writeFileSync(serviceWorkerPath, source);
+        },
+      } satisfies Plugin;
+    })(),
   ],
   server: {
     host: '127.0.0.1',

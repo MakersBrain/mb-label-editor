@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { precacheFiles } from './precache.ts';
+
+const root = '/work/mb-studio/apps/pwa';
+const engineDir = '/work/mb-printer-sdk/crates/mb-printer-wasm/pkg/web';
+
+const chunk = (fileName, modules, extra = {}) => ({
+  type: 'chunk',
+  fileName,
+  isEntry: false,
+  imports: [],
+  modules: Object.fromEntries(modules.map((id) => [id, {}])),
+  viteMetadata: { importedCss: new Set(), importedAssets: new Set() },
+  ...extra,
+});
+const asset = (fileName, originalFileNames, source = '') => ({ type: 'asset', fileName, originalFileNames, source });
+const bundleOf = (...outputs) => Object.fromEntries(outputs.map((output) => [output.fileName, output]));
+
+/** A build shaped like today's: the glue sits in the entry chunk, the readers load on first use. */
+const build = (...extra) =>
+  bundleOf(
+    chunk('assets/index-a.js', [`${root}/src/main.ts`, `${engineDir}/mb_printer_wasm.js`], {
+      isEntry: true,
+      imports: ['assets/shared-b.js'],
+      viteMetadata: { importedCss: new Set(['assets/index-c.css']), importedAssets: new Set() },
+    }),
+    chunk('assets/shared-b.js', [`${root}/src/shared.ts`]),
+    chunk('assets/parquet-d.js', [`${root}/src/parquet.ts`], { isDynamicEntry: true }),
+    asset(
+      'assets/index-c.css',
+      [],
+      '@font-face{src:url(./plex-latin-e.woff2) format("woff2")}.x{background:url("data:image/png;base64,AA")}',
+    ),
+    asset('assets/plex-latin-e.woff2', ['../../node_modules/@makersbrain/ui/fonts/plex-latin.woff2']),
+    asset('assets/merriweather-f.ttf', ['../../packages/studio-editor/assets/merriweather.ttf']),
+    asset('assets/mb_printer_wasm_bg-g.wasm', [
+      '../../../mb-printer-sdk/crates/mb-printer-wasm/pkg/web/mb_printer_wasm_bg.wasm',
+    ]),
+    asset('assets/duckdb-eh-h.wasm', ['../../node_modules/@duckdb/duckdb-wasm/dist/duckdb-eh.wasm']),
+    ...extra,
+  );
+
+test('lists the entry, its imports, CSS and fonts, and the engine module, but no reader or label font', () => {
+  assert.deepEqual(precacheFiles(build(), { root, base: './', engineDir }), [
+    'assets/index-a.js',
+    'assets/index-c.css',
+    'assets/mb_printer_wasm_bg-g.wasm',
+    'assets/plex-latin-e.woff2',
+    'assets/shared-b.js',
+  ]);
+});
+
+test('lists a chunk that holds engine code outside the entry, with its imports', () => {
+  const files = precacheFiles(
+    build(
+      chunk('assets/engine-worker-i.js', [`${engineDir}/mb_printer_wasm.js`, `${root}/src/app/engine-worker.ts`], {
+        imports: ['assets/protocol-j.js'],
+      }),
+      chunk('assets/protocol-j.js', [`${root}/src/protocol.ts`]),
+    ),
+    { root, base: './', engineDir },
+  );
+  assert.ok(files.includes('assets/engine-worker-i.js'));
+  assert.ok(files.includes('assets/protocol-j.js'));
+});
+
+test('leaves out an engine file fetched on first use, such as the PDF import module', () => {
+  const pdf = (path) => path.includes('/mb_pdf_import');
+  const bundle = build(
+    chunk('assets/pdf-import-k.js', [`${engineDir}/mb_pdf_import.js`], { isDynamicEntry: true }),
+    asset('assets/mb_pdf_import_bg-l.wasm', [
+      '../../../mb-printer-sdk/crates/mb-printer-wasm/pkg/web/mb_pdf_import_bg.wasm',
+    ]),
+  );
+  const all = precacheFiles(bundle, { root, base: './', engineDir });
+  assert.ok(all.includes('assets/pdf-import-k.js') && all.includes('assets/mb_pdf_import_bg-l.wasm'));
+  const files = precacheFiles(bundle, { root, base: './', engineDir, leaveOut: pdf });
+  assert.ok(!files.includes('assets/pdf-import-k.js'));
+  assert.ok(!files.includes('assets/mb_pdf_import_bg-l.wasm'));
+  assert.ok(files.includes('assets/mb_printer_wasm_bg-g.wasm'));
+});
+
+test('a sibling directory whose name starts like the engine directory is not the engine', () => {
+  const files = precacheFiles(
+    build(asset('assets/other-m.wasm', ['../../../mb-printer-sdk/crates/mb-printer-wasm/pkg/web-extra/other.wasm'])),
+    { root, base: './', engineDir },
+  );
+  assert.ok(!files.includes('assets/other-m.wasm'));
+});
+
+test('resolves stylesheet URLs against an absolute base, skips data: URLs and reports the rest', () => {
+  const css = (source) =>
+    build(asset('assets/index-c.css', [], source), asset('assets/bitter-n.woff2', ['../../fonts/bitter.woff2']));
+  const warnings = [];
+  const options = { root, base: '/mb-studio/', engineDir, warn: (message) => warnings.push(message) };
+  const files = precacheFiles(
+    css(
+      '@font-face{src:url(/mb-studio/assets/plex-latin-e.woff2)}@font-face{src:url( "./bitter-n.woff2?v=1#x" )}' +
+        '.a{background:url(data:image/svg+xml;utf8,<svg/>)}.b{background:url(https://example.com/a.png)}' +
+        '.c{background:url(/elsewhere/missing.png)}',
+    ),
+    options,
+  );
+  assert.ok(files.includes('assets/plex-latin-e.woff2'));
+  assert.ok(files.includes('assets/bitter-n.woff2'));
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /\/elsewhere\/missing\.png/);
+});
