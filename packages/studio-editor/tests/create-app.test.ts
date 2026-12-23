@@ -23,6 +23,8 @@ declare global {
       materialize: number;
       page: string[];
       worker: string[];
+      posted: number[];
+      received: number[];
       reset(): void;
     };
   }
