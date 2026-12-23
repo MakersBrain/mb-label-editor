@@ -17,11 +17,12 @@ export interface BatchPage {
  * consecutive zones before the SDK lays them out.
  *
  * Each record, or each zone batch of up to 100 pages, is one SDK call, which the
- * engine worker runs on its own (story E2-30): a preview asked for meanwhile runs
- * before the next call. Between chunks (20 records, or one zone batch) the batch
- * stops if `call.signal` has fired, rejecting with its reason, and reports the
- * records done to `call.onProgress`, a count that only rises and ends at the total.
- * The signal also cancels the call under way.
+ * engine worker runs on its own (story E2-30): a call the page makes meanwhile, a
+ * preview's for one, runs before the next. Between chunks (20 records, or one zone
+ * batch) the batch stops if `call.signal` has fired, and reports to
+ * `call.onProgress` the labels done, each copy of a record counted once: a count
+ * that only rises and ends at the total. The signal also cancels the call under way;
+ * whenever it fires, the batch rejects with its reason.
  */
 export async function materializeBatchPages(
   document: LabelDocument,
@@ -52,46 +53,58 @@ export async function materializeBatchPages(
     if (bytes > 128 * 1024 * 1024) throw new Error('Batch too large. Reduce image sizes or select fewer rows.');
     pages.push({ document: page, copies, record });
   }
-  const progress = (done: number, total: number) => {
+  // One slot per label: each record once per copy.
+  const slots = template.records.flatMap((_row, index) => Array<number>(quantities?.counts[index] ?? 1).fill(index));
+  const progress = (done: number) => {
     try {
-      call.onProgress?.({ done, total });
+      call.onProgress?.({ done, total: slots.length });
     } catch {
       // Progress is advisory: a callback that throws does not stop the batch.
     }
   };
+  // A call cancelled by the signal rejects with its own error; the batch rejects with the signal's reason.
+  const cancellable = async <T>(pending: Promise<T>): Promise<T> => {
+    try {
+      return await pending;
+    } catch (error) {
+      signal?.throwIfAborted();
+      throw error;
+    }
+  };
   if (!zoneIds.length) {
-    const total = template.records.length;
-    for (let index = 0; index < total; index++) {
+    let done = 0;
+    for (let index = 0; index < template.records.length; index++) {
       const copies = quantities?.counts[index] ?? 1;
       if (!copies) continue;
       if (pages.length && pages.length % 20 === 0) {
-        progress(index, total);
+        progress(done);
         await new Promise((resolve) => setTimeout(resolve, 0));
       }
       signal?.throwIfAborted();
-      add(await materializer.materializeRecord(layout, resolve(index), options, { signal }), copies, index);
+      add(
+        await cancellable(materializer.materializeRecord(layout, resolve(index), options, { signal })),
+        copies,
+        index,
+      );
+      done += copies;
     }
-    progress(total, total);
+    progress(slots.length);
     return pages;
   }
   // Keep each request on a page boundary. The SDK limits a single zone
   // batch to 100 pages and 10,000 records.
-  const slots = template.records.flatMap((_row, index) => Array<number>(quantities?.counts[index] ?? 1).fill(index));
   const size = zoneIds.length * Math.min(100, Math.floor(10_000 / zoneIds.length));
   if (!size) throw new Error('Too many media zones.');
   for (let start = 0; start < slots.length; start += size) {
     if (start) await new Promise((resolve) => setTimeout(resolve, 0));
     signal?.throwIfAborted();
     const rows = slots.slice(start, start + size);
-    const documents = await materializer.materializeZoneBatch(
-      layout,
-      rows.map(resolve),
-      { ...options, zoneIds },
-      { signal },
+    const documents = await cancellable(
+      materializer.materializeZoneBatch(layout, rows.map(resolve), { ...options, zoneIds }, { signal }),
     );
     if (documents.length !== Math.ceil(rows.length / zoneIds.length)) throw new Error('Incomplete zone batch.');
     documents.forEach((page, index) => add(page, 1, rows[index * zoneIds.length]));
-    progress(start + rows.length, slots.length);
+    progress(start + rows.length);
   }
   return pages;
 }

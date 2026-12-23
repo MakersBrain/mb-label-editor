@@ -143,6 +143,54 @@ describe('materialization for review, PDF and print', () => {
     expect(zoned.materializeZoneBatch.mock.calls.map((call) => call[3]?.signal)).toEqual([signal, signal, signal]);
   });
 
+  it("rejects with the signal's reason when the call under way is cancelled, per record or per zone batch", async () => {
+    const cancelled = () => new DOMException('The call was cancelled.', 'AbortError');
+    const perRecord = new AbortController();
+    const sdk = materializer();
+    sdk.materializeRecord.mockImplementationOnce(async () => {
+      perRecord.abort();
+      throw cancelled();
+    });
+    // The reason is read once the batch has rejected: the abort happens during the call.
+    const record = await materializeBatchPages(dataLabel(), sdk, [], 'copies', { signal: perRecord.signal }).catch(
+      (error: unknown) => error,
+    );
+    expect(record).toBe(perRecord.signal.reason);
+
+    const perZone = new AbortController();
+    const zoned = materializer();
+    zoned.materializeZoneBatch.mockImplementationOnce(async () => {
+      perZone.abort();
+      throw cancelled();
+    });
+    const zone = await materializeBatchPages(dataLabel(), zoned, ['a'], 'copies', { signal: perZone.signal }).catch(
+      (error: unknown) => error,
+    );
+    expect(zone).toBe(perZone.signal.reason);
+
+    // Without an abort, an SDK error is the batch's error.
+    const failing = materializer();
+    failing.materializeRecord.mockRejectedValueOnce(new Error('A template expression could not be evaluated.'));
+    await expect(
+      materializeBatchPages(dataLabel(), failing, [], 'copies', { signal: new AbortController().signal }),
+    ).rejects.toThrow('A template expression could not be evaluated.');
+  });
+
+  it('counts labels in both paths, each copy of a record once', async () => {
+    const progress: { done: number; total: number }[] = [];
+    // Records of 4, 0 and 2 copies: six labels.
+    await materializeBatchPages(dataLabel(), materializer(), [], 'copies', {
+      onProgress: (step) => progress.push(step),
+    });
+    await materializeBatchPages(dataLabel(), materializer(), ['a'], 'copies', {
+      onProgress: (step) => progress.push(step),
+    });
+    expect(progress).toEqual([
+      { done: 6, total: 6 },
+      { done: 6, total: 6 },
+    ]);
+  });
+
   it('ignores a column named copies for ordinary editor batches', async () => {
     const label = dataLabel();
     label.template!.derived = [];

@@ -92,6 +92,34 @@ describe('studio editor batch PDF', () => {
     expect(second).toHaveBeenCalledTimes(2);
   });
 
+  it("rejects with the signal's reason when the chunk under way is cancelled, in one request or several", async () => {
+    // An SDK call cancelled by the signal rejects with its own error, as the engine worker's proxy does.
+    const cancelling = (controller: AbortController) =>
+      vi.fn(async (_documents: LabelDocument[], call?: { signal?: AbortSignal }) => {
+        controller.abort();
+        if (call?.signal?.aborted) throw new DOMException('The call was cancelled.', 'AbortError');
+        throw new Error('The signal did not reach the call.');
+      });
+    // Each reason is read once the export has rejected: the abort happens during the chunk.
+    const single = new AbortController();
+    const one = await exportBatchPdf({ exportPdf: cancelling(single) }, records().slice(1, 4), {
+      signal: single.signal,
+    }).catch((error: unknown) => error);
+    expect(one).toBe(single.signal.reason);
+    const several = new AbortController();
+    const chunked = await exportBatchPdf({ exportPdf: cancelling(several) }, records(), {
+      signal: several.signal,
+    }).catch((error: unknown) => error);
+    expect(chunked).toBe(several.signal.reason);
+    // Another failure keeps its own error.
+    const failing = vi.fn(async () => {
+      throw new Error('PDF render failed');
+    });
+    await expect(
+      exportBatchPdf({ exportPdf: failing }, records(), { signal: new AbortController().signal }),
+    ).rejects.toThrow('PDF render failed');
+  });
+
   it('goes on when a progress callback throws', async () => {
     const data = await exportBatchPdf({ exportPdf: nodeExport() }, records(), {
       onProgress: () => {

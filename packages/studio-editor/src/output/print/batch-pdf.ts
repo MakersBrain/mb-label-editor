@@ -16,10 +16,11 @@ export const maxBatchPdfPages = maxBatchLabels;
  * Export resolved labels in order, preserving the SDK's physical page size and monochrome artwork.
  *
  * Each chunk is one SDK call, which the engine worker runs on its own (story E2-30): whatever the page asks for while
- * a chunk runs, a preview's render for one, runs before the next chunk starts. Between chunks the export stops if
- * `call.signal` has fired, rejecting with its reason, and reports the labels done so far to `call.onProgress`, a count
- * that only rises and ends at the total. The signal also cancels the chunk under way, so the export stops within one
- * chunk.
+ * a chunk runs, a preview's render for one, runs before the next chunk starts. That holds call by call: a preview
+ * that makes two calls, a measurement and then a render, may see one chunk run between them. Between chunks the
+ * export stops if `call.signal` has fired, and reports the labels done so far to `call.onProgress`, a count that only
+ * rises and ends at the total. The signal also cancels the chunk under way, so the export stops within one chunk;
+ * whenever it fires, the export rejects with its reason.
  */
 export async function exportBatchPdf(
   sdk: Pick<PrinterSdk, 'exportPdf'>,
@@ -55,12 +56,18 @@ export async function exportBatchPdf(
       // Progress is advisory: a callback that throws does not stop the export.
     }
   };
+  // A chunk cancelled by the signal rejects with its own error; the export rejects with the signal's reason.
+  const exportChunk = async (documents: LabelDocument[]) => {
+    try {
+      return await sdk.exportPdf(documents, { signal });
+    } catch (error) {
+      signal?.throwIfAborted();
+      throw error;
+    }
+  };
 
   if (total === jobs.length && groups.length === 1) {
-    const data = await sdk.exportPdf(
-      jobs.map((job) => job.document),
-      { signal },
-    );
+    const data = await exportChunk(jobs.map((job) => job.document));
     if (data.byteLength > maxPdfBytes) throw new Error('PDF too large. Select fewer labels.');
     progress(total);
     return data;
@@ -73,10 +80,7 @@ export async function exportBatchPdf(
   let done = 0;
   for (const rows of groups) {
     signal?.throwIfAborted();
-    const data = await sdk.exportPdf(
-      rows.map((job) => job.document),
-      { signal },
-    );
+    const data = await exportChunk(rows.map((job) => job.document));
     bytes += data.byteLength;
     if (bytes > maxPdfBytes) throw new Error('PDF too large. Select fewer labels.');
     const source = await PDFDocument.load(data, { updateMetadata: false });

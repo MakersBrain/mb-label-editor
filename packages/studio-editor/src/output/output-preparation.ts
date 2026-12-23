@@ -42,8 +42,8 @@ type Measurement = Awaited<ReturnType<DocumentMeasurer['measure']>>;
 interface CachedMeasurement {
   pending: Promise<Measurement>;
   waiting: number;
-  settled: boolean;
-  controller: AbortController;
+  /** Present until the measurement settles. */
+  controller?: AbortController;
 }
 const measurementCaches = new WeakMap<DocumentMeasurer, Map<string, CachedMeasurement>>();
 
@@ -107,16 +107,15 @@ async function cachedMeasurement(document: LabelDocument, measurer: DocumentMeas
     const started: CachedMeasurement = {
       pending: measurer.measure(document, { signal: controller.signal }),
       waiting: 0,
-      settled: false,
       controller,
     };
     entry = started;
     cache.set(key, started);
     if (cache.size > 64) cache.delete(cache.keys().next().value!);
     started.pending.then(
-      () => (started.settled = true),
+      () => (started.controller = undefined),
       () => {
-        started.settled = true;
+        started.controller = undefined;
         if (cache.get(key) === started) cache.delete(key);
       },
     );
@@ -136,7 +135,7 @@ async function cachedMeasurement(document: LabelDocument, measurer: DocumentMeas
   } finally {
     if (stop) signal?.removeEventListener('abort', stop);
     shared.waiting--;
-    if (!shared.waiting && !shared.settled && signal?.aborted) {
+    if (!shared.waiting && shared.controller && signal?.aborted) {
       if (cache.get(key) === shared) cache.delete(key);
       shared.controller.abort();
     }
