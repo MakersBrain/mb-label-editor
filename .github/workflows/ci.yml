@@ -1,15 +1,61 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 name: CI
-on: [push, pull_request]
+on:
+  # Branch work is tested through its pull request; main is tested on every merge.
+  # Nothing else (deploy-pages.yml, release.yml) waits on this workflow.
+  push:
+    branches: [main]
+  pull_request:
 permissions: { contents: read }
+env:
+  RUST_TOOLCHAIN: 1.98.0
+  NODE_VERSION: 22
+# One run per pull request: a new push cancels the run it supersedes. Every commit on main
+# gets its own group, so main runs are never cancelled or skipped.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
+  # A pull request that changes only prose skips the static and browser jobs; anything else,
+  # and every push to main, runs everything.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      docs-only: ${{ steps.diff.outputs.docs-only }}
+    steps:
+      # A pull request checks out its merge commit; at depth 2 that includes its first parent,
+      # the base branch it would merge into.
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 2, persist-credentials: false }
+      - id: diff
+        env: { EVENT: '${{ github.event_name }}' }
+        run: |
+          set -euo pipefail
+          docs_only=false
+          if [[ "$EVENT" == pull_request ]] && git rev-parse --verify --quiet 'HEAD^2' > /dev/null; then
+            # --no-renames lists both sides of a move, so moving a file into docs/ counts its old path.
+            changed=$(git diff --name-only --no-renames 'HEAD^1' HEAD)
+            # File names come from the pull request; keep them from being read as workflow commands.
+            token=$(cat /proc/sys/kernel/random/uuid)
+            echo "::stop-commands::$token"
+            printf 'Changed files:\n%s\n' "$changed"
+            echo "::$token::"
+            # Markdown under docs/ and the top-level prose that no check, test or build in this
+            # workflow reads (release.yml copies README, CHANGELOG and VERSIONING into its release
+            # artifacts and runs its own checks). Not listed, so they run everything: THIRD_PARTY_NOTICES.md (check:licenses and the
+            # PWA build read it), package and integration READMEs (packed or shipped), anything else.
+            prose='^(docs/.+\.md|README\.md|CHANGELOG\.md|VERSIONING\.md|DEPLOYMENT\.md|INKSCAPE_TOOL_PLAN\.md)$'
+            if [[ -n "$changed" ]] && ! grep -qvE "$prose" <<< "$changed"; then docs_only=true; fi
+          fi
+          echo "docs-only=$docs_only" | tee -a "$GITHUB_OUTPUT"
   sheets-addon:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with: { node-version: 22 }
+        with: { node-version: '${{ env.NODE_VERSION }}' }
       - run: npm run test:sheets
       - name: Package standalone Sheets add-on
         run: |
@@ -18,7 +64,21 @@ jobs:
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: sheets-addon, path: dist/sheets-addon/*.json, if-no-files-found: error }
-  verify:
+  # Runs on every pull request, docs-only ones included. Prettier needs only the lockfile's
+  # tools, not the SDK or UI checkouts.
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npm run format:check
+  # Type checks, lint, policy checks, unit tests, the build and the package test.
+  static:
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mb-studio } }
     steps:
@@ -42,6 +102,70 @@ jobs:
             *) echo "::error::.github/sdk-ref names a commit that is not on mb-printer-sdk main ($status). Merge the SDK change first, then run npm run sdk:pin."; exit 1 ;;
           esac
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { repository: MakersBrain/mb-ui, path: mb-ui }
+      # The SDK package is a pure function of the pinned SDK commit and the toolchain, so a
+      # build of the same pin is reused instead of recompiling wasm-bindgen and the SDK.
+      # The browser job uses the same key and paths, so both share one entry.
+      - id: sdk_wasm
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          key: sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.ref }}-rust${{ env.RUST_TOOLCHAIN }}-node${{ env.NODE_VERSION }}
+          path: |
+            mb-printer-sdk/crates/mb-printer-wasm/pkg
+            mb-printer-sdk/crates/mb-printer-wasm/dist
+            mb-printer-sdk/crates/mb-printer-wasm/LICENSE
+      # This job compiles Rust only to build the SDK, so a cache hit needs no toolchain.
+      - if: steps.sdk_wasm.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
+        with: { toolchain: '${{ env.RUST_TOOLCHAIN }}', targets: wasm32-unknown-unknown }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '${{ env.NODE_VERSION }}'
+          cache: npm
+          cache-dependency-path: |
+            mb-studio/package-lock.json
+            mb-printer-sdk/crates/mb-printer-wasm/package-lock.json
+      - if: steps.sdk_wasm.outputs.cache-hit != 'true'
+        run: npm ci && npm run build
+        working-directory: mb-printer-sdk/crates/mb-printer-wasm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run check:runes
+      - run: npm run check:breakpoints
+      - run: npm run lint
+      - run: npm run check:workflows
+      - run: npm run check:licenses
+      # Reads the schema at .github/sdk-ref from the SDK checkout above, which fetched that commit.
+      - run: npm run check:model-types
+      # Regenerates the v5 corpus with today's editor and compares it with the SDK's copy at .github/sdk-ref.
+      - run: npm run check:v5-corpus
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:package
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: studio-pwa, path: mb-studio/apps/pwa/dist }
+  # Playwright against the dev server and the real printer CLI, split across two runners.
+  browser:
+    name: browser (${{ matrix.shard }}/2)
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2] }
+    defaults: { run: { working-directory: mb-studio } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { path: mb-studio }
+      - id: sdk
+        # The static job checks that this pin is on the SDK's main.
+        run: echo "ref=$(tr -d '[:space:]' < .github/sdk-ref)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: MakersBrain/mb-printer-sdk
+          path: mb-printer-sdk
+          ref: '${{ steps.sdk.outputs.ref }}'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: MakersBrain/mb-printer-cli
           path: cli-integration/mb-printer-cli
@@ -61,41 +185,104 @@ jobs:
           ref: '${{ steps.cli_sdk.outputs.ref }}'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { repository: MakersBrain/mb-ui, path: mb-ui }
+      - id: sdk_wasm
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          key: sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.ref }}-rust${{ env.RUST_TOOLCHAIN }}-node${{ env.NODE_VERSION }}
+          path: |
+            mb-printer-sdk/crates/mb-printer-wasm/pkg
+            mb-printer-sdk/crates/mb-printer-wasm/dist
+            mb-printer-sdk/crates/mb-printer-wasm/LICENSE
       - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
-        with: { toolchain: 1.98.0, targets: wasm32-unknown-unknown }
+        with: { toolchain: '${{ env.RUST_TOOLCHAIN }}', targets: wasm32-unknown-unknown }
+      # The org allows only GitHub-owned actions and a short list, so the CLI's Cargo cache uses
+      # actions/cache directly. The CLI builds the SDK crates by path, so the key names that
+      # SDK commit as well as the lockfile. Pull requests read main's entry; only main writes
+      # it (see the save step), so a single entry stays warm instead of one per pull request.
+      - id: cli_cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          key: printer-cli-${{ runner.os }}-rust${{ env.RUST_TOOLCHAIN }}-${{ steps.cli_sdk.outputs.ref }}-${{ hashFiles('cli-integration/mb-printer-cli/Cargo.lock') }}
+          restore-keys: printer-cli-${{ runner.os }}-rust${{ env.RUST_TOOLCHAIN }}-
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            cli-integration/mb-printer-cli/target
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version: '${{ env.NODE_VERSION }}'
           cache: npm
           cache-dependency-path: |
             mb-studio/package-lock.json
             mb-printer-sdk/crates/mb-printer-wasm/package-lock.json
-      - run: npm ci && npm run build
+      - if: steps.sdk_wasm.outputs.cache-hit != 'true'
+        run: npm ci && npm run build
         working-directory: mb-printer-sdk/crates/mb-printer-wasm
       - run: npm ci
-      - run: npm run check
-      - run: npm run check:runes
-      - run: npm run check:breakpoints
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run check:workflows
-      - run: npm run check:licenses
-      # Reads the schema at .github/sdk-ref from the SDK checkout above, which fetched that commit.
-      - run: npm run check:model-types
-      # Regenerates the v5 corpus with today's editor and compares it with the SDK's copy at .github/sdk-ref.
-      - run: npm run check:v5-corpus
-      - run: npm test
-      - run: npm run build
+      # The dev server serves the app from source but imports the editor package from its dist.
+      # The static job runs the full build.
+      - run: npm run build --workspace @makersbrain/studio-editor
       - name: Build the printer CLI for browser integration tests
         working-directory: cli-integration/mb-printer-cli
+        # Incremental artifacts only bloat the cache; CI builds from a clean checkout anyway.
+        env: { CARGO_INCREMENTAL: 0 }
         run: cargo build --locked --bin mb-printer
+      # Main writes the CLI cache from the first shard only, and only when the exact key missed.
+      - if: github.ref == 'refs/heads/main' && strategy.job-index == 0 && steps.cli_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          key: ${{ steps.cli_cache.outputs.cache-primary-key }}
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            cli-integration/mb-printer-cli/target
+      - id: playwright
+        run: echo "version=$(npx --no-install playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+          path: ~/.cache/ms-playwright
+      # Downloads chromium only when the cache missed; always installs its system libraries.
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: npm run test:browser -- --shard=${{ matrix.shard }}/2
         env:
           MB_PRINTER_CLI_ROOT: ${{ github.workspace }}/cli-integration/mb-printer-cli
-      - run: npm run test:package
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
-        with: { name: browser-test-results, path: mb-studio/test-results, if-no-files-found: ignore }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: studio-pwa, path: mb-studio/apps/pwa/dist }
+        with:
+          name: browser-test-results-${{ matrix.shard }}
+          path: mb-studio/test-results
+          if-no-files-found: ignore
+  # The required check. Branch protection counts a skipped job as passing, so this one always
+  # runs and passes only when every job it needs succeeded, or, for a docs-only pull request,
+  # when the static and browser jobs were skipped for that reason.
+  verify:
+    if: always()
+    needs: [changes, format, static, browser]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs-only }}
+          CHANGES: ${{ needs.changes.result }}
+          FORMAT: ${{ needs.format.result }}
+          STATIC: ${{ needs.static.result }}
+          BROWSER: ${{ needs.browser.result }}
+        run: |
+          echo "docs-only=$DOCS_ONLY changes=$CHANGES format=$FORMAT static=$STATIC browser=$BROWSER"
+          expect() {
+            if [[ "$2" != "$3" ]]; then
+              echo "::error::$1 is $2, expected $3"
+              exit 1
+            fi
+          }
+          expect changes "$CHANGES" success
+          expect format "$FORMAT" success
+          if [[ "$DOCS_ONLY" == true ]]; then
+            expect static "$STATIC" skipped
+            expect browser "$BROWSER" skipped
+          else
+            expect static "$STATIC" success
+            expect browser "$BROWSER" success
+          fi
