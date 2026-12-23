@@ -23,6 +23,7 @@ export * from './geometry/path-operations.js';
 export * from './geometry/shape-geometry.js';
 export * from './geometry/snapping.js';
 export * from './geometry/zones.js';
+export * from './template/context.js';
 export * from './template/csv.js';
 export * from './template/derived.js';
 export * from './template/evaluate.js';

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cloneDocument, type LabelDocument } from '../../model/model.js';
-import { evaluateTemplate, templateExpressions, type EvaluationContext } from './evaluate.js';
+import type { EvaluationContext } from './context.js';
+import { evaluateTemplate, templateExpressions } from './evaluate.js';
 import { elementRuns, mergeRuns, normalizeRuns } from '../text/text-runs.js';
 import type { TextElement } from '../../model/model.js';
 import { resolveRecord } from './derived.js';

@@ -8,19 +8,22 @@
  *   everything else. The editor holds one `Engine` and never sees the hosts; the methods are routed by `HostOf`.
  * - `PrinterClient` is the printer module (`mb-printer-wasm`, `@makersbrain/printer-sdk`). It runs on the page,
  *   because `execute` drives the page's transports (Web Bluetooth, WebUSB, Web Serial, the local agent).
- * - `EngineMessage` is the worker message envelope. It carries only structured-clone data and transferable
- *   buffers: `IsStructuredClone` states the rule, and tests/engine-contract.test.ts checks it for every message.
+ * - `HostMessage` is the worker message envelope, generic over a method table; `EngineMessage` is its instance for
+ *   the engine's worker methods. It carries only structured-clone data and transferable buffers: `IsStructuredClone`
+ *   states the rule, and tests/engine-contract.test.ts checks it for every message. `host.ts` speaks it: a page
+ *   client and a worker dispatcher (story E2-25).
  * - `EngineError` is the safe wire error of the architecture review plan (8.2), with `isEngineError`.
  *
  * mb-printer-sdk's `docs/engine-api.md` names the Rust function E2 exports for each method, describes the resource
  * store, the synchronous calls and what crosses as bytes, and maps each of today's 31 WebAssembly functions to a
- * method here. Nothing implements these types yet, and no entry point exports them until E2
+ * method here. Only the envelope is implemented yet (`host.ts`), and no entry point exports these types until E2
  * (tests/layer-entry-points.test.ts lists the file as internal). Besides the model and core types, the file reuses
  * the printer, plan and sheet types of `sdk-types.ts` and `materialization.ts`, which hold no document.
- * `EvaluationContext` comes from `core/template/evaluate.ts`, the TypeScript evaluator that E3 deletes once
- * templates are evaluated by the engine: the type moves to `core` or `model` before that file goes.
+ * `EvaluationContext` comes from `core/template/context.ts`, apart from the TypeScript evaluator
+ * (`core/template/evaluate.ts`) that E3 deletes once templates are evaluated by the engine, so the type outlives it.
+ * Its `now` is page only: the engine takes `currentDate`.
  */
-import type { EvaluationContext } from '../core/template/evaluate.js';
+import type { EvaluationContext } from '../core/template/context.js';
 import type {
   Bounds,
   Continuous,
@@ -67,7 +70,10 @@ export interface EngineErrorDetails {
  * The one error every engine and printer client method rejects (or, for the synchronous calls, throws) with: the
  * versioned safe wire error of the architecture review plan, section 8.2. A plain object, so that it crosses the
  * worker as is. `code` is a dotted code such as `document.reference` (`mb_studio_render::model::ErrorCode`),
- * `request.too_large` or `resource.hash_mismatch`; `message` is fixed English text for the code.
+ * `request.too_large` or `resource.hash_mismatch`; `message` is fixed English text for the code. The message host
+ * (`host.ts`) adds two codes of its own: `engine.cancelled`, for a call whose `AbortSignal` fired, and
+ * `engine.unknown`, which stands for any thrown or received value that is not an `EngineError`, so that value is never
+ * shown or logged. mb-printer-sdk's `docs/engine-api.md` lists `engine.cancelled` and gains `engine.unknown` in E2-36.
  */
 export interface EngineError {
   version: 1;
@@ -487,12 +493,28 @@ type CloneLeaf =
 export type EngineArgs<M extends WorkerMethod> =
   Required<Parameters<Engine[M]>> extends [...infer Args, EngineCall] ? Args : never;
 
-/** Page to worker: call a worker method. The sender transfers the buffer of every `Uint8Array` argument. */
-export type EngineRequest = {
-  [M in WorkerMethod]: { type: 'call'; id: number; method: M; args: EngineArgs<M> };
-}[WorkerMethod];
+/**
+ * One method of a host's method table: the arguments that cross to the worker and the value that comes back. The
+ * page-side call options (`EngineCall`) are not part of it.
+ */
+export interface HostMethod {
+  args: readonly unknown[];
+  result: unknown;
+}
+/** The methods a worker host serves, by name. The envelope below is generic over one. */
+export type MethodTable = Record<string, HostMethod>;
+/** A method name of table `T`. */
+export type MethodOf<T extends MethodTable> = keyof T & string;
+
+/**
+ * Page to worker: call a method of the table. The sender transfers the buffer of every `Uint8Array` argument, unless
+ * the client was made to copy them (`createHostClient` in `host.ts`).
+ */
+export type HostRequest<T extends MethodTable> = {
+  [M in MethodOf<T>]: { type: 'call'; id: number; method: M; args: T[M]['args'] };
+}[MethodOf<T>];
 /** Page to worker: the call's `AbortSignal` fired. The worker answers with an `engine.cancelled` error. */
-export interface EngineCancel {
+export interface HostCancel {
   type: 'cancel';
   id: number;
 }
@@ -501,33 +523,62 @@ export interface EngineCancel {
  * host to instantiate, so the page never compiles it. `module` is absent where posting a compiled module is not yet
  * proven (S3 follow-up 2: Firefox and Safari): the inline host then compiles the module itself.
  */
-export interface EngineReady {
+export interface HostReady<Info extends BuildInfo = BuildInfo> {
   type: 'ready';
-  buildInfo: BuildInfo;
+  buildInfo: Info;
   module?: WebAssembly.Module;
 }
 /** Worker to page, instead of `ready`: the module could not start. */
-export interface EngineStartFailed {
+export interface HostStartFailed {
   type: 'start-failed';
   error: EngineError;
 }
 /** Worker to page: a call's result. The worker transfers the buffer of every `Uint8Array` in it. */
-export type EngineResult = {
-  [M in WorkerMethod]: { type: 'result'; id: number; method: M; value: Awaited<ReturnType<Engine[M]>> };
-}[WorkerMethod];
-/** Worker to page: a call failed. */
-export interface EngineFailure {
+export type HostResult<T extends MethodTable> = {
+  [M in MethodOf<T>]: { type: 'result'; id: number; method: M; value: T[M]['result'] };
+}[MethodOf<T>];
+/**
+ * Worker to page: a call failed. `error` is the handler's `EngineError`, `engine.cancelled` for a cancelled call, or
+ * `engine.unknown` for anything else the handler threw; the page also reads an `error` that fails `isEngineError` as
+ * `engine.unknown`.
+ */
+export interface HostFailure {
   type: 'error';
   id: number;
   error: EngineError;
 }
 /** Worker to page: a long call's progress, at most a few times a second. */
-export interface EngineProgressMessage {
+export interface HostProgress {
   type: 'progress';
   id: number;
   progress: EngineProgress;
 }
-export type PageToWorker = EngineRequest | EngineCancel;
-export type WorkerToPage = EngineReady | EngineStartFailed | EngineResult | EngineFailure | EngineProgressMessage;
+export type HostPageToWorker<T extends MethodTable> = HostRequest<T> | HostCancel;
+export type HostWorkerToPage<T extends MethodTable, Info extends BuildInfo = BuildInfo> =
+  HostReady<Info> | HostStartFailed | HostResult<T> | HostFailure | HostProgress;
+/** Every message between the page and a worker host that serves table `T`. */
+export type HostMessage<T extends MethodTable, Info extends BuildInfo = BuildInfo> =
+  HostPageToWorker<T> | HostWorkerToPage<T, Info>;
+
+/** The engine's instance of the envelope: the worker methods with their arguments and awaited results. */
+export type EngineMethods = {
+  [M in WorkerMethod]: { args: EngineArgs<M>; result: Awaited<ReturnType<Engine[M]>> };
+};
+/** Page to worker: call a worker method. The sender transfers the buffer of every `Uint8Array` argument. */
+export type EngineRequest = HostRequest<EngineMethods>;
+/** Page to worker: the call's `AbortSignal` fired. The worker answers with an `engine.cancelled` error. */
+export type EngineCancel = HostCancel;
+/** Worker to page, once: the Studio module is ready, and posted where that is proven (`HostReady`). */
+export type EngineReady = HostReady;
+/** Worker to page, instead of `ready`: the module could not start. */
+export type EngineStartFailed = HostStartFailed;
+/** Worker to page: a call's result. The worker transfers the buffer of every `Uint8Array` in it. */
+export type EngineResult = HostResult<EngineMethods>;
+/** Worker to page: a call failed. */
+export type EngineFailure = HostFailure;
+/** Worker to page: a long call's progress, at most a few times a second. */
+export type EngineProgressMessage = HostProgress;
+export type PageToWorker = HostPageToWorker<EngineMethods>;
+export type WorkerToPage = HostWorkerToPage<EngineMethods>;
 /** Every message between the page and the engine worker. */
-export type EngineMessage = PageToWorker | WorkerToPage;
+export type EngineMessage = HostMessage<EngineMethods>;
