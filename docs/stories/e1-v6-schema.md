@@ -1263,9 +1263,9 @@ test asserts the code.
 | O3 | `continuousSettings` | `media.continuous`, lengths in micrometres | | E1-17 |
 | O4 | `makersbrain.render:dither` and image dithers | profile `raster` (S1): the editor print path's setting, `mergeDither` of the extension and the preferred image dither; `auto` and 128 when the file has neither, as the editor prints it (the SDK alone would use `Threshold(128)`, `render.rs:42`) | | E1-17 |
 | O5 | `registrationMarks` | profile `marks.registration: generic` (S5) | | E1-17 |
-| O6 | printer model, density | left out: the file does not hold them | | E1-17 |
+| O6 | printer model, density | left out: the file does not hold them, so S11 needs no rule | | E1-17 |
 | O7 | image `dither` | `rasterHint.dither` when it equals the profile's `raster`: the same algorithm and the same threshold, a missing threshold read as 128 on either side; otherwise dropped, because v5 never printed it | `image.dither_unused` | E1-15 |
-| D1 | `fields` and `template.fields`, `fieldLabels` | `data.fields` with `label`, cut to 256 characters; a derived column's own label is dropped, because v6 derived columns have none. A field key over 128 characters refuses the file until S13 lands | `data.label_cut` when cut, `data.label_dropped` for a derived column's label that differs from its name | E1-17 |
+| D1 | `fields` and `template.fields`, `fieldLabels` | `data.fields` with `label`, cut to 256 characters; a derived column's own label is dropped, because v6 derived columns have none. A field key over 1,024 characters refuses the file (S13) | `data.label_cut` when cut, `data.label_dropped` for a derived column's label that differs from its name | E1-17 |
 | D2 | `template.derived` | `data.derived`; derived columns that v5 flattened into the fields are removed again, as `restoreTemplate` does | | E1-17 |
 | D3 | `quantityField`, `records` | `data.quantityField`, `data.records` | | E1-17 |
 | D4 | `currentRecord` | `data.previewRecord` | | E1-17 |
@@ -1275,24 +1275,26 @@ test asserts the code.
 Decided by the product owner on 2026-12-21 with the U1 to U6 review
 ([handoff](../mb-studio-redesign-handoff.md#u1-to-u6-review-status)). Both
 change descriptions only, so no fixture changes, and no story is waiting on
-them; they go into the SDK schema as one small change.
+them. They went into the SDK schema with C.4, in
+mb-printer-sdk#39 on 2026-12-23.
 
 | # | Change | Why |
 | --- | --- | --- |
-| S9 | `colour.spots`: `process` prints an ink spot with its fallback colour and leaves out the special roles (cut, white, varnish, foil, score, perforation, engrave). | The description says process prints every spot with its process colour, which would print cut lines and varnish areas as ink. U3 question 8. |
+| S9 | `colour.spots`: `process` prints an ink spot with its fallback colour (the swatch's `cmyk` on a cmyk output when it has one, else its `color`) and leaves out the special roles (cut, white, varnish, foil, score, perforation, engrave). | The description says process prints every spot with its process colour, which would print cut lines and varnish areas as ink. U3 question 8. |
 | S10 | `outputs`: a new label sheet design gets a `label-sheet` profile, beside the pdf profile of a blank design and the thermal profile of a label. | W10 named only pdf and thermal. U1 question 2. |
 
 ### C.4 Schema changes from the E1 reviews
 
 Found while reviewing E1-05 and E1-08 on 2026-12-21, and E1-17 on
 2026-12-22. Unlike C.3, S11 and S13 change bounds, so the Rust and
-TypeScript types are generated again.
+TypeScript types are generated again. Applied in mb-printer-sdk#39 on
+2026-12-23.
 
 | # | Change | Why |
 | --- | --- | --- |
-| S11 | `printer.density`: maximum 8 instead of 15. | `protocol::plan` refuses anything outside 1 to 8 (`protocol.rs:280-281`) and maps 1 to 8 onto each model's own scale, so 9 to 15 pass the schema and fail the job. |
+| S11 | `printer.density`: maximum 8 instead of 15. | `protocol::plan` refuses anything outside 1 to 8 (`protocol.rs:280-281`) and maps 1 to 8 onto each protocol's own density or heat setting (P12 and Brother printers ignore it), so 9 to 15 pass the schema and fail the job. |
 | S12 | `colour.icc`: the description no longer says "CMYK only". | Nothing enforces it, and grey profiles and RGB output intents exist. E9 decides. |
-| S13 | `data.fields[].key`, `data.derived[].name` and `data.quantityField`: maximum 1,024 characters instead of 128. Found in the E1-17 review. | The editor accepts table headers up to 1,024 characters (`data/table.ts:17-18`) and uses them as keys (`mapping.ts:42-46`), for example a Google Forms export's question text; v5 has no limit. Until S13 lands the converter refuses such a file (D1). |
+| S13 | `data.fields[].key`, `data.derived[].name` and `data.quantityField`: maximum 1,024 characters instead of 128. Found in the E1-17 review. | The editor accepts table headers up to 1,024 characters (`data/table.ts:17-18`) and uses them as keys (`mapping.ts:42-46`), for example a Google Forms export's question text; v5 has no limit. Before S13 the converter refused such a file (D1). |
 
 Found at the same time and left where they belong: a sheet preset catalogue
 for `imposition.sheet.preset` (E7, E6a; the fixture's `a4-4up-a6` must then
