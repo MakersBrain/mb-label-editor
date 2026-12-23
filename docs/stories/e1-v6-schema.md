@@ -949,11 +949,18 @@ and E4 has v6 labels with known thermal output.
 - **Acceptance criteria:**
   - Every golden output passes E1-05's validation and is byte-identical
     when the converter runs twice.
-  - The report of each known file lists every lossy step, and the reports
-    of the two Sheets templates hold only the dropped editor view state
-    and one `font.bitmap` for each text the editor showed in another
+  - The report of each known file lists every step that Appendix C
+    reports with a notice code. The reports of the two Sheets templates
+    hold only one `font.bitmap` for each text the editor showed in another
     family (3 in `atelier-products`, 4 in `example-label`: they show
-    DejaVu Sans and print in the bitmap face).
+    DejaVu Sans and print in the bitmap face); they keep no view state
+    (`mediaLayout` is empty), so they have no `view.dropped`. The reports
+    of `product-label` and `sdk-v5-text`, which have no editor state, hold
+    `document.id_derived` and two `document.time_assumed`. Changes their
+    rows give no notice (T6's line height 1200 where cloud printing used
+    the v4 layout, O4's `auto` dither, M5's orientation and coordinate
+    system, P14's fitted QR code that E4 draws) are listed in
+    `tools/convert-v5/README.md`.
 - **Test level:** contract.
 - **Size:** M.
 - **Depends on:** E1-15, E1-16, E1-17.
