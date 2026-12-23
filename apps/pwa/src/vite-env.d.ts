@@ -28,6 +28,8 @@ interface Window {
     workers: number;
     /** The next time the engine worker starts calling this module function, the page kills that worker. */
     crashOn?: string;
+    /** Makes the engine worker's module trap the next time it calls this function: it throws a `RuntimeError`. */
+    trapNext(name: string): void;
     reset(): void;
   };
 }

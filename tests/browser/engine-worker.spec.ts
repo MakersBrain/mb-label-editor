@@ -692,3 +692,23 @@ test("a worker killed during a preview's preparation fails it once, and the next
   expect(result.workers).toBe(1);
   expect(result.materialized).toBeGreaterThanOrEqual(2);
 });
+
+test("a trap in the thermal preview's render stops the worker, and the next render runs in a new one", async ({
+  page,
+}) => {
+  await thermalPreviewWithSelection(page);
+  const unavailable = page.getByText('SDK preview unavailable');
+  await expect(unavailable).toHaveCount(0);
+  // The module throws what a trap throws as the next render starts in the worker.
+  await page.evaluate(() => window.__mbPerf!.trapNext('renderPng'));
+  await nudge(page, 1, 0);
+  await expect(unavailable).toHaveAttribute('title', 'The label engine stopped. Try again.');
+  await page.waitForTimeout(300);
+  await nudge(page, 1, 0);
+  await expect(unavailable).toHaveCount(0);
+  await expect(page.locator('.media canvas')).toBeAttached();
+  const log = await page.evaluate(() => ({ workers: window.__mbPerf!.workers, worker: [...window.__mbPerf!.worker] }));
+  // The render that trapped, then the next, in a new worker.
+  expect(log.workers).toBe(1);
+  expect(log.worker.filter((name) => name === 'renderPng')).toEqual(['renderPng', 'renderPng']);
+});

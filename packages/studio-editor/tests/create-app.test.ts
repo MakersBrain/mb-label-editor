@@ -27,6 +27,7 @@ declare global {
       received: number[];
       workers: number;
       crashOn?: string;
+      trapNext(name: string): void;
       reset(): void;
     };
   }

@@ -44,6 +44,7 @@ function startEngineWorker(): EngineWorkerEndpoint {
   const worker = new Worker(new URL('./engine-worker.ts', import.meta.url), { type: 'module' });
   if (!perf) return worker;
   perf.workers++;
+  latestWorker = worker;
   worker.addEventListener('message', ({ data }: MessageEvent<{ type?: unknown; name?: unknown } | null>) => {
     if (data?.type !== 'mb-perf-worker-call' || typeof data.name !== 'string') return;
     perf.worker.push(data.name);
@@ -105,8 +106,10 @@ function countedWorker(worker: Worker, counters: NonNullable<Window['__mbPerf']>
 /**
  * Call counters read by tests/browser/perf.spec.ts, and the module functions the page and the worker called, in order,
  * read by tests/browser/engine-worker.spec.ts, with the size of each message to and from the engine worker, the
- * workers started and the hook that kills one; compiled out of production builds.
+ * workers started, the hook that kills one and the one that makes its module trap; compiled out of production builds.
  */
+/** The engine worker started last, for `trapNext` (test mode only). */
+let latestWorker: Worker | undefined;
 const perf =
   import.meta.env.MODE === 'test'
     ? (window.__mbPerf ??= {
@@ -118,6 +121,10 @@ const perf =
         posted: [],
         received: [],
         workers: 0,
+        trapNext(name: string) {
+          // Straight to the worker: the test's message is not counted among the engine's.
+          latestWorker?.postMessage({ type: 'mb-test-trap', name });
+        },
         reset() {
           this.render = 0;
           this.measure = 0;
