@@ -15,6 +15,6 @@ export interface EvaluationContext {
    * `currentDate`.
    */
   now?: Date;
-  /** The `{{@date}}` value, `YYYY-MM-DD`; it wins over `now`, and both absent give `1970-01-01`. */
+  /** The `{{@date}}` value, `YYYY-MM-DD`. In the TypeScript evaluator it wins over `now`, and both absent give `1970-01-01`. */
   currentDate?: string;
 }

@@ -371,8 +371,8 @@ interface PrinterClient {
       on the page: measure a 1,000-record batch, and if it stalls, run the
       printer module in the worker too and keep only `execute` on the page.
       Contract fixtures cover every exported error code (8.2).
-      `EvaluationContext` moves out of `core/template/evaluate.ts` before E3
-      deletes that file.
+      `EvaluationContext` lives in `core/template/context.ts` (E2-26), apart
+      from `core/template/evaluate.ts`, which E3 deletes.
 
 ### 3.4 TypeScript layers
 
@@ -1781,3 +1781,10 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   `data.quantityField` to 1,024 characters, so the converter no longer
   refuses long table headers. `.github/sdk-ref` and the generated
   TypeScript types follow. Nothing changes for users.
+- 2026-12-23 — E2-26 is done, reviewed. `EvaluationContext` moved from
+  `core/template/evaluate.ts` to `core/template/context.ts`, still exported
+  from the package root and `/core`, and its comments say that `now` is
+  read on the page only, because the WebAssembly evaluator takes
+  `currentDate`. `git blame -C -C` traces the moved lines at the move
+  commit; at the head, the field comments split them, so use `-C5 -C5`.
+  Nothing changes for users.
