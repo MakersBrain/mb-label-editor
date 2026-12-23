@@ -1,7 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 name: CI
-on: [push, pull_request]
+on:
+  # Branch work is tested through its pull request; main is tested on every merge.
+  # Nothing else (deploy-pages.yml, release.yml) waits on this workflow.
+  push:
+    branches: [main]
+  pull_request:
 permissions: { contents: read }
+# One run per pull request: a new push cancels the run it supersedes. Every commit on main
+# gets its own group, so main runs are never cancelled or skipped.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   sheets-addon:
     runs-on: ubuntu-latest
