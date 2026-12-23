@@ -220,3 +220,95 @@ test("a fixed message of the adapter reaches the canvas's preview error", async 
   expect(calls.materialize).toBeGreaterThan(0);
   expect(calls.page.filter((name) => !PRINTER_FUNCTIONS.includes(name))).toEqual([]);
 });
+
+test('each resource goes to the worker once: a later call of the product label posts at most 4 KB', async ({
+  page,
+}) => {
+  test.slow();
+  const fixture = await readFile(new URL('../fixtures/product-label.mbs.json', import.meta.url));
+  const source = JSON.parse(fixture.toString('utf8')) as { resources: { dataBase64: string }[] };
+  expect(source.resources[0].dataBase64.length).toBe(178_304);
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  const result = await page.evaluate(
+    async ({ base, sdkGlue, source }) => {
+      const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
+      const engine = await import(`${base}packages/studio-editor/dist/engine/index.js`);
+      const output = await import(`${base}packages/studio-editor/dist/output/index.js`);
+      const wasm = await import(sdkGlue);
+      await wasm.default();
+      const inline = engine.createPrinterSdk(wasm);
+      const sdk = await loadPrinterSdk();
+      const perf = window.__mbPerf!;
+      const label = engine.fromSdkDocument(source);
+      const record = (index: number) => ({
+        name: `Produit ${index}`,
+        price: '12.50',
+        price_short: '12',
+        ref: `REF-${index}`,
+        batch: `L${index}`,
+        qr: `https://example.test/p/${index}`,
+      });
+      const options = { locale: 'fr-FR', currentDate: '2026-12-23' };
+      const hex = (bytes: Uint8Array) => [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+      // A materialized record gets a new id each time.
+      const same = (document: { id: string }) => JSON.stringify({ ...document, id: '' });
+      const calls: Record<string, (sdk: typeof inline) => Promise<string>> = {
+        exportPng: async (sdk) => hex(await sdk.exportPng(label)),
+        render: async (sdk) => hex((await sdk.render(label)).rgba),
+        exportPdf: async (sdk) => hex(await sdk.exportPdf([label])),
+        measure: async (sdk) => JSON.stringify(await sdk.measure(label)),
+        validate: async (sdk) => JSON.stringify(await sdk.validate(label)),
+        materializeRecord: async (sdk) => same(await sdk.materializeRecord(label, record(1), options)),
+      };
+      perf.reset();
+      const sizes: Record<string, { posted: number[]; received: number[] }> = {};
+      const identical: Record<string, boolean> = {};
+      for (const [name, call] of Object.entries(calls)) {
+        const [worker, page] = [await call(sdk), await call(inline)];
+        identical[name] = worker === page && worker.length > 16;
+        sizes[name] = { posted: [...perf.posted], received: [...perf.received] };
+        perf.reset();
+      }
+
+      // A batch of 1,000 records, materialized one by one as `materializeBatchPages` does, then exported in the
+      // groups `exportBatchPdf` makes: here the first hundred labels, since rendering a thousand takes minutes.
+      const layout = { ...label, template: { fields: Object.keys(record(0)), records: [], currentRecord: 0 } };
+      const pages = [];
+      for (let index = 0; index < 1_000; index++)
+        pages.push({ document: await sdk.materializeRecord(layout, record(index), options), copies: 1 });
+      const restored = pages.every(({ document }) => document.resources[0].data === source.resources[0].dataBase64);
+      const materialized = { posted: [...perf.posted], received: [...perf.received] };
+      perf.reset();
+      const pdf = await output.exportBatchPdf(sdk, pages.slice(0, 100));
+      const exported = { posted: [...perf.posted], received: [...perf.received] };
+      const inlinePdf = await output.exportBatchPdf(inline, pages.slice(0, 100));
+      return { sizes, identical, restored, materialized, exported, pdf: hex(pdf) === hex(inlinePdf) };
+    },
+    {
+      base: `/@fs${root}`,
+      sdkGlue: glue,
+      source: source as unknown,
+    },
+  );
+  const sum = (sizes: number[]) => sizes.reduce((total, size) => total + size, 0);
+  // The first call puts the artwork; every later one carries the label's structure only, and gives the same output.
+  const [first, ...later] = Object.entries(result.sizes);
+  expect(first[1].posted).toHaveLength(1);
+  expect(first[1].posted[0]).toBeGreaterThan(178_304);
+  for (const [name, { posted, received }] of later) {
+    expect(posted, name).toHaveLength(1);
+    expect(posted[0], name).toBeLessThanOrEqual(4_096);
+    if (name === 'materializeRecord') expect(received[0], name).toBeLessThanOrEqual(4_096);
+  }
+  expect(result.identical).toEqual(Object.fromEntries(Object.keys(result.sizes).map((name) => [name, true])));
+  // The batch: each record in and out in at most 4 KB, and its artwork back on the page.
+  expect(result.restored).toBe(true);
+  expect(result.materialized.posted).toHaveLength(1_000);
+  expect(Math.max(...result.materialized.posted, ...result.materialized.received)).toBeLessThanOrEqual(4_096);
+  expect(result.pdf).toBe(true);
+  // At this rate the whole batch, exported, posts at most 15 MB of documents (the PDF that comes back is output).
+  const exportedPerLabel = sum(result.exported.posted) / 100;
+  const total = sum(result.materialized.posted) + sum(result.materialized.received) + exportedPerLabel * 1_000;
+  expect(total).toBeLessThanOrEqual(15_000_000);
+});

@@ -17,7 +17,15 @@ import { effectScope, reactiveValue } from './helpers/runes.svelte.js';
 declare global {
   /** Declared for the PWA in apps/pwa/src/vite-env.d.ts, which this package's type check does not load. */
   interface Window {
-    __mbPerf?: { render: number; measure: number; materialize: number; page: string[]; reset(): void };
+    __mbPerf?: {
+      render: number;
+      measure: number;
+      materialize: number;
+      page: string[];
+      posted: number[];
+      received: number[];
+      reset(): void;
+    };
   }
 }
 
