@@ -191,23 +191,32 @@ test("an SDK error reaches the status line with today's text", async ({ page }) 
   await laposte.locator('input[type=file]').setInputFiles(broken);
   await expect(laposte).toContainText('PDF is malformed or unsupported');
   await expect(laposte).not.toContainText('Error: PDF');
+});
 
-  // A fixed message of the adapter, thrown as an Error of its class: an unresolved continuous label.
-  const error = await page.evaluate(async (base) => {
-    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
-    const { ContinuousMediaError } = await import(`${base}packages/studio-editor/dist/core/index.js`);
-    const { defaultDocument } = await import(`${base}packages/studio-editor/dist/model/index.js`);
-    const sdk = await loadPrinterSdk();
-    const label = defaultDocument();
-    label.media.shape = 'continuous';
-    return sdk.render(label).then(
-      () => 'resolved',
-      (reason: unknown) => [reason instanceof ContinuousMediaError, (reason as { code?: string }).code, String(reason)],
-    );
-  }, `/@fs${root}`);
-  expect(error).toEqual([
-    true,
-    'continuous.unresolved_document',
-    'ContinuousMediaError: Continuous labels must be prepared before rendering, export, or printing.',
-  ]);
+test("a fixed message of the adapter reaches the canvas's preview error", async ({ page }) => {
+  // The product label's fields are not in the imported CSV, so the preview's materialization fails in the worker with
+  // a DocumentMaterializationError, whose fixed message the canvas shows.
+  const fixture = await readFile(new URL('../fixtures/product-label.mbs.json', import.meta.url));
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  await page.locator('input[type=file][accept*=".mbs.json"]').setInputFiles({
+    name: 'fixture.mbs.json',
+    mimeType: 'application/json',
+    buffer: fixture,
+  });
+  await expect(page.locator('footer')).toContainText('Opened');
+  await openPanel(page, 'Records');
+  await page
+    .locator('#sidebar-panel-data input[type=file][accept*=".csv"]')
+    .setInputFiles({ name: 'other.csv', mimeType: 'text/csv', buffer: Buffer.from('other\n1\n') });
+  await expect(page.getByRole('alert').filter({ hasText: 'Fit preview unavailable' })).toHaveText(
+    'Fit preview unavailable: A template expression could not be evaluated.',
+  );
+  // It was the worker's call: the page called no materialize function itself.
+  const calls = await page.evaluate(() => ({
+    materialize: window.__mbPerf?.materialize ?? 0,
+    page: window.__mbPerf?.page ?? [],
+  }));
+  expect(calls.materialize).toBeGreaterThan(0);
+  expect(calls.page.filter((name) => !PRINTER_FUNCTIONS.includes(name))).toEqual([]);
 });
