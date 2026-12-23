@@ -103,13 +103,14 @@ function countedWorker(worker: Worker, counters: NonNullable<Window['__mbPerf']>
   };
 }
 
+/** The engine worker started last, for `trapNext` (test mode only). */
+let latestWorker: Worker | undefined;
+
 /**
  * Call counters read by tests/browser/perf.spec.ts, and the module functions the page and the worker called, in order,
  * read by tests/browser/engine-worker.spec.ts, with the size of each message to and from the engine worker, the
  * workers started, the hook that kills one and the one that makes its module trap; compiled out of production builds.
  */
-/** The engine worker started last, for `trapNext` (test mode only). */
-let latestWorker: Worker | undefined;
 const perf =
   import.meta.env.MODE === 'test'
     ? (window.__mbPerf ??= {
