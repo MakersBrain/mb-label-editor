@@ -17,10 +17,11 @@
  * method here. Nothing implements these types yet, and no entry point exports them until E2
  * (tests/layer-entry-points.test.ts lists the file as internal). Besides the model and core types, the file reuses
  * the printer, plan and sheet types of `sdk-types.ts` and `materialization.ts`, which hold no document.
- * `EvaluationContext` comes from `core/template/evaluate.ts`, the TypeScript evaluator that E3 deletes once
- * templates are evaluated by the engine: the type moves to `core` or `model` before that file goes.
+ * `EvaluationContext` comes from `core/template/context.ts`, apart from the TypeScript evaluator
+ * (`core/template/evaluate.ts`) that E3 deletes once templates are evaluated by the engine, so the type outlives it.
+ * Its `now` is page only: the engine takes `currentDate`.
  */
-import type { EvaluationContext } from '../core/template/evaluate.js';
+import type { EvaluationContext } from '../core/template/context.js';
 import type {
   Bounds,
   Continuous,

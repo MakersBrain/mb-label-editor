@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-export interface EvaluationContext {
-  record: Record<string, string>;
-  locale?: string;
-  now?: Date;
-  currentDate?: string;
-}
+import type { EvaluationContext } from './context.js';
 const LIMIT = 1_000_000;
 export function evaluateTemplate(source: string, context: EvaluationContext): string {
   let output = '';
