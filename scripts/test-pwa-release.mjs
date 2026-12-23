@@ -59,8 +59,15 @@ if (!localAddress || typeof localAddress === 'string') throw new Error('local te
 
 /** Requests the release server answered, by path, so a test can tell whether the browser fetched a file again. */
 const served = new Map();
-/** Bumped to simulate a rebuild of the same sources: only the service worker's cache key changes. */
+/**
+ * The same, counting only the service worker's own requests. Its install fetches carry sw.js as their referrer;
+ * a page request the worker passes on keeps the page's.
+ */
+const servedToWorker = new Map();
+/** Bumped to simulate a rebuild of the same sources: the service worker's cache key changes. */
 let release = 1;
+/** A built file the simulated rebuild renames, as a changed file would be: the worker lists `to`, served from `from`. */
+let renamed;
 let catalogRequests = 0;
 let catalogAuthorization = '';
 let shellVersion = 1;
@@ -97,10 +104,14 @@ const server = createServer(async (request, response) => {
       response.writeHead(404).end();
       return;
     }
-    const relative = url.pathname.slice(prefix.length) || 'index.html';
+    let relative = url.pathname.slice(prefix.length) || 'index.html';
+    if (renamed && relative === renamed.to) relative = renamed.from;
     let path = join(dist, normalize(relative));
     if (!(await stat(path)).isFile()) path = join(dist, 'index.html');
     served.set(url.pathname, (served.get(url.pathname) ?? 0) + 1);
+    if (request.headers.referer && new URL(request.headers.referer).pathname === `${prefix}sw.js`) {
+      servedToWorker.set(url.pathname, (servedToWorker.get(url.pathname) ?? 0) + 1);
+    }
     response.setHeader('content-type', types[extname(path)] ?? 'application/octet-stream');
     if (path === join(dist, 'index.html')) {
       // Simulate a browser still holding fresh HTML from the previous release.
@@ -111,10 +122,10 @@ const server = createServer(async (request, response) => {
       response.setHeader('cache-control', 'no-store');
     }
     if (path === join(dist, 'sw.js')) {
-      const source = await readFile(path, 'utf8');
-      response.end(
-        release === 1 ? source : source.replace(/const CACHE = '([^']+)';/, `const CACHE = '$1-r${release}';`),
-      );
+      let source = await readFile(path, 'utf8');
+      if (release > 1) source = source.replace(/const CACHE = '([^']+)';/, `const CACHE = '$1-r${release}';`);
+      if (renamed) source = source.replace(JSON.stringify(renamed.from), JSON.stringify(renamed.to));
+      response.end(source);
       return;
     }
     response.end(await readFile(path));
@@ -172,8 +183,8 @@ async function renderThermalPreview(page, phase) {
 
 /**
  * The service worker precaches the engine at install (E2-27). A first visit that opens no document installs it;
- * with the server stopped the engine starts and renders. A rebuild that keeps the module, which changes only the
- * worker's cache key, carries the cached files into the new cache without downloading them again.
+ * with the server stopped the engine starts and renders. A rebuild that keeps the module and changes one other file
+ * downloads that file alone and carries the unchanged ones into the new cache.
  */
 async function testEnginePrecache(url) {
   const worker = await readFile(join(dist, 'sw.js'), 'utf8');
@@ -186,8 +197,8 @@ async function testEnginePrecache(url) {
   if (!cacheKey || !module || !entry || !precache.includes(entry)) {
     throw new Error(`the build did not list the engine for precaching: ${JSON.stringify(precache)}`);
   }
-  const precacheUrls = precache.map((file) => new URL(file, url).href);
-  const missing = (urls) => precacheUrls.filter((item) => !urls?.includes(item));
+  const toUrl = (file) => new URL(file, url).href;
+  const missing = (urls, files = precache) => files.map(toUrl).filter((item) => !urls?.includes(item));
 
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -200,6 +211,9 @@ async function testEnginePrecache(url) {
   if (missing(installed[cacheKey]).length) {
     throw new Error(`install did not precache ${missing(installed[cacheKey]).join(', ')}`);
   }
+  // The page loaded the module itself before the worker controlled it; install must have fetched every file too.
+  const notInstalled = precache.filter((file) => !servedToWorker.get(prefix + file));
+  if (notInstalled.length) throw new Error(`the worker's install did not fetch ${notInstalled.join(', ')}`);
 
   serverDown = true;
   await context.setOffline(true);
@@ -211,6 +225,11 @@ async function testEnginePrecache(url) {
   serverDown = false;
   await context.setOffline(false);
   const downloads = precache.map((file) => served.get(prefix + file) ?? 0);
+  // A Latin Extended font, which an English page does not load, so the stale page below still renders offline.
+  const from = precache.find((file) => /latinext-[^/]+\.woff2$/.test(file));
+  if (!from) throw new Error(`no interface font to rename in ${JSON.stringify(precache)}`);
+  renamed = { from, to: from.replace(/\.woff2$/, '-rebuilt.woff2') };
+  const next = precache.map((file) => (file === from ? renamed.to : file));
   release++;
   const nextKey = `${cacheKey}-r${release}`;
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
@@ -221,21 +240,34 @@ async function testEnginePrecache(url) {
     await page.waitForTimeout(100);
     rebuilt = await cacheContents(page);
   }
-  if (missing(rebuilt[nextKey]).length) {
-    throw new Error(`the rebuild dropped precached files: ${missing(rebuilt[nextKey]).join(', ')}`);
+  if (missing(rebuilt[nextKey], next).length) {
+    throw new Error(`the rebuild dropped precached files: ${missing(rebuilt[nextKey], next).join(', ')}`);
   }
-  const fetchedAgain = precache.filter((file, index) => (served.get(prefix + file) ?? 0) !== downloads[index]);
+  if (rebuilt[nextKey].includes(toUrl(from))) throw new Error(`the rebuild kept the replaced file ${from}`);
+  const fetchedAgain = precache.filter(
+    (file, index) => file !== from && (served.get(prefix + file) ?? 0) !== downloads[index],
+  );
   if (fetchedAgain.length) throw new Error(`the rebuild downloaded unchanged files again: ${fetchedAgain.join(', ')}`);
+  if (served.get(prefix + renamed.to) !== 1 || servedToWorker.get(prefix + renamed.to) !== 1) {
+    throw new Error(`the rebuilt worker's install did not fetch the changed file ${renamed.to} once`);
+  }
 
   serverDown = true;
   await context.setOffline(true);
   failed.length = 0;
   await page.reload();
   await renderThermalPreview(page, 'offline after a rebuild');
-  if (failed.length) throw new Error(`requests failed offline after the rebuild: ${failed.join(', ')}`);
+  // The served stylesheet still names the font by its old name; a real rebuild would rename it there too.
+  const failedAfterRebuild = failed.filter((item) => item !== toUrl(from));
+  if (failedAfterRebuild.length) {
+    throw new Error(`requests failed offline after the rebuild: ${failedAfterRebuild.join(', ')}`);
+  }
   serverDown = false;
+  renamed = undefined;
   await context.close();
-  console.log(`engine precache passed: ${module} survived the rebuild without a new download`);
+  console.log(
+    `engine precache passed: ${module} survived the rebuild without a new download; only ${next[precache.indexOf(from)]} was fetched`,
+  );
 }
 
 try {
