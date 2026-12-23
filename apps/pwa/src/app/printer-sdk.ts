@@ -21,6 +21,10 @@ let instance: Promise<BrowserSdk> | undefined;
 export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): Promise<BrowserSdk> {
   return (instance ??= (async () => {
     const worker = new Worker(new URL('./engine-worker.ts', import.meta.url), { type: 'module' });
+    if (perf)
+      worker.addEventListener('message', ({ data }: MessageEvent<{ type?: unknown; name?: unknown } | null>) => {
+        if (data?.type === 'mb-perf-worker-call' && typeof data.name === 'string') perf.worker.push(data.name);
+      });
     const endpoint = perf ? countedWorker(worker, perf) : worker;
     const page = async (module: WebAssembly.Module | undefined) => {
       try {
@@ -64,7 +68,11 @@ function cloneBytes(value: unknown): number {
 
 /** The engine worker, with the size of each message posted to it and from it recorded (test mode only). */
 function countedWorker(worker: Worker, counters: NonNullable<Window['__mbPerf']>): EngineWorkerEndpoint {
-  worker.addEventListener('message', (event) => counters.received.push(cloneBytes(event.data)));
+  worker.addEventListener('message', (event) => {
+    // The test-mode call log is not an answer of the engine, so it is left out of the sizes.
+    if ((event.data as { type?: unknown } | null)?.type === 'mb-perf-worker-call') return;
+    counters.received.push(cloneBytes(event.data));
+  });
   return {
     postMessage(message, transfer) {
       counters.posted.push(cloneBytes(message));
@@ -76,9 +84,9 @@ function countedWorker(worker: Worker, counters: NonNullable<Window['__mbPerf']>
 }
 
 /**
- * Call counters read by tests/browser/perf.spec.ts, and the module functions the page called, read by
- * tests/browser/engine-worker.spec.ts, with the size of each message to and from the engine worker; compiled out of
- * production builds.
+ * Call counters read by tests/browser/perf.spec.ts, and the module functions the page and the worker called, in order,
+ * read by tests/browser/engine-worker.spec.ts, with the size of each message to and from the engine worker; compiled
+ * out of production builds.
  */
 const perf =
   import.meta.env.MODE === 'test'
@@ -87,6 +95,7 @@ const perf =
         measure: 0,
         materialize: 0,
         page: [],
+        worker: [],
         posted: [],
         received: [],
         reset() {
@@ -94,6 +103,7 @@ const perf =
           this.measure = 0;
           this.materialize = 0;
           this.page.length = 0;
+          this.worker.length = 0;
           this.posted.length = 0;
           this.received.length = 0;
         },

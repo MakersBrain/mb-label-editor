@@ -1859,3 +1859,15 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   Both sides cap their store at 128 MiB (E2-42 measures it). On the
   product label a render, export or materialization now posts about 2.5 KB
   instead of 181 KB. Nothing changes for users.
+- 2026-12-23 — E2-30 is done, reviewed. `render`, `exportPdf`, `measure`,
+  `materializeRecord` and `materializeZoneBatch` take an optional last
+  `{ signal }`; a call aborted while queued is dropped from the engine
+  worker's queue and never runs, and the page rejects with an `AbortError`.
+  The thermal and proof previews abort the calls of a preview a newer edit
+  replaces, sharing a measurement until its last waiter leaves. Batch
+  exports and batch materialization run chunk by chunk, report rising
+  progress in labels, stop within one chunk when aborted (rejecting with
+  the signal's reason, so Stop batch shows the same text as before), and a
+  preview asked for meanwhile runs before the next chunk. A cancelled
+  call's resources are sent again with the next call (E2-31). Nothing
+  changes for users, except that previews keep up with fast edits.

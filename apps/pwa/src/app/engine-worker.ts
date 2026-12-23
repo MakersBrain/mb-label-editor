@@ -11,10 +11,28 @@
 import init, * as wasm from '@makersbrain/printer-sdk/web';
 // The module the glue would fetch itself; vite.config.ts names it, since the package exports no path to it.
 import moduleUrl from '@makersbrain/printer-sdk/module.wasm?url';
-import { compileModule, serveEngine } from '@makersbrain/studio-editor/engine';
+import { compileModule, serveEngine, type PrinterSdkWasm } from '@makersbrain/studio-editor/engine';
 
 serveEngine(async () => {
   const module = await compileModule(fetch(moduleUrl));
   await init({ module_or_path: module });
-  return { wasm, module };
+  // The warm-up's calls are reported too, before `ready`.
+  return { wasm: import.meta.env.MODE === 'test' ? reported(wasm) : wasm, module };
 });
+
+/**
+ * The module, with each function the worker calls posted to the page by name as the call starts (test mode only),
+ * for tests/browser/engine-worker.spec.ts to read in `window.__mbPerf.worker`: which calls ran here, and in what order.
+ */
+function reported(module: PrinterSdkWasm): PrinterSdkWasm {
+  const entries = Object.entries(module).map(([name, value]) => [
+    name,
+    typeof value === 'function'
+      ? (...args: unknown[]) => {
+          self.postMessage({ type: 'mb-perf-worker-call', name });
+          return (value as (...input: unknown[]) => unknown)(...args);
+        }
+      : value,
+  ]);
+  return Object.fromEntries(entries) as PrinterSdkWasm;
+}

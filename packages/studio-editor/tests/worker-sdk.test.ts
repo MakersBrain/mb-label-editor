@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import * as nodeSdk from '@makersbrain/printer-sdk/node';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContinuousMediaError, RESOLVED_LABEL_DOCUMENT } from '../src/core/continuous.js';
 import { DocumentMaterializationError } from '../src/engine/materialization.js';
@@ -6,6 +7,7 @@ import { createPrinterSdk, type PrinterSdkWasm } from '../src/engine/printer-sdk
 import type { SheetDiagnostic } from '../src/engine/sdk-types.js';
 import { compileModule, createWorkerSdk, serveEngine, startWorkerSdk } from '../src/engine/worker-sdk.js';
 import { defaultDocument } from '../src/model/model.js';
+import { exportBatchPdf } from '../src/output/print/batch-pdf.js';
 
 /**
  * Today's adapter in a worker (src/engine/worker-sdk.ts, story E2-28) over a Node `MessageChannel`: `serveEngine` on
@@ -460,5 +462,144 @@ describe('the module, compiled once in the worker (E2-29)', () => {
     expect(received).toEqual([undefined]);
     expect((await ready.printerDefinitions()).map((printer) => printer.id)).toEqual(['m110s']);
     await expect(ready.exportPng(defaultDocument())).rejects.toThrow('WebAssembly.compileStreaming(): bad magic');
+  });
+});
+
+describe('stale calls and long jobs (E2-30)', () => {
+  /** A module the worker has not finished loading: the calls the page posts meanwhile wait in its queue. */
+  function loading() {
+    let resolve!: (module: PrinterSdkWasm) => void;
+    const promise = new Promise<PrinterSdkWasm>((done) => (resolve = done));
+    return { load: () => promise, resolve };
+  }
+
+  it('drops a call whose signal fires while it waits, and rejects it at once with an AbortError', async () => {
+    const module = loading();
+    const { sdk, worker } = connect({ load: module.load });
+    const document = defaultDocument();
+    const controller = new AbortController();
+    const stale = sdk.render(document, { exactThermal: true }, { signal: controller.signal });
+    const materialized = sdk.materializeRecord(document, {}, undefined, { signal: controller.signal });
+    const measured = sdk.measure!(document);
+    controller.abort();
+    for (const call of [stale, materialized]) {
+      const error = await call.catch((reason: unknown) => reason);
+      expect(error).toBeInstanceOf(DOMException);
+      expect(error).toMatchObject({ name: 'AbortError', message: 'The call was cancelled.' });
+    }
+    module.resolve(worker);
+    expect((await measured).layoutVersion).toBe('layout-v1');
+    expect(worker.renderPng).not.toHaveBeenCalled();
+    expect(worker.materializeRecord).not.toHaveBeenCalled();
+  });
+
+  it('rejects a call whose signal has already fired without posting or counting it', async () => {
+    const calls: string[] = [];
+    const { sdk, worker } = connect({ onCall: (call) => calls.push(call) });
+    const signal = AbortSignal.abort();
+    const document = defaultDocument();
+    await expect(sdk.render(document, undefined, { signal })).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(sdk.measure!(document, { signal })).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(sdk.exportPdf([document], { signal })).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(sdk.materializeZoneBatch(document, [], { zoneIds: ['a'] }, { signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(calls).toEqual([]);
+    await sdk.exportPdf([document]);
+    expect(worker.measureDocument).not.toHaveBeenCalled();
+    expect(worker.renderBatchPdf).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the call on the page and sends the arguments before it, as the adapter takes them', async () => {
+    const calls: string[] = [];
+    const { sdk, worker } = connect({ onCall: (call) => calls.push(call) });
+    const { signal } = new AbortController();
+    const document = defaultDocument();
+    const options = { locale: 'fr-FR', currentDate: '2026-12-23' };
+    await sdk.materializeRecord(document, { name: 'Ada' }, options, { signal });
+    await sdk.materializeZoneBatch(document, [{ name: 'Ada' }], { ...options, zoneIds: ['a'] }, { signal });
+    await sdk.exportPdf([document], { signal });
+    await sdk.measure!(document, { signal });
+    const inline = fakeWasm();
+    const page = createPrinterSdk(inline);
+    await page.materializeRecord(document, { name: 'Ada' }, options, { signal });
+    await page.materializeZoneBatch(document, [{ name: 'Ada' }], { ...options, zoneIds: ['a'] }, { signal });
+    expect(worker.materializeRecord.mock.calls).toEqual(inline.materializeRecord.mock.calls);
+    expect(worker.materializeZoneBatch.mock.calls).toEqual(inline.materializeZoneBatch.mock.calls);
+    expect(worker.renderBatchPdf).toHaveBeenCalledOnce();
+    expect(calls).toEqual(['materialize', 'measure']);
+  });
+
+  it("rejects in the page's own adapter too, before the module is called", async () => {
+    const inline = fakeWasm();
+    const page = createPrinterSdk(inline);
+    const signal = AbortSignal.abort();
+    const document = defaultDocument();
+    const calls = [
+      page.render(document, undefined, { signal }),
+      page.measure(document, { signal }),
+      page.exportPdf([document], { signal }),
+      page.materializeRecord(document, {}, undefined, { signal }),
+      page.materializeZoneBatch(document, [], { zoneIds: ['a'] }, { signal }),
+    ];
+    for (const call of calls)
+      await expect(call).rejects.toMatchObject({ name: 'AbortError', message: 'The call was cancelled.' });
+    for (const name of ['renderPng', 'measureDocument', 'renderBatchPdf', 'materializeRecord', 'materializeZoneBatch'])
+      expect(inline[name as keyof PrinterSdkWasm], name).not.toHaveBeenCalled();
+  });
+
+  it('stops waiting for a call that runs when its signal fires, and runs the next call', async () => {
+    const { sdk, worker } = connect();
+    const controller = new AbortController();
+    worker.measureDocument.mockImplementationOnce(() => {
+      controller.abort();
+      return JSON.stringify(MEASUREMENT);
+    });
+    await expect(sdk.measure!(defaultDocument(), { signal: controller.signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(worker.measureDocument).toHaveBeenCalledOnce();
+    expect((await sdk.measure!(defaultDocument())).layoutVersion).toBe('layout-v1');
+  });
+
+  it("runs a preview asked for during a batch export before the export's next chunk", async () => {
+    // The real module in the worker, each function it calls logged in order. While the export's first chunk runs
+    // there, the page asks for a preview (a worker and a page run at once; here they share one thread).
+    const order: string[] = [];
+    let preview: Promise<Uint8Array> | undefined;
+    const logged = Object.fromEntries(
+      Object.entries(nodeSdk).map(([name, value]) => [
+        name,
+        typeof value === 'function'
+          ? (...args: unknown[]) => {
+              order.push(name);
+              if (name === 'renderBatchPdf') preview ??= sdk.exportPng(jobs[0].document);
+              return (value as (...input: unknown[]) => unknown)(...args);
+            }
+          : value,
+      ]),
+    ) as unknown as PrinterSdkWasm;
+    const { sdk } = connect({ load: async () => logged });
+    const jobs = Array.from({ length: 300 }, (_, index) => {
+      const document = defaultDocument();
+      document.media.width = 20 + (index % 5);
+      document.media.printableBounds.width = document.media.width;
+      document.media.safeArea = { ...document.media.printableBounds };
+      return { document, copies: 1 };
+    });
+    const progress: number[] = [];
+    const pdf = await exportBatchPdf(sdk, jobs, { onProgress: ({ done }) => progress.push(done) });
+    const png = await preview!;
+    expect(order.filter((name) => name === 'renderBatchPdf' || name === 'renderPng')).toEqual([
+      'renderBatchPdf',
+      'renderPng',
+      'renderBatchPdf',
+      'renderBatchPdf',
+    ]);
+    expect(progress).toEqual([100, 200, 300]);
+    expect([...png.subarray(0, 4)]).toEqual([137, 80, 78, 71]);
+    // The same bytes as the export on the page.
+    const inline = await exportBatchPdf(createPrinterSdk(nodeSdk as unknown as PrinterSdkWasm), jobs);
+    expect(Buffer.from(pdf).equals(Buffer.from(inline))).toBe(true);
   });
 });

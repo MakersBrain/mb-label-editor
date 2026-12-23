@@ -133,7 +133,7 @@
       materializer,
       zones.map((item) => item.id),
       quantityField,
-      signal,
+      { signal },
     );
     signal?.throwIfAborted();
     if (document.media.shape !== 'continuous') {
