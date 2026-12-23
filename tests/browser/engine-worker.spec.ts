@@ -1,14 +1,53 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 import { openPanel } from './panels.js';
 
 /**
  * The engine worker of E2-28: the printer SDK's document calls run in apps/pwa/src/app/engine-worker.ts, behind the
  * `BrowserSdk` that `loadPrinterSdk()` returns, and give what they gave on the page. E2-33 runs this spec in Firefox
  * and WebKit too.
+ *
+ * The worker compiles the module and posts it in `ready`, and the page only instantiates it (E2-29). The project
+ * `chromium-module-withheld` of playwright.config.ts runs this spec again with `withholdModule`: the page receives
+ * `ready` without the module, as where a browser cannot post one, and compiles the module itself.
  */
+const test = base.extend<{ withholdModule: boolean }>({
+  withholdModule: [false, { option: true }],
+  page: async ({ page, withholdModule }, use) => {
+    if (withholdModule) await page.addInitScript(withholdEngineModule);
+    await use(page);
+  },
+});
+
+/** Hands each listener of a worker's messages its `ready` without the module (an init script). */
+function withholdEngineModule() {
+  type Listener = (this: Worker, event: MessageEvent) => unknown;
+  const wrappers = new WeakMap<Listener, Listener>();
+  const { addEventListener, removeEventListener } = Worker.prototype;
+  const wrapped = (listener: Listener) => {
+    let wrapper = wrappers.get(listener);
+    if (!wrapper) {
+      wrapper = function (this: Worker, event: MessageEvent) {
+        const data = event.data as { type?: unknown; module?: unknown } | null;
+        if (data?.type !== 'ready' || !('module' in data)) return listener.call(this, event);
+        const { module: _module, ...withheld } = data;
+        return listener.call(this, new MessageEvent('message', { data: withheld }));
+      };
+      wrappers.set(listener, wrapper);
+    }
+    return wrapper;
+  };
+  Worker.prototype.addEventListener = function (this: Worker, type: string, listener: unknown, options?: unknown) {
+    const own = type === 'message' && typeof listener === 'function' ? wrapped(listener as Listener) : listener;
+    return addEventListener.call(this, type, own as EventListener, options as AddEventListenerOptions);
+  } as typeof addEventListener;
+  Worker.prototype.removeEventListener = function (this: Worker, type: string, listener: unknown, options?: unknown) {
+    const own = (type === 'message' && wrappers.get(listener as Listener)) || listener;
+    return removeEventListener.call(this, type, own as EventListener, options as EventListenerOptions);
+  } as typeof removeEventListener;
+}
 
 /** The module functions the page may call itself: the printer catalogue, media, status and execution. */
 const PRINTER_FUNCTIONS = [
@@ -24,6 +63,51 @@ const PRINTER_FUNCTIONS = [
 const root = new URL('../../', import.meta.url).pathname;
 /** The SDK glue the app imports, served by the dev server from where it resolves. */
 const glue = `/@fs${fileURLToPath(import.meta.resolve('@makersbrain/printer-sdk/web'))}`;
+
+test('the page instantiates the module the worker compiled, and compiles none itself', async ({
+  page,
+  withholdModule,
+}) => {
+  // Every way the page could compile a module, and each instantiation of a compiled one.
+  await page.addInitScript(() => {
+    const seen = ((window as unknown as { __mbWasm: { compiled: string[]; instantiated: number } }).__mbWasm = {
+      compiled: [],
+      instantiated: 0,
+    });
+    const wasm = WebAssembly as unknown as Record<string, (...args: unknown[]) => unknown>;
+    for (const name of ['compile', 'compileStreaming', 'instantiateStreaming']) {
+      const original = wasm[name];
+      wasm[name] = function (this: unknown, ...args: unknown[]) {
+        seen.compiled.push(name);
+        return original.apply(this, args);
+      };
+    }
+    const instantiate = wasm.instantiate;
+    wasm.instantiate = function (this: unknown, source: unknown, ...rest: unknown[]) {
+      if (source instanceof WebAssembly.Module) seen.instantiated++;
+      else seen.compiled.push('instantiate');
+      return instantiate.call(this, source, ...rest);
+    };
+    WebAssembly.Module = new Proxy(WebAssembly.Module, {
+      construct(target, args: [BufferSource]) {
+        seen.compiled.push('Module');
+        return new target(...args);
+      },
+    });
+  });
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  // The printer catalogue comes from the page's own instance.
+  await expect.poll(() => page.evaluate(() => window.__mbPerf?.page ?? [])).toContain('printerCapabilities');
+  const seen = await page.evaluate(
+    () => (window as unknown as { __mbWasm: { compiled: string[]; instantiated: number } }).__mbWasm,
+  );
+  if (withholdModule) {
+    // The fallback: no module in `ready`, so the page compiles the module itself, as it did before E2-29.
+    expect(seen.compiled).toHaveLength(1);
+    expect(seen.instantiated).toBe(0);
+  } else expect(seen).toEqual({ compiled: [], instantiated: 1 });
+});
 
 test('no document call runs on the main thread', async ({ page }) => {
   const fixture = await readFile(new URL('../fixtures/product-label.mbs.json', import.meta.url));
