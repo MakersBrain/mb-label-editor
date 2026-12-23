@@ -6,7 +6,13 @@ import { DocumentMaterializationError } from '../src/engine/materialization.js';
 import { createPrinterSdk, type PrinterSdkWasm } from '../src/engine/printer-sdk-adapter.js';
 import type { SheetDiagnostic } from '../src/engine/sdk-types.js';
 import { createHostClient } from '../src/engine/host.js';
-import { createWorkerSdk, serveEngine, type EngineWorkerEndpoint } from '../src/engine/worker-sdk.js';
+import {
+  compileModule,
+  createWorkerSdk,
+  serveEngine,
+  startWorkerSdk,
+  type EngineWorkerEndpoint,
+} from '../src/engine/worker-sdk.js';
 import { defaultDocument } from '../src/model/model.js';
 import { exportBatchPdf } from '../src/output/print/batch-pdf.js';
 
@@ -341,6 +347,129 @@ describe('arguments that cross to the worker', () => {
     await sdk.importFirstPdfPage(pdf, 203).catch(() => undefined);
     expect(pdf.byteLength).toBe(4);
     expect(worker.extractLaPostePdf).toHaveBeenCalledWith('L24A', new Uint8Array([37, 80, 68, 70]), 203);
+  });
+});
+
+describe('the module, compiled once in the worker (E2-29)', () => {
+  /** The smallest valid module: what crosses is a `WebAssembly.Module`, whatever it holds. */
+  const compiled = () => new WebAssembly.Module(Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00));
+  const BROTHER = { id: 'ql-1110nwb', name: 'QL-1110NWB', dpi: 300, protocol: 'brother' };
+
+  /** The worker serves what `load` gives; the page makes its adapter of `page`'s module in `startWorkerSdk`. */
+  function start(load: (worker: FakeWasm) => ReturnType<Parameters<typeof serveEngine>[0]>) {
+    const worker = fakeWasm();
+    const page = fakeWasm();
+    const { port1, port2 } = new MessageChannel();
+    const dispatcher = serveEngine(() => load(worker), port2);
+    const received: (WebAssembly.Module | undefined)[] = [];
+    const sdk = startWorkerSdk(port1, async (module) => {
+      received.push(module);
+      return createPrinterSdk(page);
+    });
+    cleanups.push(() => {
+      dispatcher.close();
+      port1.close();
+      port2.close();
+    });
+    return { sdk, worker, page, received };
+  }
+
+  it("posts the module in ready after making the page's calls, and the page instantiates that module", async () => {
+    const module = compiled();
+    const { sdk, worker, page, received } = start((worker) => {
+      worker.printerCapabilities.mockReturnValue(JSON.stringify([...PRINTERS, BROTHER]));
+      return { wasm: worker, module };
+    });
+    const ready = await sdk;
+    expect(received).toHaveLength(1);
+    expect(received[0]).toBeInstanceOf(WebAssembly.Module);
+    // The page's calls, once each in the worker before ready: the catalogue, then for one printer of each protocol
+    // its media, its status plan and a status reading.
+    expect(worker.buildInfo).toHaveBeenCalledTimes(1);
+    expect(worker.printerCapabilities).toHaveBeenCalledTimes(1);
+    expect(worker.mediaPresets.mock.calls).toEqual([['m110s'], ['ql-1110nwb']]);
+    expect(worker.statusPlan.mock.calls).toEqual([['m110s'], ['ql-1110nwb']]);
+    expect(worker.parsePhomemoStatus).toHaveBeenCalledTimes(1);
+    expect(worker.parseBrotherStatus).toHaveBeenCalledTimes(1);
+    expect([...worker.parseBrotherStatus.mock.calls[0][0].subarray(0, 4)]).toEqual([0x80, 0x20, 0x42, 0x34]);
+    expect(worker.matchMedia.mock.calls.map((call) => call[0])).toEqual(['ql-1110nwb']);
+    expect(worker.executePlan).not.toHaveBeenCalled();
+    // Then the page serves the printer calls and the worker the document calls, as before.
+    expect((await ready.printerDefinitions()).map((printer) => printer.id)).toEqual(['m110s']);
+    expect(page.printerCapabilities).toHaveBeenCalledTimes(1);
+    expect(await ready.exportPng(defaultDocument())).toEqual(new Uint8Array([137, 80, 78, 71]));
+    expect(worker.renderPng).toHaveBeenCalledTimes(1);
+    expect(page.renderPng).not.toHaveBeenCalled();
+    expect(ready.buildInfo).toEqual(BUILD);
+  });
+
+  it('is ready even when a warm-up call fails', async () => {
+    const { sdk, received } = start((worker) => {
+      worker.printerCapabilities.mockReturnValue(JSON.stringify([BROTHER]));
+      worker.parseBrotherStatus.mockImplementation(() => {
+        throw 'unexpected Brother status header';
+      });
+      worker.mediaPresets.mockImplementation(() => {
+        throw new Error('unknown printer');
+      });
+      return { wasm: worker, module: compiled() };
+    });
+    const ready = await sdk;
+    expect(received[0]).toBeInstanceOf(WebAssembly.Module);
+    expect(await ready.validate(defaultDocument())).toEqual({ valid: true, errors: [] });
+  });
+
+  it('gives the page no module, and makes no warm-up call, where the worker loads the module without it', async () => {
+    const { sdk, worker, received } = start(async (worker) => worker);
+    const ready = await sdk;
+    expect(received).toEqual([undefined]);
+    expect(worker.printerCapabilities).not.toHaveBeenCalled();
+    expect(await ready.exportPdf([defaultDocument()])).toEqual(new Uint8Array([37, 80, 68, 70]));
+  });
+
+  describe('compileModule', () => {
+    const bytes = () => Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00);
+    const response = (body: Uint8Array<ArrayBuffer>, type: string, status = 200) =>
+      new Response(body, { status, headers: { 'Content-Type': type } });
+
+    it('compiles a module sent as application/wasm while it downloads', async () => {
+      const streaming = vi.spyOn(WebAssembly, 'compileStreaming');
+      cleanups.push(() => streaming.mockRestore());
+      expect(await compileModule(response(bytes(), 'application/wasm'))).toBeInstanceOf(WebAssembly.Module);
+      expect(streaming).toHaveBeenCalledTimes(1);
+    });
+
+    it('compiles from the bytes a module sent with another type, which compileStreaming refuses', async () => {
+      const compile = vi.spyOn(WebAssembly, 'compile');
+      cleanups.push(() => compile.mockRestore());
+      expect(await compileModule(Promise.resolve(response(bytes(), 'application/octet-stream')))).toBeInstanceOf(
+        WebAssembly.Module,
+      );
+      expect(compile).toHaveBeenCalledTimes(1);
+    });
+
+    it('compiles from the bytes where compileStreaming is missing', async () => {
+      const streaming = WebAssembly.compileStreaming;
+      // @ts-expect-error: a browser without compileStreaming (Safari before 15).
+      delete WebAssembly.compileStreaming;
+      cleanups.push(() => (WebAssembly.compileStreaming = streaming));
+      expect(await compileModule(response(bytes(), 'application/wasm'))).toBeInstanceOf(WebAssembly.Module);
+    });
+
+    it('fails for a broken module sent as application/wasm, and for a failed fetch', async () => {
+      await expect(compileModule(response(Uint8Array.of(1, 2, 3), 'application/wasm'))).rejects.toThrow(
+        WebAssembly.CompileError,
+      );
+      await expect(compileModule(response(bytes(), 'text/html', 404))).rejects.toThrow('failed to fetch Wasm: 404');
+    });
+  });
+
+  it('gives the page no module where the worker could not start, and the document calls fail as before', async () => {
+    const { sdk, received } = start(async () => Promise.reject(new Error('WebAssembly.compileStreaming(): bad magic')));
+    const ready = await sdk;
+    expect(received).toEqual([undefined]);
+    expect((await ready.printerDefinitions()).map((printer) => printer.id)).toEqual(['m110s']);
+    await expect(ready.exportPng(defaultDocument())).rejects.toThrow('WebAssembly.compileStreaming(): bad magic');
   });
 });
 

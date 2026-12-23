@@ -260,7 +260,7 @@ export type HostHandlers<T extends MethodTable> = {
 /** What the worker's `start` gives once its module is ready: the build it reports, the module to post, the handlers. */
 export interface HostService<T extends MethodTable, Info extends BuildInfo = BuildInfo> {
   buildInfo: Info;
-  /** The compiled module, posted in `ready` for the page to instantiate. Absent where posting it is not proven. */
+  /** The compiled module, posted in `ready` for the page to instantiate. Absent where the page compiles it itself. */
   module?: WebAssembly.Module;
   handlers: HostHandlers<T>;
 }

@@ -2,7 +2,8 @@
 import { defineConfig } from '@playwright/test';
 const port = process.env.PLAYWRIGHT_PORT ?? '4173';
 const origin = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${port}`;
-export default defineConfig({
+/** `withholdModule`: the engine worker's `ready` reaches the page without its module (tests/browser/engine-worker.spec.ts). */
+export default defineConfig<{ withholdModule: boolean }>({
   testDir: 'tests/browser',
   timeout: 30000,
   // Baselines are Linux renders from the pinned Playwright image; keep the path free of the host platform.
@@ -20,6 +21,11 @@ export default defineConfig({
       args: ['--no-sandbox'],
     },
   },
+  projects: [
+    { name: 'chromium' },
+    // The page's fallback where `ready` carries no module (E2-29): it compiles the module itself.
+    { name: 'chromium-module-withheld', testMatch: 'engine-worker.spec.ts', use: { withholdModule: true } },
+  ],
   ...(process.env.PLAYWRIGHT_BASE_URL
     ? {}
     : {

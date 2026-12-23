@@ -1871,3 +1871,15 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   preview asked for meanwhile runs before the next chunk. A cancelled
   call's resources are sent again with the next call (E2-31). Nothing
   changes for users, except that previews keep up with fast edits.
+- 2026-12-24 — E2-29 is done, reviewed, and mb-studio pins mb-printer-sdk
+  `c20e38d`, which finishes E2-05 here: the app ships a module of 5,942,726
+  bytes (1,985,053 brotli) instead of 9,566,117, and the browser suite, the
+  visual baselines and the perf budgets pass. The engine worker compiles
+  the module while it downloads (from the bytes where the server does not
+  send `application/wasm`), warms up the page's printer calls, and posts
+  the compiled module in `ready`; the page only instantiates it, and
+  compiles it itself where `ready` carries none. At 4x CPU throttling the
+  longest main-thread stall from start to `ready` fell from a median of
+  84.6 ms to 6.9 ms over 7 runs (target 16 ms). A Playwright project
+  re-runs the engine-worker tests with the module withheld. Nothing
+  changes for users, except a smaller download and a smoother start.

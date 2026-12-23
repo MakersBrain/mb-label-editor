@@ -531,8 +531,8 @@ export interface HostCancel {
 }
 /**
  * Worker to page, once: the module is compiled, instantiated and warmed up (spike S3), and posted for the inline
- * host to instantiate, so the page never compiles it. `module` is absent where posting a compiled module is not yet
- * proven (S3 follow-up 2: Firefox and Safari): the inline host then compiles the module itself.
+ * host to instantiate, so the page never compiles it. `module` is absent where the module cannot be posted or
+ * received: the page then compiles it (E2-33 records for each browser whether `ready` carries it).
  */
 export interface HostReady<Info extends BuildInfo = BuildInfo> {
   type: 'ready';
