@@ -808,6 +808,23 @@ describe('a worker that stops (E2-32)', () => {
     expect(workers).toHaveLength(6);
   });
 
+  it('starts the count of workers that stopped again on any answer of a worker, an error included', async () => {
+    // Every worker's module traps in `validate`, and fails to measure with the Rust error's text.
+    const { sdk, workers } = restartable((worker) => {
+      worker.validateDocument.mockImplementation(trap);
+      worker.measureDocument.mockImplementation(() => {
+        throw 'layout failed';
+      });
+    });
+    const document = defaultDocument();
+    for (let index = 0; index < 3; index++) await expect(sdk.validate(document)).rejects.toThrow(STOPPED);
+    await expect(sdk.measure!(document)).rejects.toBe('layout failed');
+    for (let index = 0; index < 2; index++) await expect(sdk.validate(document)).rejects.toThrow(STOPPED);
+    // Five workers stopped, but not in a row: the next starts at once.
+    await expect(sdk.measure!(document)).rejects.toBe('layout failed');
+    expect(workers).toHaveLength(6);
+  });
+
   it('fails every later call as the pending ones failed when no worker can be started', async () => {
     const { sdk, port } = connect();
     const document = defaultDocument();

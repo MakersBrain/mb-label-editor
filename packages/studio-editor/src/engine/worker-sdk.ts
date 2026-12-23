@@ -662,6 +662,9 @@ function connectWorker(worker: EngineWorkerEndpoint, options: WorkerSdkOptions) 
           } catch (error) {
             // The module trapped: the worker stops, and its other calls fail with this one.
             if (isEngineError(error) && error.code === crashedError().code) stop(connection, error);
+            // Any other answer of a worker that still runs shows that it works, as a result does. A cancel may not
+            // be the worker's answer, so it does not count.
+            else if (!connection.stopped && !(isEngineError(error) && error.code === cancelledError().code)) stops = 0;
             // A cancelled call may never have run, so the worker may never have stored what it put: put it again
             // with the next call that needs it. A key a later call has put since stays held.
             if (isEngineError(error) && error.code === cancelledError().code)
