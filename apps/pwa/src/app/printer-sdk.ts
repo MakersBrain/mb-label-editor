@@ -1,28 +1,65 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import init, * as wasm from '@makersbrain/printer-sdk/web';
-import { createPrinterSdk, type BrowserSdk, type SheetDiagnostic } from '@makersbrain/studio-editor/engine';
+import {
+  createPrinterSdk,
+  createWorkerSdk,
+  type BrowserSdk,
+  type PrinterSdkWasm,
+  type SheetDiagnostic,
+} from '@makersbrain/studio-editor/engine';
 
 let instance: Promise<BrowserSdk> | undefined;
 
-/** Loads the WebAssembly printer SDK once; later calls share the first adapter, and so its diagnostics callback. */
+/**
+ * Loads the WebAssembly printer SDK once; later calls share the first adapter, and so its diagnostics callback. The
+ * document calls (render, measure, materialize, export, import, plan) run in the engine worker (engine-worker.ts);
+ * the printer calls run on the page, on a module of its own.
+ */
 export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): Promise<BrowserSdk> {
   return (instance ??= (async () => {
-    await init();
-    return createPrinterSdk(wasm, { diagnostics, onCall: perf && ((call) => perf[call]++) });
+    // Started first, so the worker loads its module while the page loads its own.
+    const worker = new Worker(new URL('./engine-worker.ts', import.meta.url), { type: 'module' });
+    try {
+      await init();
+    } catch (error) {
+      worker.terminate();
+      throw error;
+    }
+    const page = createPrinterSdk(perf ? countedOnPage(wasm, perf.page) : wasm);
+    return createWorkerSdk(worker, page, { diagnostics, onCall: perf && ((call) => perf[call]++) });
   })());
 }
 
-/** Call counters read by tests/browser/perf.spec.ts; compiled out of production builds. */
+/** The page's module, with each of its functions that the page calls recorded by name (test mode only). */
+function countedOnPage(module: PrinterSdkWasm, calls: string[]): PrinterSdkWasm {
+  const entries = Object.entries(module).map(([name, value]) => [
+    name,
+    typeof value === 'function'
+      ? (...args: unknown[]) => {
+          calls.push(name);
+          return (value as (...input: unknown[]) => unknown)(...args);
+        }
+      : value,
+  ]);
+  return Object.fromEntries(entries) as PrinterSdkWasm;
+}
+
+/**
+ * Call counters read by tests/browser/perf.spec.ts, and the module functions the page called, read by
+ * tests/browser/engine-worker.spec.ts; compiled out of production builds.
+ */
 const perf =
   import.meta.env.MODE === 'test'
     ? (window.__mbPerf ??= {
         render: 0,
         measure: 0,
         materialize: 0,
+        page: [],
         reset() {
           this.render = 0;
           this.measure = 0;
           this.materialize = 0;
+          this.page.length = 0;
         },
       })
     : undefined;

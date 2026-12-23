@@ -79,5 +79,8 @@ export default defineConfig({
       ],
     },
   },
+  // Workers are ES modules, as the app starts them (`type: 'module'`), so that the engine worker can import more
+  // modules later, such as the PDF import module of E2-38.
+  worker: { format: 'es' },
   build: { target: 'es2022' },
 });
