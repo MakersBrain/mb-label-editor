@@ -392,6 +392,13 @@ export function createWorkerSdk(
             resources.restore(value, back, local);
             return value;
           } catch (error) {
+            // A cancelled call may never have run, so the worker may never have stored what it put: put it again
+            // with the next call that needs it. A key a later call has put since stays held.
+            if (isEngineError(error) && error.code === cancelledError().code)
+              resources.forget(
+                shared.puts.map((put) => put.key),
+                serial,
+              );
             if (!isEngineError(error) || error.code !== RESOURCE_MISSING) throw error;
             // Still missing after the retry: nothing the page can do, and no message of its own to show.
             if (attempt > 0) throw unknownError();
