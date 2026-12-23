@@ -34,9 +34,15 @@
  * - **Resources**, once each (story E2-31, `resource-store.ts`). A call posts its documents with the data of each
  *   resource and embedded font the worker already holds emptied, and a resource it does not hold yet beside them, once;
  *   a La Poste PDF of 64 KiB or more goes once too, for the inspection and every slot. A materialized record comes back
- *   without the template's artwork, which the page writes back. A call that names a resource the worker lacks (a full
- *   store, a new worker) fails with `resource.missing` before the adapter runs, and the page sends the call again
- *   once, with the resources it names; still missing, it fails with `engine.unknown`.
+ *   without the template's artwork, which the page writes back. A call that names a resource the worker lacks (its
+ *   store was full) fails with `resource.missing` before the adapter runs, and the page sends the call again once,
+ *   with the resources it names; still missing, it fails with `engine.unknown`. A new worker (below) starts with an
+ *   empty store and the page with an empty set of what it holds, so each resource goes to it again with the first
+ *   call that needs it.
+ * - **Crashes** (story E2-32). A worker that throws an error it does not catch, whose module traps, or that is
+ *   terminated stops for good: the page fails every call pending there with `engine.crashed`, whose message ("The
+ *   label engine stopped. Try again.") the page throws as an `Error`, and the next call starts a new worker the way
+ *   the first one started (`startWorker`).
  * - **Diagnostics.** The sheet methods report to the adapter's `diagnostics` callback, which cannot cross: the
  *   worker posts each event as a message of its own, before the call's answer, and the page calls the callback.
  * - **Call counts.** `onCall` counts on the page, before the call is posted.
@@ -54,12 +60,13 @@ import {
   type DocumentMethods,
   type DocumentParameters,
 } from './document-methods.js';
-import { isEngineError, type EngineError } from './engine.js';
+import { crashedError, isEngineError, type EngineError } from './engine.js';
 import {
   cancelledError,
   createHostClient,
   serveHost,
   unknownError,
+  type HostClient,
   type HostDispatcher,
   type HostEndpoint,
   type HostHandlers,
@@ -69,6 +76,7 @@ import {
   createResourceSender,
   createResourceStore,
   RESOURCE_MISSING,
+  type ResourceSender,
   type WireResource,
   type WireResources,
 } from './resource-store.js';
@@ -272,9 +280,21 @@ const isDiagnostics = (value: unknown): value is DiagnosticsMessage =>
   typeof value === 'object' && value !== null && (value as { type?: unknown }).type === 'sdk-diagnostics';
 
 /**
+ * Whether the module trapped: an `unreachable` (a Rust panic), an access out of its memory, and the like. Its memory
+ * may then be left half-written, so no later call may run on it.
+ */
+const isTrap = (error: unknown) =>
+  typeof WebAssembly === 'object' &&
+  typeof WebAssembly.RuntimeError === 'function' &&
+  error instanceof WebAssembly.RuntimeError;
+
+/**
  * Serves today's adapter in the engine worker. `load` returns the printer SDK's module once its `init()` has run;
  * `serveEngine` listens before it is called, so a call the page posts meanwhile waits in the queue. If `load` fails,
  * every call fails with its error. `endpoint` is the worker's global scope unless a test passes a port.
+ *
+ * A call in which the module traps fails with `engine.crashed` (story E2-32), and so does every later call, without
+ * touching the module: the page then replaces the worker.
  */
 export function serveEngine(
   load: () => PrinterSdkWasm | Promise<PrinterSdkWasm>,
@@ -288,6 +308,7 @@ export function serveEngine(
     }
   };
   const store = createResourceStore();
+  let trapped = false;
   return serveHost<WireMethods, SdkBuildInfo>(endpoint, async () => {
     let wasm: PrinterSdkWasm;
     try {
@@ -299,6 +320,7 @@ export function serveEngine(
     const handler =
       (method: DocumentMethod) =>
       async ([args, stamps, resources]: [readonly unknown[], WireStamp[], WireResources]): Promise<unknown> => {
+        if (trapped) throw crashedError();
         // Throws `resource.missing`, an `EngineError` the host passes on as it is.
         const received = store.receive(args, resources);
         let value: unknown;
@@ -307,7 +329,9 @@ export function serveEngine(
           const call = sdk[method] as (...input: unknown[]) => Promise<unknown>;
           value = await call(...args);
         } catch (error) {
-          throw adapterEngineError(error);
+          if (!isTrap(error)) throw adapterEngineError(error);
+          trapped = true;
+          throw crashedError();
         }
         return [value, store.strip(value, received)];
       };
@@ -318,9 +342,36 @@ export function serveEngine(
 
 /** The side of the engine worker the page uses: a `Worker`, or a port in tests. */
 export interface EngineWorkerEndpoint extends HostEndpoint {
-  /** `error`: the worker could not load or start. */
+  /** `error`: the worker could not load or start, or later threw an error it did not catch. */
   addEventListener(type: 'message' | 'messageerror' | 'error', listener: (event: MessageEvent) => void): void;
   removeEventListener(type: 'message' | 'messageerror' | 'error', listener: (event: MessageEvent) => void): void;
+  /** Stops the worker, once the page has given it up. A port in tests may have none. */
+  terminate?(): void;
+}
+
+/** What `createWorkerSdk` takes: the adapter's options, and how to start a worker that replaces one that stopped. */
+export interface WorkerSdkOptions extends PrinterSdkOptions {
+  /**
+   * Starts a new engine worker, the same way as the first (story E2-32). Given it, the call after a worker stopped
+   * runs in a new one; without it, every later call fails as the pending calls did.
+   */
+  startWorker?: () => EngineWorkerEndpoint;
+}
+
+/** Workers replaced as soon as a call needs one, after they stopped with no call answered in between. */
+const QUICK_RESTARTS = 3;
+/** Past those, the least time between two worker starts, in milliseconds; a call meanwhile fails at once. */
+const RESTART_INTERVAL_MS = 5_000;
+
+/** One engine worker as the page sees it: its host client, the resources it holds, and why it stopped. */
+interface Connection {
+  endpoint: EngineWorkerEndpoint;
+  client: HostClient<WireMethods, SdkBuildInfo>;
+  resources: ResourceSender;
+  /** The error of every call to the worker once it stopped. */
+  stopped?: EngineError;
+  /** Stops listening to the worker. */
+  release(): void;
 }
 
 /**
@@ -342,28 +393,76 @@ const COUNTED: Partial<Record<DocumentMethod, PrinterSdkCall>> = {
  * methods and `buildInfo` are `page`'s, an adapter of the page's own module. `options` are what `createPrinterSdk`
  * takes; the worker reports `diagnostics` through the page.
  *
- * Calls need not wait for the worker to start: it queues them. If the worker fails to load before it is ready, every
- * call fails with `engine.unknown` (E2-32 replaces a worker that stops later).
+ * Calls need not wait for the worker to start: it queues them. A worker stops (story E2-32) when it reports an `error`
+ * (it threw an error it did not catch) or answers `engine.crashed` (its module trapped, `serveEngine`): the page
+ * terminates it, and every call pending there, running or queued, fails with `engine.crashed`. An `error` before the
+ * worker is ready means it could not start, and its calls fail with `engine.unknown`. With `startWorker`, the next
+ * call starts a new worker, which holds no resource yet, so the page puts each again as a call needs it. The first
+ * three workers that stop with no call answered in between are replaced at once; after that, one starts at most
+ * every 5 seconds, and a call meanwhile fails with the stopped worker's error. A worker whose module failed to load
+ * (`start-failed`) answers every call with that error, and is not replaced.
  */
 export function createWorkerSdk(
   worker: EngineWorkerEndpoint,
   page: BrowserSdk,
-  options: PrinterSdkOptions = {},
+  options: WorkerSdkOptions = {},
 ): BrowserSdk {
-  const { diagnostics, onCall } = options;
-  const client = createHostClient<WireMethods, SdkBuildInfo>(worker, { transferArguments: false });
-  const resources = createResourceSender();
-  let started = false;
-  const settled = () => {
-    started = true;
-  };
-  client.ready.then(settled, settled);
-  worker.addEventListener('error', () => {
-    if (!started) client.close(unknownError());
-  });
-  worker.addEventListener('message', (event) => {
+  const { diagnostics, onCall, startWorker } = options;
+  const onMessage = (event: MessageEvent) => {
     if (isDiagnostics(event.data)) diagnostics?.(event.data.event);
-  });
+  };
+  // Workers that stopped since a call was last answered, and when the last one started.
+  let stops = 0;
+  let startedAt = 0;
+  const stop = (connection: Connection, error: EngineError) => {
+    if (connection.stopped) return;
+    connection.stopped = error;
+    stops++;
+    connection.release();
+    connection.client.close(error);
+    try {
+      connection.endpoint.terminate?.();
+    } catch {
+      // Gone already.
+    }
+  };
+  const connect = (endpoint: EngineWorkerEndpoint): Connection => {
+    const client = createHostClient<WireMethods, SdkBuildInfo>(endpoint, { transferArguments: false });
+    let started = false;
+    const settled = () => {
+      started = true;
+    };
+    client.ready.then(settled, settled);
+    const onError = () => stop(connection, started ? crashedError() : unknownError());
+    const connection: Connection = {
+      endpoint,
+      client,
+      resources: createResourceSender(),
+      release() {
+        endpoint.removeEventListener('error', onError);
+        endpoint.removeEventListener('message', onMessage);
+      },
+    };
+    endpoint.addEventListener('error', onError);
+    endpoint.addEventListener('message', onMessage);
+    return connection;
+  };
+  let current = connect(worker);
+  /** The worker a call goes to: the current one, or a new one where it stopped. Throws when none may start yet. */
+  const live = (): Connection => {
+    const { stopped } = current;
+    if (!stopped || !startWorker) return current;
+    if (stops > QUICK_RESTARTS && Date.now() - startedAt < RESTART_INTERVAL_MS) throw stopped;
+    startedAt = Date.now();
+    let endpoint: EngineWorkerEndpoint;
+    try {
+      endpoint = startWorker();
+    } catch {
+      stops++;
+      throw unknownError();
+    }
+    return (current = connect(endpoint));
+  };
 
   const call =
     <M extends DocumentMethod>(method: M) =>
@@ -381,8 +480,12 @@ export function createWorkerSdk(
         // Copied in the turn of the call: what the caller changes later never crosses, a retry included.
         const stamps: WireStamp[] = [];
         const plain = toWire(input, stamps) as DocumentMethods[M]['args'];
-        const pending = SHARED_BYTES.has(method) ? resources.digest(plain) : undefined;
+        // Hashing reads none of the worker's resources: any worker's sender hashes alike.
+        const pending = SHARED_BYTES.has(method) ? current.resources.digest(plain) : undefined;
         const digests = pending ? await pending : new Map<string, string>();
+        // The retry goes to the same worker: if it stops meanwhile, the call fails with the others.
+        const connection = live();
+        const { client, resources } = connection;
         for (let attempt = 0; ; attempt++) {
           // Shared and posted in one turn: a resource put here is held for every call posted after this one.
           const { resources: shared, local, serial } = resources.share(plain, digests);
@@ -390,9 +493,12 @@ export function createWorkerSdk(
             const [value, back] = await client.call(method, [plain, stamps, shared] as WireMethods[M]['args'], {
               signal,
             });
+            stops = 0;
             resources.restore(value, back, local);
             return value;
           } catch (error) {
+            // The module trapped: the worker stops, and its other calls fail with this one.
+            if (isEngineError(error) && error.code === crashedError().code) stop(connection, error);
             // A cancelled call may never have run, so the worker may never have stored what it put: put it again
             // with the next call that needs it. A key a later call has put since stays held.
             if (isEngineError(error) && error.code === cancelledError().code)

@@ -25,6 +25,8 @@ declare global {
       worker: string[];
       posted: number[];
       received: number[];
+      workers: number;
+      crashOn?: string;
       reset(): void;
     };
   }

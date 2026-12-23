@@ -14,26 +14,44 @@ let instance: Promise<BrowserSdk> | undefined;
 /**
  * Loads the WebAssembly printer SDK once; later calls share the first adapter, and so its diagnostics callback. The
  * document calls (render, measure, materialize, export, import, plan) run in the engine worker (engine-worker.ts);
- * the printer calls run on the page, on a module of its own.
+ * the printer calls run on the page, on a module of its own. A worker that stops is replaced by a new one, started
+ * the same way, on the next document call (story E2-32).
  */
 export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): Promise<BrowserSdk> {
   return (instance ??= (async () => {
     // Started first, so the worker loads its module while the page loads its own.
-    const worker = new Worker(new URL('./engine-worker.ts', import.meta.url), { type: 'module' });
-    if (perf)
-      worker.addEventListener('message', ({ data }: MessageEvent<{ type?: unknown; name?: unknown } | null>) => {
-        if (data?.type === 'mb-perf-worker-call' && typeof data.name === 'string') perf.worker.push(data.name);
-      });
+    const worker = startEngineWorker();
     try {
       await init();
     } catch (error) {
-      worker.terminate();
+      worker.terminate?.();
       throw error;
     }
     const page = createPrinterSdk(perf ? countedOnPage(wasm, perf.page) : wasm);
-    const endpoint = perf ? countedWorker(worker, perf) : worker;
-    return createWorkerSdk(endpoint, page, { diagnostics, onCall: perf && ((call) => perf[call]++) });
+    return createWorkerSdk(worker, page, {
+      diagnostics,
+      onCall: perf && ((call) => perf[call]++),
+      startWorker: startEngineWorker,
+    });
   })());
+}
+
+/** Starts an engine worker: the first, and each that replaces one that stopped. */
+function startEngineWorker(): EngineWorkerEndpoint {
+  const worker = new Worker(new URL('./engine-worker.ts', import.meta.url), { type: 'module' });
+  if (!perf) return worker;
+  perf.workers++;
+  worker.addEventListener('message', ({ data }: MessageEvent<{ type?: unknown; name?: unknown } | null>) => {
+    if (data?.type !== 'mb-perf-worker-call' || typeof data.name !== 'string') return;
+    perf.worker.push(data.name);
+    if (data.name !== perf.crashOn) return;
+    // Killed as the call starts there. A terminated worker tells the page nothing, so the test reports the death
+    // as the browser reports a worker that throws an error it does not catch.
+    perf.crashOn = undefined;
+    worker.terminate();
+    worker.dispatchEvent(new Event('error'));
+  });
+  return countedWorker(worker, perf);
 }
 
 /** The page's module, with each of its functions that the page calls recorded by name (test mode only). */
@@ -77,13 +95,14 @@ function countedWorker(worker: Worker, counters: NonNullable<Window['__mbPerf']>
     },
     addEventListener: worker.addEventListener.bind(worker),
     removeEventListener: worker.removeEventListener.bind(worker),
+    terminate: worker.terminate.bind(worker),
   };
 }
 
 /**
  * Call counters read by tests/browser/perf.spec.ts, and the module functions the page and the worker called, in order,
- * read by tests/browser/engine-worker.spec.ts, with the size of each message to and from the engine worker; compiled
- * out of production builds.
+ * read by tests/browser/engine-worker.spec.ts, with the size of each message to and from the engine worker, the
+ * workers started and the hook that kills one; compiled out of production builds.
  */
 const perf =
   import.meta.env.MODE === 'test'
@@ -95,6 +114,7 @@ const perf =
         worker: [],
         posted: [],
         received: [],
+        workers: 0,
         reset() {
           this.render = 0;
           this.measure = 0;
@@ -103,6 +123,8 @@ const perf =
           this.worker.length = 0;
           this.posted.length = 0;
           this.received.length = 0;
+          this.workers = 0;
+          this.crashOn = undefined;
         },
       })
     : undefined;

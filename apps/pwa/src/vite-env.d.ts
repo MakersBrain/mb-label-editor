@@ -24,6 +24,10 @@ interface Window {
     /** About how many bytes each message to the engine worker took, and each message from it, in order. */
     posted: number[];
     received: number[];
+    /** Engine workers started: the first, and each that replaced one that stopped (story E2-32). */
+    workers: number;
+    /** The next time the engine worker starts calling this module function, the page kills that worker. */
+    crashOn?: string;
     reset(): void;
   };
 }
