@@ -3,7 +3,7 @@
  * Studio document v6 types: generated, do not edit. Run `npm run generate:model-types`.
  *
  * Schema: https://makersbrain.com/schemas/studio-v6.schema.json
- * From: mb-printer-sdk 2b10b20b3529cc4e1e006729d097a4cbaa14f877:schema/studio-v6.schema.json (the commit in .github/sdk-ref)
+ * From: mb-printer-sdk 4b829613c7130e3021d00f664c4ae1ed8b8863ac:schema/studio-v6.schema.json (the commit in .github/sdk-ref)
  * Generator: scripts/generate-model-types.mjs with json-schema-to-typescript 15.0.4
  *
  * The types carry the shape the schema describes, not every rule of it. The rules JSON Schema expresses
@@ -304,7 +304,7 @@ export interface StudioDocument {
   fonts?: Font[];
   swatches?: Swatch[];
   /**
-   * At least one (decision W10). Home creates a pdf profile for a blank design and a thermal profile for a label.
+   * At least one (decision W10). Home creates a pdf profile for a blank design, a thermal profile for a label and a label-sheet profile for a label sheet.
    */
   outputs: OutputProfile[];
   /**
@@ -555,11 +555,11 @@ export interface OutputProfile {
   colour: {
     space: 'mono' | 'grey' | 'srgb' | 'cmyk';
     /**
-     * Name of a bundled output profile, for example FOGRA39. CMYK only.
+     * Name of a bundled output profile, for example FOGRA39.
      */
     icc?: string;
     /**
-     * separate: keep spot channels (PDF separations, cutter layers). process: print them with their process colour. omit: leave them out.
+     * separate: keep spot channels (PDF separations, cutter layers). process: print each ink spot with its fallback colour, the swatch's cmyk on a cmyk output when it has one, and its color otherwise, and leave out the spots of the special roles cut, white, varnish, foil, score, perforation and engrave. omit: leave them out.
      */
     spots?: 'separate' | 'process' | 'omit';
   };
@@ -602,6 +602,9 @@ export interface OutputProfile {
    */
   printer?: {
     model?: string;
+    /**
+     * 1 to 8. mb-printer-core maps it onto each protocol's own density or heat setting; P12 and Brother printers ignore it.
+     */
     density?: number;
   };
 }

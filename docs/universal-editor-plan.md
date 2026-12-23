@@ -1189,8 +1189,8 @@ No success measures are defined for release 1.
 U1 to U6 were reviewed on 2026-12-21: the product owner accepted the
 prototype and the recommended answers to its 14 open questions
 ([handoff](mb-studio-redesign-handoff.md#u1-to-u6-review-status)). Sections
-4.3 and 7 follow them, and two schema descriptions change (S9 and S10 in
-the E1 stories' Appendix C.3).
+4.3 and 7 follow them, and two schema descriptions changed (S9 and S10 in
+the E1 stories' Appendix C.3, applied on 2026-12-23).
 
 ### 10.5 Contracts with other repositories
 
@@ -1774,3 +1774,10 @@ the E1 stories' Appendix C.3).
   including the team's Drive files, updated in place so their ids stay.
   E1-18's acceptance criterion now names the reports' notices exactly.
   The converter track of E1 is complete. Nothing changes for users.
+- 2026-12-23 — The schema follow-ups S9 to S13 are done, reviewed.
+  mb-printer-sdk#39 rewrites the descriptions of `colour.spots`,
+  `outputs` and `colour.icc`, bounds `printer.density` to 1 to 8, and
+  raises `data.fields[].key`, `data.derived[].name` and
+  `data.quantityField` to 1,024 characters, so the converter no longer
+  refuses long table headers. `.github/sdk-ref` and the generated
+  TypeScript types follow. Nothing changes for users.
