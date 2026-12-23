@@ -15,6 +15,34 @@ concurrency:
   group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
+  # A pull request that changes only prose skips the static and browser jobs; anything else,
+  # and every push to main, runs everything.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      docs-only: ${{ steps.diff.outputs.docs-only }}
+    steps:
+      # A pull request checks out its merge commit; at depth 2 that includes its first parent,
+      # the base branch it would merge into.
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 2, persist-credentials: false }
+      - id: diff
+        env: { EVENT: '${{ github.event_name }}' }
+        run: |
+          set -euo pipefail
+          docs_only=false
+          if [[ "$EVENT" == pull_request ]] && git rev-parse --verify --quiet 'HEAD^2' > /dev/null; then
+            # --no-renames lists both sides of a move, so moving a file into docs/ counts its old path.
+            changed=$(git diff --name-only --no-renames 'HEAD^1' HEAD)
+            printf 'Changed files:\n%s\n' "$changed"
+            # Markdown under docs/ and the top-level prose that no check, test or build reads.
+            # Not listed, so they run everything: THIRD_PARTY_NOTICES.md (check:licenses and the
+            # PWA build read it), package and integration READMEs (packed or shipped), anything else.
+            prose='^(docs/.+\.md|README\.md|CHANGELOG\.md|VERSIONING\.md|DEPLOYMENT\.md|INKSCAPE_TOOL_PLAN\.md)$'
+            if [[ -n "$changed" ]] && ! grep -qvE "$prose" <<< "$changed"; then docs_only=true; fi
+          fi
+          echo "docs-only=$docs_only" | tee -a "$GITHUB_OUTPUT"
   sheets-addon:
     runs-on: ubuntu-latest
     steps:
@@ -30,7 +58,8 @@ jobs:
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: sheets-addon, path: dist/sheets-addon/*.json, if-no-files-found: error }
-  # Prettier needs only the lockfile's tools, not the SDK or UI checkouts.
+  # Runs on every pull request, docs-only ones included. Prettier needs only the lockfile's
+  # tools, not the SDK or UI checkouts.
   format:
     runs-on: ubuntu-latest
     steps:
@@ -42,6 +71,8 @@ jobs:
       - run: npm run format:check
   # Type checks, lint, policy checks, unit tests, the build and the package test.
   static:
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mb-studio } }
     steps:
@@ -110,6 +141,8 @@ jobs:
   # Playwright against the dev server and the real printer CLI, split across two runners.
   browser:
     name: browser (${{ matrix.shard }}/2)
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -198,16 +231,33 @@ jobs:
           path: mb-studio/test-results
           if-no-files-found: ignore
   # The required check. Branch protection counts a skipped job as passing, so this one always
-  # runs and passes only when every job it needs succeeded.
+  # runs and passes only when every job it needs succeeded, or, for a docs-only pull request,
+  # when the static and browser jobs were skipped for that reason.
   verify:
     if: always()
-    needs: [format, static, browser]
+    needs: [changes, format, static, browser]
     runs-on: ubuntu-latest
     steps:
       - env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs-only }}
+          CHANGES: ${{ needs.changes.result }}
           FORMAT: ${{ needs.format.result }}
           STATIC: ${{ needs.static.result }}
           BROWSER: ${{ needs.browser.result }}
         run: |
-          echo "format=$FORMAT static=$STATIC browser=$BROWSER"
-          [[ "$FORMAT" == success && "$STATIC" == success && "$BROWSER" == success ]]
+          echo "docs-only=$DOCS_ONLY changes=$CHANGES format=$FORMAT static=$STATIC browser=$BROWSER"
+          expect() {
+            if [[ "$2" != "$3" ]]; then
+              echo "::error::$1 is $2, expected $3"
+              exit 1
+            fi
+          }
+          expect changes "$CHANGES" success
+          expect format "$FORMAT" success
+          if [[ "$DOCS_ONLY" == true ]]; then
+            expect static "$STATIC" skipped
+            expect browser "$BROWSER" skipped
+          else
+            expect static "$STATIC" success
+            expect browser "$BROWSER" success
+          fi
