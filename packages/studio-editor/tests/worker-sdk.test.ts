@@ -208,6 +208,39 @@ describe('errors from the worker', () => {
     expect(worker.renderPng).not.toHaveBeenCalled();
   });
 
+  it('throws the built-in error class of the same name, so String(error) reads as it did', async () => {
+    const { sdk, worker } = connect();
+    const thrown = [
+      new TypeError('bitmap is not a function'),
+      new RangeError('Invalid array length'),
+      new WebAssembly.RuntimeError('unreachable'),
+      new DOMException('The index is not in the allowed range.', 'IndexSizeError'),
+      new DOMException('The source image could not be decoded.', 'EncodingError'),
+    ];
+    for (const error of thrown) {
+      worker.renderBatchPdf.mockImplementationOnce(() => {
+        throw error;
+      });
+      const received = await sdk.exportPdf([]).catch((reason: unknown) => reason);
+      expect(String(received)).toBe(String(error));
+      expect(received).toBeInstanceOf(error.constructor);
+      expect((received as Error).name).toBe(error.name);
+    }
+  });
+
+  it('throws an Error for an Error subclass of a name it does not know, with the same message', async () => {
+    const { sdk, worker } = connect();
+    class LayoutError extends Error {
+      override name = 'LayoutError';
+    }
+    worker.renderBatchPdf.mockImplementation(() => {
+      throw new LayoutError('no room');
+    });
+    const received = await sdk.exportPdf([]).catch((reason: unknown) => reason);
+    expect(received).toBeInstanceOf(Error);
+    expect((received as Error).message).toBe('no room');
+  });
+
   it('throws an Error with a fixed message for a value of no known kind, never the value', async () => {
     const { sdk, worker } = connect();
     worker.renderBatchPdf.mockImplementation(() => {
@@ -256,6 +289,34 @@ describe('arguments that cross to the worker', () => {
     expect(await sdk.exportPdf([document, document])).toEqual(new Uint8Array([37, 80, 68, 70]));
     expect(worker.renderPng.mock.calls[0][0]).not.toContain('resolutionStamp');
     expect(worker.renderBatchPdf.mock.calls[0][0]).not.toContain('resolutionStamp');
+  });
+
+  it('attaches each stamp to its own document, and to nothing else', async () => {
+    const { sdk, worker } = connect();
+    const unresolved = defaultDocument();
+    unresolved.media.shape = 'continuous';
+    const resolved = defaultDocument();
+    resolved.media.shape = 'continuous';
+    Object.defineProperty(resolved, RESOLVED_LABEL_DOCUMENT, {
+      value: Object.freeze({ sourceFingerprint: 'f', layoutVersion: 'layout-v1' }),
+    });
+    await expect(sdk.exportPdf([resolved, unresolved])).rejects.toBeInstanceOf(ContinuousMediaError);
+    await expect(sdk.exportPdf([unresolved, resolved])).rejects.toBeInstanceOf(ContinuousMediaError);
+    expect(worker.renderBatchPdf).not.toHaveBeenCalled();
+    await sdk.exportPdf([resolved, resolved]);
+    expect(worker.renderBatchPdf).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a value that names the old stamp key, or looks like a stamp, as it is', async () => {
+    const { sdk, worker } = connect();
+    const value = {
+      version: 5,
+      extensions: { 'makersbrain.resolutionStamp': { sourceFingerprint: 'mine' } },
+      path: [0],
+      stamp: { layoutVersion: 'x' },
+    };
+    await sdk.validateCanonical(value);
+    expect(JSON.parse(worker.validateDocument.mock.calls[0][0] as string)).toEqual(value);
   });
 
   it('copies documents held in proxies, which a structured clone refuses, into the same JSON', async () => {

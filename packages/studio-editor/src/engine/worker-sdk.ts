@@ -9,25 +9,33 @@
  *
  * What crosses, besides the arguments and results the method table types:
  *
- * - **Resolution stamps and proxies.** A continuous document resolved for output carries its stamp under a symbol
- *   (`RESOLVED_LABEL_DOCUMENT`), which a structured clone drops, and an argument held in Svelte state (`$state`) is
- *   a proxy, which `postMessage` cannot clone at all; the adapter on the page took both. So the page copies the
- *   arguments into plain arrays and objects, reading them as the adapter would, and writes each stamp under a string
- *   key that the worker turns back into the symbol before it calls the adapter.
+ * - **Resolution stamps and proxies.** The arguments are plain data, as the table types them. A continuous document
+ *   resolved for output also carries its stamp under a symbol (`RESOLVED_LABEL_DOCUMENT`), which a structured clone
+ *   drops, and an argument held in Svelte state (`$state`) is a proxy, which `postMessage` cannot clone at all; the
+ *   adapter on the page took both. So the page copies the arguments into plain arrays and objects, reading them as
+ *   the adapter would, and sends each stamp beside them with the path of its document; the worker attaches it again
+ *   under the symbol before it calls the adapter. Nothing in the arguments themselves is renamed or read as a stamp.
  * - **Errors**, with today's text until E2-36 gives them fixed messages (question 9). The adapter throws
  *   `DocumentMaterializationError`s, `ContinuousMediaError`s, other `Error`s (some with the SDK's `code`, such as the
- *   sheet errors) and the Rust error's text as a string. The worker sends each as an `EngineError` whose code names
- *   the kind (`v5.materialization.<code>`, `v5.continuous.<code>`, `v5.error.<code>`, `v5.error`, `v5.text`) and
- *   whose message is the thrown message, and the page throws the same kind again: the class with its `code`, an
- *   `Error`, or the string itself. A string stays a string because two call sites read the difference
- *   (`LaPostePanel.svelte` shows `String(error)`, the Sheets review shows only an `Error`'s message). Anything
- *   else, and the host's own `engine.cancelled` and `engine.unknown`, become an `Error` with the code's message, so
- *   no call site shows "[object Object]". `DocumentMaterializationError.details` does not cross: nothing reads it.
+ *   sheet errors; some built-in, such as a `TypeError` or a `DOMException` from the canvas) and the Rust error's
+ *   text as a string. The worker sends each as an `EngineError` whose code names the kind (`v5.materialization.<code>`,
+ *   `v5.continuous.<code>`, `v5.error.<code>`, `v5.js.<name>`, `v5.dom.<name>`, `v5.error`, `v5.text`) and whose
+ *   message is the thrown message, and the page throws the same kind again: the class with its `code`, the built-in
+ *   class of that name, an `Error`, or the string itself, so `String(error)` reads as it did. A string stays a string
+ *   because two call sites read the difference (`LaPostePanel.svelte` shows `String(error)`, the Sheets review shows
+ *   only an `Error`'s message). Anything else, and the host's own `engine.cancelled` and `engine.unknown`, become an
+ *   `Error` with the code's message, so no call site shows "[object Object]". `DocumentMaterializationError.details`
+ *   does not cross: nothing reads it.
  * - **Diagnostics.** The sheet methods report to the adapter's `diagnostics` callback, which cannot cross: the
  *   worker posts each event as a message of its own, before the call's answer, and the page calls the callback.
  * - **Call counts.** `onCall` counts on the page, before the call is posted.
  */
-import { ContinuousMediaError, RESOLVED_LABEL_DOCUMENT, type ContinuousErrorCode } from '../core/continuous.js';
+import {
+  ContinuousMediaError,
+  RESOLVED_LABEL_DOCUMENT,
+  type ContinuousErrorCode,
+  type ResolutionStamp,
+} from '../core/continuous.js';
 import { DOCUMENT_METHODS, type DocumentMethod, type DocumentMethods } from './document-methods.js';
 import { isEngineError, type EngineError } from './engine.js';
 import {
@@ -57,8 +65,51 @@ const ERROR = 'v5.error';
 const CODED = 'v5.error.';
 const MATERIALIZATION = 'v5.materialization.';
 const CONTINUOUS = 'v5.continuous.';
+const JS = 'v5.js.';
+const DOM = 'v5.dom.';
 /** The longest message `isEngineError` accepts. */
 const MAX_MESSAGE = 1_024;
+
+/**
+ * The built-in errors whose class crosses by name, so that `String(error)` keeps it ("TypeError: ..."). Codes are lower
+ * case, so each table maps the code's name back to the class's.
+ */
+const byCode = (names: string[]) => new Map(names.map((name) => [name.toLowerCase(), name]));
+const JS_ERRORS = byCode([
+  'EvalError',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'TypeError',
+  'URIError',
+  'CompileError',
+  'LinkError',
+  'RuntimeError',
+]);
+const WEBASSEMBLY_ERRORS = new Set(['CompileError', 'LinkError', 'RuntimeError']);
+const DOM_ERRORS = byCode([
+  'AbortError',
+  'DataCloneError',
+  'DataError',
+  'EncodingError',
+  'IndexSizeError',
+  'InvalidAccessError',
+  'InvalidCharacterError',
+  'InvalidStateError',
+  'NetworkError',
+  'NotAllowedError',
+  'NotFoundError',
+  'NotReadableError',
+  'NotSupportedError',
+  'OperationError',
+  'QuotaExceededError',
+  'SecurityError',
+  'SyntaxError',
+  'TimeoutError',
+  'UnknownError',
+]);
+const isDomException = (error: unknown): error is DOMException =>
+  typeof DOMException === 'function' && error instanceof DOMException;
 
 const wireError = (code: string, message: string): EngineError => ({
   version: 1,
@@ -78,9 +129,14 @@ function adapterEngineError(error: unknown): EngineError {
   if (error instanceof DocumentMaterializationError)
     [kind, code, message] = [MATERIALIZATION, error.code, error.message];
   else if (error instanceof ContinuousMediaError) [kind, code, message] = [CONTINUOUS, error.code, error.message];
+  else if (isDomException(error) && DOM_ERRORS.has(error.name.toLowerCase()))
+    [kind, code, message] = [DOM, error.name.toLowerCase(), error.message];
   else if (error instanceof Error) {
     const own = (error as Error & { code?: unknown }).code;
-    [kind, code, message] = [CODED, typeof own === 'string' ? own : undefined, error.message];
+    if (typeof own === 'string') [kind, code, message] = [CODED, own, error.message];
+    else if (error.name !== 'Error' && JS_ERRORS.get(error.name.toLowerCase()) === error.name)
+      [kind, code, message] = [JS, error.name.toLowerCase(), error.message];
+    else [kind, message] = [ERROR, error.message];
   } else if (typeof error === 'string') [kind, message] = [TEXT, error];
   else return unknownError();
   if (code !== undefined) {
@@ -88,6 +144,16 @@ function adapterEngineError(error: unknown): EngineError {
     if (isEngineError(coded)) return coded;
   }
   return wireError(kind === TEXT ? TEXT : ERROR, message);
+}
+
+/** The built-in error class named `name`, or `Error` where this realm has none (WebAssembly's, in an old browser). */
+function builtIn(name: string, message: string): Error {
+  const scope = (WEBASSEMBLY_ERRORS.has(name) ? globalThis.WebAssembly : globalThis) as unknown as Record<
+    string,
+    (new (message: string) => Error) | undefined
+  >;
+  const Class = scope?.[name];
+  return typeof Class === 'function' ? new Class(message) : Object.assign(new Error(message), { name });
 }
 
 /** What the page throws for an error from the worker: the kind the adapter threw there, with the same message. */
@@ -98,14 +164,34 @@ function adapterThrown(error: EngineError): unknown {
   if (code.startsWith(CONTINUOUS))
     return new ContinuousMediaError(code.slice(CONTINUOUS.length) as ContinuousErrorCode, message);
   if (code.startsWith(CODED)) return Object.assign(new Error(message), { code: code.slice(CODED.length) });
+  const js = code.startsWith(JS) ? JS_ERRORS.get(code.slice(JS.length)) : undefined;
+  if (js) return builtIn(js, message);
+  const dom = code.startsWith(DOM) ? DOM_ERRORS.get(code.slice(DOM.length)) : undefined;
+  if (dom)
+    return typeof DOMException === 'function'
+      ? new DOMException(message, dom)
+      : Object.assign(new Error(message), { name: dom });
   return new Error(message);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Arguments
 
-/** The string key a resolution stamp crosses under. No document field has this name. */
-const STAMP = 'makersbrain.resolutionStamp';
+/** A resolution stamp and where its document is in the arguments: array indices and object keys, from the top. */
+interface WireStamp {
+  path: (string | number)[];
+  stamp: ResolutionStamp;
+}
+/**
+ * What a call of the document methods posts: the arguments as plain data, and beside them the resolution stamps
+ * that a structured clone would drop.
+ */
+type WireMethods = {
+  [M in DocumentMethod]: {
+    args: [args: DocumentMethods[M]['args'], stamps: WireStamp[]];
+    result: DocumentMethods[M]['result'];
+  };
+};
 
 const isPlainObject = (value: object): value is Record<string, unknown> => {
   const prototype = Object.getPrototypeOf(value) as unknown;
@@ -113,38 +199,37 @@ const isPlainObject = (value: object): value is Record<string, unknown> => {
 };
 
 /**
- * The page's copy of a call's arguments: plain arrays and objects, read through any proxy, with each resolution stamp
- * under `STAMP`. Bytes, dates and other values are left for the structured clone, which copies them.
+ * The page's copy of a call's arguments, for the structured clone: plain arrays and objects, read through any proxy,
+ * with each resolution stamp found added to `stamps`. Other values are left to the clone, which copies bytes and
+ * dates; the arguments are plain data, as the method table types them.
  */
-function toWire(value: unknown): unknown {
+function toWire(value: unknown, stamps: WireStamp[], path: (string | number)[] = []): unknown {
   if (typeof value !== 'object' || value === null) return value;
-  if (Array.isArray(value)) return value.map(toWire);
+  if (Array.isArray(value)) return value.map((item, index) => toWire(item, stamps, [...path, index]));
   if (!isPlainObject(value)) return value;
   const copy: Record<string, unknown> = {};
-  for (const key of Object.keys(value)) copy[key] = toWire(value[key]);
-  if (Object.hasOwn(value, RESOLVED_LABEL_DOCUMENT))
-    copy[STAMP] = { ...(value as Record<symbol, object>)[RESOLVED_LABEL_DOCUMENT] };
+  for (const key of Object.keys(value)) copy[key] = toWire(value[key], stamps, [...path, key]);
+  const stamp = Object.hasOwn(value, RESOLVED_LABEL_DOCUMENT)
+    ? (value as Record<symbol, ResolutionStamp>)[RESOLVED_LABEL_DOCUMENT]
+    : undefined;
+  if (stamp) stamps.push({ path, stamp: { ...stamp } });
   return copy;
 }
 
-/** The worker's side of `toWire`, in place: each stamp under `STAMP` goes back under the symbol, as it was attached. */
-function fromWire<T>(value: T): T {
-  if (typeof value !== 'object' || value === null) return value;
-  if (Array.isArray(value)) for (const item of value) fromWire(item);
-  else if (isPlainObject(value)) {
-    for (const key of Object.keys(value)) if (key !== STAMP) fromWire(value[key]);
-    if (Object.hasOwn(value, STAMP)) {
-      const stamp = value[STAMP] as object;
-      delete value[STAMP];
-      Object.defineProperty(value, RESOLVED_LABEL_DOCUMENT, {
-        value: Object.freeze(stamp),
-        enumerable: false,
-        configurable: false,
-        writable: false,
-      });
-    }
+/** The worker's side of `toWire`: attaches each stamp to its document again, as `continuous-media.ts` attached it. */
+function restoreStamps(args: unknown, stamps: WireStamp[]): void {
+  for (const { path, stamp } of stamps) {
+    let target = args;
+    for (const step of path)
+      target = typeof target === 'object' && target !== null ? (target as Record<string, unknown>)[step] : undefined;
+    if (typeof target !== 'object' || target === null || Object.hasOwn(target, RESOLVED_LABEL_DOCUMENT)) continue;
+    Object.defineProperty(target, RESOLVED_LABEL_DOCUMENT, {
+      value: Object.freeze(stamp),
+      enumerable: false,
+      configurable: false,
+      writable: false,
+    });
   }
-  return value;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -174,7 +259,7 @@ export function serveEngine(
       // The page is gone: nobody reads the event, and the call goes on.
     }
   };
-  return serveHost<DocumentMethods, SdkBuildInfo>(endpoint, async () => {
+  return serveHost<WireMethods, SdkBuildInfo>(endpoint, async () => {
     let wasm: PrinterSdkWasm;
     try {
       wasm = await load();
@@ -184,16 +269,17 @@ export function serveEngine(
     const sdk = createPrinterSdk(wasm, { diagnostics });
     const handler =
       (method: DocumentMethod) =>
-      async (args: readonly unknown[]): Promise<unknown> => {
+      async ([args, stamps]: [readonly unknown[], WireStamp[]]): Promise<unknown> => {
         try {
+          restoreStamps(args, stamps);
           const call = sdk[method] as (...input: unknown[]) => Promise<unknown>;
-          return await call(...fromWire([...args]));
+          return await call(...args);
         } catch (error) {
           throw adapterEngineError(error);
         }
       };
     const handlers = Object.fromEntries(DOCUMENT_METHODS.map((method) => [method, handler(method)]));
-    return { buildInfo: sdk.buildInfo, handlers: handlers as unknown as HostHandlers<DocumentMethods> };
+    return { buildInfo: sdk.buildInfo, handlers: handlers as unknown as HostHandlers<WireMethods> };
   });
 }
 
@@ -225,7 +311,7 @@ export function createWorkerSdk(
   options: PrinterSdkOptions = {},
 ): BrowserSdk {
   const { diagnostics, onCall } = options;
-  const client = createHostClient<DocumentMethods, SdkBuildInfo>(worker, { transferArguments: false });
+  const client = createHostClient<WireMethods, SdkBuildInfo>(worker, { transferArguments: false });
   let started = false;
   const settled = () => {
     started = true;
@@ -244,7 +330,9 @@ export function createWorkerSdk(
       const counted = COUNTED[method];
       if (counted) onCall?.(counted);
       try {
-        return await client.call(method, toWire(args) as DocumentMethods[M]['args']);
+        const stamps: WireStamp[] = [];
+        const plain = toWire(args, stamps) as DocumentMethods[M]['args'];
+        return await client.call(method, [plain, stamps] as WireMethods[M]['args']);
       } catch (error) {
         throw adapterThrown(isEngineError(error) ? error : unknownError());
       }
