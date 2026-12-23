@@ -3,6 +3,11 @@ const CACHE = 'mb-studio-dev';
 const ROOT = new URL('./', self.location.href);
 const API_PATH = new URL('v1/', ROOT).pathname;
 const SHELL = [ROOT.href, new URL('manifest.webmanifest', ROOT).href, new URL('icons/icon.svg', ROOT).href];
+// Hashed files the editor needs to start its engine offline, written by the build (vite.config.ts and
+// precache.ts): the entry chunk, its CSS and fonts, the engine glue and its WebAssembly module. A hashed name
+// changes only with its content, so install and activate keep a file an earlier release already cached.
+const PRECACHE = [];
+const PRECACHE_URLS = PRECACHE.map(path => new URL(path, ROOT).href);
 
 function applicationRequest(request) {
   if (request.method !== 'GET') return false;
@@ -38,14 +43,35 @@ self.addEventListener('install', event => event.waitUntil((async () => {
     if (!cacheable(request, response)) throw new Error(`Refusing to cache redirected PWA shell response for ${url}`);
     await cache.put(request, response);
   }
+  for (const url of PRECACHE_URLS) {
+    const request = new Request(url, { credentials: 'same-origin' });
+    // An earlier release holds this unchanged file; activate copies it instead of downloading it again.
+    if (await caches.match(request)) continue;
+    const response = await fetch(request);
+    if (!cacheable(request, response)) throw new Error(`Refusing to precache redirected response for ${url}`);
+    await cache.put(request, response);
+  }
   await self.skipWaiting();
 })()));
 
-self.addEventListener('activate', event => event.waitUntil(
-  caches.keys()
-    .then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
-    .then(() => self.clients.claim())
-));
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  const cache = await caches.open(CACHE);
+  const previous = (await caches.keys()).filter(key => key !== CACHE);
+  for (const url of PRECACHE_URLS) {
+    if (await cache.match(url)) continue;
+    let kept;
+    for (const key of previous) {
+      kept = await (await caches.open(key)).match(url);
+      if (kept) break;
+    }
+    // Only a cache cleared between install and activate leaves nothing to copy; the fetch handler caches the file
+    // on first use then.
+    if (kept) await cache.put(url, kept);
+    else await fetchAndCache(new Request(url, { credentials: 'same-origin' })).catch(() => undefined);
+  }
+  await Promise.all(previous.map(key => caches.delete(key)));
+  await self.clients.claim();
+})()));
 
 self.addEventListener('fetch', event => {
   // Let the active document perform loopback Local Network Access requests.
