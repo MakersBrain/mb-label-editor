@@ -1849,3 +1849,13 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   the precache lists the worker chunk. The module is still fetched twice,
   by the page and the worker, until E2-29. Nothing changes for users,
   except that a long render no longer blocks the page.
+- 2026-12-23 — E2-31 is done, reviewed. The page sends each resource and
+  embedded font to the engine worker once (`engine/resource-store.ts`):
+  later calls send the document with that data emptied and a key beside
+  it, and a materialized record comes back without the template's artwork.
+  The La Poste PDF goes once for the inspection and every slot. A worker
+  that lacks a key (a full store, a new worker) answers
+  `resource.missing`, and the page sends the call again once with the data.
+  Both sides cap their store at 128 MiB (E2-42 measures it). On the
+  product label a render, export or materialization now posts about 2.5 KB
+  instead of 181 KB. Nothing changes for users.
