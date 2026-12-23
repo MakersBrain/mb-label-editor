@@ -26,6 +26,12 @@
  *   only an `Error`'s message). Anything else, and the host's own `engine.cancelled` and `engine.unknown`, become an
  *   `Error` with the code's message, so no call site shows "[object Object]". `DocumentMaterializationError.details`
  *   does not cross: nothing reads it.
+ * - **Resources**, once each (story E2-31, `resource-store.ts`). A call posts its documents with the data of each
+ *   resource and embedded font the worker already holds emptied, and a resource it does not hold yet beside them, once;
+ *   a byte argument of 64 KiB or more, such as a La Poste PDF, goes once too. A materialized record comes back without
+ *   the template's artwork, which the page writes back. A call that names a resource the worker lacks (a full store, a
+ *   new worker) fails with `resource.missing` before the adapter runs, and the page sends the call again once, with
+ *   every resource it names.
  * - **Diagnostics.** The sheet methods report to the adapter's `diagnostics` callback, which cannot cross: the
  *   worker posts each event as a message of its own, before the call's answer, and the page calls the callback.
  * - **Call counts.** `onCall` counts on the page, before the call is posted.
@@ -47,6 +53,13 @@ import {
   type HostHandlers,
 } from './host.js';
 import { DocumentMaterializationError } from './materialization.js';
+import {
+  createResourceSender,
+  createResourceStore,
+  RESOURCE_MISSING,
+  type WireResource,
+  type WireResources,
+} from './resource-store.js';
 import {
   createPrinterSdk,
   type BrowserSdk,
@@ -184,12 +197,13 @@ interface WireStamp {
 }
 /**
  * What a call of the document methods posts: the arguments as plain data, and beside them the resolution stamps
- * that a structured clone would drop.
+ * that a structured clone would drop and the resources the arguments share with the worker's store. What it answers:
+ * the result, and the resources it shares back.
  */
 type WireMethods = {
   [M in DocumentMethod]: {
-    args: [args: DocumentMethods[M]['args'], stamps: WireStamp[]];
-    result: DocumentMethods[M]['result'];
+    args: [args: DocumentMethods[M]['args'], stamps: WireStamp[], resources: WireResources];
+    result: [result: DocumentMethods[M]['result'], shared: WireResource[]];
   };
 };
 
@@ -259,6 +273,7 @@ export function serveEngine(
       // The page is gone: nobody reads the event, and the call goes on.
     }
   };
+  const store = createResourceStore();
   return serveHost<WireMethods, SdkBuildInfo>(endpoint, async () => {
     let wasm: PrinterSdkWasm;
     try {
@@ -269,14 +284,18 @@ export function serveEngine(
     const sdk = createPrinterSdk(wasm, { diagnostics });
     const handler =
       (method: DocumentMethod) =>
-      async ([args, stamps]: [readonly unknown[], WireStamp[]]): Promise<unknown> => {
+      async ([args, stamps, resources]: [readonly unknown[], WireStamp[], WireResources]): Promise<unknown> => {
+        // Throws `resource.missing`, an `EngineError` the host passes on as it is.
+        const received = store.receive(args, resources);
+        let value: unknown;
         try {
           restoreStamps(args, stamps);
           const call = sdk[method] as (...input: unknown[]) => Promise<unknown>;
-          return await call(...args);
+          value = await call(...args);
         } catch (error) {
           throw adapterEngineError(error);
         }
+        return [value, store.strip(value, received)];
       };
     const handlers = Object.fromEntries(DOCUMENT_METHODS.map((method) => [method, handler(method)]));
     return { buildInfo: sdk.buildInfo, handlers: handlers as unknown as HostHandlers<WireMethods> };
@@ -312,6 +331,7 @@ export function createWorkerSdk(
 ): BrowserSdk {
   const { diagnostics, onCall } = options;
   const client = createHostClient<WireMethods, SdkBuildInfo>(worker, { transferArguments: false });
+  const resources = createResourceSender();
   let started = false;
   const settled = () => {
     started = true;
@@ -330,9 +350,25 @@ export function createWorkerSdk(
       const counted = COUNTED[method];
       if (counted) onCall?.(counted);
       try {
-        const stamps: WireStamp[] = [];
-        const plain = toWire(args, stamps) as DocumentMethods[M]['args'];
-        return await client.call(method, [plain, stamps] as WireMethods[M]['args']);
+        let stamps: WireStamp[] = [];
+        let plain = toWire(args, stamps) as DocumentMethods[M]['args'];
+        const pending = resources.digest(plain);
+        const digests = pending ? await pending : new Map<string, string>();
+        for (let attempt = 0; ; attempt++) {
+          // Shared and posted in one turn: a resource put here is held for every call posted after this one.
+          const { resources: shared, local } = resources.share(plain, digests);
+          try {
+            const [value, back] = await client.call(method, [plain, stamps, shared] as WireMethods[M]['args']);
+            resources.restore(value, back, local);
+            return value;
+          } catch (error) {
+            if (attempt > 0 || !isEngineError(error) || error.code !== RESOURCE_MISSING) throw error;
+            // The worker lacks a resource the page thought it held: send them all again, once.
+            resources.forget(local.keys());
+            stamps = [];
+            plain = toWire(args, stamps) as DocumentMethods[M]['args'];
+          }
+        }
       } catch (error) {
         throw adapterThrown(isEngineError(error) ? error : unknownError());
       }
