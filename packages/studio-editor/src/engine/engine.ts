@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The engine contract of the universal editor plan (3.3, story E1-09): the API that epic E2 implements over the two
- * WebAssembly modules, written against the generated v6 types. Types only, except the type guard of the wire error.
+ * WebAssembly modules, written against the generated v6 types. Types only, except the type guard of the wire error
+ * and the error of a worker that stopped (`crashedError`).
  *
  * - `Engine` is the Studio module (`mb-studio-wasm`, `@makersbrain/studio-sdk`). It runs in two hosts with one
  *   module: inline on the page for the small synchronous calls (`evaluate`, `measureText`) and in a worker for
@@ -73,7 +74,8 @@ export interface EngineErrorDetails {
  * `request.too_large` or `resource.hash_mismatch`; `message` is fixed English text for the code. The message host
  * (`host.ts`) adds two codes of its own: `engine.cancelled`, for a call whose `AbortSignal` fired, and
  * `engine.unknown`, which stands for any thrown or received value that is not an `EngineError`, so that value is never
- * shown or logged. mb-printer-sdk's `docs/engine-api.md` lists `engine.cancelled` and gains `engine.unknown` in E2-36.
+ * shown or logged. The page's worker client adds `engine.crashed` (`crashedError`). mb-printer-sdk's
+ * `docs/engine-api.md` lists `engine.cancelled` and gains `engine.unknown` and `engine.crashed` in E2-36.
  */
 export interface EngineError {
   version: 1;
@@ -121,6 +123,15 @@ export function isEngineError(value: unknown): value is EngineError {
     value.message.length <= MAX_MESSAGE &&
     (value.details === undefined || isDetails(value.details))
   );
+}
+
+/**
+ * The error of every call pending in a worker that stopped (story E2-32): it threw an error it did not catch, its
+ * module trapped, or it was terminated. The page starts a new worker for the next call, so the message asks the user
+ * to try again. It is shown only when a worker dies.
+ */
+export function crashedError(): EngineError {
+  return { version: 1, code: 'engine.crashed', message: 'The label engine stopped. Try again.' };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

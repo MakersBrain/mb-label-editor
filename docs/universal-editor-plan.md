@@ -1883,3 +1883,17 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   84.6 ms to 6.9 ms over 7 runs (target 16 ms). A Playwright project
   re-runs the engine-worker tests with the module withheld. Nothing
   changes for users, except a smaller download and a smoother start.
+- 2026-12-24 — E2-32 is done, reviewed. When the engine worker stops (an
+  `error` event after `ready`, or a trap: a `WebAssembly.RuntimeError` or a
+  spent call stack, caught where each module function returns, so a trap
+  the adapter wraps is caught too), its pending calls fail once with
+  "The label engine stopped. Try again." (`engine.crashed`), the page
+  terminates it, and the next call starts a new worker the way the first
+  started; calls are not retried. A new worker gets a fresh resource
+  sender, so its first call carries its resources instead of going
+  through E2-31's retry. An error before `ready` stays `engine.unknown`
+  but is replaced too; a module that fails to start, or traps during the
+  warm-up, is not replaced. Three stopped workers in a row are replaced at
+  once, then at most one every 5 s; any answer resets the count. A worker
+  that dies without an `error` event still leaves its calls pending.
+  Nothing changes for users unless the engine crashes.

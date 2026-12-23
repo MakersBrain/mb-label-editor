@@ -16,27 +16,46 @@ let instance: Promise<BrowserSdk> | undefined;
  * document calls (render, measure, materialize, export, import, plan) run in the engine worker (engine-worker.ts);
  * the printer calls run on the page, on an instance of its own of the module the worker compiled and posted (story
  * E2-29), so the page never compiles it. Where the worker posts no module, or could not start, the page compiles the
- * module itself, as it did before.
+ * module itself, as it did before. A worker that stops is replaced by a new one, started the same way, on the next
+ * document call (story E2-32); the page keeps its own instance.
  */
 export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): Promise<BrowserSdk> {
   return (instance ??= (async () => {
-    const worker = new Worker(new URL('./engine-worker.ts', import.meta.url), { type: 'module' });
-    if (perf)
-      worker.addEventListener('message', ({ data }: MessageEvent<{ type?: unknown; name?: unknown } | null>) => {
-        if (data?.type === 'mb-perf-worker-call' && typeof data.name === 'string') perf.worker.push(data.name);
-      });
-    const endpoint = perf ? countedWorker(worker, perf) : worker;
+    const worker = startEngineWorker();
     const page = async (module: WebAssembly.Module | undefined) => {
       try {
         await init(module && { module_or_path: module });
       } catch (error) {
-        worker.terminate();
+        worker.terminate?.();
         throw error;
       }
       return createPrinterSdk(perf ? countedOnPage(wasm, perf.page) : wasm);
     };
-    return startWorkerSdk(endpoint, page, { diagnostics, onCall: perf && ((call) => perf[call]++) });
+    return startWorkerSdk(worker, page, {
+      diagnostics,
+      onCall: perf && ((call) => perf[call]++),
+      startWorker: startEngineWorker,
+    });
   })());
+}
+
+/** Starts an engine worker: the first, and each that replaces one that stopped. */
+function startEngineWorker(): EngineWorkerEndpoint {
+  const worker = new Worker(new URL('./engine-worker.ts', import.meta.url), { type: 'module' });
+  if (!perf) return worker;
+  perf.workers++;
+  latestWorker = worker;
+  worker.addEventListener('message', ({ data }: MessageEvent<{ type?: unknown; name?: unknown } | null>) => {
+    if (data?.type !== 'mb-perf-worker-call' || typeof data.name !== 'string') return;
+    perf.worker.push(data.name);
+    if (data.name !== perf.crashOn) return;
+    // Killed as the call starts there. A terminated worker tells the page nothing, so the test reports the death
+    // as the browser reports a worker that throws an error it does not catch.
+    perf.crashOn = undefined;
+    worker.terminate();
+    worker.dispatchEvent(new Event('error'));
+  });
+  return countedWorker(worker, perf);
 }
 
 /** The page's module, with each of its functions that the page calls recorded by name (test mode only). */
@@ -80,13 +99,17 @@ function countedWorker(worker: Worker, counters: NonNullable<Window['__mbPerf']>
     },
     addEventListener: worker.addEventListener.bind(worker),
     removeEventListener: worker.removeEventListener.bind(worker),
+    terminate: worker.terminate.bind(worker),
   };
 }
 
+/** The engine worker started last, for `trapNext` (test mode only). */
+let latestWorker: Worker | undefined;
+
 /**
  * Call counters read by tests/browser/perf.spec.ts, and the module functions the page and the worker called, in order,
- * read by tests/browser/engine-worker.spec.ts, with the size of each message to and from the engine worker; compiled
- * out of production builds.
+ * read by tests/browser/engine-worker.spec.ts, with the size of each message to and from the engine worker, the
+ * workers started, the hook that kills one and the one that makes its module trap; compiled out of production builds.
  */
 const perf =
   import.meta.env.MODE === 'test'
@@ -98,6 +121,11 @@ const perf =
         worker: [],
         posted: [],
         received: [],
+        workers: 0,
+        trapNext(name: string) {
+          // Straight to the worker: the test's message is not counted among the engine's.
+          latestWorker?.postMessage({ type: 'mb-test-trap', name });
+        },
         reset() {
           this.render = 0;
           this.measure = 0;
@@ -106,6 +134,8 @@ const perf =
           this.worker.length = 0;
           this.posted.length = 0;
           this.received.length = 0;
+          this.workers = 0;
+          this.crashOn = undefined;
         },
       })
     : undefined;

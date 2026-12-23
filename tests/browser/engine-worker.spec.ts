@@ -840,3 +840,75 @@ test('each resource goes to the worker once: a later call of the product label p
   const total = sum(result.materialized.posted) + sum(result.materialized.received) + exportedPerLabel * 1_000;
   expect(total).toBeLessThanOrEqual(15_000_000);
 });
+
+// Story E2-32: a worker that stops fails the calls pending there once, and the next call runs in a new worker, started
+// as the first was. `window.__mbPerf.crashOn` kills the worker as it starts calling the module function it names, and
+// `window.__mbPerf.workers` counts the workers started (test mode only).
+
+test("a worker killed during a preview's preparation fails it once, and the next preview renders and clears it", async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  await page.getByRole('button', { name: 'Text', exact: true }).first().click();
+  await expect(page.locator('.element.selected')).toHaveCount(1);
+  // With records, each preview's preparation materializes the current record in the worker.
+  await openPanel(page, 'Records');
+  const panel = page.locator('#sidebar-panel-data');
+  await panel.getByRole('button', { name: 'Load sample CSV' }).click();
+  await expect(panel.getByText('3 records · 3 columns')).toBeVisible();
+  await expect(page.locator('.element.selected')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => window.__mbPerf!.worker.includes('materializeRecord'))).toBe(true);
+  await page.waitForTimeout(500);
+  const alert = page.getByRole('alert').filter({ hasText: 'Fit preview unavailable' });
+  await expect(alert).toHaveCount(0);
+  // Every change of the preview error the canvas shows, from here on.
+  await page.evaluate(() => {
+    const shown: string[] = ((window as unknown as { __shown: string[] }).__shown = []);
+    const read = () => document.querySelector('.preview-error')?.textContent?.trim() ?? '';
+    new MutationObserver(() => {
+      const text = read();
+      if (text !== (shown.at(-1) ?? '')) shown.push(text);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    window.__mbPerf!.reset();
+    window.__mbPerf!.crashOn = 'materializeRecord';
+  });
+
+  await nudge(page, 1, 0);
+  await expect(alert).toHaveText('Fit preview unavailable: The label engine stopped. Try again.');
+  await page.waitForTimeout(500);
+  await nudge(page, 1, 0);
+  await expect(alert).toHaveCount(0);
+  await page.waitForTimeout(500);
+  const result = await page.evaluate(() => ({
+    shown: (window as unknown as { __shown: string[] }).__shown,
+    workers: window.__mbPerf!.workers,
+    materialized: window.__mbPerf!.worker.filter((name) => name === 'materializeRecord').length,
+    crashOn: window.__mbPerf!.crashOn,
+  }));
+  // The error showed once, and went with the next preview, which a new worker prepared.
+  expect(result.shown).toEqual(['Fit preview unavailable: The label engine stopped. Try again.', '']);
+  expect(result.crashOn).toBeUndefined();
+  expect(result.workers).toBe(1);
+  expect(result.materialized).toBeGreaterThanOrEqual(2);
+});
+
+test("a trap in the thermal preview's render stops the worker, and the next render runs in a new one", async ({
+  page,
+}) => {
+  await thermalPreviewWithSelection(page);
+  const unavailable = page.getByText('SDK preview unavailable');
+  await expect(unavailable).toHaveCount(0);
+  // The module throws what a trap throws as the next render starts in the worker.
+  await page.evaluate(() => window.__mbPerf!.trapNext('renderPng'));
+  await nudge(page, 1, 0);
+  await expect(unavailable).toHaveAttribute('title', 'The label engine stopped. Try again.');
+  await page.waitForTimeout(300);
+  await nudge(page, 1, 0);
+  await expect(unavailable).toHaveCount(0);
+  await expect(page.locator('.media canvas')).toBeAttached();
+  const log = await page.evaluate(() => ({ workers: window.__mbPerf!.workers, worker: [...window.__mbPerf!.worker] }));
+  // The render that trapped, then the next, in a new worker.
+  expect(log.workers).toBe(1);
+  expect(log.worker.filter((name) => name === 'renderPng')).toEqual(['renderPng', 'renderPng']);
+});

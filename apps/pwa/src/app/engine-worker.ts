@@ -20,9 +20,17 @@ serveEngine(async () => {
   return { wasm: import.meta.env.MODE === 'test' ? reported(wasm) : wasm, module };
 });
 
+/** The module function that traps the next time it is called (test mode only): `mb-test-trap` names it. */
+let trapOn: string | undefined;
+if (import.meta.env.MODE === 'test')
+  self.addEventListener('message', ({ data }: MessageEvent<{ type?: unknown; name?: unknown } | null>) => {
+    if (data?.type === 'mb-test-trap' && typeof data.name === 'string') trapOn = data.name;
+  });
+
 /**
  * The module, with each function the worker calls posted to the page by name as the call starts (test mode only),
  * for tests/browser/engine-worker.spec.ts to read in `window.__mbPerf.worker`: which calls ran here, and in what order.
+ * The function `trapOn` names throws the error a trap throws instead of running, once.
  */
 function reported(module: PrinterSdkWasm): PrinterSdkWasm {
   const entries = Object.entries(module).map(([name, value]) => [
@@ -30,6 +38,10 @@ function reported(module: PrinterSdkWasm): PrinterSdkWasm {
     typeof value === 'function'
       ? (...args: unknown[]) => {
           self.postMessage({ type: 'mb-perf-worker-call', name });
+          if (name === trapOn) {
+            trapOn = undefined;
+            throw new WebAssembly.RuntimeError('unreachable');
+          }
           return (value as (...input: unknown[]) => unknown)(...args);
         }
       : value,

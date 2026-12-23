@@ -5,7 +5,14 @@ import { ContinuousMediaError, RESOLVED_LABEL_DOCUMENT } from '../src/core/conti
 import { DocumentMaterializationError } from '../src/engine/materialization.js';
 import { createPrinterSdk, type PrinterSdkWasm } from '../src/engine/printer-sdk-adapter.js';
 import type { SheetDiagnostic } from '../src/engine/sdk-types.js';
-import { compileModule, createWorkerSdk, serveEngine, startWorkerSdk } from '../src/engine/worker-sdk.js';
+import { createHostClient } from '../src/engine/host.js';
+import {
+  compileModule,
+  createWorkerSdk,
+  serveEngine,
+  startWorkerSdk,
+  type EngineWorkerEndpoint,
+} from '../src/engine/worker-sdk.js';
 import { defaultDocument } from '../src/model/model.js';
 import { exportBatchPdf } from '../src/output/print/batch-pdf.js';
 
@@ -212,10 +219,11 @@ describe('errors from the worker', () => {
 
   it('throws the built-in error class of the same name, so String(error) reads as it did', async () => {
     const { sdk, worker } = connect();
+    // A `WebAssembly.RuntimeError` is a trap, which stops the worker (E2-32, below).
     const thrown = [
       new TypeError('bitmap is not a function'),
       new RangeError('Invalid array length'),
-      new WebAssembly.RuntimeError('unreachable'),
+      new WebAssembly.CompileError('expected magic word'),
       new DOMException('The index is not in the allowed range.', 'IndexSizeError'),
       new DOMException('The source image could not be decoded.', 'EncodingError'),
     ];
@@ -601,5 +609,229 @@ describe('stale calls and long jobs (E2-30)', () => {
     // The same bytes as the export on the page.
     const inline = await exportBatchPdf(createPrinterSdk(nodeSdk as unknown as PrinterSdkWasm), jobs);
     expect(Buffer.from(pdf).equals(Buffer.from(inline))).toBe(true);
+  });
+});
+
+describe('a worker that stops (E2-32)', () => {
+  const STOPPED = 'The label engine stopped. Try again.';
+  const trap = () => {
+    throw new WebAssembly.RuntimeError('unreachable');
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /**
+   * The page's SDK with `startWorker`: each worker serves a module of its own, which `prepare` may change first, or
+   * never loads one where it returns `'never'`. A worker's `terminate` stops its dispatcher, as the browser stops a
+   * worker.
+   */
+  function restartable(prepare: (worker: FakeWasm, index: number) => void | 'never' | 'compiled' = () => undefined) {
+    const workers: { wasm: FakeWasm; port: MessagePort; terminated: boolean }[] = [];
+    const startWorker = (): EngineWorkerEndpoint => {
+      const wasm = fakeWasm();
+      const how = prepare(wasm, workers.length);
+      const { port1, port2 } = new MessageChannel();
+      const dispatcher = serveEngine(
+        () =>
+          how === 'never'
+            ? new Promise<never>(() => undefined)
+            : how === 'compiled'
+              ? // The smallest valid module, as E2-29's worker gives it: the worker warms the module up first.
+                { wasm, module: new WebAssembly.Module(Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00)) }
+              : wasm,
+        port2,
+      );
+      const worker = { wasm, port: port1, terminated: false };
+      workers.push(worker);
+      cleanups.push(() => {
+        dispatcher.close();
+        port1.close();
+        port2.close();
+      });
+      return Object.assign(port1, {
+        terminate() {
+          worker.terminated = true;
+          dispatcher.close();
+        },
+      });
+    };
+    const sdk = createWorkerSdk(startWorker(), createPrinterSdk(fakeWasm()), { startWorker });
+    return { sdk, workers };
+  }
+
+  it('fails the running and queued calls once with engine.crashed, and runs the next call in a new worker', async () => {
+    const { sdk, workers } = restartable();
+    const document = defaultDocument();
+    await sdk.validate(document);
+    const pending = [sdk.exportPng(document), sdk.measure!(document), sdk.exportPdf([document])];
+    workers[0].port.dispatchEvent(new Event('error'));
+    for (const call of pending) {
+      const error = await call.catch((thrown: unknown) => thrown);
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toBe(STOPPED);
+      expect(String(error)).toBe(`Error: ${STOPPED}`);
+    }
+    expect(workers[0].terminated).toBe(true);
+    expect(workers).toHaveLength(1);
+    expect((await sdk.measure!(document)).layoutVersion).toBe('layout-v1');
+    expect(workers).toHaveLength(2);
+    expect(workers[1].wasm.measureDocument).toHaveBeenCalledOnce();
+    // Later calls stay on the new worker.
+    await sdk.validate(document);
+    expect(workers).toHaveLength(2);
+  });
+
+  it('stops a worker whose module traps: the call and those queued behind it fail, and none reaches the module', async () => {
+    const { sdk, workers } = restartable((worker, index) => {
+      if (index === 0) worker.measureDocument.mockImplementation(trap);
+    });
+    const document = defaultDocument();
+    const trapped = sdk.measure!(document);
+    const queued = sdk.validate(document);
+    for (const call of [trapped, queued]) await expect(call).rejects.toThrow(STOPPED);
+    expect(workers[0].wasm.validateDocument).not.toHaveBeenCalled();
+    expect(workers[0].terminated).toBe(true);
+    expect(await sdk.validate(document)).toEqual({ valid: true, errors: [] });
+    expect(workers).toHaveLength(2);
+  });
+
+  it('stops a worker whose module traps inside a call the adapter wraps in an error of its own', async () => {
+    // The adapter turns any error of these into a DocumentMaterializationError (`materialize.unknown`).
+    const { sdk, workers } = restartable((worker, index) => {
+      if (index === 0) worker.materializeRecord.mockImplementation(trap);
+      if (index === 1) worker.materializeZoneBatch.mockImplementation(trap);
+    });
+    const document = defaultDocument();
+    await expect(sdk.materializeRecord(document, {})).rejects.toThrow(STOPPED);
+    expect(workers[0].terminated).toBe(true);
+    await expect(sdk.materializeZoneBatch(document, [{}], { zoneIds: ['a'] })).rejects.toThrow(STOPPED);
+    expect(workers[1].terminated).toBe(true);
+    expect(await sdk.validate(document)).toEqual({ valid: true, errors: [] });
+    expect(workers).toHaveLength(3);
+    expect(workers[2].terminated).toBe(false);
+  });
+
+  it('counts a call stack that ran out as a trap, and leaves other RangeErrors as they are', async () => {
+    const recursion = Object.assign(new Error('too much recursion'), { name: 'InternalError' });
+    const { sdk, workers } = restartable((worker, index) => {
+      if (index === 0)
+        worker.renderPng.mockImplementation(() => {
+          throw new RangeError('Maximum call stack size exceeded');
+        });
+      if (index === 1)
+        worker.renderPng.mockImplementation(() => {
+          throw recursion;
+        });
+      if (index === 2)
+        worker.renderPng.mockImplementationOnce(() => {
+          throw new RangeError('Invalid array length');
+        });
+    });
+    const document = defaultDocument();
+    await expect(sdk.exportPng(document)).rejects.toThrow(STOPPED);
+    await expect(sdk.exportPng(document)).rejects.toThrow(STOPPED);
+    expect(workers.map((worker) => worker.terminated)).toEqual([true, true]);
+    const error = await sdk.exportPng(document).catch((thrown: unknown) => thrown);
+    expect(String(error)).toBe('RangeError: Invalid array length');
+    expect([...(await sdk.exportPng(document))]).toEqual([137, 80, 78, 71]);
+    expect(workers).toHaveLength(3);
+    expect(workers[2].terminated).toBe(false);
+  });
+
+  it('fails the start of a worker whose module traps in the warm-up, and does not replace it', async () => {
+    const { sdk, workers } = restartable((worker, index) => {
+      worker.mediaPresets.mockImplementation(trap);
+      return index === 0 ? 'compiled' : undefined;
+    });
+    const document = defaultDocument();
+    for (let index = 0; index < 5; index++) {
+      const error = await sdk.validate(document).catch((thrown: unknown) => thrown);
+      expect(String(error)).toBe('RuntimeError: unreachable');
+    }
+    expect(workers).toHaveLength(1);
+    expect(workers[0].wasm.mediaPresets).toHaveBeenCalledOnce();
+    expect(workers[0].wasm.validateDocument).not.toHaveBeenCalled();
+  });
+
+  it('answers every call after a trap with engine.crashed, without calling the module again', async () => {
+    const wasm = fakeWasm();
+    wasm.measureDocument.mockImplementation(trap);
+    const { port1, port2 } = new MessageChannel();
+    const dispatcher = serveEngine(async () => wasm, port2);
+    const client = createHostClient(port1, { transferArguments: false });
+    cleanups.push(() => {
+      dispatcher.close();
+      client.close({ version: 1, code: 'test.closed', message: 'Closed.' });
+      port1.close();
+      port2.close();
+    });
+    const args = (document: unknown) => [[document], [], { puts: [], shared: [] }];
+    const crashed = { version: 1, code: 'engine.crashed', message: STOPPED };
+    await expect(client.call('measure', args(defaultDocument()))).rejects.toEqual(crashed);
+    await expect(client.call('validate', args(defaultDocument()))).rejects.toEqual(crashed);
+    expect(wasm.validateDocument).not.toHaveBeenCalled();
+  });
+
+  it('fails the calls of a worker that could not start with engine.unknown, and starts another for the next', async () => {
+    const { sdk, workers } = restartable((_, index) => (index === 0 ? 'never' : undefined));
+    const document = defaultDocument();
+    const pending = sdk.validate(document);
+    workers[0].port.dispatchEvent(new Event('error'));
+    await expect(pending).rejects.toThrow('The engine failed with an error it did not describe.');
+    expect(await sdk.validate(document)).toEqual({ valid: true, errors: [] });
+    expect(workers).toHaveLength(2);
+  });
+
+  it('replaces three workers that stop in a row at once, then one every 5 seconds, until a call is answered', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // Every worker's module traps in `validate`, and measures as usual.
+    const { sdk, workers } = restartable((worker) => {
+      worker.validateDocument.mockImplementation(trap);
+    });
+    const document = defaultDocument();
+    for (let index = 0; index < 4; index++) await expect(sdk.validate(document)).rejects.toThrow(STOPPED);
+    // The first worker and three that replaced it, each stopped.
+    expect(workers).toHaveLength(4);
+    await expect(sdk.measure!(document)).rejects.toThrow(STOPPED);
+    expect(workers).toHaveLength(4);
+    vi.setSystemTime(Date.now() + 4_999);
+    await expect(sdk.measure!(document)).rejects.toThrow(STOPPED);
+    expect(workers).toHaveLength(4);
+    vi.setSystemTime(Date.now() + 1);
+    expect((await sdk.measure!(document)).layoutVersion).toBe('layout-v1');
+    expect(workers).toHaveLength(5);
+    // The answered call starts the count again: the next worker that stops is replaced at once.
+    await expect(sdk.validate(document)).rejects.toThrow(STOPPED);
+    expect((await sdk.measure!(document)).layoutVersion).toBe('layout-v1');
+    expect(workers).toHaveLength(6);
+  });
+
+  it('starts the count of workers that stopped again on any answer of a worker, an error included', async () => {
+    // Every worker's module traps in `validate`, and fails to measure with the Rust error's text.
+    const { sdk, workers } = restartable((worker) => {
+      worker.validateDocument.mockImplementation(trap);
+      worker.measureDocument.mockImplementation(() => {
+        throw 'layout failed';
+      });
+    });
+    const document = defaultDocument();
+    for (let index = 0; index < 3; index++) await expect(sdk.validate(document)).rejects.toThrow(STOPPED);
+    await expect(sdk.measure!(document)).rejects.toBe('layout failed');
+    for (let index = 0; index < 2; index++) await expect(sdk.validate(document)).rejects.toThrow(STOPPED);
+    // Five workers stopped, but not in a row: the next starts at once.
+    await expect(sdk.measure!(document)).rejects.toBe('layout failed');
+    expect(workers).toHaveLength(6);
+  });
+
+  it('fails every later call as the pending ones failed when no worker can be started', async () => {
+    const { sdk, port } = connect();
+    const document = defaultDocument();
+    await sdk.validate(document);
+    const pending = sdk.measure!(document);
+    port.dispatchEvent(new Event('error'));
+    await expect(pending).rejects.toThrow(STOPPED);
+    await expect(sdk.validate(document)).rejects.toThrow(STOPPED);
   });
 });

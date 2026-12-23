@@ -207,6 +207,38 @@ describe('resources sent to the engine worker once', () => {
     expect(traffic.sent[0]).toBeLessThanOrEqual(4_096);
   });
 
+  it('sends every resource with the first call to a worker that replaces one that crashed, with no retry', async () => {
+    const module = spied();
+    const traffic: Traffic = { sent: [], received: [] };
+    const ports: MessagePort[] = [];
+    const startWorker = () => {
+      const { port1, port2 } = new MessageChannel();
+      const dispatcher = serveEngine(async () => module, port2);
+      ports.push(port1);
+      cleanups.push(() => {
+        dispatcher.close();
+        port1.close();
+        port2.close();
+      });
+      return counting<EngineWorkerEndpoint>(port1, traffic.sent);
+    };
+    const sdk = createWorkerSdk(startWorker(), createPrinterSdk(wasm), { startWorker });
+    const document = label();
+    await sdk.validate(document);
+    // The worker crashes: the page starts a new one for the next call, which holds nothing yet.
+    ports[0].dispatchEvent(new Event('error'));
+    traffic.sent.length = 0;
+    expect(await sdk.validate(document)).toEqual({ valid: true, errors: [] });
+    expect(ports).toHaveLength(2);
+    expect(traffic.sent).toHaveLength(1);
+    expect(traffic.sent[0]).toBeGreaterThan(178_304);
+    expect(module.validateDocument).toHaveBeenCalledTimes(2);
+    traffic.sent.length = 0;
+    await sdk.validate(document);
+    expect(traffic.sent).toHaveLength(1);
+    expect(traffic.sent[0]).toBeLessThanOrEqual(4_096);
+  });
+
   it('fails with an unknown error when the worker still lacks a resource after the retry', async () => {
     const module = spied();
     // Every put is lost on the way.
