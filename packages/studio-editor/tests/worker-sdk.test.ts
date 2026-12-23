@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ContinuousMediaError, RESOLVED_LABEL_DOCUMENT } from '../src/core/continuous.js';
+import { DocumentMaterializationError } from '../src/engine/materialization.js';
+import { createPrinterSdk, type PrinterSdkWasm } from '../src/engine/printer-sdk-adapter.js';
+import type { SheetDiagnostic } from '../src/engine/sdk-types.js';
+import { createWorkerSdk, serveEngine } from '../src/engine/worker-sdk.js';
+import { defaultDocument } from '../src/model/model.js';
+
+/**
+ * Today's adapter in a worker (src/engine/worker-sdk.ts, story E2-28) over a Node `MessageChannel`: `serveEngine` on
+ * one port with the worker's module, `createWorkerSdk` on the other with the page's, as the engine worker and the
+ * page are in the app (apps/pwa/src/app/engine-worker.ts and printer-sdk.ts).
+ */
+
+const BUILD = { name: 'mb-printer-wasm', version: '0.1.0', commit: 'c0ffee', dirty: false, protocolSourceCommit: 'p1' };
+const MEASUREMENT = {
+  layoutVersion: 'layout-v1',
+  elements: [{ instanceId: 'e1', sourceElementId: 'e1', bounds: { x: 1_000, y: 2_000, width: 3_000, height: 4_000 } }],
+};
+const SHEET_PLAN = {
+  pageCount: 1,
+  layout: {
+    id: 'grid',
+    paperWidthUm: 210_000,
+    paperHeightUm: 297_000,
+    slots: [{ xUm: 0, yUm: 0, widthUm: 50_000, heightUm: 30_000 }],
+  },
+  placements: [{ item: 0, page: 0, slot: 0 }],
+};
+const PRINTERS = [{ id: 'm110s', name: 'M110S', dpi: 203, protocol: 'm110', widthBytes: 48 }];
+
+type FakeWasm = PrinterSdkWasm & Record<keyof PrinterSdkWasm, ReturnType<typeof vi.fn>>;
+/** A stand-in for the WebAssembly module: JSON in, canned JSON or bytes out. */
+function fakeWasm(): FakeWasm {
+  return {
+    buildInfo: vi.fn(() => JSON.stringify(BUILD)),
+    measureDocument: vi.fn(() => JSON.stringify(MEASUREMENT)),
+    materializeRecord: vi.fn((document: string) => document),
+    planZoneBatch: vi.fn(() => '{}'),
+    materializeZoneBatch: vi.fn(() => '[]'),
+    validateDocument: vi.fn(() => '[]'),
+    renderPng: vi.fn(() => new Uint8Array([137, 80, 78, 71])),
+    renderBatchPdf: vi.fn(() => new Uint8Array([37, 80, 68, 70])),
+    planSheet: vi.fn(() => JSON.stringify(SHEET_PLAN)),
+    buildSheetPdf: vi.fn(() => new Uint8Array([37, 80, 68, 70])),
+    renderProtocolPlanWithOptions: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
+    renderProtocolBatchPlanWithOptions: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
+    executePlan: vi.fn(),
+    mediaPresets: vi.fn(() => '[]'),
+    statusPlan: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
+    parseBrotherStatus: vi.fn(() => '{}'),
+    parsePhomemoStatus: vi.fn(() => '{}'),
+    matchMedia: vi.fn(() => 'null'),
+    printerCapabilities: vi.fn(() => JSON.stringify(PRINTERS)),
+    normalizePdf: vi.fn(() => '[]'),
+    extractLaPostePdf: vi.fn(() => '[]'),
+  } as unknown as FakeWasm;
+}
+
+const cleanups: (() => void)[] = [];
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup();
+});
+
+/** The worker serves `worker`'s module (or what `load` gives); the page holds an adapter of `page`'s. */
+function connect({
+  load,
+  diagnostics,
+  onCall,
+}: {
+  load?: () => Promise<PrinterSdkWasm>;
+  diagnostics?: (event: SheetDiagnostic) => void;
+  onCall?: (call: string) => void;
+} = {}) {
+  const worker = fakeWasm();
+  const page = fakeWasm();
+  const { port1, port2 } = new MessageChannel();
+  const dispatcher = serveEngine(load ?? (async () => worker), port2);
+  const sdk = createWorkerSdk(port1, createPrinterSdk(page), { diagnostics, onCall });
+  cleanups.push(() => {
+    dispatcher.close();
+    port1.close();
+    port2.close();
+  });
+  return { sdk, worker, page, port: port1 };
+}
+
+describe('createWorkerSdk and serveEngine', () => {
+  it('runs the document methods in the worker and the printer methods on the page', async () => {
+    const { sdk, worker, page } = connect();
+    const document = defaultDocument();
+
+    expect(await sdk.exportPng(document)).toEqual(new Uint8Array([137, 80, 78, 71]));
+    expect(await sdk.exportPdf([document])).toEqual(new Uint8Array([37, 80, 68, 70]));
+    expect((await sdk.measure!(document)).layoutVersion).toBe('layout-v1');
+    expect(await sdk.validate(document)).toEqual({ valid: true, errors: [] });
+    const materialized = await sdk.materializeRecord(document, { name: 'Ada' });
+    expect(materialized.title).toBe(document.title);
+    expect(worker.renderPng).toHaveBeenCalledTimes(1);
+    expect(worker.renderBatchPdf).toHaveBeenCalledTimes(1);
+    expect(worker.measureDocument).toHaveBeenCalledTimes(1);
+    expect(worker.validateDocument).toHaveBeenCalledTimes(1);
+    expect(worker.materializeRecord).toHaveBeenCalledTimes(1);
+
+    expect((await sdk.printerDefinitions()).map((printer) => printer.id)).toEqual(['m110s']);
+    expect(page.printerCapabilities).toHaveBeenCalledTimes(1);
+    expect(worker.printerCapabilities).not.toHaveBeenCalled();
+    expect(sdk.buildInfo).toEqual(BUILD);
+    for (const name of ['renderPng', 'renderBatchPdf', 'measureDocument', 'validateDocument', 'materializeRecord'])
+      expect(page[name as keyof PrinterSdkWasm], name).not.toHaveBeenCalled();
+    expect(typeof sdk.executePlan).toBe('function');
+    expect(typeof sdk.statusPlan).toBe('function');
+    expect(typeof sdk.parseStatus).toBe('function');
+    expect(typeof sdk.mediaPresets).toBe('function');
+    expect(typeof sdk.planBatch).toBe('function');
+  });
+
+  it('counts renders, measurements and materializations on the page, before each call is posted', async () => {
+    const calls: string[] = [];
+    const { sdk, worker } = connect({ onCall: (call) => calls.push(call) });
+    worker.renderPng.mockImplementation(() => {
+      throw 'raster dimensions exceed processing limit';
+    });
+    const document = defaultDocument();
+    const rendering = sdk.render(document);
+    expect(calls).toEqual(['render']);
+    await expect(rendering).rejects.toBe('raster dimensions exceed processing limit');
+    await sdk.measure!(document);
+    await sdk.materializeRecord(document, {});
+    await sdk.exportPdf([document]);
+    expect(calls).toEqual(['render', 'measure', 'materialize']);
+  });
+
+  it("calls the page's diagnostics callback with each sheet event, before the call's answer", async () => {
+    const order: string[] = [];
+    const { sdk, worker } = connect({ diagnostics: (event) => order.push(`${event.operation} ${event.outcome}`) });
+    const layout = SHEET_PLAN.layout as never;
+    await sdk.planSheet({ itemCount: 1, label: { widthUm: 50_000, heightUm: 30_000 } } as never, layout, {} as never);
+    order.push('planned');
+    worker.buildSheetPdf.mockImplementation(() => {
+      throw Object.assign(new Error('The sheet layout is invalid.'), { code: 'sheet.invalid_layout' });
+    });
+    const failed = await sdk.exportSheetPdf([defaultDocument()], layout, {} as never).catch((error: unknown) => error);
+    order.push('failed');
+    expect(order).toEqual(['plan completed', 'planned', 'export failed', 'failed']);
+    expect(failed).toBeInstanceOf(Error);
+    expect(failed).toMatchObject({ message: 'The sheet layout is invalid.', code: 'sheet.invalid_layout' });
+  });
+
+  it('passes the error code of a failed sheet export to diagnostics', async () => {
+    const events: SheetDiagnostic[] = [];
+    const { sdk, worker } = connect({ diagnostics: (event) => events.push(event) });
+    worker.buildSheetPdf.mockImplementation(() => {
+      throw Object.assign(new Error('Too many sheets.'), { code: 'sheet.limit_exceeded' });
+    });
+    await expect(sdk.exportSheetPdf([], SHEET_PLAN.layout as never, {} as never)).rejects.toThrow('Too many sheets.');
+    expect(events).toEqual([
+      expect.objectContaining({ operation: 'export', outcome: 'failed', errorCode: 'sheet.limit_exceeded', items: 0 }),
+    ]);
+  });
+});
+
+describe('errors from the worker', () => {
+  it("throws the Rust error's text as the same string", async () => {
+    const { sdk, worker } = connect();
+    worker.measureDocument.mockImplementation(() => {
+      throw 'zone cycle detected';
+    });
+    const error = await sdk.measure!(defaultDocument()).catch((thrown: unknown) => thrown);
+    expect(error).toBe('zone cycle detected');
+  });
+
+  it("throws the adapter's fixed messages as an Error with the same message", async () => {
+    const { sdk } = connect();
+    const error = await sdk
+      .importFirstPdfPage(new Uint8Array([37, 80, 68, 70]), 203)
+      .catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe('PDF contains no page.');
+    expect(String(error)).toBe('Error: PDF contains no page.');
+  });
+
+  it('throws a DocumentMaterializationError with its code and message', async () => {
+    const { sdk, worker } = connect();
+    worker.materializeRecord.mockImplementation(() => {
+      throw Object.assign(new Error('template failed'), { version: 1, code: 'materialize.template' });
+    });
+    const error = await sdk.materializeRecord(defaultDocument(), {}).catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(DocumentMaterializationError);
+    expect(error).toMatchObject({
+      code: 'materialize.template',
+      message: 'A template expression could not be evaluated.',
+      name: 'DocumentMaterializationError',
+    });
+  });
+
+  it('throws a ContinuousMediaError with its code for an unresolved continuous label', async () => {
+    const { sdk, worker } = connect();
+    const document = defaultDocument();
+    document.media.shape = 'continuous';
+    const error = await sdk.exportPng(document).catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(ContinuousMediaError);
+    expect(error).toMatchObject({
+      code: 'continuous.unresolved_document',
+      message: 'Continuous labels must be prepared before rendering, export, or printing.',
+    });
+    expect(worker.renderPng).not.toHaveBeenCalled();
+  });
+
+  it('throws an Error with a fixed message for a value of no known kind, never the value', async () => {
+    const { sdk, worker } = connect();
+    worker.renderBatchPdf.mockImplementation(() => {
+      throw { secret: 'token' };
+    });
+    const error = await sdk.exportPdf([]).catch((thrown: unknown) => thrown);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe('The engine failed with an error it did not describe.');
+  });
+
+  it('cuts a message longer than the wire carries, and keeps its kind', async () => {
+    const { sdk, worker } = connect();
+    worker.measureDocument.mockImplementation(() => {
+      throw 'x'.repeat(2_000);
+    });
+    const error = await sdk.measure!(defaultDocument()).catch((thrown: unknown) => thrown);
+    expect(error).toBe(`${'x'.repeat(1_023)}…`);
+  });
+
+  it('fails every call with the error of a module that could not load', async () => {
+    const { sdk } = connect({ load: async () => Promise.reject(new Error('WebAssembly.instantiate(): bad magic')) });
+    await expect(sdk.exportPng(defaultDocument())).rejects.toThrow('WebAssembly.instantiate(): bad magic');
+    await expect(sdk.validate(defaultDocument())).rejects.toThrow('WebAssembly.instantiate(): bad magic');
+  });
+
+  it('fails the pending and later calls when the worker reports an error before it is ready', async () => {
+    const { sdk, port } = connect({ load: () => new Promise<never>(() => undefined) });
+    const pending = sdk.exportPng(defaultDocument());
+    port.dispatchEvent(new Event('error'));
+    await expect(pending).rejects.toThrow('The engine failed with an error it did not describe.');
+    await expect(sdk.validate(defaultDocument())).rejects.toThrow(
+      'The engine failed with an error it did not describe.',
+    );
+  });
+});
+
+describe('arguments that cross to the worker', () => {
+  it('keeps the resolution stamp of a resolved continuous label, and sends the module no trace of it', async () => {
+    const { sdk, worker } = connect();
+    const document = defaultDocument();
+    document.media.shape = 'continuous';
+    Object.defineProperty(document, RESOLVED_LABEL_DOCUMENT, {
+      value: Object.freeze({ sourceFingerprint: 'f', layoutVersion: 'layout-v1' }),
+    });
+    expect(await sdk.exportPng(document)).toEqual(new Uint8Array([137, 80, 78, 71]));
+    expect(await sdk.exportPdf([document, document])).toEqual(new Uint8Array([37, 80, 68, 70]));
+    expect(worker.renderPng.mock.calls[0][0]).not.toContain('resolutionStamp');
+    expect(worker.renderBatchPdf.mock.calls[0][0]).not.toContain('resolutionStamp');
+  });
+
+  it('copies documents held in proxies, which a structured clone refuses, into the same JSON', async () => {
+    const { sdk, worker } = connect();
+    const document = defaultDocument();
+    const proxied = new Proxy(document, {});
+    expect(() => structuredClone(proxied)).toThrow();
+    await sdk.exportPng(proxied);
+    const inline = fakeWasm();
+    await createPrinterSdk(inline).exportPng(document);
+    expect(worker.renderPng.mock.calls[0][0]).toBe(inline.renderPng.mock.calls[0][0]);
+  });
+
+  it("copies the caller's bytes instead of transferring them", async () => {
+    const { sdk, worker } = connect();
+    const pdf = new Uint8Array([37, 80, 68, 70]);
+    await sdk.inspectLaPoste(pdf, 'L24A');
+    await sdk.importFirstPdfPage(pdf, 203).catch(() => undefined);
+    expect(pdf.byteLength).toBe(4);
+    expect(worker.extractLaPostePdf).toHaveBeenCalledWith('L24A', new Uint8Array([37, 80, 68, 70]), 203);
+  });
+});
