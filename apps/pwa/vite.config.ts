@@ -3,6 +3,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite';
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { driveConfig } from './src/integrations/google-drive/config.js';
 import { precacheFiles } from './precache.js';
@@ -24,6 +25,20 @@ const gitShortHash = (cwd: string): string | undefined => {
     return undefined;
   }
 };
+/**
+ * The printer SDK's WebAssembly module, beside the glue of its web build. The package exports no path to it, and the
+ * engine worker compiles it from its URL (story E2-29), so `@makersbrain/printer-sdk/module.wasm` names it. Left out
+ * where the SDK is not built, so that the commands that need no SDK still read this config.
+ */
+const engineModuleAlias = (() => {
+  try {
+    const glue = createRequire(import.meta.url).resolve('@makersbrain/printer-sdk/web');
+    const replacement = resolve(dirname(glue), 'mb_printer_wasm_bg.wasm');
+    return [{ find: /^@makersbrain\/printer-sdk\/module\.wasm(?=\?|$)/, replacement }];
+  } catch {
+    return [];
+  }
+})();
 /** Give every production bundle a fresh shell cache, even when rebuilding the same commit. */
 const cacheKey = `mb-studio-${Date.now().toString(36)}`;
 export default defineConfig({
@@ -34,6 +49,7 @@ export default defineConfig({
     include: ['@duckdb/duckdb-wasm', 'sql.js', 'fflate', 'saxes', 'ssf', 'hyparquet', 'hyparquet-compressors'],
   },
   define: { __MB_BUILD_TAG__: JSON.stringify(buildTag()) },
+  resolve: { alias: engineModuleAlias },
   plugins: [
     svelte(),
     {
