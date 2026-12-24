@@ -97,22 +97,46 @@ for (const sdk of SDKS) {
             text.replaceAll(`repository: MakersBrain/mb-${sdk}`, 'repository: MakersBrain/mb-other'),
           ),
         ),
-        new RegExp(`${name}: checks out .* but not mb-${sdk}`),
+        new RegExp(`${name}: job [\\w-]+ checks out an SDK but not mb-${sdk}`),
+      );
+    });
+
+    // ci.yml, deploy-pages.yml and release.yml compare both pins in one loop; the service release's pin loop
+    // compares each name it reads.
+    test(`fails when ${name} does not compare the mb-${sdk} pin with its main`, () => {
+      const other = SDKS.find((value) => value !== sdk);
+      fails(
+        check(({ rewrite }) =>
+          rewrite(`.github/workflows/${name}`, (text) =>
+            name === 'service-release.yml'
+              ? text.replace('compare/main...$ref', 'commits/$ref')
+              : text.replace('for sdk in printer-sdk studio-sdk; do', `for sdk in ${other}; do`),
+          ),
+        ),
+        new RegExp(`${name}: the commit in \\.github/${sdk}-ref must be checked against mb-${sdk} main`),
       );
     });
   }
-}
 
-test('fails when a workflow does not compare the Studio SDK pin with its main', () => {
-  fails(
-    check(({ rewrite }) =>
-      rewrite('.github/workflows/deploy-pages.yml', (text) =>
-        text.replace('for sdk in printer-sdk studio-sdk; do', 'for sdk in printer-sdk; do'),
-      ),
-    ),
-    /deploy-pages\.yml: the commit in \.github\/studio-sdk-ref must be checked against mb-studio-sdk main/,
-  );
-});
+  // An output the job's sdk step does not write is empty, and a checkout at ref: '' builds the SDK's main.
+  for (const job of ['static', 'browser', 'engines']) {
+    test(`fails when only ci.yml's ${job} job stops writing the ${sdk} output`, () => {
+      const result = check(({ rewrite }) =>
+        rewrite('.github/workflows/ci.yml', (text) => {
+          const start = text.indexOf(`\n  ${job}:\n`);
+          const end = text.indexOf('\n  # ', start + 1);
+          const line = new RegExp(`^ *echo "${sdk}=.*\\n`, 'm');
+          return text.slice(0, start) + text.slice(start, end).replace(line, '') + text.slice(end);
+        }),
+      );
+      fails(
+        result,
+        new RegExp(`ci\\.yml: job ${job}: its id: sdk step must read \\.github/${sdk}-ref into the ${sdk} output`),
+      );
+      assert.equal(result.stderr.match(/its id: sdk step must read/g)?.length, 1, result.stderr);
+    });
+  }
+}
 
 test("fails when the service release's loop leaves an SDK out", () => {
   fails(
@@ -121,7 +145,7 @@ test("fails when the service release's loop leaves an SDK out", () => {
         text.replace('for dep in printer-sdk studio-sdk ui; do', 'for dep in studio-sdk ui; do'),
       ),
     ),
-    /service-release\.yml: the sdk step must read \.github\/printer-sdk-ref/,
+    /service-release\.yml: job build: its id: sdk step must read \.github\/printer-sdk-ref/,
   );
 });
 
@@ -130,7 +154,16 @@ test('fails when a job reads a pin into another output', () => {
     check(({ rewrite }) =>
       rewrite('.github/workflows/release.yml', (text) => text.replace('echo "studio-sdk=', 'echo "studio=')),
     ),
-    /release\.yml: the sdk step must read \.github\/studio-sdk-ref into the studio-sdk output/,
+    /release\.yml: job publish: its id: sdk step must read \.github\/studio-sdk-ref into the studio-sdk output/,
+  );
+});
+
+test("fails when a job's checkouts have no id: sdk step", () => {
+  fails(
+    check(({ rewrite }) =>
+      rewrite('.github/workflows/deploy-pages.yml', (text) => text.replace('- id: sdk', '- id: pins')),
+    ),
+    /deploy-pages\.yml: job deploy: its id: sdk step must read \.github\/printer-sdk-ref/,
   );
 });
 

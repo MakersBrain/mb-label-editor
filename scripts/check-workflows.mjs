@@ -43,79 +43,128 @@ if (existsSync(new URL('.github/sdk-ref', root))) {
   errors.push('.github/sdk-ref was renamed to .github/printer-sdk-ref: remove it');
 }
 
-/** Every `actions/checkout` step of a workflow, with the repository, path and ref it names. */
-function checkouts(workflow) {
+const indentOf = (line) => line.search(/\S/);
+
+/** The jobs of a workflow: each key under `jobs:`, with its lines and the file line it starts on. */
+function jobs(workflow) {
   const lines = workflow.split('\n');
-  const indentOf = (line) => line.search(/\S/);
-  const steps = [];
-  lines.forEach((line, index) => {
-    if (!/^\s*(?:-\s+)?uses:\s*actions\/checkout@/.test(line)) return;
-    // The step starts at its list dash: this line, or the nearest one above it at a smaller indent.
-    let start = index;
-    while (start > 0 && !(/^\s*-\s/.test(lines[start]) && indentOf(lines[start]) <= indentOf(line))) start -= 1;
-    const indent = indentOf(lines[start]);
-    let end = start + 1;
-    while (end < lines.length && (!lines[end].trim() || indentOf(lines[end]) > indent)) end += 1;
-    const text = lines.slice(start, end).join('\n');
-    const field = (key) =>
-      new RegExp(`(?:^|[\\s{,])${key}:\\s*('[^']*'|"[^"]*"|[^\\s,}#]+)`, 'm')
-        .exec(text)?.[1]
-        .replace(/^(['"])(.*)\1$/, '$2');
-    steps.push({ line: start + 1, repository: field('repository'), path: field('path'), ref: field('ref') });
+  const top = lines.findIndex((line) => /^jobs:\s*$/.test(line));
+  if (top < 0) return [];
+  const found = [];
+  for (let index = top + 1; index < lines.length && !/^\S/.test(lines[index]); index += 1) {
+    const key = /^ {2}([\w-]+):\s*$/.exec(lines[index]);
+    if (key) found.push({ name: key[1], start: index });
+  }
+  return found.map(({ name, start }, at) => {
+    let end = at + 1 < found.length ? found[at + 1].start : lines.length;
+    for (let index = start + 1; index < end; index += 1) {
+      if (/^\S/.test(lines[index])) end = index;
+    }
+    return { name, offset: start, lines: lines.slice(start, end) };
   });
-  return steps;
 }
 
-// Building against an SDK's moving main makes an editor run fail whenever a change spans repositories and the
-// SDK half has not landed yet, so every workflow that checks out an SDK checks out both, each at its pin, and
-// checks the pins against each SDK's main. A step that reads, writes or compares a pin may name the SDK itself
-// (`.github/printer-sdk-ref`) or loop over the names (`for dep in printer-sdk studio-sdk ui; do`, then
-// `.github/$dep-ref`).
-for (const [name, workflow] of workflows) {
-  const loops = [...workflow.matchAll(/\bfor (\w+) in ([\w -]+); do\b/g)].map(([, variable, list]) => ({
+/** The steps of a job: each list entry under its `steps:`, as text, with the file line it starts on. */
+function steps(job) {
+  const { lines, offset } = job;
+  const found = [];
+  const top = lines.findIndex((line) => /^\s*steps:\s*$/.test(line));
+  if (top < 0) return found;
+  for (let index = top + 1; index < lines.length; index += 1) {
+    if (!/^\s*-\s/.test(lines[index])) continue;
+    const indent = indentOf(lines[index]);
+    let end = index + 1;
+    while (end < lines.length && (!lines[end].trim() || indentOf(lines[end]) > indent)) end += 1;
+    found.push({ line: offset + index + 1, text: lines.slice(index, end).join('\n') });
+    index = end - 1;
+  }
+  return found;
+}
+
+/** The value of `key` in a step, flow or block style, without its quotes. */
+const field = (text, key) =>
+  new RegExp(`(?:^|[\\s{,])${key}:\\s*('[^']*'|"[^"]*"|[^\\s,}#]+)`, 'm')
+    .exec(text)?.[1]
+    .replace(/^(['"])(.*)\1$/, '$2');
+
+/** Shell loops of the form `for dep in printer-sdk studio-sdk ui; do`. */
+const loopsOf = (text) =>
+  [...text.matchAll(/\bfor (\w+) in ([\w -]+); do\b/g)].map(([, variable, list]) => ({
     variable,
     items: list.trim().split(/\s+/),
   }));
-  const names = (sdk, text) =>
-    workflow.includes(text(sdk)) ||
-    loops.some(({ variable, items }) => items.includes(sdk) && workflow.includes(text(`$${variable}`)));
+
+/** Whether `text` holds `pattern(sdk)` itself, or `pattern('$dep')` inside a loop over names that include `sdk`. */
+function names(text, sdk, pattern) {
+  return (
+    text.includes(pattern(sdk)) ||
+    loopsOf(text).some(({ variable, items }) => items.includes(sdk) && text.includes(pattern(`$${variable}`)))
+  );
+}
+
+// The printer CLI builds against its own SDK pin (its .github/printer-sdk-ref, or .github/sdk-ref before its
+// E2-20), checked out under cli-integration/: see the cli_sdk step in ci.yml.
+const isCli = (path) => path?.startsWith('cli-integration/');
+
+// Building against an SDK's moving main makes an editor run fail whenever a change spans repositories and the
+// SDK half has not landed yet, so every job that checks out an SDK checks out both, each at its pin, from the
+// outputs of an `id: sdk` step in the same job. An output the step does not write is empty, and a checkout at
+// `ref: ''` builds the SDK's main without a word. Each workflow that checks out an SDK also checks each pin
+// against that SDK's main. A step may name the SDK itself (`.github/printer-sdk-ref`) or loop over the names
+// (`for dep in printer-sdk studio-sdk ui; do`, then `.github/$dep-ref`).
+for (const [name, workflow] of workflows) {
   const compares = (sdk) =>
-    names(sdk, (value) => `repos/MakersBrain/mb-${value}/compare/main...`) ||
-    loops.some(
+    names(workflow, sdk, (value) => `repos/MakersBrain/mb-${value}/compare/main...`) ||
+    loopsOf(workflow).some(
       ({ variable, items }) =>
         items.includes(sdk) &&
         workflow.includes(`repo=mb-$${variable}`) &&
         workflow.includes('repos/MakersBrain/$repo/compare/main...'),
     );
-  const steps = checkouts(workflow);
-  const checksOut = SDKS.filter((sdk) =>
-    steps.some(
-      ({ repository, path }) => repository === `MakersBrain/mb-${sdk}` && !path?.startsWith('cli-integration/'),
-    ),
-  );
-  if (!checksOut.length) continue;
-  for (const sdk of SDKS) {
-    const pin = `.github/${sdk}-ref`;
-    const expected = `\${{ steps.sdk.outputs.${sdk} }}`;
-    if (!checksOut.includes(sdk)) {
-      errors.push(`${name}: checks out ${checksOut.map((other) => `mb-${other}`).join(' and ')} but not mb-${sdk}`);
-      continue;
-    }
-    for (const step of steps.filter(({ repository }) => repository === `MakersBrain/mb-${sdk}`)) {
-      // The printer CLI builds against its own SDK pin (its .github/sdk-ref), checked out under cli-integration/.
-      if (step.path?.startsWith('cli-integration/')) continue;
-      if (step.ref !== expected) {
-        errors.push(
-          `${name}:${step.line}: the mb-${sdk} checkout must use ref: '${expected}', the commit pinned in ${pin}` +
-            (step.ref ? `, not ${step.ref}` : ''),
-        );
+  const used = new Set();
+  for (const job of jobs(workflow)) {
+    const jobSteps = steps(job);
+    const checkouts = jobSteps
+      .filter(({ text }) => /^\s*(?:-\s+)?uses:\s*actions\/checkout@/m.test(text))
+      .map(({ line, text }) => ({
+        line,
+        repository: field(text, 'repository'),
+        path: field(text, 'path'),
+        ref: field(text, 'ref'),
+      }))
+      .filter(({ repository, path }) => SDKS.some((sdk) => repository === `MakersBrain/mb-${sdk}`) && !isCli(path));
+    if (!checkouts.length) continue;
+    const where = `${name}: job ${job.name}`;
+    const pinStep = jobSteps.find(({ text }) => /^\s*(?:-\s+)?id:\s*sdk\s*$/m.test(text));
+    for (const sdk of SDKS) {
+      const pin = `.github/${sdk}-ref`;
+      const expected = `\${{ steps.sdk.outputs.${sdk} }}`;
+      const own = checkouts.filter(({ repository }) => repository === `MakersBrain/mb-${sdk}`);
+      if (!own.length) {
+        errors.push(`${where} checks out an SDK but not mb-${sdk}`);
+        continue;
+      }
+      used.add(sdk);
+      for (const step of own) {
+        if (step.ref !== expected) {
+          errors.push(
+            `${name}:${step.line}: the mb-${sdk} checkout must use ref: '${expected}', the commit pinned in ${pin}` +
+              (step.ref ? `, not ${step.ref}` : ''),
+          );
+        }
+      }
+      if (
+        !pinStep ||
+        !names(pinStep.text, sdk, (value) => `.github/${value}-ref`) ||
+        !names(pinStep.text, sdk, (value) => `"${value}=`)
+      ) {
+        errors.push(`${where}: its id: sdk step must read ${pin} into the ${sdk} output`);
       }
     }
-    if (!names(sdk, (value) => `.github/${value}-ref`) || !names(sdk, (value) => `"${value}=`)) {
-      errors.push(`${name}: the sdk step must read ${pin} into the ${sdk} output`);
-    }
+  }
+  for (const sdk of used) {
     if (!compares(sdk)) {
-      errors.push(`${name}: the commit in ${pin} must be checked against mb-${sdk} main (compare/main...)`);
+      errors.push(`${name}: the commit in .github/${sdk}-ref must be checked against mb-${sdk} main (compare/main...)`);
     }
   }
 }
