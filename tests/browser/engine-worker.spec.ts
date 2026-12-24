@@ -612,6 +612,23 @@ test('the worker serves offline after one online start of the release build', as
     await page.goto(release.url);
     await page.evaluate(() => navigator.serviceWorker.ready);
     await expect.poll(() => engineStarts(page), { timeout: 20000 }).toHaveLength(1);
+    // The online start ends once the service worker controls the page and the page has loaded the Studio glue of its
+    // inline host, which it imports only after a `ready` that carries the module. Going offline sooner fails a request
+    // of the online start: the glue still on its way, from the network while the page is not yet controlled, or
+    // aborted by the reload.
+    const [{ module: inlineHost }] = await engineStarts(page);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => ({
+            controlled: navigator.serviceWorker.controller !== null,
+            glue: performance
+              .getEntriesByType('resource')
+              .some(({ name }) => /\/assets\/mb_studio_wasm-[^/]*\.js$/.test(name)),
+          })),
+        { timeout: 20000 },
+      )
+      .toEqual({ controlled: true, glue: inlineHost });
     // Offline: the server stops. Playwright's WebKit fails any navigation while the context is set offline, even one
     // the service worker answers, so there the stopped server alone stands for the network.
     await release.stop();
