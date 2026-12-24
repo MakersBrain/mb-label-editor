@@ -204,10 +204,12 @@ async function execRun(rate) {
   const { browserContext, page } = await openApp();
   const cdp = await browserContext.newCDPSession(page);
   await page.evaluate(
-    async ({ base, source, setupCode, studioGlue }) => {
+    async ({ base, source, setupCode, studioGlue, printerGlue }) => {
       const scaled = new Function('return (' + setupCode.trim().replace(/^const scaled = /, '').replace(/;\s*$/, '') + ')')();
       const urls = performance.getEntriesByType('resource').map((entry) => entry.name);
-      const printerUrl = urls.find((name) => new URL(name).pathname.endsWith('/mb_printer_wasm.js'));
+      // The printer glue is missing from the resource timing when the page loaded it before the buffer filled or
+      // from the module cache; the context names it then.
+      const printerUrl = urls.find((name) => new URL(name).pathname.endsWith('/mb_printer_wasm.js')) ?? printerGlue;
       const studioUrl = urls.find((name) => new URL(name).pathname.endsWith('/mb_studio_wasm.js')) ?? studioGlue;
       const engine = await import(`${base}packages/studio-editor/dist/engine/index.js`);
       const printers = await import(printerUrl);
