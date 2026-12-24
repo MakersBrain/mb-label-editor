@@ -2080,7 +2080,6 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   the UI as `PrinterModuleError` with each code's sentence. The printer
   module is 127 KB brotli. Still open from E2-10: `plan` refuses more than
   50 MB of packed pixels per call, which batch jobs work around.
-||||||| 89fbb1e
 - 2026-12-24 — E2-35 is done, reviewed (mb-studio-sdk#6, #84). The Studio
   module keeps resources by SHA-256 in its own store: `putResource` checks
   the size (50 MiB, `resource.too_large`), hashes once
