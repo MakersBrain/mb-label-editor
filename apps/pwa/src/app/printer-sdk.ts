@@ -57,6 +57,10 @@ export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): 
         worker.terminate?.();
         throw error;
       }
+      // The SDK resolves in a task of its own, so that the app's first printer calls and the render they cause do not
+      // join the inline host's start in one long task (story E2-45a: since the page no longer warms the printer module
+      // up, nothing else yields between them).
+      await new Promise((resolve) => setTimeout(resolve, 0));
       return { ...methods, buildInfo: studioBuild ?? UNKNOWN_STUDIO_BUILD };
     };
     return startWorkerSdk(worker, page, {
