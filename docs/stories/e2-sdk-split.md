@@ -15,11 +15,10 @@ E2 is a technical epic. Each story is written for the developer who does the
 work and names the maker workflow it serves (decision D1). Almost every story
 serves "labels unchanged": its purpose is that today's labels print the same
 dots after the split. The maker persona (D2) is the user those workflows are
-for. Stories are in English (D7). Three stories write text that users can see:
+for. Stories are in English (D7). Five stories write text that users can see:
 the build information in the footer (E2-18), the fixed message of each engine
-error (E2-36, E2-37, and E2-47's `resource.store_full`), the message shown
-when the engine worker dies (E2-32) and one CLI error (E2-19). Each gives its
-English copy.
+error (E2-36, E2-37), the message shown when the engine worker dies (E2-32)
+and one CLI error (E2-19). Each gives its English copy.
 Users also download less from E2-18 on (a printers-only printer module) and
 from E2-38 on (PDF import in its own module); nothing they do changes.
 
@@ -160,8 +159,8 @@ These apply to every E2 story, in addition to its own criteria:
 | Document to plan records | none | `fixtures/thermal-plan/` (end to end, goes to mb-studio-sdk) | E2-02 |
 | Page to plan records | none | `fixtures/protocol/page-plans.json` (stays in mb-printer-sdk) | E2-02 |
 | `Engine` and `PrinterClient` types | mb-studio `src/engine/engine.ts`, internal | the same file, exported from `/engine` | E2-25, E2-40, E2-45a, E2-47 |
-| The Rust side of the engine API | mb-printer-sdk `docs/engine-api.md` | `Engine` half in mb-studio-sdk, `PrinterClient` half in mb-printer-sdk | E2-12, E2-22, E2-45b, E2-47 |
-| Engine error codes and their fixtures | 22 exports throw text (`docs/engine-api.md:185-189`) | a fixture per module, run by both repositories | E2-36, E2-37 |
+| The Rust side of the engine API | mb-printer-sdk `docs/engine-api.md` | `Engine` half in mb-studio-sdk, `PrinterClient` half in mb-printer-sdk | E2-12, E2-22, E2-45a, E2-45b, E2-46, E2-47 |
+| Engine error codes and their fixtures | 22 exports throw text (`docs/engine-api.md:185-189`) | a fixture per module, run by both repositories | E2-36, E2-37, E2-47 |
 | SDK pins | `.github/sdk-ref` in mb-studio and the CLI | two named refs in each | E2-17, E2-20 |
 | Root submodule | none | `mb-studio-sdk` in the root `.gitmodules` | E2-16 |
 
@@ -1914,7 +1913,8 @@ the store's eviction rule are decided with numbers.
 - **Depends on:** E2-34, E2-35.
 - **English copy:** none.
 - **Outcome:** the decision record `docs/spikes/e2-42-plan-and-store.md`
-  (its harness on the kept branch `spike/e2-42-harness`) and four stories:
+  (its harness on the kept branch `spike/e2-42-harness`, `b263584`) and
+  four stories:
   E2-45a and E2-45b (planning in the worker, execute without JSON), E2-46
   (one allocation per put) and E2-47 (eviction by a keep-list, under a
   ceiling).
@@ -1996,17 +1996,21 @@ As the Studio developer, I want the engine worker to render and plan each
 print job, so that a batch never blocks the page (E2-42: one 255-label plan
 blocks it 1,717 ms at 4x).
 
-- **Repository:** mb-studio.
+- **Repository:** mb-studio, and mb-studio-sdk for a docs-only PR (task 5).
 - **Serves:** labels unchanged; a batch print no longer freezes the editor.
 - **Tasks:**
   1. The worker loads the printers-only printer module beside the Studio
      module: it compiles it, warms it up (the page's printer calls once and
-     a one-page `plan`) and posts it in a message of its own as soon as it
+     a one-page `plan` of a synthetic packed page, as the adapter's
+     `blankPage` builds one, not of a Studio render, which would wait for
+     the Studio compile) and posts it in a message of its own as soon as it
      is compiled, not in `ready`. The page instantiates it for `execute`,
      `statusPlan`, `parseStatus` and the catalogue, and no longer compiles or
      warms it at start (`apps/pwa/src/app/printer-sdk.ts:46-53`). Where no
-     module arrives (no worker, or the `chromium-module-withheld` project),
-     the page compiles it itself, as today.
+     module arrives (no worker, or a worker that posts none), the page
+     compiles it itself, as today. The `chromium-module-withheld` project's
+     `withholdEngineModule` (`tests/browser/engine-worker.spec.ts`) drops
+     the new printer-module message as well as the Studio module.
   2. A new worker method, `Engine.planPrint(source, model, options, call?)`,
      with `source` either the job's documents or a template and its records
      (`PrintSource`, the E2-42 record, D1): the worker materializes,
@@ -2023,20 +2027,29 @@ blocks it 1,717 ms at 4x).
   4. The page posts no job's documents in one task over the budget: a batch
      goes as its template and records, or in parts (E2-42 measured up to
      101 ms at 4x for 255 documents).
-  5. The host rows of `docs/engine-api.md:34` in mb-studio-sdk and
-     `docs/printer-client-api.md:32` in mb-printer-sdk say that `plan` and
-     `prepare` run in the engine worker.
+  5. mb-studio-sdk, a docs-only PR: the host row of `PrinterClient` in
+     `docs/engine-api.md` (line 34) says that `plan` and `prepare` run in
+     the engine worker, and the method table lists `Engine.planPrint` as a
+     worker method with no export of its own: the worker composes the Studio
+     module's `materialize_record` and `render_mono_page` with the printer
+     module's `plan`, and its errors are those of the three exports.
 - **Acceptance criteria:**
   - Perf: with the E2-42 harness (`spike/e2-42-harness`, `e2e` mode), 1,000
     labels in four jobs at 4x CPU throttling, no main-thread task over 50 ms,
     median over at least 5 runs, from the first job's call to its last plan.
-  - Perf: the page-start window that Appendix D.1 P18 left unowned, from
+  - Perf: in the page-start window that Appendix D.1 P18 left unowned, from
     navigation until the SDK is ready and the inline host has made its first
-    calls, has no task over 16 ms at 4x, median over at least 5 runs, with
-    the module cached. The PR records both sets of numbers with the load.
+    calls, each start task of the printer module on the page and each of the
+    inline host is at most 16 ms at 4x, median over at least 5 runs, with
+    the module cached. The app's first render (11 to 16 ms in P18), which
+    this story does not change, is recorded separately as a measurement.
+    The PR records all of these numbers with the load.
   - The 397 plan records and 12 page plans of E2-02 give the same bytes
     through `planPrint`; the engine-worker tests pass in Chromium, Firefox
-    and WebKit, and with the module withheld.
+    and WebKit.
+  - In the `chromium-module-withheld` project, which withholds both modules,
+    the page compiles the printer module itself and the engine-worker and
+    direct-print specs pass.
 - **Test level:** unit, contract, browser, perf.
 - **Size:** L.
 - **Depends on:** E2-37, E2-42.
@@ -2059,18 +2072,26 @@ at 4x for 255 labels, 274 ms without the editor's JSON).
      JSON stays accepted; both forms execute the same bytes, checked against
      `fixtures/protocol/` and the E2-02 page plans, and an object the module
      cannot read rejects with `execute.invalid_plan` as today
-     (`fixtures/printer-errors.json`). `docs/printer-client-api.md` says so.
+     (`fixtures/printer-errors.json`). `docs/printer-client-api.md` says so
+     in the `executePlan` row, and its host row of `PrinterClient` (line 32,
+     "on the page, where `execute` reaches the transports") becomes: `plan`
+     and `prepare` run on the page or in the engine worker, `execute` on the
+     page, which holds true before and after E2-45a.
   2. mb-studio: the executor passes the plan object with its `Uint8Array`
      writes, which E2-37 accepts, and `toSdkPlanJson`
-     (`engine/sdk-executor.ts`) goes. The editor pins the new printer SDK
-     commit.
+     (`engine/sdk-executor.ts`) goes. What it fills in stays
+     (`sdk-executor.ts:36-41`): `source_commit` defaults to
+     `EDITOR_PLAN_SOURCE`, and a plan without `sdkActions` (one the editor
+     assembled) gets its actions from `toSdkPlanActions(plan)`. The editor
+     pins the new printer SDK commit.
 - **Acceptance criteria:**
   - Perf: with the E2-42 harness (`exec` mode, a stub transport), execute's
     first task, from the call to the first transport write, is at most 50 ms
     at 4x CPU throttling for one 255-label plan, median over at least 5
     runs. The PR records the numbers with the load.
-  - The plan test still matches all 397 records byte for byte, and the
-    direct-print browser specs pass.
+  - The plan test still matches all 397 records byte for byte, a unit test
+    executes a plan without `sdkActions` or `sdkSourceCommit` to the same
+    bytes as before, and the direct-print browser specs pass.
 - **Test level:** unit, contract, browser, perf.
 - **Size:** M.
 - **Depends on:** E2-37, E2-42.
@@ -2127,7 +2148,11 @@ its images and many open images cannot crash the worker.
      over 256 MiB (`MAX_STORE_BYTES`) with a new code,
      `resource.store_full`. `fixtures/engine-errors.json` gains the code and
      a case each for it and the two refusals; as for E2-39's `evaluate`, a
-     new case's `text` is the text the new export gives. `docs/engine-api.md`
+     new case's `text` is the text the new export gives. No request of JSON
+     arguments can carry 256 MiB, so a test-build feature, `small-store`
+     (like `hash-count`), lowers `MAX_STORE_BYTES` to 1 KiB; the
+     `resource.store_full` case runs natively with it, and the Node and
+     Chromium runs of the shipped build skip it. `docs/engine-api.md`
      replaces "The stores live as long as the engine and evict nothing"
      (line 210) with the rule, adds the method row and the code (the E2-42
      record, D3).
@@ -2135,26 +2160,45 @@ its images and many open images cannot crash the worker.
      both hosts; the `WorkerMethod` comment (`engine.ts:382`) and
      `putResource`'s comment name it. The editor sends the hashes of every
      resource and embedded font that its open documents and running jobs
-     use, whenever that union shrinks (a document closed or replaced, an
-     image or font replaced or deleted), debounced to one call a second.
-     The worker's `held` keys (`engine/resource-store.ts:438`) and the
-     page's sender forget the dropped hashes. `resource.store_full` joins
-     `STUDIO_ERROR_CODES`; a put refused with it falls back to inline data,
-     as E2-35's refusals do.
+     use. When a document is closed or replaced (by one opened, created or
+     imported), it sends them at once, before any call for the next
+     document, so the old document's bytes are freed before the new one's
+     are put. Only edits inside an open document (an image or font replaced
+     or deleted) are debounced, to one call a second. The worker's `held`
+     keys (`engine/resource-store.ts:438`) and the page's sender forget the
+     dropped hashes. `resource.store_full` joins `STUDIO_ERROR_CODES`; a put
+     refused with it falls back to inline data, as E2-35's refusals do.
+     `receive` skips a key held in `kept` (`resource-store.ts:458`), so on
+     each retain the worker also drops from `kept` the keys refused with
+     `resource.store_full`, and the next call that names one puts it again.
 - **Acceptance criteria:**
-  - A browser test: after a second document of 50 MB of images replaces the
-    first, the worker's WebAssembly memory is at most 5 % above what the
-    first alone took (read as the E2-42 harness's `store` mode reads it),
-    and calls of the second document put nothing of the first.
-  - A test puts past 256 MiB and gets `resource.store_full`, then renders
-    the document from inline data; no worker is replaced.
+  - A browser test: a first document of 20 images, 50 MB in the E2-42
+    record's mixed sizes, is replaced by a second of 20 other images, the
+    same sizes in reverse order. The worker's WebAssembly memory is then at
+    most 10 % above what the first alone took (read as the E2-42 harness's
+    `store` mode reads it; the record measured 5.2 % with the keep-list sent
+    first, 98.8 % with it sent after the second's puts), and calls of the
+    second document put nothing of the first.
+  - A churn test (as `retain-churn.mjs` on `spike/e2-42-harness`): twenty
+    documents of 20 images and 50 MB each, their sizes and orders varying,
+    each replacing the last, leave the memory at most 20 % above what the
+    first took (the record measured 11.1 %). One
+    image larger than any freed block still grows the memory by its size
+    (98.8 % for one 50 MB image after small ones); the test does not bound
+    that case, and the PR records it.
+  - A test in a `small-store` build puts past the ceiling and gets
+    `resource.store_full`, then renders the document from inline data; no
+    worker is replaced. After a retain that frees room, the next call puts
+    the refused resource into the store.
   - Every output is byte-identical; the Node and Chromium equivalence tests
     pass with the retain cases.
 - **Test level:** unit, contract, browser, perf.
 - **Size:** M.
 - **Depends on:** E2-46.
-- **English copy:** "The label engine has no room for more images. Close a
-  document and try again." (the message of `resource.store_full`).
+- **English copy:** none. The message of `resource.store_full` is the
+  fixture's fixed sentence, "The label engine has no room for more images or
+  fonts.", not editor text: a refused put falls back to inline data, so no
+  user sees it.
 
 ## Summary
 
@@ -2204,7 +2248,7 @@ its images and many open images cannot crash the worker.
 | E2-42 | Measure page-side planning and store memory | mb-studio | M | E2-34, E2-35 |
 | E2-43 | Finish the v5 move: split the mixed tests, trim core, package | mb-printer-sdk | M | E2-11 |
 | E2-44 | Build both packages in mb-studio's CI, workflows and images | mb-studio | M | E2-17, E2-16, E2-12 |
-| E2-45a | Plan prints in the engine worker | mb-studio | L | E2-37, E2-42 |
+| E2-45a | Plan prints in the engine worker | mb-studio, mb-studio-sdk (docs) | L | E2-37, E2-42 |
 | E2-45b | Start execute without parsing the plan | mb-printer-sdk, mb-studio | M | E2-37, E2-42 |
 | E2-46 | One allocation per put | mb-studio-sdk, mb-studio | S | E2-35 |
 | E2-47 | Retain only the open documents' resources | mb-studio-sdk, mb-studio | M | E2-46 |
@@ -2221,12 +2265,13 @@ E2-24) are the owner's, and E2-25 and E2-26 are reviewed. E2-43 and E2-44 were s
 E2-11 and E2-18 after the first review, which found both bigger than L; the
 ids of the other stories did not change. E2-45a, E2-45b, E2-46 and E2-47
 came from E2-42's decision record on 2026-12-24; E2-45 is split in two
-because each half ships alone. Twelve agent stories change two
+because each half ships alone. Thirteen agent stories change two
 repositories and need two linked issues and two PRs (E2-05, E2-13, E2-23,
-E2-35 to E2-40, E2-45b, E2-46, E2-47). The longest chain is E2-02, E2-06,
-E2-07, E2-08, E2-09, E2-11, E2-12, E2-13, E2-14, E2-17, E2-44 and E2-18,
-then E2-34, E2-35, E2-42 and E2-45a (1 S, 9 M and 6 L), about 22 to 37 days;
-with five agents the other tracks fit beside it.
+E2-35 to E2-40, E2-45a, E2-45b, E2-46, E2-47); E2-45a's second PR changes
+only docs. The longest chain is E2-02, E2-06, E2-07, E2-08, E2-09, E2-11,
+E2-12, E2-13, E2-14, E2-17, E2-44 and E2-18, then either E2-22, E2-23 and
+E2-37 or E2-34, E2-35 and E2-42, then E2-45a (1 S, 9 M and 6 L), about 22 to
+37 days; with five agents the other tracks fit beside it.
 
 ## Appendix A: the WebAssembly functions by side
 

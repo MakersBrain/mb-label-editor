@@ -11,7 +11,7 @@ and mb-studio-sdk `cb17c00` (the editor's pins), both packages built as CI
 builds them (wasm-bindgen 0.2.127, `wasm-opt -Oz` from binaryen 129): a
 printer module of 472,466 bytes and a Studio module of 5,655,420 bytes. The
 harness and every raw result are on the kept branch `spike/e2-42-harness`,
-commit `8767cc9` ([Harness](#harness)).
+commit `b263584` ([Harness](#harness)).
 
 ## Question
 
@@ -63,13 +63,17 @@ times in every order.
 **Eviction: a list of hashes to keep, which the page sends, under a hard
 ceiling (E2-47).** The page knows which documents are open; the module does
 not. A new `retainResources(keep)` drops every resource whose hash is not in
-`keep`, in both hosts, and the page sends it whenever the set of hashes its
-open documents and running jobs use shrinks. The store refuses a put that
-would take it over 256 MiB with `resource.store_full`, so a set of open
-documents larger than that degrades to inline data instead of crashing the
-worker. WebAssembly memory never shrinks, so eviction only lets later puts
-reuse the space; without it, a second 50 MB document added 53.6 to 55.4 MB on
-top of the first, and nothing ever leaves.
+`keep`, in both hosts. The page sends it at once when a document is closed or
+replaced, before any call for the next document, and debounced for edits
+inside an open document. The store refuses a put that would take the bytes
+it holds over 256 MiB with `resource.store_full`, so a set of open documents
+larger than that degrades to inline data. WebAssembly memory never shrinks,
+so eviction only lets later puts reuse the space, and the freed blocks do not
+merge into one large enough for a large image: with the keep-list sent first,
+a second 50 MB document grows the memory by 0 to 8.4 % over the first, but by
+98.8 % when it is one image after many small ones. Without eviction, a second
+50 MB document added 53.6 to 55.4 MB on top of the first, and nothing ever
+leaves.
 
 ## Evidence
 
@@ -256,9 +260,12 @@ planPrint(source: PrintSource, model: string, options: JobOptions, call?: Engine
   progress: up to about 0.4 s for a 255-label plan at desktop speed, 1.7 s at
   4x.
 - `executePlan` gets the plan object with its `Uint8Array` writes, which
-  E2-37 accepts, so `toSdkPlanJson` goes. The module then reads the object's
-  actions into its plan directly, copying each `Uint8Array` once, instead of
-  writing them out as JSON text and parsing it (`plan_text`,
+  E2-37 accepts, so `toSdkPlanJson` goes. The object keeps what
+  `toSdkPlanJson` fills in (`sdk-executor.ts:36-41`): `source_commit`
+  defaults to `EDITOR_PLAN_SOURCE`, and a plan without `sdkActions` (one the
+  editor assembled) gets `toSdkPlanActions(plan)`. The module then reads the
+  object's actions into its plan directly, copying each `Uint8Array` once,
+  instead of writing them out as JSON text and parsing it (`plan_text`,
   `bindings.rs:364`, and `:709`): an mb-printer-sdk change, E2-45b.
 
 **Start-up and fallback.** The worker compiles the printer module (127 KB
@@ -266,16 +273,22 @@ brotli) and posts it in a message of its own as soon as it is compiled, not
 in `ready`, which waits for the 5.6 MB Studio module. Before it posts it,
 the worker warms it up: it makes the page's printer calls once
 (`printerCapabilities`, `mediaPresets`, `statusPlan`, `parseStatus`) and a
-one-page `plan`, so that the posted module carries their compiled code, as
-E2-29 does for the Studio module. The page only instantiates it and no
+one-page `plan` of a synthetic packed page (as the adapter's `blankPage`
+builds one), not of a Studio render, which would wait for the Studio
+compile. So the posted module carries their compiled code, as E2-29 does for
+the Studio module. The page only instantiates it and no
 longer compiles or warms the printer module at start (today it does both, in
 parallel with the worker's compile, `apps/pwa/src/app/printer-sdk.ts:46-53`,
 and its compile and first warm-up call are two of the three 11 to 16 ms tasks
 of Appendix D.1 P18).
-Where no module arrives (no worker, or a worker that posts none, as the
-`chromium-module-withheld` project tests), the page compiles the printer
-module itself, as today. E2-45a takes over the whole page-start window that
-P18 left unowned and measures it against a 16 ms task limit.
+Where no module arrives (no worker, or a worker that posts none), the page
+compiles the printer module itself, as today; the `chromium-module-withheld`
+project, whose `withholdEngineModule` drops the Studio module from `ready`,
+drops the new printer-module message too, so the fallback is tested. E2-45a
+takes over the page-start window that P18 left unowned: the printer module's
+start tasks on the page and the inline host's are each bounded at 16 ms at
+4x, and the app's first render (11 to 16 ms in P18), which no engine story
+changes, is recorded beside them.
 
 **Options considered.** A separate printer worker: rejected, because the
 pages would cross from the engine worker to it (8 MB a job), or it would hold
@@ -292,12 +305,19 @@ Contract change (E2-45a, E2-45b):
   call. A type names the hosts: `PrinterWorkerMethod = 'plan' | 'prepare'`
   and `PrinterPageMethod`, every other method. `execute` takes the plan with
   its writes as `Uint8Array`s.
-- mb-studio-sdk `docs/engine-api.md:34` and mb-printer-sdk
-  `docs/printer-client-api.md:32` say `PrinterClient` runs "on the page, where
-  `execute` reaches the transports". That row becomes: `plan` and `prepare`
-  in the engine worker, `execute` and the other methods on the page.
-  mb-printer-sdk's `executePlan` row says that it reads a plan object without
-  JSON; its exports and their signatures do not change.
+- mb-studio-sdk `docs/engine-api.md` (E2-45a, a docs-only PR there): the
+  host row of `PrinterClient` (line 34, "on the page, where `execute` reaches
+  the transports") becomes `plan` and `prepare` in the engine worker,
+  `execute` and the other methods on the page. The method table gains
+  `Engine.planPrint` | worker | no export of its own: the worker composes the
+  Studio module's `materialize_record` and `render_mono_page` with the
+  printer module's `plan` | none, with a note that its errors are those of
+  the three exports.
+- mb-printer-sdk `docs/printer-client-api.md` (E2-45b): the same host row
+  (line 32) becomes `plan` and `prepare` on the page or in the engine worker,
+  `execute` on the page, true before and after E2-45a; the `executePlan` row
+  says that it reads a plan object without JSON. Its exports and their
+  signatures do not change.
 
 ### D2. One allocation per put
 
@@ -330,12 +350,18 @@ not change, so `engine.ts` does not either.
 The store keeps only the resources that the documents the editor holds open
 use, and those of any job still running (a batch print or export of a
 document closed meanwhile): the page sends their SHA-256s, and each host drops
-the rest. The page sends the list whenever that union of hashes shrinks,
-debounced (one call at most a second): a document closed, replaced by another
-opened, created or imported, and an image or font replaced or deleted inside
-an open document. Undo history is not in the union: undoing a deletion after
-the list went out puts the resource again with the next call. A size cap
-alone is rejected:
+the rest. When a document is closed or replaced by another opened, created
+or imported, the page sends the list at once, before any call for the next
+document; the worker handles messages in order, so the old document's bytes
+are freed before the new one's are put. Only edits inside an open document
+(an image or font replaced or deleted) are debounced, to one call a second.
+The order matters (`retain-node.mjs`, the review's, with one allocation per
+put): sent after the second document's puts, the memory ends 98.1 to 101.2 %
+above the first document alone, both documents having been held at once;
+sent before them, 0 to 8.4 %, except 98.8 % when the second document is one
+50 MB image after the first's small ones. Undo history is not in the union:
+undoing a deletion after the list went out puts the resource again with the
+next call. A size cap alone is rejected:
 
 - Only the page knows which documents are open. A cap evicts by recency and
   cannot tell a closed document's image from an open one's.
@@ -345,8 +371,16 @@ alone is rejected:
   cap at or above it frees nothing until several documents have passed, and
   the memory has grown to the cap times the ratio by then.
 - A keep-list needs no constant to tune and frees at once. Memory still never
-  shrinks; the next document's puts reuse the freed space, which D2's single
-  block makes easy to reuse.
+  shrinks, and the next document's puts reuse the freed space only where they
+  fit: the freed blocks do not merge into one large block. With the list sent
+  first, a second document grows the memory over the first by 5.2 % (the
+  record's mixed sizes, then reversed), 8.4 % (largest first, then smallest
+  first), 0 % (smallest first, then largest first, or one 50 MB image, then
+  mixed sizes) and 98.8 % (smallest first, then one 50 MB image). Twenty
+  documents of 20 images in a row, each closed before the next
+  (`retain-churn.mjs`), level off 11.1 % above the first from the third on,
+  1.125 times the bytes held; with one image of 50 MB every fifth document,
+  110 % above it, 2.125 times.
 
 **Ceiling.** The keep-list does not bound what open documents hold, and a
 worker whose memory cannot grow traps and is replaced (E2-32), then traps
@@ -357,8 +391,15 @@ worker already keeps the data of a put the module refuses with a `resource.*`
 code and writes it into each call that needs it (E2-35), so those documents
 still render, from inline data that the module's 16 MiB input limit bounds
 per call; beyond it, a call fails with `request.too_large`, a typed error the
-editor shows. 256 MiB is five X2 documents at D2's ratio; it is a constant to
-check on a phone (see the limits below).
+editor shows. The ceiling bounds the bytes held, not the memory: with the
+fragmentation above, the memory can reach about twice the bytes held (2.03
+times before D2 in the worst orders, 2.125 times under churn with it), so a
+worker can still fail to grow before the store holds 256 MiB. 256 MiB is
+five X2 documents only without fragmentation; it is a constant to check on a
+phone (see the limits below). The message of `resource.store_full` is the
+fixture's fixed sentence; the editor shows no text of its own for it, since a
+refused put falls back to inline data and the call's outcome does not
+change.
 
 E2-31's page budget (`RESOURCE_STORE_BUDGET`, 128 MiB of base64 text) stays:
 X2's 50 MB is 63.6 MiB of base64. The worker's own cache of byte arguments
@@ -371,9 +412,9 @@ Contract change (E2-47):
   ```ts
   /**
    * Keeps in each host's store only the resources whose SHA-256 is in `keep`, and drops the others. The editor sends
-   * the hashes that the documents it holds open and any running job use, whenever that set shrinks. WebAssembly
-   * memory never shrinks: dropping frees space for later puts. A later call that names a dropped resource puts it
-   * again.
+   * the hashes that the documents it holds open and any running job use: at once when a document is closed or
+   * replaced, before any call for the next, and debounced for edits inside an open document. WebAssembly memory
+   * never shrinks: dropping frees space for later puts. A later call that names a dropped resource puts it again.
    */
   retainResources(keep: readonly Sha256[], call?: EngineCall): Promise<void>;
   ```
@@ -387,7 +428,10 @@ Contract change (E2-47):
   believes the module holds (`held`, `resource-store.ts:438`) whose hash is
   not kept, so a later call writes their data back instead of leaving it to
   the store; the page's sender forgets the same keys, so the next call puts
-  them.
+  them. `receive` skips a key that is in `kept` (`resource-store.ts:458`),
+  so a key refused with `resource.store_full` would never be put again: on
+  each retain, the worker drops those refusals from `kept`, and the next call
+  that names them puts them again.
 - mb-studio-sdk `docs/engine-api.md`: the method table gains
   `Engine.retainResources` | both | `retain_resources(keep_json: &str) ->
   Result<(), JsValue>` (JSON text, as the module's other exports take their
@@ -401,20 +445,26 @@ Contract change (E2-47):
   drops bytes that a running call reads; and a put over 256 MiB in all
   rejects with `resource.store_full`. The resource store row of the codes
   table gains `resource.store_full`.
-- `fixtures/engine-errors.json` gains `resource.store_full` with its message
-  and a case each for it and for the two `retain_resources` refusals. As E2-39
-  did for `evaluate`, a new export's case gives as `text` the text its own
-  parser gives (serde's, or the export's for a string that is not a hash),
-  since there was no earlier text.
+- `fixtures/engine-errors.json` gains `resource.store_full` with its message,
+  "The label engine has no room for more images or fonts.", and a case each
+  for it and for the two `retain_resources` refusals. As E2-39 did for
+  `evaluate`, a new export's case gives as `text` the text its own parser
+  gives (serde's, or the export's for a string that is not a hash), since
+  there was no earlier text. No request of JSON arguments can carry 256 MiB,
+  so a test-build feature, `small-store`, like `hash-count`, lowers
+  `MAX_STORE_BYTES` to 1 KiB; the `resource.store_full` case runs natively
+  with it, and the Node and Chromium runs, which load the shipped build, skip
+  that case.
 
 (The `putResource` row's `bytes: Vec<u8>` is E2-46's change, not E2-47's.)
 
 ## Follow-up stories
 
 Written into [the E2 stories](../stories/e2-sdk-split.md), each measured with
-the harness at `spike/e2-42-harness` `8767cc9`:
+the harness at `spike/e2-42-harness` `b263584`:
 
-- **E2-45a Plan prints in the engine worker** (mb-studio, L): D1's
+- **E2-45a Plan prints in the engine worker** (mb-studio, with a docs-only
+  PR to mb-studio-sdk, L): D1's
   `planPrint`, the printer module posted early and warmed by the worker, the
   page's fallback, and the page-start window of P18.
 - **E2-45b Start execute without parsing the plan** (mb-printer-sdk and
@@ -440,6 +490,14 @@ the harness at `spike/e2-42-harness` `8767cc9`:
   only what the store holds. A render decodes each image, and its buffers
   raise the memory's high-water mark too; the ceiling's 256 MiB does not
   count them.
+- The ceiling counts bytes held, not memory. Fragmentation can take the
+  memory to about twice the bytes held (measured up to 2.125 times under
+  churn), so the memory a worker needs before the ceiling refuses anything
+  may be about 512 MiB, plus decoding.
+- The eviction runs (`retain-node.mjs`, `retain-churn.mjs`) ran in Node
+  against the review's scratch build of `retainResources`, not in the
+  browser; the shipped build in Node gives exactly the browser's direct
+  numbers, so the allocator behaves the same.
 - One phone-sized question stays open: how much WebAssembly memory a tab can
   reach on a mid-range phone before it is killed. The ceiling is a decision
   to check there, not a measured bound.
@@ -450,7 +508,7 @@ No folder of mb-studio holds measurement scripts: `scripts/` has the checks
 and release tools that npm and CI run, there is no `tests/perf`, and
 `tests/browser/perf.spec.ts` is a required browser test, which the E2 test
 level "perf" rules out for timings. So the harness is on the branch
-`spike/e2-42-harness` of mb-studio, commit `8767cc9`, folder `spikes/e2-42/`,
+`spike/e2-42-harness` of mb-studio, commit `b263584`, folder `spikes/e2-42/`,
 kept and never merged, as S3 kept its spike on a branch. Its `README.md` has
 the setup and the commands; `results/` holds every run this record cites,
 `review-*` those of its review.
@@ -498,6 +556,11 @@ with `cargo reapi --`.
   weights from a fixed linear congruential sequence, scaled to 50,000,000
   bytes. `store-node.mjs` (the review's) makes the same puts in Node against
   any build of the glue; `tools/build-variant-a.sh` builds the D2 variant.
+- **Eviction** (`retain-node.mjs`, the review's, and `retain-churn.mjs`). In
+  Node, against a build with `tools/retain-variant.patch` (one allocation per
+  put and a working `retainResources`): two documents with the keep-list
+  sent before or after the second's puts, and twenty documents in a row,
+  each closed by an empty keep-list before the next is put.
 - **Small calls** (`calls.mjs`). At 4x, `performance.now()` around each of
   `printerCapabilities`, `mediaPresets`, `statusPlan` and `parseStatus` (a
   32-byte Brother status frame) on the app's printer instance.
