@@ -5,6 +5,15 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 ## Unreleased
 
+- **A Brother printer that cannot print stops the job.** Printing directly from
+  the browser reads the reply to the status request before each job:
+  with no roll, an open cover, a cutter jam or a similar fault, the job ends as
+  `failed` with the printer's own words, before the label is sent, where it was
+  reported as printed. The connection stays open for another try, and
+  `PrintResult` has the faults as `printerErrors`. On a connection kept open,
+  the job and **Refresh status** no longer take a report about earlier labels
+  for the reply. Connecting to a printer without a roll leaves the size of the
+  label alone, where it set the width to 0.
 - **Printer module errors and byte plans** (story E2-37), in the `/engine`
   exports. The printer SDK's `plan` and `statusPlan` return the plan as an
   object whose writes hold their bytes as `Uint8Array`s, and every export it

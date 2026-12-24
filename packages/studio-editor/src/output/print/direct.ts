@@ -115,6 +115,7 @@ export class DirectPrintRoute implements PrintRoute {
     validateContinuousPrintOptions(request.document, request.printer, request.continuous);
     return await this.executePrint(
       request.document,
+      request.printer,
       () => ({
         kind: 'direct-print',
         request: {
@@ -169,6 +170,7 @@ export class DirectPrintRoute implements PrintRoute {
       };
     return await this.executePrint(
       request.documents[0],
+      request.printer,
       () => ({
         kind: 'direct-print-batch',
         request: {
@@ -200,6 +202,7 @@ export class DirectPrintRoute implements PrintRoute {
   /** Called only inside an exclusive public operation; never enqueue from here. */
   private async executePrint(
     document: LabelDocument,
+    printer: PrinterDefinition,
     details: () => unknown,
     planFactory: () => Promise<ProtocolPlan>,
     signal?: AbortSignal,
@@ -235,7 +238,12 @@ export class DirectPrintRoute implements PrintRoute {
       preflightPlan(plan, transport);
       if (signal?.aborted) return await finish({ outcome: 'cancelled-before-send', bytesSent, lastCompletedAction });
       if (transient) await abortable(transport.connect(), signal);
-      const executionTransport = adaptTransport(transport, plan);
+      let printerErrors: string[] = [];
+      const executionTransport = adaptTransport(transport, plan, undefined, async (reply) => {
+        printerErrors = await this.stoppingErrors(printer, reply);
+        // Ends the plan here: what follows the reply is the label.
+        if (printerErrors.length) throw new Error(`The printer reports: ${printerErrors.join(', ')}.`);
+      });
       const report = (state: ProtocolExecutionProgress) => {
         bytesSent = state.bytesWritten;
         lastCompletedAction = state.lastCompletedAction;
@@ -255,6 +263,19 @@ export class DirectPrintRoute implements PrintRoute {
       bytesSent = execution.bytesWritten;
       lastCompletedAction = execution.lastCompletedAction;
       potentiallyAccepted = execution.potentiallyAcceptedWrite;
+      if (printerErrors.length) {
+        // Only commands went out before the first reply. Copies ask again each, after the labels before them.
+        const printed = plan.actions
+          .slice(0, lastCompletedAction + 1)
+          .some((action) => action.type === 'write' && action.chunkable);
+        return await finish({
+          outcome: printed ? 'outcome-unknown' : 'failed',
+          bytesSent,
+          lastCompletedAction,
+          error: `The printer reports: ${printerErrors.join(', ')}. ${printed ? 'Check which copies were printed.' : 'This job was not printed.'}`,
+          printerErrors,
+        });
+      }
       const outcome =
         execution.status === 'outcome-unknown' && signal?.aborted
           ? 'cancelled-partial'
@@ -290,6 +311,11 @@ export class DirectPrintRoute implements PrintRoute {
           /* connection may already be gone */
         }
     }
+  }
+  /** The errors of a Brother status reply that keep the printer from printing until someone sees to it. */
+  private async stoppingErrors(printer: PrinterDefinition, reply: Uint8Array): Promise<string[]> {
+    const status = await this.sdk.parseStatus?.(printer, [reply]);
+    return status?.errors.filter((error) => !passingErrors.has(error)) ?? [];
   }
   /** Runs the SDK's status-only plan and decodes the reply. Brother printers report media width, type, and errors. */
   queryStatus(printer: PrinterDefinition, options?: { signal?: AbortSignal }): Promise<PrinterStatus> {
@@ -357,10 +383,48 @@ const isResponseTimeout = (error: unknown) =>
   ('code' in error
     ? (error as Error & { code?: string }).code === 'response-timeout'
     : /response.*timed out|no (status|notification)/i.test(error.message));
+/** Errors that pass without anyone at the printer: it is busy with earlier labels, or lost part of an earlier job. */
+const passingErrors = new Set(['unit in use', 'expansion buffer full', 'transmission error']);
+/** The 32-byte Brother status frames in what a transport read, or none if it holds anything else. */
+function brotherFrames(bytes: Uint8Array): Uint8Array[] {
+  const frames = Array.from({ length: Math.ceil(bytes.length / 32) }, (_, index) =>
+    bytes.slice(index * 32, (index + 1) * 32),
+  );
+  const complete = (frame: Uint8Array) =>
+    frame.length === 32 && frame[0] === 0x80 && frame[1] === 0x20 && frame[2] === 0x42;
+  return frames.every(complete) ? frames : [];
+}
+/**
+ * The printer's reply to the status request just sent. A Brother printer also reports each label it prints, and on a
+ * connection kept open the reports of the last job are still unread, so the frames of every other type are passed over.
+ * Without a reply in time, the last report stands in for it.
+ */
+async function brotherReply(transport: DirectTransport, timeoutMs: number, signal?: AbortSignal): Promise<Uint8Array> {
+  const deadline = performance.now() + timeoutMs;
+  let last: Uint8Array | undefined;
+  for (;;) {
+    const remaining = deadline - performance.now();
+    if (last && remaining <= 0) return last;
+    try {
+      const bytes = await transport.waitResponse('printer', Math.max(1, remaining), 'brother-status32', signal);
+      const frames = brotherFrames(bytes);
+      // Anything else is the executor's to refuse.
+      if (!frames.length) return bytes;
+      // Byte 18 is the type of a frame: 0 answers a status request.
+      const reply = frames.filter((frame) => frame[18] === 0).pop();
+      if (reply) return reply;
+      last = frames[frames.length - 1];
+    } catch (error) {
+      if (last && isResponseTimeout(error)) return last;
+      throw error;
+    }
+  }
+}
 function adaptTransport(
   transport: DirectTransport,
   plan: ProtocolPlan,
   captured?: Uint8Array[],
+  onBrotherStatus?: (reply: Uint8Array) => Promise<void>,
 ): ProtocolExecutionTransport {
   const payloadLimit = Math.min(
     transport.physicalWriteLimit ?? Infinity,
@@ -381,15 +445,21 @@ function adaptTransport(
     },
     write: (bytes, signal) => transport.write(bytes, signal),
     async waitForResponse(timeoutMs, signal) {
+      const validation = validations.shift();
+      const brother = validation === 'brother-status32';
+      let bytes: Uint8Array;
       try {
-        const bytes = await transport.waitResponse('printer', timeoutMs, validations.shift(), signal);
-        captured?.push(bytes);
-        return { kind: 'response', bytes };
+        bytes = brother
+          ? await brotherReply(transport, timeoutMs, signal)
+          : await transport.waitResponse('printer', timeoutMs, validation, signal);
       } catch (error) {
         if (isNotificationUnavailable(error)) return { kind: 'unavailable' };
         if (isResponseTimeout(error)) return { kind: 'timeout' };
         throw error;
       }
+      captured?.push(bytes);
+      if (brother && brotherFrames(bytes).length) await onBrotherStatus?.(bytes);
+      return { kind: 'response', bytes };
     },
   };
 }
