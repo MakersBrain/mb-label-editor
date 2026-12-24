@@ -90,6 +90,8 @@ export interface PrintResult {
   lastCompletedAction: number;
   bytesSent: number;
   error?: string;
+  /** What the printer itself reported when it stopped the job, such as `no media`; the connection still works. */
+  printerErrors?: string[];
 }
 export interface PrintRequest {
   document: LabelDocument;
