@@ -35,8 +35,19 @@ declare global {
 }
 
 /** The WebAssembly SDK and Google Drive need a browser: the tests give stand-ins. */
-const fakes = vi.hoisted(() => ({ loadSdk: vi.fn(), drive: undefined as unknown }));
-vi.mock('../../../apps/pwa/src/app/printer-sdk.js', () => ({ loadPrinterSdk: fakes.loadSdk }));
+const fakes = vi.hoisted(() => ({
+  loadSdk: vi.fn(),
+  drive: undefined as unknown,
+  /** What the app gives the engine's retainer (story E2-47): each open document's source, and each change. */
+  open: vi.fn(),
+  changed: vi.fn(),
+  sources: [] as (() => { session: unknown; document: unknown } | undefined)[],
+}));
+vi.mock('../../../apps/pwa/src/app/printer-sdk.js', () => ({
+  loadPrinterSdk: fakes.loadSdk,
+  openEngineDocument: fakes.open,
+  engineDocumentsChanged: fakes.changed,
+}));
 vi.mock('../../../apps/pwa/src/integrations/google-drive/index.js', async (original) => ({
   ...(await original<typeof import('../../../apps/pwa/src/integrations/google-drive/index.js')>()),
   configuredDrive: () => fakes.drive,
@@ -76,6 +87,12 @@ beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
   fakes.loadSdk.mockReset().mockResolvedValue(sdk);
   fakes.drive = undefined;
+  fakes.sources = [];
+  fakes.changed.mockReset();
+  fakes.open.mockReset().mockImplementation((source: (typeof fakes.sources)[number]) => {
+    fakes.sources.push(source);
+    return () => fakes.sources.splice(fakes.sources.indexOf(source), 1);
+  });
 });
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
@@ -196,6 +213,23 @@ describe('createApp', () => {
     expect(statuses.some((value) => value.startsWith('Recovered autosave from'))).toBe(true);
     await vi.waitFor(() => expect(app.sdk).toBe(sdk));
     expect(titles).toEqual(['Untitled label', 'Recovered']);
+  });
+
+  it("gives the engine the original's and the working copy's documents, and reports each change (E2-47)", async () => {
+    const { app, editor } = fixture();
+    expect(fakes.sources).toHaveLength(0);
+    await app.start();
+    expect(fakes.sources).toHaveLength(2);
+    const [original, copy] = fakes.sources;
+    expect(original()).toEqual({ session: editor.documentSession, document: editor.document });
+    expect(copy()).toBeUndefined();
+    fakes.changed.mockClear();
+    editor.replace(defaultDocument());
+    flushSync();
+    expect(original()?.session).toBe(editor.documentSession);
+    expect(fakes.changed).toHaveBeenCalled();
+    app.dispose();
+    expect(fakes.sources).toHaveLength(0);
   });
 
   it('stores the preferences when the view changes after start, and not after dispose', async () => {

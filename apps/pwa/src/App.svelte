@@ -104,6 +104,7 @@
   // `editor`, `routes` and the callbacks below are declared later, so createApp must not call them synchronously.
   const app = createApp({
     editor: original,
+    workingCopy: () => routes.workingCopy,
     status: statusLine,
     prepare: (document) => prepareCurrent(true, selectedPrinterDefinition, document),
     online: () => online,

@@ -2,6 +2,7 @@
 import { PDFDocument } from 'pdf-lib';
 import type { LabelDocument } from '../../model/model.js';
 import type { EngineCall } from '../../engine/engine.js';
+import { holdResources } from '../../engine/resource-retainer.js';
 import type { PrinterSdk } from '../../engine/sdk-types.js';
 import { maxBatchLabels } from './quantities.js';
 
@@ -20,12 +21,26 @@ export const maxBatchPdfPages = maxBatchLabels;
  * that makes two calls, a measurement and then a render, may see one chunk run between them. Between chunks the
  * export stops if `call.signal` has fired, and reports the labels done so far to `call.onProgress`, a count that only
  * rises and ends at the total. The signal also cancels the chunk under way, so the export stops within one chunk;
- * whenever it fires, the export rejects with its reason.
+ * whenever it fires, the export rejects with its reason. The engine keeps the labels' resources until the export
+ * ends (`holdResources`, story E2-47).
  */
 export async function exportBatchPdf(
   sdk: Pick<PrinterSdk, 'exportPdf'>,
   jobs: readonly { document: LabelDocument; copies: number }[],
   call: EngineCall = {},
+): Promise<Uint8Array> {
+  const release = holdResources(sdk, jobs);
+  try {
+    return await exportHeld(sdk, jobs, call);
+  } finally {
+    release();
+  }
+}
+
+async function exportHeld(
+  sdk: Pick<PrinterSdk, 'exportPdf'>,
+  jobs: readonly { document: LabelDocument; copies: number }[],
+  call: EngineCall,
 ): Promise<Uint8Array> {
   if (!jobs.length) throw new Error('Choose at least one label to export.');
   let total = 0;
