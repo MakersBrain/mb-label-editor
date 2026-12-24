@@ -8,6 +8,11 @@ const SHELL = [ROOT.href, new URL('manifest.webmanifest', ROOT).href, new URL('i
 // changes only with its content, so install and activate keep a file an earlier release already cached.
 const PRECACHE = [];
 const PRECACHE_URLS = PRECACHE.map(path => new URL(path, ROOT).href);
+// Hashed files the engine loads on first use and this worker caches then, also written by the build: the PDF module
+// and its glue, which the engine worker fetches on the first PDF import (story E2-38, question 11). Activate keeps
+// each one an earlier release cached, so PDF import stays offline across a release that leaves it unchanged.
+const LAZY = [];
+const LAZY_URLS = LAZY.map(path => new URL(path, ROOT).href);
 
 function applicationRequest(request) {
   if (request.method !== 'GET') return false;
@@ -76,6 +81,17 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
       if (cacheable(request, response)) await cache.put(request, response);
     } catch {
       // Keep activating: a failed download must not keep the old caches alive.
+    }
+  }
+  // Fetched on first use, so never downloaded here: only kept where an earlier release cached it.
+  for (const url of LAZY_URLS) {
+    if (await cache.match(url)) continue;
+    for (const key of previous) {
+      const kept = await (await caches.open(key)).match(url);
+      if (kept) {
+        await cache.put(url, kept);
+        break;
+      }
     }
   }
   await Promise.all(previous.map(key => caches.delete(key)));

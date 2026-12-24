@@ -34,11 +34,23 @@ const ENGINE_PACKAGES = [
   ['@makersbrain/printer-sdk', 'mb_printer_wasm_bg.wasm'],
 ] as const;
 /**
- * Each SDK's WebAssembly module, beside the glue of its web build. The packages export no path to it, and the engine
- * worker and the page compile each from its URL (stories E2-29 and E2-34), so `<package>/module.wasm` names it. Left out where that SDK is not
- * built, so that the commands that need no SDK still read this config.
+ * The Studio SDK's PDF module (story E2-38), with its glue's export and its module's name. Only the engine worker loads
+ * it, on the first PDF or La Poste import, so the service worker does not precache it (question 11): it caches it on
+ * that import, and a release keeps it while it is unchanged.
  */
-const engineModuleAlias = ENGINE_PACKAGES.flatMap(([name, file]) => {
+const PDF_MODULE = ['@makersbrain/studio-sdk/pdf', 'mb_studio_pdf_bg.wasm'] as const;
+/**
+ * The built files of the PDF module, which the precache leaves out: the chunk of its glue and its WebAssembly module,
+ * each named after its source with Vite's hash (base64url).
+ */
+const PDF_MODULE_FILE = /(?:^|\/)mb_studio_pdf(?:_bg)?-[\w-]+\.(?:js|wasm)$/;
+/**
+ * Each SDK's WebAssembly module, beside the glue of its web build. The packages export no path to it, and the engine
+ * worker and the page compile each from its URL (stories E2-29 and E2-34), so `<export>/module.wasm` names it:
+ * `<package>/module.wasm`, and `@makersbrain/studio-sdk/pdf/module.wasm` for the PDF module. Left out where that SDK is
+ * not built, so that the commands that need no SDK still read this config.
+ */
+const engineModuleAlias = [...ENGINE_PACKAGES, PDF_MODULE].flatMap(([name, file]) => {
   try {
     const glue = createRequire(import.meta.url).resolve(`${name}/web`);
     const escaped = name.replace(/[/.]/g, '\\$&');
@@ -90,6 +102,7 @@ export default defineConfig({
       let outDir = '';
       let engineDirs: string[] = [];
       let precache: string[] = [];
+      let lazy: string[] = [];
       /** Replaces the one line `pattern` matches in sw.js; a reformatted sw.js fails the build instead of shipping. */
       const rewrite = (source: string, pattern: RegExp, line: string) => {
         if (source.match(new RegExp(pattern, 'g'))?.length !== 1) {
@@ -116,10 +129,21 @@ export default defineConfig({
           }
         },
         generateBundle(_options, bundle) {
-          // E2-38 passes leaveOut for the PDF import module, which is cached on first use (question 11).
           // The engine worker (E2-28) runs every document call, so the engine starts offline only with it.
           const workers = [resolve(root, 'src/app/engine-worker.ts')];
-          precache = precacheFiles(bundle, { root, base, engineDirs, workers, warn: (message) => this.warn(message) });
+          // The PDF module (E2-38) is cached on first use, not precached (question 11).
+          const leaveOutFile = (file: string) => PDF_MODULE_FILE.test(file);
+          precache = precacheFiles(bundle, {
+            root,
+            base,
+            engineDirs,
+            workers,
+            leaveOutFile,
+            warn: (message) => this.warn(message),
+          });
+          lazy = Object.keys(bundle).filter(leaveOutFile).sort();
+          if (!lazy.some((file) => file.endsWith('.wasm')) || !lazy.some((file) => file.endsWith('.js')))
+            throw new Error(`The build holds no PDF module (${PDF_MODULE[1]}) and glue: ${JSON.stringify(lazy)}`);
           for (const [name, file] of ENGINE_PACKAGES) {
             const pattern = new RegExp(`(?:^|/)${file.replace(/\.wasm$/, '')}-[\\w-]+\\.wasm$`);
             if (!precache.some((listed) => pattern.test(listed)))
@@ -136,6 +160,7 @@ export default defineConfig({
           let source = readFileSync(serviceWorkerPath, 'utf8');
           source = rewrite(source, /const CACHE = '[^']+';/, `const CACHE = '${cacheKey}';`);
           source = rewrite(source, /const PRECACHE = \[[^\]]*\];/, `const PRECACHE = ${JSON.stringify(precache)};`);
+          source = rewrite(source, /const LAZY = \[[^\]]*\];/, `const LAZY = ${JSON.stringify(lazy)};`);
           writeFileSync(serviceWorkerPath, source);
         },
       } satisfies Plugin;
@@ -154,7 +179,7 @@ export default defineConfig({
     },
   },
   // Workers are ES modules, as the app starts them (`type: 'module'`), so that the engine worker can import more
-  // modules later, such as the PDF import module of E2-38.
+  // modules later, such as the glue of the PDF module (E2-38) on the first import.
   worker: { format: 'es' },
   build: { target: 'es2022' },
 });

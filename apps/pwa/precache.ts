@@ -14,9 +14,15 @@ export interface PrecacheOptions {
   engineDirs: readonly string[];
   /**
    * Engine files to leave out, by absolute source path: they are fetched on first use and the service worker
-   * caches them then. Question 11 leaves the PDF import module (E2-38) out.
+   * caches them then.
    */
   leaveOut?: (source: string) => boolean;
+  /**
+   * Built files to leave out, by file name, however they were found: those of a module worker's own build name no
+   * source. Question 11 leaves the PDF module (E2-38) out, the chunk of its glue and its WebAssembly module, which the
+   * engine worker loads on the first PDF import.
+   */
+  leaveOutFile?: (fileName: string) => boolean;
   /**
    * Module workers whose built file to precache, by absolute source path, such as the engine worker (E2-28). Vite
    * emits a worker into the page's bundle as an asset that names no source (`originalFileNames` is empty), so each is
@@ -33,7 +39,7 @@ export interface PrecacheOptions {
  * The hashed files the service worker precaches so the editor starts its engine offline right after install:
  * the entry chunks and the chunks holding engine code, with their static imports, their CSS and the files it loads,
  * and the assets built from the engine directories, such as their WebAssembly modules. A file whose sources are all
- * left out is not listed.
+ * left out is not listed, and neither is a file `leaveOutFile` names.
  */
 export function precacheFiles(bundle: Rollup.OutputBundle, options: PrecacheOptions): string[] {
   const engineDirs = options.engineDirs.map((directory) => resolve(directory) + sep);
@@ -104,5 +110,6 @@ export function precacheFiles(bundle: Rollup.OutputBundle, options: PrecacheOpti
       }
     }
   }
-  return [...files].sort();
+  const leaveOutFile = options.leaveOutFile ?? (() => false);
+  return [...files].filter((file) => !leaveOutFile(file)).sort();
 }
