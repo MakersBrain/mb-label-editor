@@ -654,8 +654,9 @@ export function serveEngine(
         if (guard.trapped) throw crashedError();
         let received: ReceivedCall;
         try {
-          // Throws `resource.missing`, an `EngineError` the host passes on as it is.
-          received = store.receive(args, resources);
+          // Rejects with `resource.missing`, an `EngineError` the host passes on as it is. The host runs one handler at a
+          // time, so no other call puts or reads the store while this one awaits a hash.
+          received = await store.receive(args, resources);
         } catch (error) {
           // The module trapped while it stored a resource.
           if (guard.trapped) throw crashedError();

@@ -431,6 +431,33 @@ describe('resources sent to the engine worker once', () => {
     expect(traffic.sent[0]).toBeLessThanOrEqual(4_096);
   });
 
+  it('puts again, in the one retry, every resource a module lost, not only the one it named', async () => {
+    const fonts = [3, 5].map((seed) => encoded(new Uint8Array(30_000).map((_, index) => (index * seed + 1) % 256)));
+    // The first put of each font is accepted and lost, as if the module had dropped both.
+    const lost = new Set(fonts.map(({ sha256 }) => sha256));
+    const module = spied({
+      ...wasm,
+      putResource: (sha256: string, mediaType: string, bytes: Uint8Array) => {
+        if (!lost.delete(sha256)) wasm.putResource(sha256, mediaType, bytes);
+      },
+    });
+    const { sdk } = connect(module);
+    const document = label();
+    document.fonts = fonts.map((font, index) => ({
+      id: `font-lost-${index}`,
+      name: `Font${index}.ttf`,
+      mimeType: 'font/ttf',
+      ...font,
+      family: `Font${index}`,
+      weight: 400,
+      style: 'normal',
+    }));
+    expect(await sdk.measure!(document)).toEqual(await createPrinterSdk(wasm, printerModule).measure!(document));
+    expect(module.measureDocument).toHaveBeenCalledTimes(2);
+    for (const { sha256 } of fonts)
+      expect(module.putResource.mock.calls.filter(([put]) => put === sha256)).toHaveLength(2);
+  });
+
   it("passes on, without a retry, a module's resource.missing for data the page did not empty", async () => {
     const module = spied();
     const { sdk } = connect(module);
@@ -649,50 +676,121 @@ describe('the store on each side', () => {
     resources: [{ id: sha, name: 'a.png', mimeType: 'image/png', sha256: sha, data }],
   });
 
-  it('puts a hash under a new key once the page has dropped it, and the worker keeps the first data of a key', () => {
+  it('puts a hash under a new key once the page has dropped it, and the worker keeps the first data of a key', async () => {
     const sender = createResourceSender(1_000);
     // Not the hash of their data: the module refuses each, and the worker keeps what was put.
     const store = createResourceStore(wasm, 1_000);
     const [a, b] = ['a'.repeat(64), 'b'.repeat(64)];
-    const send = (value: unknown) => {
+    const send = async (value: unknown) => {
       const args = structuredClone(value);
       const { resources } = sender.share(args, new Map());
-      store.receive(args, resources);
+      await store.receive(args, resources);
       return { args, resources };
     };
-    expect(send(resource(a, 'x'.repeat(600))).resources.puts.map(({ key }) => key)).toEqual([a]);
-    expect(send(resource(a, 'x'.repeat(600))).resources.puts).toEqual([]);
+    expect((await send(resource(a, 'x'.repeat(600)))).resources.puts.map(({ key }) => key)).toEqual([a]);
+    expect((await send(resource(a, 'x'.repeat(600)))).resources.puts).toEqual([]);
     // B pushes A out of the page's set.
-    expect(send(resource(b, 'y'.repeat(600))).resources.puts.map(({ key }) => key)).toEqual([b]);
-    const again = send(resource(a, 'z'.repeat(600)));
+    expect((await send(resource(b, 'y'.repeat(600)))).resources.puts.map(({ key }) => key)).toEqual([b]);
+    const again = await send(resource(a, 'z'.repeat(600)));
     expect(again.resources.puts.map(({ key }) => key)).toEqual([`${a}.1`]);
     expect(again.args).toEqual(resource(a, 'z'.repeat(600)));
   });
 
-  it('leaves the data the module holds empty, and lists it where a result has it empty too', () => {
+  it('puts a hash the module holds once, under each key the page gives it, and still puts other bytes under it', async () => {
+    const sender = createResourceSender(4_000);
+    const module = spied();
+    const store = createResourceStore(module, 4_000);
+    const digest = vi.spyOn(globalThis.crypto.subtle, 'digest');
+    const pattern = (seed: number) => new Uint8Array(1_501).map((_, index) => (index * seed) % 251);
+    const [a, b] = [encoded(pattern(7)), encoded(pattern(11))];
+    const send = async (value: unknown) => {
+      const args = structuredClone(value);
+      const { resources } = sender.share(args, new Map());
+      await store.receive(args, resources);
+      return { args, keys: resources.puts.map(({ key }) => key) };
+    };
+    try {
+      expect((await send([resource(a.sha256, a.data)])).keys).toEqual([a.sha256]);
+      // B pushes A out of the page's set. Neither first put is hashed in the worker: the module hashes it.
+      expect((await send([resource(b.sha256, b.data)])).keys).toEqual([b.sha256]);
+      expect(digest).not.toHaveBeenCalled();
+      // The page puts A again, under a new key: its SHA-256 is A's, so the worker leaves the module's bytes as they
+      // are, and the call reads them from its store.
+      const again = await send([resource(a.sha256, a.data)]);
+      expect(again.keys).toEqual([`${a.sha256}.1`]);
+      expect(again.args).toEqual([resource(a.sha256, '')]);
+      expect(digest).toHaveBeenCalledOnce();
+      expect(module.putResource.mock.calls.map(([sha256]) => sha256)).toEqual([a.sha256, b.sha256]);
+      // Other bytes under A's hash, under the next new key: hashed, put, refused by the module, and written back into
+      // the call.
+      await send([resource(b.sha256, b.data)]);
+      const damaged = Buffer.from(pattern(13)).toString('base64');
+      const refused = await send([resource(a.sha256, damaged)]);
+      expect(refused.keys).toEqual([`${a.sha256}.2`]);
+      expect(refused.args).toEqual([resource(a.sha256, damaged)]);
+      expect(module.putResource).toHaveBeenCalledTimes(3);
+      expect(module.putResource.mock.calls[2][0]).toBe(a.sha256);
+    } finally {
+      digest.mockRestore();
+    }
+  });
+
+  it('puts again every resource of a call whose module lost them, after resource.missing', async () => {
+    const sender = createResourceSender();
+    let lose = true;
+    const module = spied({
+      ...wasm,
+      putResource: (sha256: string, mediaType: string, bytes: Uint8Array) => {
+        if (!lose) wasm.putResource(sha256, mediaType, bytes);
+      },
+    });
+    const store = createResourceStore(module);
+    const [a, b] = [17, 19].map((seed) => encoded(new Uint8Array(2_000).map((_, index) => (index * seed + 3) % 256)));
+    const args = () => [resource(a.sha256, a.data), resource(b.sha256, b.data)];
+    const first = structuredClone(args());
+    const shared = sender.share(first, new Map());
+    const call = await store.receive(first, shared.resources);
+    // The module answers resource.missing for A; it lost B too.
+    expect(store.missing(call, a.sha256)).toEqual(
+      expect.objectContaining({ code: 'resource.missing', details: { field: '/0/resources/0/data' } }),
+    );
+    lose = false;
+    sender.forget(
+      shared.resources.shared.map(({ key }) => key),
+      shared.serial,
+    );
+    const retry = structuredClone(args());
+    const { resources } = sender.share(retry, new Map());
+    expect(resources.puts.map(({ key }) => key)).toEqual([`${a.sha256}.1`, `${b.sha256}.1`]);
+    await store.receive(retry, resources);
+    // Both go into the module again, B included.
+    expect(module.putResource.mock.calls.map(([sha256]) => sha256)).toEqual([a.sha256, b.sha256, a.sha256, b.sha256]);
+  });
+
+  it('leaves the data the module holds empty, and lists it where a result has it empty too', async () => {
     const sender = createResourceSender();
     const module = spied();
     const store = createResourceStore(module);
     const { data, sha256 } = encoded(new Uint8Array(1_000).map((_, index) => index % 13));
-    const send = () => {
+    const send = async () => {
       const args = structuredClone([resource(sha256, data)]);
       const { resources } = sender.share(args, new Map());
-      return { args, call: store.receive(args, resources) };
+      return { args, call: await store.receive(args, resources) };
     };
-    send();
-    const { args, call } = send();
+    await send();
+    const { args, call } = await send();
     expect(args).toEqual([resource(sha256, '')]);
     expect(module.putResource).toHaveBeenCalledOnce();
     const result = { ...resource(sha256, ''), other: resource('e'.repeat(64), '') };
     expect(store.strip(result, call)).toEqual([{ path: ['resources', 0, 'data'], key: sha256 }]);
   });
 
-  it('answers resource.missing with the field of the data it lacks', () => {
+  it('answers resource.missing with the field of the data it lacks', async () => {
     const store = createResourceStore(wasm);
     const args = [resource('c'.repeat(64), '')];
-    expect(() => store.receive(args, { puts: [], shared: [{ path: [0, 'resources', 0, 'data'], key: 'c' }] })).toThrow(
-      expect.objectContaining({ code: 'resource.missing', details: { field: '/0/resources/0/data' } }),
-    );
+    await expect(
+      store.receive(args, { puts: [], shared: [{ path: [0, 'resources', 0, 'data'], key: 'c' }] }),
+    ).rejects.toEqual(expect.objectContaining({ code: 'resource.missing', details: { field: '/0/resources/0/data' } }));
   });
 
   it('leaves empty data and resources without a SHA-256 in the arguments, and shares short data', () => {
