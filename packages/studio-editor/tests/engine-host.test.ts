@@ -10,6 +10,7 @@ import {
 import {
   isEngineError,
   type BuildInfo,
+  type EngineCall,
   type EngineError,
   type EngineMessage,
   type EngineMethods,
@@ -18,6 +19,8 @@ import {
   type IsStructuredClone,
   type MethodOf,
   type MethodTable,
+  type ValidateOptions,
+  type ValidationResult,
   type WorkerMethod,
 } from '../src/engine/engine.js';
 import {
@@ -476,7 +479,13 @@ describe('engine host types', () => {
     expectTypeOf<Exclude<Methods<BrowserSdk>, DocumentMethod>>().toEqualTypeOf<
       'executePlan' | 'statusPlan' | 'parseStatus' | 'mediaPresets' | 'printerDefinitions' | 'plan' | 'planBatch'
     >();
-    expectTypeOf<Exclude<DocumentMethod, Methods<BrowserSdk>>>().toEqualTypeOf<'renderMonoPages'>();
+    // The v6 validation (E2-40) is the worker's too, typed as `Engine.validate`.
+    expectTypeOf<Exclude<DocumentMethod, Methods<BrowserSdk>>>().toEqualTypeOf<'renderMonoPages' | 'validateV6'>();
+    expectTypeOf<DocumentMethods['validateV6']>().toEqualTypeOf<{
+      args: [json: Uint8Array, options: ValidateOptions];
+      result: ValidationResult;
+    }>();
+    expectTypeOf<DocumentMethods['validateV6']>().toEqualTypeOf<EngineMethods['validate']>();
     expectTypeOf<DocumentMethods['renderMonoPages']>().toEqualTypeOf<{
       args: [documents: LabelDocument[]];
       result: SdkMonoPage[];
@@ -494,7 +503,7 @@ describe('engine host types', () => {
   it('finds the SdkCall where CALL_PARAMETERS says, and leaves it out of the arguments that cross (E2-30)', () => {
     type Calls = typeof CALL_PARAMETERS;
     expectTypeOf<{ [M in keyof Calls]: DocumentParameters<M>[Calls[M]] }>().toEqualTypeOf<{
-      [M in keyof Calls]: SdkCall | undefined;
+      [M in keyof Calls]: M extends 'validateV6' ? EngineCall | undefined : SdkCall | undefined;
     }>();
     expectTypeOf<{ -readonly [M in keyof Calls]: DocumentMethods[M]['args']['length'] }>().toEqualTypeOf<{
       render: 1 | 2;
@@ -502,6 +511,7 @@ describe('engine host types', () => {
       measure: 1;
       materializeRecord: 2 | 3;
       materializeZoneBatch: 3;
+      validateV6: 2;
     }>();
     expectTypeOf<DocumentMethods['render']['args']>().toEqualTypeOf<
       [document: LabelDocument, options?: { exactThermal?: boolean; record?: number }]

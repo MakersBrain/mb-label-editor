@@ -2102,6 +2102,21 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   retried in Chromium, Firefox and WebKit. The PDF module has no resource
   store; La Poste bytes stay in the worker's size-capped cache. Fixture PDFs
   have recorded origins, and CI lists every browser spec after the build.
+- 2026-12-24 — E2-40 is done, reviewed (mb-studio-sdk#8, #86). The Studio
+  module exports `validate(json, optionsJson)`: a refused document is a
+  result (`{valid:false, errors}` with `document.*` codes and fields of at
+  most 256 bytes), and the call rejects only for bad options or as
+  `engine.*`; the returned document has the schema defaults filled in, and
+  E3 decides whether saving writes it or the original bytes. The editor
+  reaches it as `validateV6`, provisional until E3's `Engine`, and cuts input
+  over 16 MiB before it crosses to the worker or the module. `/engine` now
+  exports `engine.ts`. Validation costs 124 KB brotli, not the 47 KB E1-05
+  estimated: the Studio module is 899 KB brotli and 3.23 MB raw, within
+  E2-05's 2.0 MB / 6.1 MB ceiling only because E2-38 split PDF import out
+  first. A hand-written matcher for the schema's seven ASCII patterns
+  replaces `regress` (67 KB of Unicode tables), checked against it on more
+  than 50,000 texts. 108 validation cases run natively, in Node, in Chromium
+  and in the editor.
 - 2026-12-24 — E2-42 is done, reviewed (#87; harness on the kept branch
   `spike/e2-42-harness`). Planning a 255-label print on the page blocks it
   for 1.7 s at 4x (budget 50 ms), and starting `execute` for 0.8 s (274 ms
