@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { executePlan } from '@makersbrain/printer-sdk/node';
+import * as printerNode from '@makersbrain/printer-sdk/node';
 import { describe, expect, it, vi } from 'vitest';
 import {
   adaptSdkProtocolPlan,
@@ -19,6 +19,7 @@ import {
   type PrinterSdk,
   type ProtocolPlan,
 } from '../src/index.js';
+import { createPrinterMethods, type PrinterSdkWasm } from '../src/engine/printer-sdk-adapter.js';
 const printer: PrinterDefinition = {
   id: 'p',
   displayName: 'P',
@@ -35,7 +36,7 @@ const sdk = (plan?: ProtocolPlan): PrinterSdk => ({
   printerDefinitions: async () => [printer],
   importFirstPdfPage: vi.fn(),
   plan: async () => plan!,
-  executePlan: sdkPlanExecutor(executePlan),
+  executePlan: sdkPlanExecutor(printerNode.executePlan),
   inspectLaPoste: vi.fn(),
   laPosteSlotDocument: vi.fn(),
 });
@@ -925,3 +926,130 @@ for (const batch of [false, true]) {
     expect(transport.disconnect).toHaveBeenCalledOnce();
   });
 }
+
+describe('what a Brother printer replies before a job', () => {
+  /** A status frame: its type (0 answers a status request, 1 printed, 2 error, 6 phase) and its two error bytes. */
+  const frame = (type: number, first = 0, second = 0) => {
+    const bytes = new Uint8Array(32);
+    bytes.set([0x80, 0x20, 0x42, 0x34, 0x43, 0x30]);
+    bytes[8] = first;
+    bytes[9] = second;
+    bytes[10] = 62;
+    bytes[11] = 0x0a;
+    bytes[18] = type;
+    return bytes;
+  };
+  const noMedia = [0x01, 0] as const;
+  const coverOpen = [0, 0x10] as const;
+  const brother: PrinterDefinition = { ...printer, id: 'ql-1110nwb', protocols: ['brother'] };
+  const request = [0x1b, 0x69, 0x53];
+  const label = [
+    { action: 'command-write' as const, name: 'ESC i S status request', bytes: request, atomic: true },
+    {
+      action: 'wait-for-response' as const,
+      timeout_ms: 60,
+      fallback_delay_ms: 0,
+      validation: 'brother-status32' as const,
+    },
+    { action: 'raster-write' as const, bytes: [7, 7], logical_chunk: 64, delay_after_each_physical_write_ms: 0 },
+  ];
+  /** A route to a printer that has `reads` to say, one for each read, then stays silent. */
+  const setup = (reads: Uint8Array[], copies = 1) => {
+    const writes: number[][] = [];
+    const transport: DirectTransport = {
+      kind: 'usb',
+      physicalWriteLimit: 64,
+      connect: async () => {},
+      disconnect: async () => {},
+      subscribe: async () => {},
+      write: async (data) => {
+        writes.push([...data]);
+      },
+      waitResponse: async () => {
+        const next = reads.shift();
+        if (next) return next;
+        throw new DeviceError('response-timeout', 'Printer response timed out.');
+      },
+    };
+    const plan = adaptSdkProtocolPlan('brother', Array(copies).fill(label).flat());
+    const fake = sdk(plan);
+    fake.planBatch = async () => plan;
+    fake.statusPlan = async () => adaptSdkProtocolPlan('brother', label.slice(0, 2));
+    fake.parseStatus = createPrinterMethods(printerNode as unknown as PrinterSdkWasm).parseStatus;
+    const route = new DirectPrintRoute(fake, async () => transport, 'usb');
+    return { route, writes, print: () => route.print({ document: defaultDocument(), printer: brother, copies }) };
+  };
+
+  it('stops before the label when the printer cannot print', async () => {
+    const { print, writes } = setup([frame(0, ...noMedia)]);
+    await expect(print()).resolves.toMatchObject({
+      outcome: 'failed',
+      error: 'The printer reports: no media. This job was not printed.',
+      printerErrors: ['no media'],
+    });
+    expect(writes).toEqual([request]);
+  });
+
+  it('prints again on the same route once the printer is ready', async () => {
+    const { print, writes } = setup([frame(0, ...coverOpen), frame(0)]);
+    expect((await print()).outcome).toBe('failed');
+    const printed = await print();
+    expect(printed.outcome).toBe('completed');
+    expect(printed.printerErrors).toBeUndefined();
+    expect(writes).toEqual([request, request, [7, 7]]);
+  });
+
+  it('reads past the reports of the labels before, whatever they say', async () => {
+    const stale = [frame(6), frame(1), frame(6)];
+    const empty = setup([...stale, frame(0, ...noMedia)]);
+    expect((await empty.print()).printerErrors).toEqual(['no media']);
+    // An error of the last job that someone has seen to since.
+    const ready = setup([...stale, frame(2, ...noMedia), frame(0)]);
+    expect((await ready.print()).outcome).toBe('completed');
+    // Several frames in one read.
+    const joined = new Uint8Array([...frame(1), ...frame(6), ...frame(0, ...noMedia)]);
+    expect((await setup([joined]).print()).printerErrors).toEqual(['no media']);
+  });
+
+  it('takes the last report for the reply when no reply comes', async () => {
+    expect((await setup([frame(6), frame(2, ...noMedia)]).print()).printerErrors).toEqual(['no media']);
+    expect((await setup([frame(6)]).print()).outcome).toBe('completed');
+    expect((await setup([]).print()).outcome).toBe('completed');
+  });
+
+  it('does not stop for what passes by itself', async () => {
+    // Busy with earlier labels; part of an earlier job lost.
+    expect((await setup([frame(0, 0x10)]).print()).outcome).toBe('completed');
+    expect((await setup([frame(0, 0, 0x06)]).print()).outcome).toBe('completed');
+    expect((await setup([frame(0, 0x11)]).print()).printerErrors).toEqual(['no media']);
+  });
+
+  it('leaves the outcome open when copies went out before the error', async () => {
+    const { print, writes } = setup([frame(0), frame(0, ...noMedia)], 2);
+    await expect(print()).resolves.toMatchObject({
+      outcome: 'outcome-unknown',
+      error: 'The printer reports: no media. Check which copies were printed.',
+      printerErrors: ['no media'],
+    });
+    expect(writes).toEqual([request, [7, 7], request]);
+  });
+
+  it('stops a batch in several jobs and counts the jobs before', async () => {
+    const { route } = setup([frame(0), frame(6), frame(1), frame(0, ...noMedia)]);
+    const documents = Array.from({ length: 5 }, () => defaultDocument());
+    route.batchJobs = ({ documents: labels }) => [labels.slice(0, 3), labels.slice(3)];
+    await route.connect();
+    await expect(executeBatch({ documents, route, printer: brother, copies: 1 })).resolves.toMatchObject({
+      completed: 3,
+      result: { outcome: 'failed', printerErrors: ['no media'] },
+    });
+  });
+
+  it('shows the present state in a status query, not a report of the last job', async () => {
+    const { route } = setup([frame(1), frame(6), frame(0, ...coverOpen)]);
+    await expect(route.queryStatus(brother)).resolves.toMatchObject({
+      errors: ['cover opened while printing'],
+      statusType: 'reply to status request',
+    });
+  });
+});
