@@ -292,7 +292,7 @@ The 31 JSON-string functions become a small stateful API. Artwork crosses the
 boundary once. The document structure, which is small without the artwork,
 travels with each call. The contract is
 `packages/studio-editor/src/engine/engine.ts` (types only, internal until E2),
-and mb-printer-sdk's `docs/engine-api.md` names the Rust export behind each
+and mb-studio-sdk's `docs/engine-api.md` names the Rust export behind each
 method and maps each of today's 31 functions to a method or drops it (E1-09).
 
 ```ts
@@ -605,11 +605,11 @@ design.mbs (zip)
 ```
 
 The contract is
-[`schema/studio-package.md`](https://github.com/MakersBrain/mb-printer-sdk/blob/main/schema/studio-package.md)
-in mb-printer-sdk (E1-07): the layout, rules P1 to P19, the limits from X3
+[`schema/studio-package.md`](https://github.com/MakersBrain/mb-studio-sdk/blob/main/schema/studio-package.md)
+in mb-studio-sdk (E1-07): the layout, rules P1 to P19, the limits from X3
 and X6, the reading order and the error and notice codes. The package
 fixtures in
-[`fixtures/package/`](https://github.com/MakersBrain/mb-printer-sdk/tree/main/fixtures/package)
+[`fixtures/package/`](https://github.com/MakersBrain/mb-studio-sdk/tree/main/fixtures/package)
 and the reference reader in `mb-studio-render`'s tests are the oracle E3's
 TypeScript reader must agree with.
 
@@ -2017,3 +2017,18 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   went with the full module). When the worker cannot start the page loads no
   Studio module and the footer shows `sdk-unknown`. The footer label is the
   Studio build; its tooltip names both.
+- 2026-12-24 — E2-22 is done, reviewed (mb-printer-sdk#56, squash-merged as
+  `bd9ccd0` so that main never holds its intermediate commits, which do not
+  build). The printer SDK is printers-only at version 0.2.0: 11 wasm
+  exports, a 125 KB brotli module, `docs/printer-client-api.md`, and a
+  boundary check that refuses any dependency, dev and build ones included,
+  on an `mb-studio-*` crate. `mb-printer-wasm` is published again;
+  `build:printers` stays as an alias of `build` until the consumers switch.
+- 2026-12-24 — E2-23 is done, reviewed (mb-printer-cli#9, #79). The CLI pins
+  mb-printer-sdk `bd9ccd0`, its two printer crates require 0.2.0, and its
+  release gate checks them against the pinned SDK's `VERSION`. The editor
+  pins `bd9ccd0`; its plan test reads the records, goldens and corpus from
+  the mb-studio-sdk checkout and `page-plans.json` from the printer SDK; the
+  browser job builds the CLI at `85aab57` beside both SDKs, and
+  `check:workflows` enforces both CLI pins. The manual Bluetooth emulator
+  check is deferred by the owner; the root gitlinks move after this merge.
