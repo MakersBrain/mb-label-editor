@@ -14,6 +14,7 @@ import type { HostEndpoint } from '../src/engine/host.js';
 import {
   createPrinterMethods,
   createPrinterSdk,
+  PRINT_PART_DOCUMENTS,
   parseBuildInfo,
   type BrowserSdk,
   type PdfSdkWasm,
@@ -1214,6 +1215,43 @@ describe('retaining only the open documents resources (E2-47)', () => {
     await materializeBatchPages(document, sdk, []);
     expect(module.materializeRecord).toHaveBeenCalledTimes(3);
     expect(module.putResource).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the labels of a print rendered in parts while another document opens between two parts', async () => {
+    const module = spied();
+    const { sdk: worker } = connect(module);
+    const retainer = createResourceRetainer({ retain: (keep) => worker.retainResources(keep) });
+    cleanups.push(() => retainer.dispose());
+    const sdk = retainer.wrap(worker);
+    const open = { session: 1, document: label() as unknown };
+    retainer.open(() => open);
+    const inline = createPrinterSdk(wasm, printerModule);
+    // A Brother printer, which plans a batch, whose head is wide enough for the label.
+    const printers = (await inline.printerDefinitions()).filter((printer) => printer.protocols.includes('brother'));
+    const plans = await Promise.allSettled(printers.map((printer) => inline.plan(label(), printer, { copies: 1 })));
+    const printer = printers[plans.findIndex(({ status }) => status === 'fulfilled')];
+    expect(printer).toBeDefined();
+    // Two parts (E2-45a): another document replaces the open one while the first renders, so its list goes before the
+    // second part.
+    const render = module.renderMonoPage.getMockImplementation()!;
+    let replaced = false;
+    module.renderMonoPage.mockImplementation((input: string) => {
+      if (!replaced) {
+        replaced = true;
+        open.session = 2;
+        open.document = defaultDocument();
+        retainer.changed();
+      }
+      return render(input);
+    });
+    const documents = Array.from({ length: PRINT_PART_DOCUMENTS + 4 }, () => label());
+    await sdk.planBatch!(documents, printer, { copies: 1 });
+    expect(replaced).toBe(true);
+    // The list sent between the parts kept the labels' artwork: the second part put nothing.
+    expect(module.retainResources.mock.calls.at(-1)).toEqual([JSON.stringify([FIXTURE.resources[0].sha256])]);
+    expect(module.putResource).toHaveBeenCalledOnce();
+    // Once the print has ended, the artwork goes with the next list.
+    await vi.waitFor(() => expect(module.retainResources.mock.calls.at(-1)).toEqual(['[]']), { timeout: 3_000 });
   });
 
   it('keeps the labels of a print batch until its last job', async () => {

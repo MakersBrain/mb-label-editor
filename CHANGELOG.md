@@ -26,7 +26,8 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   images no longer grows the engine worker's memory without end: twenty
   documents of 50 MB each, one after another, take 11 % more memory than the
   first. Opening a file frees the open document before the file is checked,
-  and a print batch keeps its labels until its last job. Edits that replace or delete an image send the change within a
+  and a print, rendered in parts, and a print batch keep their labels until
+  they end. Edits that replace or delete an image send the change within a
   second. In the `/engine`
   exports: `Engine.retainResources`, the
   `StudioValidator.retainResources` bridge, `InlineHost.retainResources`,

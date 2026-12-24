@@ -21,7 +21,8 @@
  *   again, and its next call puts its resources again.
  * - **Edits inside an open document** (an image or font replaced or deleted) send it at most once a second.
  * - **Running jobs** hold their documents (`holdResources`) until they end, so a list sent meanwhile keeps what their
- *   next calls name. A job that holds nothing still gives the same output: a call that names a dropped hash puts its
+ *   next calls name. A print through the wrapped SDK (`planPrint`, `plan`, `planBatch`), which renders its documents
+ *   in parts (story E2-45a), holds them itself. A job that holds nothing still gives the same output: a call that names a dropped hash puts its
  *   bytes again.
  *
  * A list that fails (the worker stopped, say) is sent again on the next change. Only hashes of 64 lower-case hex
@@ -69,6 +70,11 @@ export interface ResourceRetainer {
 }
 
 const SHA256 = /^[0-9a-f]{64}$/;
+/**
+ * The SDK methods whose one call is a job of several engine calls: a print renders its documents in parts (story
+ * E2-45a), so the wrapped SDK holds the documents of its first argument until it ends.
+ */
+const JOB_METHODS: ReadonlySet<string> = new Set(['planPrint', 'plan', 'planBatch']);
 const HOLDER: unique symbol = Symbol.for('makersbrain.studio.resource-holder');
 type Holder = { [HOLDER]?: (documents: unknown) => () => void };
 
@@ -194,7 +200,16 @@ export function createResourceRetainer(options: ResourceRetainerOptions): Resour
             ? (...args: unknown[]) => {
                 // Before the call is posted: the engine frees the old document's bytes before it runs.
                 if (sessionsChanged()) send(true);
-                return (member as (...input: unknown[]) => unknown)(...args);
+                const run = () => (member as (...input: unknown[]) => unknown)(...args);
+                if (!JOB_METHODS.has(name)) return run();
+                // A print's documents stay kept between its parts, until it ends, however it ends.
+                const release = hold(args[0]);
+                try {
+                  return Promise.resolve(run()).finally(release);
+                } catch (error) {
+                  release();
+                  throw error;
+                }
               }
             : member;
       }
