@@ -21,7 +21,10 @@ const verticalPlacement: Record<string, string> = { top: 'flex-start', middle: '
 export const RUNS_BODY = ';font-size:0;text-decoration:none';
 /** Vertical placement lives on the box; the line itself is a block so an over-long line clips from its trailing edge, the way the printer truncates it. */
 export const textBoxStyle = (element: Extract<LabelElement, { type: 'text' }>): string =>
-  `display:flex;align-items:${verticalPlacement[element.verticalAlign] ?? 'center'};overflow:${element.overflow === 'auto-height' ? 'visible' : 'hidden'}`;
+  `display:flex;align-items:${verticalPlacement[element.verticalAlign] ?? 'center'};overflow:${clipsText(element) ? 'hidden' : 'visible'}`;
+/** A line shrunk to its box fills it to the pixel, so clipping it could only shave its last letter. */
+const clipsText = (element: TextElement): boolean =>
+  element.overflow !== 'auto-height' && (element.overflow !== 'shrink-to-fit' || element.text.includes('\n'));
 /** Each run's own settings as CSS, at the fitted scale. */
 export function runStyle(element: TextElement, run: TextRun, fit: number): string {
   const style = resolveRun(element, run);
