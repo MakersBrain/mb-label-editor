@@ -78,6 +78,7 @@ import { crashedError, isEngineError, type EngineError } from './engine.js';
 import {
   cancelledError,
   createHostClient,
+  isTrap,
   serveHost,
   unknownError,
   type HostClient,
@@ -344,12 +345,9 @@ export async function compileModule(source: Response | PromiseLike<Response>): P
 /**
  * Makes the calls the inline host makes on its own instance once, in the worker, before the module is posted: V8
  * compiles each WebAssembly function on its first call and keeps the code in the module, so the page instantiates a
- * module whose functions are compiled already, and its first calls do not stall it (spike S3). In E2 the inline host
- * makes one call as it starts, `buildInfo`; the calls E3 and E4 give it (`evaluate`, `measureText`) join the warm-up
- * then. A call that fails has compiled what it ran all the same.
- *
- * Until then this is a placeholder: `createInlineHost` only calls `buildInfo` again, which the worker's start ran
- * already. It holds the place where E2-39 and E4 add the inline host's calls, so the page never meets a cold one.
+ * module whose functions are compiled already, and its first calls do not stall it (spike S3). The inline host makes
+ * its calls as it starts (`createInlineHost`): `buildInfo`, and `evaluate` (story E2-39) on templates that run every
+ * transform and a failure; E4 adds `measureText` there. A call that fails has compiled what it ran all the same.
  */
 function warmUp(studio: StudioSdkWasm): void {
   try {
@@ -427,19 +425,6 @@ function missingWatch<T extends object>(module: T): { module: T; take(): ModuleM
     },
   };
 }
-
-/**
- * Whether the module trapped: an `unreachable` (a Rust panic), an access out of its memory and the like
- * (`WebAssembly.RuntimeError`), or the call stack ran out (V8's `RangeError` "Maximum call stack size exceeded",
- * Firefox's `InternalError` "too much recursion"). Its memory, its own stack and the borrows it holds may then be left
- * half-written, so no later call may run on it. Other `RangeError`s are the adapter's own, and stay as they are.
- */
-const isTrap = (error: unknown) =>
-  (typeof WebAssembly === 'object' &&
-    typeof WebAssembly.RuntimeError === 'function' &&
-    error instanceof WebAssembly.RuntimeError) ||
-  (error instanceof RangeError && /call stack/i.test(error.message)) ||
-  (error instanceof Error && error.name === 'InternalError' && /recursion/i.test(error.message));
 
 /**
  * The trap of a module whose functions `guard` wraps: once one of them traps, the guard keeps the error, and every

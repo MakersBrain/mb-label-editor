@@ -270,6 +270,70 @@ test('a print renders in the worker and plans on the page, as in one host, and t
   expect(result.inline).toEqual(withholdModule ? undefined : { resources: 0, build: true });
 });
 
+// In a time zone west of UTC, where a `now` late in the evening is on the next day in UTC: the inline host sends `now`
+// as its UTC date, as the TypeScript evaluator reads it, never its local one.
+test.describe('west of UTC', () => {
+  test.use({ timezoneId: 'America/New_York' });
+
+  test('the inline host evaluates every template of the SDK corpus as the TypeScript evaluator does', async ({
+    page,
+    withholdModule,
+  }) => {
+    const corpus = JSON.parse(
+      await readFile(new URL('../../../mb-studio-sdk/fixtures/template/corpus.json', import.meta.url), 'utf8'),
+    ) as { cases: { name: string; template: string; fields: Record<string, string>; locale: string; date: string }[] };
+    await page.goto('/');
+    await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+    const result = await page.evaluate(
+      async ({ base, cases }) => {
+        const url = performance
+          .getEntriesByType('resource')
+          .map((entry) => entry.name)
+          .find((name) => new URL(name).pathname === '/src/app/printer-sdk.ts')!;
+        const { inlineHost, loadPrinterSdk } = (await import(
+          url
+        )) as typeof import('../../apps/pwa/src/app/printer-sdk.js');
+        const { evaluateTemplate } = await import(`${base}packages/studio-editor/dist/index.js`);
+        await loadPrinterSdk();
+        const host = inlineHost();
+        if (!host) return undefined;
+        // Which failure is tests/inline-host.test.ts's to compare, on the same module's Node build.
+        const outcome = (run: () => string) => {
+          try {
+            return run();
+          } catch {
+            return 'throws';
+          }
+        };
+        const now = new Date('2026-12-24T23:30:00-05:00');
+        const contexts = cases.flatMap((test) => [
+          { source: test.template, context: { record: test.fields, locale: test.locale, currentDate: test.date } },
+          // `now`, which the page sends as `currentDate`.
+          { source: test.template, context: { record: test.fields, locale: test.locale, now } },
+        ]);
+        return {
+          count: contexts.length,
+          differ: contexts
+            .map(({ source, context }) => ({
+              source,
+              engine: outcome(() => host.evaluate(source, context)),
+              typescript: outcome(() => evaluateTemplate(source, context) as string),
+            }))
+            .filter(({ engine, typescript }) => engine !== typescript),
+          date: outcome(() => host.evaluate('{{@date}}', { record: {}, now })),
+          localDay: now.getDate(),
+        };
+      },
+      { base: `/@fs${root}`, cases: corpus.cases },
+    );
+    if (withholdModule) {
+      expect(result).toBeUndefined();
+      return;
+    }
+    expect(result).toEqual({ count: corpus.cases.length * 2, differ: [], date: '2026-12-25', localDay: 24 });
+  });
+});
+
 test('the equivalence fixture renders to the same bytes through the worker as on the page', async ({ page }) => {
   const fixture = JSON.parse(
     await readFile(new URL('../../../mb-studio-sdk/fixtures/wasm/equivalence.json', import.meta.url), 'utf8'),

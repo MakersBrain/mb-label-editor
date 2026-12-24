@@ -7,8 +7,8 @@
  * change to it fails here. tests/printer-sdk-wasm-types.ts checks the printer module.
  *
  * The package does not list the SDK. This file (types) and batch-pdf.test.ts, text-runs.test.ts,
- * print-through-pages.test.ts, worker-sdk.test.ts and resource-store.test.ts (the node build, at runtime) get it through the PWA's workspace dependency, which npm
- * hoists to the root.
+ * print-through-pages.test.ts, worker-sdk.test.ts, resource-store.test.ts and inline-host.test.ts (the node build, at
+ * runtime) get it through the PWA's workspace dependency, which npm hoists to the root.
  */
 import type * as web from '@makersbrain/studio-sdk/web';
 import type { EngineError } from '../src/engine/engine.js';
