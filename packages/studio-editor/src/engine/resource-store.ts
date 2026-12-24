@@ -409,7 +409,7 @@ const isResourceError = (error: unknown) =>
  * The bytes of canonical base64 text, as the module decodes it: padded, with no other character and no stray bits.
  * Anything else, `undefined`: the worker sends that text to the module as it is, which reads it as it always did.
  */
-function canonicalBytes(text: string): Uint8Array | undefined {
+function canonicalBytes(text: string): Uint8Array<ArrayBuffer> | undefined {
   if (text.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) return undefined;
   let binary: string;
   try {
@@ -424,7 +424,7 @@ function canonicalBytes(text: string): Uint8Array | undefined {
 }
 
 /** The SHA-256 of `bytes` as 64 lower-case hex digits, or `undefined` where `crypto.subtle` is missing or refuses. */
-async function digest(bytes: Uint8Array): Promise<string | undefined> {
+async function digest(bytes: Uint8Array<ArrayBuffer>): Promise<string | undefined> {
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) return undefined;
   try {
