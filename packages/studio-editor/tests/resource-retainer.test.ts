@@ -174,6 +174,43 @@ describe('the hashes the editor keeps (E2-47)', () => {
     expect(retain.mock.calls.at(-1)).toEqual([[a]]);
   });
 
+  for (const [ending, error] of [
+    ['rejects', new Error('The printer refused the job.')],
+    ['is cancelled', new DOMException('The print was cancelled.', 'AbortError')],
+  ] as const)
+    it(`releases a print's documents when its planBatch ${ending}, so the next list drops them`, async () => {
+      const { retainer, retain, open } = setup();
+      let during: string[] | undefined;
+      const sdk = retainer.wrap({
+        planBatch: async (_documents: unknown) => {
+          // Another document replaces the open one while the print runs: the list keeps the print's labels.
+          open.session = 2;
+          open.document = documentOf([b]);
+          retainer.changed();
+          during = retain.mock.calls.at(-1)?.[0];
+          throw error;
+        },
+      });
+      await expect(sdk.planBatch([documentOf([c]), documentOf([d])])).rejects.toBe(error);
+      expect(during).toEqual([b, c, d]);
+      vi.advanceTimersByTime(1_000);
+      expect(retain.mock.calls.at(-1)).toEqual([[b]]);
+    });
+
+  it("releases a print's documents when its planBatch throws before it starts", () => {
+    const { retainer, retain, open } = setup();
+    const sdk = retainer.wrap({
+      planBatch: (_documents: unknown): Promise<void> => {
+        throw new Error('No printer.');
+      },
+    });
+    expect(() => sdk.planBatch([documentOf([c])])).toThrow('No printer.');
+    // The next list, sent at once for a replaced document, keeps nothing of the print.
+    open.session = 2;
+    retainer.changed();
+    expect(retain.mock.calls.at(-1)).toEqual([[a]]);
+  });
+
   it('drops a closed document at once', () => {
     const { retainer, retain, close } = setup();
     const other = { session: 'copy', document: documentOf([b]) };

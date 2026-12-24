@@ -1168,7 +1168,8 @@ describe('retaining only the open documents resources (E2-47)', () => {
     const open = { session: 1, document: label() as unknown };
     let first = true;
     const call = worker[method] as (...args: unknown[]) => Promise<unknown>;
-    const retainer = createResourceRetainer({ retain: (keep) => worker.retainResources(keep) });
+    // A short debounce: the list after the job comes in 10 ms, not a second.
+    const retainer = createResourceRetainer({ retain: (keep) => worker.retainResources(keep), interval: 10 });
     const sdk = retainer.wrap({
       ...worker,
       [method]: async (...args: unknown[]) => {
@@ -1194,12 +1195,15 @@ describe('retaining only the open documents resources (E2-47)', () => {
     const jobs = Array.from({ length: 30 }, () => ({ document: label(), copies: 1 }));
     await exportBatchPdf(sdk, jobs);
     expect(module.renderBatchPdf).toHaveBeenCalledTimes(2);
-    // The list sent between the chunks kept the artwork: the second chunk put nothing.
-    expect(module.retainResources.mock.calls.at(-2)).toEqual([JSON.stringify([FIXTURE.resources[0].sha256])]);
+    // The lists sent before the export ended, the one between the chunks included, kept the artwork: the second chunk
+    // put nothing.
+    const kept = [JSON.stringify([FIXTURE.resources[0].sha256])];
+    expect(module.retainResources.mock.calls).toEqual([kept, kept]);
     expect(module.putResource).toHaveBeenCalledOnce();
     // Once the export ended, the artwork goes with the next list.
-    await vi.waitFor(() => expect(module.retainResources.mock.calls.at(-1)).toEqual(['[]']), { timeout: 3_000 });
-  });
+    await vi.waitFor(() => expect(module.retainResources.mock.calls.at(-1)).toEqual(['[]']), { timeout: 2_000 });
+    // 30 labels rendered into two PDFs: about 3 s here, more on a loaded runner.
+  }, 20_000);
 
   it('keeps the template of a batch materializing while another document opens', async () => {
     const module = spied();
@@ -1215,12 +1219,12 @@ describe('retaining only the open documents resources (E2-47)', () => {
     await materializeBatchPages(document, sdk, []);
     expect(module.materializeRecord).toHaveBeenCalledTimes(3);
     expect(module.putResource).toHaveBeenCalledOnce();
-  });
+  }, 20_000);
 
   it('keeps the labels of a print rendered in parts while another document opens between two parts', async () => {
     const module = spied();
     const { sdk: worker } = connect(module);
-    const retainer = createResourceRetainer({ retain: (keep) => worker.retainResources(keep) });
+    const retainer = createResourceRetainer({ retain: (keep) => worker.retainResources(keep), interval: 10 });
     cleanups.push(() => retainer.dispose());
     const sdk = retainer.wrap(worker);
     const open = { session: 1, document: label() as unknown };
@@ -1251,12 +1255,13 @@ describe('retaining only the open documents resources (E2-47)', () => {
     expect(module.retainResources.mock.calls.at(-1)).toEqual([JSON.stringify([FIXTURE.resources[0].sha256])]);
     expect(module.putResource).toHaveBeenCalledOnce();
     // Once the print has ended, the artwork goes with the next list.
-    await vi.waitFor(() => expect(module.retainResources.mock.calls.at(-1)).toEqual(['[]']), { timeout: 3_000 });
-  });
+    await vi.waitFor(() => expect(module.retainResources.mock.calls.at(-1)).toEqual(['[]']), { timeout: 2_000 });
+    // 20 labels rendered and planned, and every printer's plan of one: about 3 s here, more on a loaded runner.
+  }, 20_000);
 
   it('keeps the labels of a print batch until its last job', async () => {
     const retain = vi.fn((_keep: string[]) => Promise.resolve());
-    const retainer = createResourceRetainer({ retain });
+    const retainer = createResourceRetainer({ retain, interval: 10 });
     const open = { session: 1, document: defaultDocument() as unknown };
     retainer.open(() => open);
     const sdk = retainer.wrap({});
@@ -1276,7 +1281,7 @@ describe('retaining only the open documents resources (E2-47)', () => {
     await executeHeldBatch(sdk, { documents: labels, route, printer, copies: 1 });
     expect(during).toEqual([FIXTURE.resources[0].sha256]);
     retainer.changed();
-    await vi.waitFor(() => expect(retain.mock.calls.at(-1)).toEqual([[]]), { timeout: 3_000 });
+    await vi.waitFor(() => expect(retain.mock.calls.at(-1)).toEqual([[]]), { timeout: 2_000 });
     retainer.dispose();
   });
 

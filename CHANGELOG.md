@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # Changelog
 
 All notable changes follow Keep a Changelog and Semantic Versioning.
@@ -28,15 +29,14 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   first. Opening a file frees the open document before the file is checked,
   and a print, rendered in parts, and a print batch keep their labels until
   they end. Edits that replace or delete an image send the change within a
-  second. In the `/engine`
-  exports: `Engine.retainResources`, the
+  second. In the `/engine` exports: `Engine.retainResources`, the
   `StudioValidator.retainResources` bridge, `InlineHost.retainResources`,
   `StudioSdkWasm.retainResources`, the code `resource.store_full` in
-  `STUDIO_ERROR_CODES`, and the new `createResourceRetainer`,
-  `documentHashes` and `holdResources`; in the print exports,
-  `executeHeldBatch`; `openDocument` takes an optional `beforeCheck`, run
-  once a file is chosen and before its check. A resource the engine has no
-  room for is sent with each call instead.
+  `STUDIO_ERROR_CODES`, and the new `createResourceRetainer`, `documentHashes`
+  and `holdResources`; in the print exports, `executeHeldBatch`;
+  `openDocument` takes an optional `beforeCheck`, run once a file is chosen
+  and before its check. A resource the engine has no room for is sent with
+  each call instead.
 - **`Engine.measureText` takes one frame's request** (story E2-41), in the
   `/engine` exports. `measureText(request: TextFrameRequest)` replaces
   `measureText(document, frame)`: the new `TextFrameRequest` type holds the
@@ -71,7 +71,7 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   exports. The printer SDK's `plan` and `statusPlan` return the plan as an
   object whose writes hold their bytes as `Uint8Array`s, and every export it
   refuses a call with throws the wire error `{ version: 1, code, message,
-  details? }`. `PrinterSdkWasm.plan` and `statusPlan` now return
+details? }`. `PrinterSdkWasm.plan` and `statusPlan` now return
   `SdkProtocolPlan` and `SdkStatusPlan` objects (new types) instead of plan
   JSON text, and `SdkPlanAction.bytes` is `number[] | Uint8Array`;
   `toSdkPlanJson` writes the bytes back as arrays of numbers, so

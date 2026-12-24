@@ -22,8 +22,8 @@
  * - **Edits inside an open document** (an image or font replaced or deleted) send it at most once a second.
  * - **Running jobs** hold their documents (`holdResources`) until they end, so a list sent meanwhile keeps what their
  *   next calls name. A print through the wrapped SDK (`planPrint`, `plan`, `planBatch`), which renders its documents
- *   in parts (story E2-45a), holds them itself. A job that holds nothing still gives the same output: a call that names a dropped hash puts its
- *   bytes again.
+ *   in parts (story E2-45a), holds them itself. A job that holds nothing still gives the same output: a call that
+ *   names a dropped hash puts its bytes again.
  *
  * A list that fails (the worker stopped, say) is sent again on the next change. Only hashes of 64 lower-case hex
  * digits are listed: the engine refuses a list with another, and stores nothing under one.
