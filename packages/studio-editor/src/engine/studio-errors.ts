@@ -21,7 +21,7 @@ import { isEngineError, type EngineError, type EngineErrorDetails } from './engi
 export const STUDIO_ERROR_CODES = [
   'request.too_large',
   'request.invalid_json',
-  'request.document_count',
+  'request.empty_batch',
   'request.too_many_documents',
   'document.invalid',
   'document.limit_exceeded',

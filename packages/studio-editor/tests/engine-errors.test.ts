@@ -5,7 +5,8 @@ import { dirname, join } from 'node:path';
 import * as printerNode from '@makersbrain/printer-sdk/node';
 import * as studioNode from '@makersbrain/studio-sdk/node';
 import { afterAll, describe, expect, it } from 'vitest';
-import { isEngineError, type EngineError } from '../src/engine/engine.js';
+import { crashedError, isEngineError, type EngineError } from '../src/engine/engine.js';
+import { cancelledError, unknownError } from '../src/engine/host.js';
 import { DocumentMaterializationError, structuredMaterializationError } from '../src/engine/materialization.js';
 import {
   createPrinterMethods,
@@ -13,6 +14,7 @@ import {
   type PrinterSdkWasm,
   type StudioSdkWasm,
 } from '../src/engine/printer-sdk-adapter.js';
+import { resourceMissingError } from '../src/engine/resource-store.js';
 import type { SheetDiagnostic } from '../src/engine/sdk-types.js';
 import { STUDIO_ERROR_CODES, StudioSdkError, studioError, withStudioErrors } from '../src/engine/studio-errors.js';
 import { createWorkerSdk, serveEngine } from '../src/engine/worker-sdk.js';
@@ -36,6 +38,8 @@ interface ErrorCase {
 }
 interface ErrorFixture {
   codes: { code: string; message: string }[];
+  /** The codes no export returns, which the hosts and the resource store add. */
+  hostCodes: { code: string; message: string }[];
   cases: ErrorCase[];
 }
 
@@ -81,6 +85,13 @@ describe('the Studio module rejects with codes and fixed messages (E2-36)', () =
       expect(isEngineError({ version: 1, code, message }), code).toBe(true);
       expect(message, code).not.toContain(MARKER);
     }
+  });
+
+  it("gives the host codes the fixture's messages: host.ts, engine.ts and resource-store.ts", () => {
+    const made = [cancelledError(), unknownError(), crashedError(), resourceMissingError(['resources', 0])];
+    expect(made.map(({ code, message }) => ({ code, message }))).toEqual(fixture.hostCodes);
+    for (const error of made) expect(isEngineError(error), error.code).toBe(true);
+    for (const { code } of fixture.hostCodes) expect(STUDIO_ERROR_CODES as readonly string[], code).not.toContain(code);
   });
 
   it('rejects every case with an EngineError of the fixture, which holds no value of the request', () => {

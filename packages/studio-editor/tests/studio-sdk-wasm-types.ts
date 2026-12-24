@@ -11,7 +11,14 @@
  * hoists to the root.
  */
 import type * as web from '@makersbrain/studio-sdk/web';
+import type { EngineError } from '../src/engine/engine.js';
 import type { StudioSdkWasm } from '../src/engine/printer-sdk-adapter.js';
+import type { STUDIO_ERROR_CODES } from '../src/engine/studio-errors.js';
 
 /** The real module, as `import * as wasm from '@makersbrain/studio-sdk/web'` gives it, assigned to the interface. */
 export const realModule = (module: typeof web): StudioSdkWasm => module;
+/** What the module throws (story E2-36) is an `EngineError`. */
+export const thrownError = (error: web.StudioError): EngineError => error;
+/** The editor's list of codes and the package's union of them name the same codes. */
+export const listedCode = (code: (typeof STUDIO_ERROR_CODES)[number]): web.StudioErrorCode => code;
+export const unionCode = (code: web.StudioErrorCode): (typeof STUDIO_ERROR_CODES)[number] => code;
