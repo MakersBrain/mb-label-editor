@@ -3,7 +3,7 @@
  * Studio document v6 types: generated, do not edit. Run `npm run generate:model-types`.
  *
  * Schema: https://makersbrain.com/schemas/studio-v6.schema.json
- * From: mb-printer-sdk c20e38dcd4ebedca8dab949bcb710653593002f4:schema/studio-v6.schema.json (the commit in .github/sdk-ref)
+ * From: mb-studio-sdk f2a9930485094402200b22a9dd2ce0e3ca848108:schema/studio-v6.schema.json (the commit in .github/studio-sdk-ref)
  * Generator: scripts/generate-model-types.mjs with json-schema-to-typescript 15.0.4
  *
  * The types carry the shape the schema describes, not every rule of it. The rules JSON Schema expresses

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Generates the Studio v6 document types from the schema at the pinned SDK commit.
+// Generates the Studio v6 document types from the schema at the pinned Studio SDK commit.
 //
 //   npm run generate:model-types        # write packages/studio-editor/src/model/generated.ts
 //   npm run check:model-types           # fail if that file is stale, without writing it
 //
 // The schema is read with `git show <sdk-ref>:schema/studio-v6.schema.json` from the sibling
-// mb-printer-sdk checkout, where <sdk-ref> is .github/sdk-ref, so the result depends on the pin and
-// not on whatever the sibling has checked out. MB_PRINTER_SDK_DIR points at another clone.
+// mb-studio-sdk checkout, where <sdk-ref> is .github/studio-sdk-ref, so the result depends on the pin and
+// not on whatever the sibling has checked out. MB_STUDIO_SDK_DIR points at another clone.
 import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -14,12 +14,12 @@ import { compile } from 'json-schema-to-typescript';
 import * as prettier from 'prettier';
 
 const root = new URL('../', import.meta.url);
-const sdk = process.env.MB_PRINTER_SDK_DIR ?? fileURLToPath(new URL('../mb-printer-sdk/', root));
+const sdk = process.env.MB_STUDIO_SDK_DIR ?? fileURLToPath(new URL('../mb-studio-sdk/', root));
 const output = fileURLToPath(new URL('packages/studio-editor/src/model/generated.ts', root));
 const schemaPath = 'schema/studio-v6.schema.json';
 const check = process.argv.includes('--check');
 
-const ref = (await readFile(new URL('.github/sdk-ref', root), 'utf8')).trim();
+const ref = (await readFile(new URL('.github/studio-sdk-ref', root), 'utf8')).trim();
 let text;
 try {
   text = execFileSync('git', ['-C', sdk, 'show', `${ref}:${schemaPath}`], {
@@ -29,7 +29,7 @@ try {
 } catch (error) {
   console.error(
     `Cannot read ${schemaPath} at ${ref} from ${sdk}: ${error.stderr?.trim() || error.message}\n` +
-      'Clone mb-printer-sdk beside this repository and fetch the commit in .github/sdk-ref.',
+      'Clone mb-studio-sdk beside this repository and fetch the commit in .github/studio-sdk-ref.',
   );
   process.exit(1);
 }
@@ -118,7 +118,7 @@ const banner = `// SPDX-License-Identifier: AGPL-3.0-or-later
  * Studio document v6 types: generated, do not edit. Run \`npm run generate:model-types\`.
  *
  * Schema: ${schema.$id}
- * From: mb-printer-sdk ${ref}:${schemaPath} (the commit in .github/sdk-ref)
+ * From: mb-studio-sdk ${ref}:${schemaPath} (the commit in .github/studio-sdk-ref)
  * Generator: scripts/generate-model-types.mjs with json-schema-to-typescript ${generatorVersion}
  *
  * The types carry the shape the schema describes, not every rule of it. The rules JSON Schema expresses
@@ -148,15 +148,15 @@ const relative = 'packages/studio-editor/src/model/generated.ts';
 if (check) {
   if (current !== formatted) {
     console.error(
-      `${relative} is stale: it does not match ${schemaPath} at mb-printer-sdk ${ref}. ` +
+      `${relative} is stale: it does not match ${schemaPath} at mb-studio-sdk ${ref}. ` +
         'Run npm run generate:model-types and commit the result.',
     );
     process.exit(1);
   }
-  console.log(`${relative} matches ${schemaPath} at mb-printer-sdk ${ref}`);
+  console.log(`${relative} matches ${schemaPath} at mb-studio-sdk ${ref}`);
 } else if (current === formatted) {
   console.log(`${relative} is up to date`);
 } else {
   await writeFile(output, formatted);
-  console.log(`Wrote ${relative} from ${schemaPath} at mb-printer-sdk ${ref}`);
+  console.log(`Wrote ${relative} from ${schemaPath} at mb-studio-sdk ${ref}`);
 }
