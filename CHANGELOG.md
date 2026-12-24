@@ -116,6 +116,10 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   editor loads the Studio SDK and the printer SDK without its Studio code,
   so the app downloads one full engine. Where the engine worker cannot
   start, the Studio build shows as unknown.
+- Printing renders each label to a page with the Studio SDK and plans the
+  pages with the printer SDK. The SDK's 16 MiB JSON limit now applies to
+  each document rendered, not to a whole batch request, and the pages of one
+  plan may hold at most 50 MB of packed pixels (400 million dots).
 
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.
