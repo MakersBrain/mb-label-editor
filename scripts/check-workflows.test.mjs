@@ -181,18 +181,30 @@ test('fails when the old .github/sdk-ref comes back', () => {
   );
 });
 
-test("allows the printer CLI's own SDK checkout under cli-integration/ at the CLI's pin", () => {
-  const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
-  assert.match(ci, /path: cli-integration\/mb-printer-sdk\n\s+ref: '\$\{\{ steps\.cli_sdk\.outputs\.ref \}\}'/);
-  fails(
-    check(({ rewrite }) =>
-      rewrite('.github/workflows/ci.yml', (text) =>
-        text.replace('path: cli-integration/mb-printer-sdk', 'path: mb-printer-sdk-cli'),
+// The printer CLI builds against both SDKs at its own pins (story E2-23), each read by the browser job's cli_sdk step.
+for (const [sdk, output] of [
+  ['printer-sdk', 'ref'],
+  ['studio-sdk', 'studio-ref'],
+]) {
+  test(`allows the printer CLI's own mb-${sdk} checkout under cli-integration/ at the CLI's pin`, () => {
+    const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
+    const ref = `'\${{ steps.cli_sdk.outputs.${output} }}'`;
+    assert.ok(
+      ci.includes(`path: cli-integration/mb-${sdk}\n          ref: ${ref}`),
+      `cli-integration/mb-${sdk} at ${ref}`,
+    );
+    fails(
+      check(({ rewrite }) =>
+        rewrite('.github/workflows/ci.yml', (text) =>
+          text.replace(`path: cli-integration/mb-${sdk}`, `path: mb-${sdk}-cli`),
+        ),
       ),
-    ),
-    /ci\.yml:\d+: the mb-printer-sdk checkout must use .*, not \$\{\{ steps\.cli_sdk\.outputs\.ref \}\}/,
-  );
-});
+      new RegExp(
+        `ci\\.yml:\\d+: the mb-${sdk} checkout must use .*, not \\$\\{\\{ steps\\.cli_sdk\\.outputs\\.${output} \\}\\}`,
+      ),
+    );
+  });
+}
 
 // Story E2-44: every job that builds the printer package builds the Studio package, each cached by its own pin.
 const STUDIO_BUILD = 'working-directory: mb-studio-sdk/crates/mb-studio-wasm';

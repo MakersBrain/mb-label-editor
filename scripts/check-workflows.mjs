@@ -104,8 +104,8 @@ function names(text, sdk, pattern) {
   );
 }
 
-// The printer CLI builds against its own SDK pin (its .github/printer-sdk-ref, or .github/sdk-ref before its
-// E2-20), checked out under cli-integration/: see the cli_sdk step in ci.yml.
+// The printer CLI builds against both SDKs at its own pins (its .github/printer-sdk-ref and .github/studio-sdk-ref,
+// story E2-23), checked out under cli-integration/: see the cli_sdk step in ci.yml.
 const isCli = (path) => path?.startsWith('cli-integration/');
 
 // Building against an SDK's moving main makes an editor run fail whenever a change spans repositories and the
