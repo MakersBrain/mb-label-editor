@@ -1943,3 +1943,54 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   dependencies are serde, serde_json, thiserror, sha2, uuid and
   lzokay-native only. One test was added on the Studio side,
   `dithers_and_packing_are_stable`; no test name was lost.
+- 2026-12-24 — E2-12 is done, reviewed (mb-printer-sdk#52).
+  `crates/mb-studio-wasm` exports the 17 Studio functions as the private
+  package `@makersbrain/studio-sdk`, and holds no `mb-printer-*` crate.
+  `mb-printer-wasm` gates its Studio code behind a default `studio`
+  feature: the default package is unchanged (mb-studio pins it as before),
+  and `npm run build:printers` makes the printers-only module, 125 KB
+  brotli against 1.99 MB, that mb-studio ships from E2-18. The E2-02
+  document records now run from `mb-studio-render`. Follow-up for the
+  SDK (from the E2-10 review): `plan` refuses a batch over 50 MB of packed
+  pixels even when the job is cut only at its end; raise that page limit in
+  E2-37 or a small story.
+- 2026-12-24 — E2-13 is done, reviewed. MakersBrain/mb-studio-sdk was
+  filled with `git filter-repo` from mb-printer-sdk `main` at `fb3c2e7`
+  (the Studio paths only, 276 commits kept, with the 7 commits that make it
+  a workspace of its own on top; its `main` started at `560085a`). Commit
+  messages name `MakersBrain/mb-printer-sdk#NN` and `MakersBrain/mb-studio#40`
+  so no reference points at the wrong repository. mb-printer-sdk now fails
+  CI when a branch changes the Studio tree (mb-printer-sdk#54); a throwaway
+  branch proved it (#55, closed). Until E2-22 removes that tree, Studio
+  changes land in mb-studio-sdk only.
+- 2026-12-24 — E2-14 is done, reviewed (mb-studio-sdk#1). CI has the
+  required checks `rust-and-packages` and `npm-wasm-runtime`, with a crate
+  boundary check (no normal or build dependency on an `mb-printer-*` crate),
+  a check that the `mb-printer-core` revision is on mb-printer-sdk `main`,
+  and a history check that now reads every path of every blob. Branch
+  protection (strict, linear history, conversation resolution) and
+  Dependabot security updates, secret scanning and push protection are on.
+- 2026-12-24 — E2-15 is done, reviewed (mb-studio-sdk#3). The Studio SDK
+  carries one lockstep version, 0.1.0, in `VERSION`, the crates and the
+  package; CI checks it on every pull request. `release.yml` makes a GitHub
+  release on `v*` tags (the `mb-studio-render` crate archive, the npm
+  tarball, the SBOM, `SHA256SUMS` and provenance) and publishes to no
+  registry. Only `mb-studio-render` can be packaged: `mb-studio-wasm` ships
+  as the tarball. Releases build without caches.
+- 2026-12-24 — E2-16 is done, reviewed, as the local branch
+  `e2-16-studio-sdk-submodule` of the root repository, which has no remote:
+  the owner merges it. It adds the submodule at `560085a`, lets it into the
+  Docker build context and passes `MB_STUDIO_SDK_GIT_COMMIT` to the studio
+  build. No Dockerfile copies mb-studio-sdk before that merge.
+- 2026-12-24 — E2-17 is done, reviewed. mb-studio pins each SDK:
+  `.github/printer-sdk-ref` (renamed from `.github/sdk-ref`) and
+  `.github/studio-sdk-ref`. Every workflow job that checks out one SDK
+  checks out both at their pins, and each pin is compared with its SDK's
+  `main`; the Studio readers (model types, the v5 corpus, the browser
+  fixtures) read the mb-studio-sdk checkout. Building the Studio package
+  stays for E2-44.
+- 2026-12-24 — E2-20 is done, reviewed (mb-printer-cli#7). The CLI pins each
+  SDK in `.github/printer-sdk-ref` and `.github/studio-sdk-ref`, and CI and
+  the release check out both. Cargo does not use mb-studio-sdk yet (E2-21),
+  and the Dockerfile copies it only from E2-21, after the root merge of
+  E2-16. Local `cargo test` needs `../mb-studio-sdk`.

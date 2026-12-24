@@ -3,18 +3,18 @@
 
 Story E1-11 of [the E1 stories](../../docs/stories/e1-v6-schema.md). This
 development script builds the corpus of v5 files that the one-time v5 to v6
-converter in mb-printer-sdk (`tools/convert-v5`) is tested on, with today's
+converter in mb-studio-sdk (`tools/convert-v5`) is tested on, with today's
 editor code. mb-studio keeps only the script; the files are committed in the
 SDK, at `tools/convert-v5/fixtures/v5/`, where the SDK records the thermal
 output of each.
 
 ```sh
 # Write the corpus into an SDK checkout, then commit it there:
-npm run generate:v5-corpus -- --out ../mb-printer-sdk/tools/convert-v5/fixtures/v5
-# Fail if the SDK's copy at .github/sdk-ref is stale (CI runs this):
+npm run generate:v5-corpus -- --out ../mb-studio-sdk/tools/convert-v5/fixtures/v5
+# Fail if the SDK's copy at .github/studio-sdk-ref is stale (CI runs this):
 npm run check:v5-corpus
 # The same check against another SDK commit or clone:
-MB_PRINTER_SDK_DIR=<clone> npm run check:v5-corpus -- --sdk-ref <commit>
+MB_STUDIO_SDK_DIR=<clone> npm run check:v5-corpus -- --sdk-ref <commit>
 ```
 
 ## What it writes
@@ -51,7 +51,7 @@ Both modes refuse to write or pass when:
   constraint and an `auto` dither on the first save, because the file was not
   written by the editor; the script allows exactly those two fields and
   checks that the second save changes nothing.
-- a field of `mb-label-v5.schema.json` (read at `.github/sdk-ref`), of
+- a field of `mb-label-v5.schema.json` (read at `.github/studio-sdk-ref`), of
   `EditorMetadata` (read from its TypeScript declaration with the compiler)
   or of the two `makersbrain.render:*` extensions appears in no corpus file.
   Element kinds are checked one by one, so a common field such as
@@ -67,9 +67,10 @@ Both modes refuse to write or pass when:
   with the same bytes or an id the v6 id pattern refuses.
 
 The check mode then compares every file with the SDK's copy at
-`.github/sdk-ref`, byte for byte, and fails on a stale, missing or extra
+`.github/studio-sdk-ref`, byte for byte, and fails on a stale, missing or extra
 file. A change to the editor's save path therefore shows up here: regenerate
-the corpus, commit it in the SDK with its thermal records, and pin the SDK.
+the corpus, commit it in the SDK with its thermal records, and pin the SDK
+(`npm run sdk:pin -- studio`).
 
 ## Lifetime
 

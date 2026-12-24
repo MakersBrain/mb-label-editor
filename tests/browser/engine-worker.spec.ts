@@ -168,7 +168,7 @@ test('no document call runs on the main thread', async ({ page }) => {
 
 test('the equivalence fixture renders to the same bytes through the worker as on the page', async ({ page }) => {
   const fixture = JSON.parse(
-    await readFile(new URL('../../../mb-printer-sdk/fixtures/wasm/equivalence.json', import.meta.url), 'utf8'),
+    await readFile(new URL('../../../mb-studio-sdk/fixtures/wasm/equivalence.json', import.meta.url), 'utf8'),
   ) as { document: Record<string, unknown>; expectedPackedHex: string };
   await page.goto('/');
   const result = await page.evaluate(
@@ -225,12 +225,15 @@ type EngineMessage = {
   method: unknown;
   module: boolean;
   code: unknown;
+  /** The module function a `mb-perf-worker-call` names (test mode only). */
+  name: unknown;
 };
 
 /**
  * Keeps a summary of each message between the page and the engine worker in `window.__mbEngineMessages` (an init
  * script, so it works in the release build too): who sent it, its type, call id and method, whether it carried a
- * compiled module, and the code of its error. A message the page could not deserialize shows as `messageerror`.
+ * compiled module, the code of its error and the module function its call log names. A message the page could not
+ * deserialize shows as `messageerror`. The worker's messages are kept in the order it posted them.
  */
 function recordEngineMessages() {
   const log: EngineMessage[] = ((window as unknown as { __mbEngineMessages: EngineMessage[] }).__mbEngineMessages = []);
@@ -238,7 +241,8 @@ function recordEngineMessages() {
     const message = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
     const error = message.error as { code?: unknown } | undefined;
     const module = message.module instanceof WebAssembly.Module;
-    return { from, type: message.type, id: message.id, method: message.method, module, code: error?.code };
+    const { type, id, method, name } = message;
+    return { from, type, id, method, module, code: error?.code, name };
   };
   // No class fields: Playwright's transform of an init script would call helpers the page lacks.
   const engines = new WeakSet<Worker>();
@@ -566,7 +570,11 @@ test('ten edits within the debounce cause at most two worker renders', async ({ 
   expect(await page.locator('.element.selected').getAttribute('style')).not.toBe(before);
 });
 
-/** Keeps the engine worker busy with 30 batch PDF chunks posted at once, on the SDK the previews use. */
+/**
+ * Keeps the engine worker busy with 300 batch PDF chunks of 100 labels posted at once, on the SDK the previews use, so
+ * that a call posted after them waits in the worker's queue: on a fast runner the worker takes seconds to start them
+ * all. `stopBusyWorker` aborts the chunks not yet started, so the test never waits for them.
+ */
 function keepWorkerBusy(page: Page) {
   return page.evaluate(
     async ({ base }) => {
@@ -578,58 +586,101 @@ function keepWorkerBusy(page: Page) {
       const { defaultDocument } = await import(`${base}packages/studio-editor/dist/model/index.js`);
       const sdk = await loadPrinterSdk();
       const labels = Array.from({ length: 100 }, () => defaultDocument());
-      (window as unknown as { __busy: Promise<unknown> }).__busy = Promise.all(
-        Array.from({ length: 30 }, () => sdk.exportPdf(labels)),
+      const controller = new AbortController();
+      const busy = Promise.allSettled(
+        Array.from({ length: 300 }, () => sdk.exportPdf(labels, { signal: controller.signal })),
       );
+      (window as unknown as { __busy: { controller: AbortController; busy: Promise<unknown> } }).__busy = {
+        controller,
+        busy,
+      };
     },
     { base: `/@fs${root}` },
   );
 }
-const workerBusy = (page: Page) =>
-  page.evaluate(() => window.__mbPerf!.worker.filter((name) => name === 'renderBatchPdf').length);
-const busyDone = (page: Page) => page.evaluate(() => (window as unknown as { __busy: Promise<unknown> }).__busy);
+/**
+ * Aborts the batch chunks the worker has not started yet. Their promises on the page settle at once; the worker drops
+ * the queued chunks as the cancels arrive, and finishes the one it is running.
+ */
+const stopBusyWorker = (page: Page) =>
+  page.evaluate(async () => {
+    const { controller, busy } = (
+      window as unknown as { __busy: { controller: AbortController; busy: Promise<unknown> } }
+    ).__busy;
+    controller.abort();
+    await busy;
+  });
+
+/**
+ * `dropped` where the worker dropped the first call of `method` posted after the batch from its queue while it still
+ * had batch chunks to start: it answered that call with `engine.cancelled`, and then started a chunk. The worker posts
+ * its answers and its call log in one stream, so their order is the order of what happened there, however fast the
+ * machine is; the call waited behind every chunk not yet started, so it never ran. Otherwise, what is missing: `no
+ * call after batch`, `not cancelled by worker` or `no chunk after cancel`.
+ */
+const droppedBehindBatch = async (page: Page, method: string) => {
+  const messages = await engineMessages(page);
+  const posted = (message: EngineMessage, name: string) =>
+    message.from === 'page' && message.type === 'call' && message.method === name;
+  const batch = messages.map((message) => posted(message, 'exportPdf')).lastIndexOf(true);
+  const first = batch < 0 ? undefined : messages.slice(batch + 1).find((message) => posted(message, method));
+  if (!first) return 'no call after batch';
+  const dropped = messages.findIndex(
+    (message) => message.from === 'worker' && message.id === first.id && message.code === 'engine.cancelled',
+  );
+  if (dropped < 0) return 'not cancelled by worker';
+  const chunkAfter = messages
+    .slice(dropped)
+    .some(
+      (message) =>
+        message.from === 'worker' && message.type === 'mb-perf-worker-call' && message.name === 'renderBatchPdf',
+    );
+  return chunkAfter ? 'dropped' : 'no chunk after cancel';
+};
 
 test('a preview superseded while the worker is busy never renders there', async ({ page }) => {
+  await page.addInitScript(recordEngineMessages);
   await thermalPreviewWithSelection(page);
   await keepWorkerBusy(page);
   // Two edits, each past the debounce: the first preview's render waits behind the batch, and the second replaces it.
   await nudge(page, 1, 0);
-  await page.waitForTimeout(300);
+  await expect.poll(() => page.evaluate(() => window.__mbPerf!.render)).toBe(1);
   await nudge(page, 1, 0);
-  await page.waitForTimeout(300);
-  const busy = await workerBusy(page);
-  await busyDone(page);
+  // The worker dropped the first render from its queue while it still had batch chunks to start...
+  await expect.poll(() => droppedBehindBatch(page, 'render')).toBe('dropped');
+  // ...and the second is asked for while chunks remain queued.
+  await expect.poll(() => page.evaluate(() => window.__mbPerf!.render)).toBe(2);
+  await stopBusyWorker(page);
   await expect.poll(() => workerRenders(page)).toBe(1);
   await page.waitForTimeout(500);
   const log = await page.evaluate(() => ({ posted: window.__mbPerf!.render, worker: [...window.__mbPerf!.worker] }));
-  // The batch was still running when the second preview asked for its render...
-  expect(busy).toBeLessThan(30);
-  // ...two renders were asked for, and only the second ran, after the batch.
+  // Two renders were asked for, and only the second ran, after the batch.
   expect(log.posted).toBe(2);
   expect(log.worker.filter((name) => name === 'renderPng')).toEqual(['renderPng']);
   expect(log.worker.lastIndexOf('renderBatchPdf')).toBeLessThan(log.worker.indexOf('renderPng'));
 });
 
 test("a superseded preview's preparation never materializes its record in the worker", async ({ page }) => {
+  await page.addInitScript(recordEngineMessages);
   await thermalPreviewWithSelection(page, { records: true });
   await keepWorkerBusy(page);
   // Two edits, each past the debounce: the first preparation's materialization waits behind the batch, and the
   // second edit cancels that preparation.
   await nudge(page, 1, 0);
-  await page.waitForTimeout(300);
+  await expect.poll(() => page.evaluate(() => window.__mbPerf!.materialize)).toBe(1);
   await nudge(page, 1, 0);
-  await page.waitForTimeout(300);
-  const busy = await workerBusy(page);
-  await busyDone(page);
+  // The worker dropped the first materialization from its queue while it still had batch chunks to start...
+  await expect.poll(() => droppedBehindBatch(page, 'materializeRecord')).toBe('dropped');
+  // ...and the second is asked for while chunks remain queued.
+  await expect.poll(() => page.evaluate(() => window.__mbPerf!.materialize)).toBe(2);
+  await stopBusyWorker(page);
   await expect.poll(() => workerRenders(page)).toBe(1);
   await page.waitForTimeout(500);
   const log = await page.evaluate(() => ({
     posted: window.__mbPerf!.materialize,
     worker: [...window.__mbPerf!.worker],
   }));
-  // The batch was still running when the second preparation asked for its record...
-  expect(busy).toBeLessThan(30);
-  // ...two materializations were asked for, and only the second ran, after the batch, before its render.
+  // Two materializations were asked for, and only the second ran, after the batch, before its render.
   expect(log.posted).toBe(2);
   expect(log.worker.filter((name) => name === 'materializeRecord')).toEqual(['materializeRecord']);
   expect(log.worker.lastIndexOf('renderBatchPdf')).toBeLessThan(log.worker.indexOf('materializeRecord'));

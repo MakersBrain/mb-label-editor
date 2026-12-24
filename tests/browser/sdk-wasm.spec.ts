@@ -8,7 +8,7 @@ test('compiled sibling WASM validates and renders the shared exact PNG/PDF fixtu
   // Resolve the public Node entry in place so it can load the shared WebAssembly binary.
   const binding = fileURLToPath(import.meta.resolve('@makersbrain/printer-sdk/node'));
   const smoke = resolve(import.meta.dirname, '../fixtures/wasm-smoke.cjs');
-  const fixture = resolve(import.meta.dirname, '../../../mb-printer-sdk/fixtures/wasm/equivalence.json');
+  const fixture = resolve(import.meta.dirname, '../../../mb-studio-sdk/fixtures/wasm/equivalence.json');
   const output = execFileSync(process.execPath, [smoke, binding, fixture], { encoding: 'utf8' });
   expect(output).toContain('Editor Node/WASM exact preview fixture passed');
 });

@@ -1,37 +1,50 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Records the SDK commit this repository builds against.
+// Records the SDK commits this repository builds against, one pin per SDK:
+// .github/printer-sdk-ref for mb-printer-sdk and .github/studio-sdk-ref for mb-studio-sdk.
 //
-//   npm run sdk:pin                     # whatever ../mb-printer-sdk has on main
-//   npm run sdk:pin -- <commit>         # an explicit commit
+//   npm run sdk:pin                         # both, at whatever ../mb-printer-sdk and ../mb-studio-sdk have on main
+//   npm run sdk:pin -- printer              # one of them at its main
+//   npm run sdk:pin -- studio <commit>      # one of them at an explicit commit
 //
-// The commit has to be on the SDK's main, so a change spanning both
-// repositories lands in the SDK first and the editor then follows it.
+// Each commit has to be on its SDK's origin/main, so a change spanning repositories lands in the SDK
+// first and the editor then follows it. With no name, nothing is written unless both commits pass.
 import { execFileSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
-const sdk = new URL('../mb-printer-sdk/', root).pathname;
-const git = (...args) => execFileSync('git', ['-C', sdk, ...args], { encoding: 'utf8' }).trim();
+const SDKS = ['printer', 'studio'];
+const usage = 'Usage: npm run sdk:pin [-- printer|studio [<commit>]]';
 
-const requested = process.argv[2];
-let commit;
-try {
-  commit = git('rev-parse', requested ?? 'main');
-} catch {
-  console.error(`Cannot read ${requested ?? 'main'} from ${sdk}. Clone mb-printer-sdk beside this repository.`);
-  process.exit(1);
-}
-if (!/^[0-9a-f]{40}$/.test(commit)) {
-  console.error(`Not a commit: ${commit}`);
-  process.exit(1);
+const [name, requested, ...extra] = process.argv.slice(2);
+if (extra.length || (name !== undefined && !SDKS.includes(name))) {
+  console.error(usage);
+  process.exit(2);
 }
 
-try {
-  git('merge-base', '--is-ancestor', commit, 'origin/main');
-} catch {
-  console.error(`${commit} is not on mb-printer-sdk origin/main. Merge the SDK change first.`);
-  process.exit(1);
+const pins = [];
+for (const sdk of name ? [name] : SDKS) {
+  const repo = `mb-${sdk}-sdk`;
+  const dir = fileURLToPath(new URL(`../${repo}/`, root));
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
+  const wanted = requested ?? 'main';
+  let commit;
+  try {
+    commit = git('rev-parse', '--verify', '--end-of-options', `${wanted}^{commit}`);
+  } catch {
+    console.error(`Cannot read ${wanted} from ${dir}. Clone ${repo} beside this repository.`);
+    process.exit(1);
+  }
+  try {
+    git('merge-base', '--is-ancestor', commit, 'origin/main');
+  } catch {
+    console.error(`${commit} is not on ${repo} origin/main. Merge the SDK change first.`);
+    process.exit(1);
+  }
+  pins.push({ repo, file: `.github/${sdk}-sdk-ref`, commit });
 }
 
-await writeFile(new URL('.github/sdk-ref', root), `${commit}\n`);
-console.log(`Pinned mb-printer-sdk to ${commit}`);
+for (const { repo, file, commit } of pins) {
+  await writeFile(new URL(file, root), `${commit}\n`);
+  console.log(`Pinned ${repo} to ${commit} in ${file}`);
+}

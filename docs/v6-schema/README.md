@@ -3,36 +3,36 @@
 # Studio document v6
 
 The v6 document schema and its fixtures now live in
-[mb-printer-sdk](https://github.com/MakersBrain/mb-printer-sdk), which is
+[mb-studio-sdk](https://github.com/MakersBrain/mb-studio-sdk), which is
 their one owner. Story E1-03 of the [E1 stories](../stories/e1-v6-schema.md)
-moved them there from this folder at mb-studio commit `67a986b`: the fixtures
-unchanged, the schema with only its `$comment` naming its new README, and the
-README fitted to the SDK.
-Phase 2 of the [universal editor plan](../universal-editor-plan.md) moves them
-on to `mb-studio-sdk`. Do not copy them back: change them in the SDK, then pin
-the new SDK commit here with `npm run sdk:pin`.
+moved them from this folder to mb-printer-sdk at mb-studio commit `67a986b`:
+the fixtures unchanged, the schema with only its `$comment` naming its new
+README, and the README fitted to the SDK. Story E2-13 of the
+[E2 stories](../stories/e2-sdk-split.md) moved them on to mb-studio-sdk with
+their history. Do not copy them back: change them in mb-studio-sdk, then pin
+the new commit here with `npm run sdk:pin -- studio`.
 
-| What | In mb-printer-sdk |
+| What | In mb-studio-sdk |
 | --- | --- |
-| The schema, JSON Schema 2020-12 | [`schema/studio-v6.schema.json`](https://github.com/MakersBrain/mb-printer-sdk/blob/main/schema/studio-v6.schema.json) |
-| The description that was this README: the fixtures, the mapping from today's model, the rules beyond JSON Schema, and the workshop questions W1 to W14 with their decisions and evidence | [`schema/studio-v6.md`](https://github.com/MakersBrain/mb-printer-sdk/blob/main/schema/studio-v6.md) |
-| Documents the schema accepts | [`fixtures/v6/valid/`](https://github.com/MakersBrain/mb-printer-sdk/tree/main/fixtures/v6/valid) |
-| Documents the schema rejects, each a valid one with one change | [`fixtures/v6/invalid/`](https://github.com/MakersBrain/mb-printer-sdk/tree/main/fixtures/v6/invalid) |
+| The schema, JSON Schema 2020-12 | [`schema/studio-v6.schema.json`](https://github.com/MakersBrain/mb-studio-sdk/blob/main/schema/studio-v6.schema.json) |
+| The description that was this README: the fixtures, the mapping from today's model, the rules beyond JSON Schema, and the workshop questions W1 to W14 with their decisions and evidence | [`schema/studio-v6.md`](https://github.com/MakersBrain/mb-studio-sdk/blob/main/schema/studio-v6.md) |
+| Documents the schema accepts | [`fixtures/v6/valid/`](https://github.com/MakersBrain/mb-studio-sdk/tree/main/fixtures/v6/valid) |
+| Documents the schema rejects, each a valid one with one change | [`fixtures/v6/invalid/`](https://github.com/MakersBrain/mb-studio-sdk/tree/main/fixtures/v6/invalid) |
 
-The links show the SDK's `main`. This repository builds against the SDK commit
-in `.github/sdk-ref`, and the files at that commit are the ones that count.
-With mb-printer-sdk checked out beside this repository, as CI does:
+The links show the SDK's `main`. This repository builds against the Studio SDK
+commit in `.github/studio-sdk-ref`, and the files at that commit are the ones
+that count. With mb-studio-sdk checked out beside this repository, as CI does:
 
 ```sh
-git -C ../mb-printer-sdk show "$(cat .github/sdk-ref)":schema/studio-v6.schema.json
-git -C ../mb-printer-sdk ls-tree -r --name-only "$(cat .github/sdk-ref)" fixtures/v6
+git -C ../mb-studio-sdk show "$(cat .github/studio-sdk-ref)":schema/studio-v6.schema.json
+git -C ../mb-studio-sdk ls-tree -r --name-only "$(cat .github/studio-sdk-ref)" fixtures/v6
 ```
 
 The SDK's CI checks the schema against the 2020-12 metaschema and every
 fixture against the schema, in `crates/mb-studio-render/tests/schema.rs`.
 
 The four known v5 labels, converted to v6 by story E1-18, are in
-[`fixtures/v6/converted/`](https://github.com/MakersBrain/mb-printer-sdk/tree/main/fixtures/v6/converted),
+[`fixtures/v6/converted/`](https://github.com/MakersBrain/mb-studio-sdk/tree/main/fixtures/v6/converted),
 each with the converter's report and the thermal record of what it printed
 in v5, which E4 checks printing against. They stay after the converter is
 deleted.
@@ -73,8 +73,8 @@ its own files. Nothing here replaces a file before E3.
 
 ### The converter
 
-The converter is `tools/convert-v5` in mb-printer-sdk, at the SDK commit that
-`.github/sdk-ref` pins, which must include story E1-18 (it has
+The converter is `tools/convert-v5` in mb-studio-sdk, at the commit that
+`.github/studio-sdk-ref` pins, which includes story E1-18 (it has
 `fixtures/v6/converted/`). Its README, `tools/convert-v5/README.md`, gives
 every rule. Build it from a worktree of that commit, so the run uses exactly
 the reviewed converter. Cargo runs inside the worktree, so that rustup
@@ -82,9 +82,9 @@ applies the toolchain the SDK's `rust-toolchain.toml` pins (Rust 1.98.0); in
 a Nix shell, use one that provides that toolchain:
 
 ```sh
-SDK_REF="$(cat .github/sdk-ref)"
-git -C ../mb-printer-sdk fetch origin
-git -C ../mb-printer-sdk worktree add --detach ../convert-v5-sdk "$SDK_REF"
+SDK_REF="$(cat .github/studio-sdk-ref)"
+git -C ../mb-studio-sdk fetch origin
+git -C ../mb-studio-sdk worktree add --detach ../convert-v5-sdk "$SDK_REF"
 (cd ../convert-v5-sdk && cargo build --release --locked -p convert-v5)
 CONVERTER="$PWD/../convert-v5-sdk/target/release/convert-v5"
 ```

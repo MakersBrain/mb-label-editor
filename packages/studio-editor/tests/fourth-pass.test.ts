@@ -2,8 +2,8 @@
 import 'fake-indexeddb/auto';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
-import siblingSchema from '../../../../mb-printer-sdk/schema/mb-label-v5.schema.json';
-import siblingV4Schema from '../../../../mb-printer-sdk/schema/mb-label-v4.schema.json';
+import siblingSchema from '../../../../mb-studio-sdk/schema/mb-label-v5.schema.json';
+import siblingV4Schema from '../../../../mb-studio-sdk/schema/mb-label-v4.schema.json';
 import catalogueJson from '../assets/public-catalogue.json';
 import fixtureJson from './fixtures/sdk-v5-text.mbs.json';
 import {
