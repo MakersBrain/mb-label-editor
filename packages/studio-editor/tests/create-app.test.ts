@@ -42,6 +42,8 @@ const fakes = vi.hoisted(() => ({
   open: vi.fn(),
   changed: vi.fn(),
   replacing: vi.fn(),
+  /** What the app gives the Drive asset source, once it builds one. */
+  driveAssets: undefined as { open(file: File): Promise<unknown> } | undefined,
   sources: [] as (() => { session: unknown; document: unknown } | undefined)[],
 }));
 vi.mock('../../../apps/pwa/src/app/printer-sdk.js', () => ({
@@ -54,6 +56,17 @@ vi.mock('../../../apps/pwa/src/integrations/google-drive/index.js', async (origi
   ...(await original<typeof import('../../../apps/pwa/src/integrations/google-drive/index.js')>()),
   configuredDrive: () => fakes.drive,
 }));
+
+vi.mock('../../../apps/pwa/src/integrations/google-drive/asset-source.js', async (original) => {
+  const module = await original<typeof import('../../../apps/pwa/src/integrations/google-drive/asset-source.js')>();
+  return {
+    ...module,
+    createDriveAssetSource: (options: Parameters<typeof module.createDriveAssetSource>[0]) => {
+      fakes.driveAssets = options;
+      return module.createDriveAssetSource(options);
+    },
+  };
+});
 
 const { createApp } = await import('../../../apps/pwa/src/app/create-app.svelte.js');
 type AppConfig = import('../../../apps/pwa/src/app/create-app.svelte.js').AppConfig;
@@ -89,6 +102,7 @@ beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
   fakes.loadSdk.mockReset().mockResolvedValue(sdk);
   fakes.drive = undefined;
+  fakes.driveAssets = undefined;
   fakes.sources = [];
   fakes.changed.mockReset();
   fakes.replacing.mockReset();
@@ -344,5 +358,40 @@ describe('createApp', () => {
     expect(app.drive?.connected).toBe(false);
     app.dispose();
     expect(service.disconnect).toHaveBeenCalled();
+  });
+
+  it('stops the engine keeping the open document before a Drive template is read, and ends that after', async () => {
+    fakes.drive = {
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      pickFile: vi.fn(),
+      inspectFile: vi.fn(),
+      openSpreadsheet: vi.fn(),
+      open: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      storage: { project: 'test' } as GoogleDriveService['storage'],
+    } satisfies GoogleDriveService;
+    const { app } = fixture();
+    await app.start();
+    expect(fakes.driveAssets).toBeDefined();
+    const order: string[] = [];
+    fakes.replacing.mockImplementation((source: (typeof fakes.sources)[number]) => {
+      order.push(`replacing ${source === fakes.sources[0] ? 'original' : 'other'}`);
+      return () => order.push('ended');
+    });
+    const template = defaultDocument();
+    vi.spyOn(app.files, 'open').mockImplementation(async () => {
+      order.push('read');
+      return { document: template };
+    });
+    expect(await fakes.driveAssets!.open(new File(['{}'], 'template.mbs.json'))).toBe(template);
+    expect(order).toEqual(['replacing original', 'read', 'ended']);
+    // A file that fails its check ends it too.
+    order.length = 0;
+    vi.mocked(app.files.open).mockRejectedValueOnce(new Error('Invalid Studio document.'));
+    await expect(fakes.driveAssets!.open(new File(['{'], 'broken.mbs.json'))).rejects.toThrow();
+    expect(order).toEqual(['replacing original', 'ended']);
+    app.dispose();
   });
 });

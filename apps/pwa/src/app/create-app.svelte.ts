@@ -141,7 +141,16 @@ export function createApp(config: AppConfig) {
     createDriveAssetSource({
       drive,
       library: drive.library,
-      open: async (file) => (await files.open(file)).document,
+      // A template replaces the label: the current one leaves the engine before the file's check puts the
+      // template's resources (story E2-47).
+      open: async (file) => {
+        const leaving = persistence.replacing();
+        try {
+          return (await files.open(file)).document;
+        } finally {
+          leaving();
+        }
+      },
     });
   void assetLibrary.restore().catch(() => {});
   const remoteSources = () =>
