@@ -190,10 +190,13 @@ jobs:
           ref: 6adcfced937ab10b421554984061c0177595cee0 # main, continuous-roll batch execution
       # The CLI consumes the native Rust API at its own SDK revision. Keep its
       # relative Cargo dependencies separate from the editor's WebAssembly SDK.
+      # Its pin is .github/printer-sdk-ref since its story E2-20; the commit above predates
+      # that and still has .github/sdk-ref, so read whichever the pinned CLI commit has.
       - id: cli_sdk
         working-directory: cli-integration/mb-printer-cli
         run: |
-          ref=$(tr -d '[:space:]' < .github/sdk-ref)
+          f=.github/printer-sdk-ref; [ -f "$f" ] || f=.github/sdk-ref
+          ref=$(tr -d '[:space:]' < "$f")
           [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
