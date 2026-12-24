@@ -46,12 +46,21 @@ export type ProtocolPlanExecutor = (
   progress?: (state: ProtocolExecutionProgress) => void,
   signal?: AbortSignal,
 ) => Promise<ProtocolExecutionResult>;
-/** Wire shape emitted by the sibling mb-printer-core/WASM package. */
+/**
+ * Wire shape emitted by the sibling mb-printer-core/WASM package. The printer module's `plan` and `statusPlan` give
+ * each write's `bytes` as a `Uint8Array` (story E2-37); the plan JSON that `executePlan` reads has them as arrays of
+ * numbers, which `toSdkPlanJson` writes.
+ */
 export type SdkPlanAction =
   | { action: 'job-boundary'; kind: 'start' | 'end' }
   | { action: 'subscribe-notifications' }
-  | { action: 'command-write'; name: string; bytes: number[]; atomic: boolean }
-  | { action: 'raster-write'; bytes: number[]; logical_chunk: number; delay_after_each_physical_write_ms: number }
+  | { action: 'command-write'; name: string; bytes: number[] | Uint8Array; atomic: boolean }
+  | {
+      action: 'raster-write';
+      bytes: number[] | Uint8Array;
+      logical_chunk: number;
+      delay_after_each_physical_write_ms: number;
+    }
   | { action: 'delay'; milliseconds: number }
   | { action: 'wait-for-response'; timeout_ms: number; fallback_delay_ms: number; validation: string };
 export function adaptSdkProtocolPlan(protocol: string, actions: SdkPlanAction[], sourceCommit?: string): ProtocolPlan {

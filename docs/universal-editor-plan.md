@@ -2068,3 +2068,16 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   start window still blocks 16 to 26 ms on main and here, from the app's
   first render, the printer compile and the printer warm-up, which no story
   owns yet. The UI keeps the TypeScript evaluator until E3.
+- 2026-12-24 — E2-37 is done, reviewed (mb-printer-sdk#57, #81). Every
+  export of the printer module rejects with the 8.2 object: 29 codes in
+  `fixtures/printer-errors.json`, each with a fixed sentence and a
+  triggering request, and a marker rule that no message holds request data;
+  wrongly typed arguments, a missing transport and a throwing payload limit
+  reject instead of trapping or hanging. `plan` and `statusPlan` return
+  objects whose writes are `Uint8Array`s; `executePlan` takes plan JSON or
+  either object. The editor rebuilds the plan JSON from the bytes, and the
+  plan test still matches all 397 records byte for byte; printer errors reach
+  the UI as `PrinterModuleError` with each code's sentence. The printer
+  module is 127 KB brotli. Still open from E2-10: `plan` refuses more than
+  50 MB of packed pixels per call, which batch jobs work around.
+||||||| 89fbb1e

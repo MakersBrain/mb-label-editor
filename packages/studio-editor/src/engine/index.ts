@@ -20,6 +20,7 @@ export {
 export * from './batch-jobs.js';
 export * from './inline-host.js';
 export * from './materialization.js';
+export * from './printer-error.js';
 export * from './printer-sdk-adapter.js';
 export * from './sdk-document.js';
 export * from './sdk-executor.js';
