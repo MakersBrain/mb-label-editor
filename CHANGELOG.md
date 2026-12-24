@@ -5,6 +5,13 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 ## Unreleased
 
+- **`Engine.measureText` takes one frame's request** (story E2-41), in the
+  `/engine` exports. `measureText(request: TextFrameRequest)` replaces
+  `measureText(document, frame)`: the new `TextFrameRequest` type holds the
+  frame, its story, the fonts the story names, an optional path, the
+  profile's dpi for the `bitmap-8x8` face, and the selected record with the
+  derived columns, locale and `currentDate`. Nothing implements or calls
+  `measureText` yet; E4 adds it.
 - **A batch starts printing at once** (story E2-45b). The executor passes the
   printer module the plan object, its writes still the module's
   `Uint8Array`s, instead of writing it out as plan JSON, and the printer SDK
