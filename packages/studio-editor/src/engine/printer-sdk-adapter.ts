@@ -12,6 +12,11 @@
  * the print, which renders each document to a page with the first and plans the pages with the second
  * (`createPrintMethods`). `createPrinterSdk` puts the three together over two modules in one host.
  *
+ * PDF and La Poste imports run in a third module, the Studio SDK's PDF module (`@makersbrain/studio-sdk/pdf`, story
+ * E2-38), which holds the PDF reader that the Studio module no longer does. The Studio methods load it through
+ * `PrinterSdkOptions.loadPdf` on their first PDF import, so a session that imports no PDF never fetches it; in the app
+ * only the engine worker loads it (`serveEngine`).
+ *
  * PDF imports, La Poste stamps and `render` draw through `createImageBitmap` and `OffscreenCanvas`, so they need a
  * browser or a worker.
  *
@@ -75,9 +80,36 @@ export interface StudioSdkWasm {
   renderBatchPdf: (input: string) => Uint8Array;
   planSheet: (planInputJson: string, layoutJson: string, optionsJson: string) => string;
   buildSheetPdf: (documentsJson: string, layoutJson: string, optionsJson: string) => Uint8Array;
-  normalizePdf: (bytes: Uint8Array, dpi: number, firstPageOnly: boolean) => string;
-  extractLaPostePdf: (code: string, bytes: Uint8Array, dpi: number) => string;
   renderMonoPage: (input: string) => SdkMonoPage;
+}
+
+/**
+ * The functions of the Studio SDK's PDF module that the adapter calls, as `@makersbrain/studio-sdk/pdf/web` exports
+ * them once its `init()` has run (story E2-38): the PDF import and La Poste stamps, whose rasters carry their grey
+ * pixels as a `Uint8Array`. Function properties, as in `StudioSdkWasm` (tests/studio-sdk-wasm-types.ts).
+ */
+export interface PdfSdkWasm {
+  normalizePdf: (bytes: Uint8Array, dpi: number, firstPageOnly: boolean) => SdkPdfPage[];
+  extractLaPostePdf: (code: string, bytes: Uint8Array, dpi: number) => SdkLaPosteStamp[];
+}
+
+/**
+ * A PDF page as the PDF module's `normalizePdf` returns it (`PdfPage` in the SDK's types): one byte a pixel, 0 for
+ * black and 255 for white, row by row, `rasterWidth` by `rasterHeight`; `page` and `sourcePage` both give the PDF
+ * page, from 1, and the size is the page's, in micrometres.
+ */
+export interface SdkPdfPage {
+  page: number;
+  sourcePage: number;
+  widthUm: number;
+  heightUm: number;
+  rasterWidth: number;
+  rasterHeight: number;
+  pixels: Uint8Array;
+}
+/** A La Poste stamp as the PDF module's `extractLaPostePdf` returns it (`LaPosteStamp`): a page with its slot, from 1. */
+export interface SdkLaPosteStamp extends SdkPdfPage {
+  slot: number;
 }
 
 /**
@@ -150,19 +182,16 @@ export interface PrinterSdkOptions {
   diagnostics?: (event: SheetDiagnostic) => void;
   /** Performance hook, called once as each render, measurement or record materialization starts. */
   onCall?: (call: PrinterSdkCall) => void;
+  /**
+   * Loads the PDF module, initialised (story E2-38). The adapter calls it as each PDF or La Poste import starts, so it
+   * should load the module once and give the same instance again; a load that fails fails that import. Without it, a
+   * PDF import fails with "The PDF import module is not loaded."
+   */
+  loadPdf?: () => PdfSdkWasm | Promise<PdfSdkWasm>;
 }
 
-interface NormalizedPage {
-  page: number;
-  widthUm: number;
-  heightUm: number;
-  rasterWidth: number;
-  rasterHeight: number;
-  pixels: ArrayLike<number>;
-}
-interface Stamp extends NormalizedPage {
-  slot: number;
-}
+type NormalizedPage = Pick<SdkPdfPage, 'page' | 'widthUm' | 'heightUm' | 'rasterWidth' | 'rasterHeight' | 'pixels'>;
+type Stamp = NormalizedPage & Pick<SdkLaPosteStamp, 'slot'>;
 /** Identity of an embedded WebAssembly SDK, as reported by its `buildInfo()` export. */
 export interface SdkBuildInfo {
   name: string;
@@ -272,21 +301,25 @@ export function createPrintMethods(renderer: PageRenderer, planner: PagePlanner)
  * `StudioSdkError` (story E2-36), or as a `DocumentMaterializationError` for a materialization.
  */
 export function createStudioMethods(module: StudioSdkWasm, options: PrinterSdkOptions = {}): StudioMethods {
-  const { diagnostics, onCall } = options;
+  const { diagnostics, onCall, loadPdf } = options;
   // Each function throws its wire error as a `StudioSdkError` (story E2-36).
   const studio = withStudioErrors(module);
-  // Extracted stamps are kept for the slot picker; bounded and packed so repeated inspection cannot grow without limit.
+  // The PDF module's too (story E2-38), wrapped once for each module `loadPdf` gives.
+  let pdf: { module: PdfSdkWasm; wrapped: PdfSdkWasm } | undefined;
+  const pdfModule = async (): Promise<PdfSdkWasm> => {
+    if (!loadPdf) throw new Error('The PDF import module is not loaded.');
+    const loaded = await loadPdf();
+    if (pdf?.module !== loaded) pdf = { module: loaded, wrapped: withStudioErrors(loaded) };
+    return pdf.wrapped;
+  };
+  // Extracted stamps are kept for the slot picker; bounded so repeated inspection cannot grow without limit. Their
+  // pixels are the PDF module's bytes (story E2-38).
   const stampCache = new Map<string, Stamp>();
   const STAMP_CACHE_LIMIT = 8;
   const rememberStamp = (id: string, stamp: Stamp) => {
-    const packed: Stamp = {
-      ...stamp,
-      pixels: stamp.pixels instanceof Uint8Array ? stamp.pixels : Uint8Array.from(stamp.pixels),
-    };
     stampCache.delete(id);
-    stampCache.set(id, packed);
+    stampCache.set(id, stamp);
     while (stampCache.size > STAMP_CACHE_LIMIT) stampCache.delete(stampCache.keys().next().value!);
-    return packed;
   };
   const recallStamp = (id: string) => {
     const stamp = stampCache.get(id);
@@ -428,7 +461,7 @@ export function createStudioMethods(module: StudioSdkWasm, options: PrinterSdkOp
       return documents.map((document) => studio.renderMonoPage(JSON.stringify(toThermalDocument(document))));
     },
     async importFirstPdfPage(data, dpi) {
-      const [page] = JSON.parse(studio.normalizePdf(data, dpi, true)) as NormalizedPage[];
+      const [page] = (await pdfModule()).normalizePdf(data, dpi, true);
       if (!page) throw new Error('PDF contains no page.');
       return {
         mimeType: 'image/png',
@@ -438,12 +471,12 @@ export function createStudioMethods(module: StudioSdkWasm, options: PrinterSdkOp
       };
     },
     async inspectLaPoste(data, format, options) {
-      const stamps = JSON.parse(studio.extractLaPostePdf(format, data, options?.dpi ?? 203)) as Stamp[];
+      const stamps = (await pdfModule()).extractLaPostePdf(format, data, options?.dpi ?? 203);
       return stamps
         .filter((stamp) => !options?.pages || options.pages.includes(stamp.page))
         .map((stamp) => {
           const id = `${format}:${stamp.page}:${stamp.slot}`;
-          const packed = rememberStamp(id, stamp);
+          rememberStamp(id, stamp);
           return {
             id,
             sourcePage: stamp.page,
@@ -451,16 +484,16 @@ export function createStudioMethods(module: StudioSdkWasm, options: PrinterSdkOp
             occupied: true,
             widthMm: 63.5,
             heightMm: 33.9,
-            preview: grayPreview(packed),
+            preview: grayPreview(stamp),
           };
         });
     },
     async laPosteSlotDocument(data, format, slot) {
       let stamp = recallStamp(slot.id);
       if (!stamp)
-        stamp = (JSON.parse(studio.extractLaPostePdf(format, data, 203)) as Stamp[]).find(
-          (item) => item.page === slot.sourcePage && item.slot === slot.slot,
-        );
+        stamp = (await pdfModule())
+          .extractLaPostePdf(format, data, 203)
+          .find((item) => item.page === slot.sourcePage && item.slot === slot.slot);
       if (!stamp) throw new Error('Selected La Poste slot is no longer available.');
       return imageDocument(await grayPng(stamp), `La Poste ${format} page ${stamp.page} slot ${stamp.slot}`);
     },

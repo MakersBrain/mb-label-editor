@@ -8,6 +8,7 @@ import {
   createPrinterMethods,
   createPrinterSdk,
   parseBuildInfo,
+  type PdfSdkWasm,
   type PrinterSdkWasm,
   type SdkBuildInfo,
   type SdkMonoPage,
@@ -53,8 +54,9 @@ const PRINTERS = [{ id: 'm110s', name: 'M110S', dpi: 203, protocol: 'm110', widt
 
 type FakeWasm = StudioSdkWasm &
   PrinterSdkWasm &
-  Record<keyof (StudioSdkWasm & PrinterSdkWasm), ReturnType<typeof vi.fn>>;
-/** A stand-in for both WebAssembly modules: JSON in, canned JSON or bytes out. */
+  PdfSdkWasm &
+  Record<keyof (StudioSdkWasm & PrinterSdkWasm & PdfSdkWasm), ReturnType<typeof vi.fn>>;
+/** A stand-in for the WebAssembly modules, the PDF module's functions included: JSON in, canned JSON or bytes out. */
 function fakeWasm(): FakeWasm {
   return {
     buildInfo: vi.fn(() => JSON.stringify(BUILD)),
@@ -83,12 +85,12 @@ function fakeWasm(): FakeWasm {
     statusPlan: vi.fn(() => ({ actions: [], protocol: 'brother' })),
     parseStatus: vi.fn(() => '{}'),
     printerCapabilities: vi.fn(() => JSON.stringify(PRINTERS)),
-    normalizePdf: vi.fn(() => '[]'),
-    extractLaPostePdf: vi.fn(() => '[]'),
+    normalizePdf: vi.fn(() => []),
+    extractLaPostePdf: vi.fn(() => []),
   } as unknown as FakeWasm;
 }
-/** What the worker's `load` gives: `wasm` as its Studio module. */
-const both = (wasm: FakeWasm): EngineModules => ({ studio: wasm });
+/** What the worker's `load` gives: `wasm` as its Studio module, and as its PDF module once an import loads it. */
+const both = (wasm: FakeWasm): EngineModules => ({ studio: wasm, loadPdf: async () => wasm });
 /** What the page holds: `wasm` as its printer module, and that module's build as the Studio one. */
 const pageOf = (wasm: FakeWasm): PageSdk => ({
   ...createPrinterMethods(wasm),
@@ -454,6 +456,50 @@ describe('arguments that cross to the worker', () => {
     await sdk.importFirstPdfPage(pdf, 203).catch(() => undefined);
     expect(pdf.byteLength).toBe(4);
     expect(worker.extractLaPostePdf).toHaveBeenCalledWith('L24A', new Uint8Array([37, 80, 68, 70]), 203);
+  });
+});
+
+describe('the PDF module, loaded in the worker on the first import (E2-38)', () => {
+  const pdf = new Uint8Array([37, 80, 68, 70]);
+
+  it('is loaded by the first PDF or La Poste import only, once for every later one', async () => {
+    const worker = fakeWasm();
+    const loadPdf = vi.fn(async () => worker);
+    const { sdk } = connect({ load: async () => ({ studio: worker, loadPdf }) });
+    const document = defaultDocument();
+    await sdk.validate(document);
+    await sdk.exportPng(document);
+    await sdk.measure!(document);
+    expect(loadPdf).not.toHaveBeenCalled();
+    await sdk.inspectLaPoste(pdf, 'L24A');
+    await sdk.importFirstPdfPage(pdf, 203).catch(() => undefined);
+    await sdk
+      .laPosteSlotDocument(pdf, 'L24A', {
+        id: 'L24A:1:1',
+        sourcePage: 1,
+        slot: 1,
+        occupied: true,
+        widthMm: 63.5,
+        heightMm: 33.9,
+        preview: { width: 1, height: 1, rgba: new Uint8Array(4) },
+      })
+      .catch(() => undefined);
+    expect(loadPdf).toHaveBeenCalledOnce();
+    expect(worker.extractLaPostePdf).toHaveBeenCalledTimes(2);
+    expect(worker.normalizePdf).toHaveBeenCalledWith(pdf, 203, true);
+  });
+
+  it('fails an import whose load failed with its error, and loads the module again for the next import', async () => {
+    const worker = fakeWasm();
+    const loadPdf = vi.fn(async () => worker).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { sdk } = connect({ load: async () => ({ studio: worker, loadPdf }) });
+    const failed = await sdk.importFirstPdfPage(pdf, 203).catch((thrown: unknown) => thrown);
+    expect(String(failed)).toBe('TypeError: Failed to fetch');
+    expect(worker.normalizePdf).not.toHaveBeenCalled();
+    await expect(sdk.importFirstPdfPage(pdf, 203)).rejects.toThrow('PDF contains no page.');
+    expect(loadPdf).toHaveBeenCalledTimes(2);
+    // The other calls never needed it.
+    await expect(sdk.validate(defaultDocument())).resolves.toEqual({ valid: true, errors: [] });
   });
 });
 
@@ -826,6 +872,18 @@ describe('a worker that stops (E2-32)', () => {
     expect(await sdk.validate(document)).toEqual({ valid: true, errors: [] });
     expect(workers).toHaveLength(3);
     expect(workers[2].terminated).toBe(false);
+  });
+
+  it('stops a worker whose PDF module traps, and the new worker loads its own on its first import (E2-38)', async () => {
+    const { sdk, workers } = restartable((worker, index) => {
+      if (index === 0) worker.extractLaPostePdf.mockImplementation(trap);
+    });
+    const pdf = new Uint8Array([37, 80, 68, 70]);
+    await expect(sdk.inspectLaPoste(pdf, 'L24A')).rejects.toThrow(STOPPED);
+    expect(workers[0].terminated).toBe(true);
+    await expect(sdk.inspectLaPoste(pdf, 'L24A')).resolves.toEqual([]);
+    expect(workers).toHaveLength(2);
+    expect(workers[1].wasm.extractLaPostePdf).toHaveBeenCalledOnce();
   });
 
   it('counts a call stack that ran out as a trap, and leaves other RangeErrors as they are', async () => {

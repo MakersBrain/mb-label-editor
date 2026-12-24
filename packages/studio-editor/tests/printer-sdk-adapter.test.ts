@@ -13,6 +13,7 @@ import {
   sdkBuildLabel,
   sdkBuildTitle,
   warmUpPrinterMethods,
+  type PdfSdkWasm,
   type PrinterSdkCall,
   type PrinterSdkWasm,
   type SdkMonoPage,
@@ -115,15 +116,16 @@ const stamps = () =>
     heightUm: 33_900,
     rasterWidth: 2,
     rasterHeight: 1,
-    pixels: [slot, 200 + slot],
+    pixels: new Uint8Array([slot, 200 + slot]),
   }));
 
 type FakeWasm = StudioSdkWasm &
   PrinterSdkWasm &
-  Record<keyof (StudioSdkWasm & PrinterSdkWasm), ReturnType<typeof vi.fn>>;
+  PdfSdkWasm &
+  Record<keyof (StudioSdkWasm & PrinterSdkWasm & PdfSdkWasm), ReturnType<typeof vi.fn>>;
 /**
- * A stand-in for both WebAssembly modules, the Studio functions and the printer ones: JSON in, canned JSON or bytes
- * out. A test passes it as both modules, unless it tells them apart.
+ * A stand-in for the WebAssembly modules, the Studio functions, the printer ones and the PDF module's: JSON in, canned
+ * JSON, bytes or rasters out. A test passes it as every module, unless it tells them apart.
  */
 function fakeWasm(): FakeWasm {
   return {
@@ -151,8 +153,8 @@ function fakeWasm(): FakeWasm {
     statusPlan: vi.fn(() => ({ actions: [], protocol: 'brother' })),
     parseStatus: vi.fn(() => '{}'),
     printerCapabilities: vi.fn(() => '[]'),
-    normalizePdf: vi.fn(() => '[]'),
-    extractLaPostePdf: vi.fn(() => JSON.stringify(stamps())),
+    normalizePdf: vi.fn(() => []),
+    extractLaPostePdf: vi.fn(() => stamps()),
   } as unknown as FakeWasm;
 }
 
@@ -551,7 +553,7 @@ describe('the La Poste stamp cache', () => {
 
   it('shows each inspected stamp in gray and builds its document without extracting it again', async () => {
     const wasm = fakeWasm();
-    const sdk = createPrinterSdk(wasm, wasm);
+    const sdk = createPrinterSdk(wasm, wasm, { loadPdf: () => wasm });
     const inspected = await sdk.inspectLaPoste(pdf, 'L24A');
     expect(inspected).toHaveLength(10);
     expect(slot(inspected, 9)).toMatchObject({ id: 'L24A:1:9', sourcePage: 1, slot: 9, widthMm: 63.5, heightMm: 33.9 });
@@ -565,13 +567,13 @@ describe('the La Poste stamp cache', () => {
 
   it('keeps the eight stamps used last and extracts an evicted one again', async () => {
     const wasm = fakeWasm();
-    const sdk = createPrinterSdk(wasm, wasm);
+    const sdk = createPrinterSdk(wasm, wasm, { loadPdf: () => wasm });
     const inspected = await sdk.inspectLaPoste(pdf, 'L24A');
     // Slots 0 and 1 were evicted; using slot 2 makes it the newest of 2..9.
     await sdk.laPosteSlotDocument(pdf, 'L24A', slot(inspected, 2));
     expect(wasm.extractLaPostePdf).toHaveBeenCalledTimes(1);
     // One more stamp evicts the oldest, slot 3, and keeps slot 2.
-    wasm.extractLaPostePdf.mockReturnValueOnce(JSON.stringify(stamps().slice(0, 1)));
+    wasm.extractLaPostePdf.mockReturnValueOnce(stamps().slice(0, 1));
     await sdk.inspectLaPoste(pdf, 'L12A', { pages: [1], dpi: 300 });
     expect(wasm.extractLaPostePdf).toHaveBeenCalledTimes(2);
     expect(wasm.extractLaPostePdf).toHaveBeenLastCalledWith('L12A', pdf, 300);
@@ -587,16 +589,17 @@ describe('the La Poste stamp cache', () => {
   });
 
   it('keeps each adapter’s cache to itself', async () => {
-    const first = createPrinterSdk(fakeWasm(), fakeWasm());
+    const other = fakeWasm();
+    const first = createPrinterSdk(other, other, { loadPdf: () => other });
     const inspected = await first.inspectLaPoste(pdf, 'L24A');
     const wasm = fakeWasm();
-    await createPrinterSdk(wasm, wasm).laPosteSlotDocument(pdf, 'L24A', slot(inspected, 9));
+    await createPrinterSdk(wasm, wasm, { loadPdf: () => wasm }).laPosteSlotDocument(pdf, 'L24A', slot(inspected, 9));
     expect(wasm.extractLaPostePdf).toHaveBeenCalledTimes(1);
   });
 
   it('fails when the slot is no longer in the PDF', async () => {
     const wasm = fakeWasm();
-    const sdk = createPrinterSdk(wasm, wasm);
+    const sdk = createPrinterSdk(wasm, wasm, { loadPdf: () => wasm });
     const [stamp] = await sdk.inspectLaPoste(pdf, 'L24A');
     await expect(sdk.laPosteSlotDocument(pdf, 'L24A', { ...stamp, id: 'L24A:2:0', sourcePage: 2 })).rejects.toThrow(
       'Selected La Poste slot is no longer available.',
@@ -656,5 +659,48 @@ describe('PNG helpers', () => {
   it('imageDocument defaults to a La Poste stamp at 203 dpi', async () => {
     const document = await imageDocument(fakePng(1, 1, [0, 0, 0, 255]), 'Stamp');
     expect(document.media).toMatchObject({ width: 63.5, height: 33.9, dpi: 203 });
+  });
+});
+
+describe('the PDF module (E2-38)', () => {
+  const pdf = new Uint8Array([37, 80, 68, 70]);
+  const page = { page: 1, sourcePage: 1, widthUm: 20_000, heightUm: 10_000, rasterWidth: 2, rasterHeight: 1 };
+
+  it('is loaded as each PDF or La Poste import starts, and by nothing else', async () => {
+    const wasm = fakeWasm();
+    wasm.normalizePdf.mockReturnValue([{ ...page, pixels: new Uint8Array([0, 255]) }]);
+    const loadPdf = vi.fn(() => wasm);
+    const sdk = createPrinterSdk(wasm, wasm, { loadPdf });
+    const document = defaultDocument();
+    await sdk.render(document);
+    await sdk.exportPdf([document]);
+    await sdk.validate(document);
+    expect(loadPdf).not.toHaveBeenCalled();
+    const imported = await sdk.importFirstPdfPage(pdf, 203);
+    expect(wasm.normalizePdf).toHaveBeenCalledWith(pdf, 203, true);
+    expect(imported).toMatchObject({ mimeType: 'image/png', widthMm: 20, heightMm: 10 });
+    // The fake canvas's PNG is its RGBA pixels after two bytes: the gray pixels, opaque.
+    expect([...imported.data.slice(2)]).toEqual([0, 0, 0, 255, 255, 255, 255, 255]);
+    await sdk.inspectLaPoste(pdf, 'L24A');
+    expect(loadPdf).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails the import, and only the import, when it is not there or does not load', async () => {
+    const wasm = fakeWasm();
+    await expect(createPrinterSdk(wasm, wasm).importFirstPdfPage(pdf, 203)).rejects.toThrow(
+      'The PDF import module is not loaded.',
+    );
+    const offline = createPrinterSdk(wasm, wasm, {
+      loadPdf: () => Promise.reject(new TypeError('Failed to fetch')),
+    });
+    await expect(offline.inspectLaPoste(pdf, 'L24A')).rejects.toThrow(new TypeError('Failed to fetch'));
+    await expect(offline.validate(defaultDocument())).resolves.toEqual({ valid: true, errors: [] });
+  });
+
+  it('refuses a PDF without a page, as before', async () => {
+    const wasm = fakeWasm();
+    await expect(createPrinterSdk(wasm, wasm, { loadPdf: () => wasm }).importFirstPdfPage(pdf, 203)).rejects.toThrow(
+      'PDF contains no page.',
+    );
   });
 });

@@ -15,6 +15,9 @@
  * the inline host and never compiles it; where `ready` carries none, the page has no inline host. The page compiles
  * the printer module itself: it is the small, printers-only build (story E2-18).
  *
+ * PDF and La Poste imports run in the Studio SDK's PDF module (story E2-38), which only the worker loads, on the first
+ * import (`EngineModules.loadPdf`): the page never fetches it, and neither does a worker before its first import.
+ *
  * What crosses, besides the arguments and results the method table types:
  *
  * - **Resolution stamps and proxies.** The arguments are plain data, as the table types them. A continuous document
@@ -105,6 +108,7 @@ import {
   type BrowserSdk,
   type PrinterMethods,
   type PrinterSdkCall,
+  type PdfSdkWasm,
   type PrinterSdkOptions,
   type SdkBuildInfo,
   type StudioSdkWasm,
@@ -315,12 +319,18 @@ const isDiagnostics = (value: unknown): value is DiagnosticsMessage =>
 /**
  * What the engine worker's `load` gives (story E2-34): the functions of its instance of the Studio module, and, where
  * it compiled the module itself (story E2-29), that `WebAssembly.Module`, which `ready` posts for the page to
- * instantiate as the inline host.
+ * instantiate as the inline host. It also gives how to load the PDF module (story E2-38), which `serveEngine` calls
+ * only once a PDF or La Poste import needs it.
  */
 export interface EngineModules {
   studio: StudioSdkWasm;
   /** The compiled Studio module. */
   module?: WebAssembly.Module;
+  /**
+   * Fetches, compiles and initialises the PDF module, and gives its functions. `serveEngine` calls it on the first
+   * import and keeps what it gives for the later ones; after a load that failed, the next import calls it again.
+   */
+  loadPdf?: () => Promise<PdfSdkWasm>;
 }
 
 /**
@@ -488,7 +498,9 @@ function trapGuard(): TrapGuard {
  *
  * A call in which the module traps fails with `engine.crashed` (story E2-32), and so does every later call, without
  * touching the module: the page then replaces the worker. A trap in the warm-up fails the start with the trap's
- * error, as a module that could not load does, so the page does not replace that worker again and again.
+ * error, as a module that could not load does, so the page does not replace that worker again and again. The PDF
+ * module, loaded on the first import (`EngineModules.loadPdf`, story E2-38), is guarded the same way: a trap in it
+ * stops the worker too, and the new worker loads the PDF module again on its first import.
  */
 export function serveEngine(
   load: () => EngineModules | Promise<EngineModules>,
@@ -510,10 +522,25 @@ export function serveEngine(
       throw adapterEngineError(error);
     }
     const module = loaded.module instanceof WebAssembly.Module ? loaded.module : undefined;
+    // The Studio module keeps the resource store (story E2-35); the PDF module reads no document and has none: a La
+    // Poste PDF that calls share stays in the bytes the worker keeps itself.
     const watch = missingWatch(loaded.studio);
     const studio = guard.guard(watch.module);
     const store = createResourceStore(studio);
-    const sdk = createStudioMethods(studio, { diagnostics });
+    const { loadPdf } = loaded;
+    // The PDF module, once an import has loaded it; a load that failed is forgotten, so the next import tries again.
+    let pdf: Promise<PdfSdkWasm> | undefined;
+    const pdfModule =
+      loadPdf &&
+      (() =>
+        (pdf ??= loadPdf().then(
+          (functions) => guard.guard(functions),
+          (error: unknown) => {
+            pdf = undefined;
+            throw error;
+          },
+        )));
+    const sdk = createStudioMethods(studio, { diagnostics, loadPdf: pdfModule });
     if (module) warmUp(studio);
     if (guard.trapped) throw adapterEngineError(guard.trap);
     const handler =

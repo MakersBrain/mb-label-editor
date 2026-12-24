@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { normalizePdf } from '@makersbrain/studio-sdk/node';
+import { normalizePdf } from '@makersbrain/studio-sdk/pdf/node';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import jsQR from 'jsqr';
 import { PDFDocument } from 'pdf-lib';
@@ -563,7 +563,7 @@ test('Labels from Sheets exports 1,000 physical pages from reviewed previews wit
   // The SDK imports at most 100 pages. Check both sides of the first copy boundary and the last page.
   const sample = await PDFDocument.create();
   for (const p of await sample.copyPages(pdf, [0, 99, 100, 101, 999])) sample.addPage(p);
-  const pages = JSON.parse(normalizePdf(await sample.save(), 203, false));
+  const pages = normalizePdf(await sample.save(), 203, false);
   const expected = [2, 2, 5, 6, 14];
   expect(pages).toHaveLength(expected.length);
   for (const [index, row] of expected.entries()) {

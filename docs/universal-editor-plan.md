@@ -2093,3 +2093,12 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   The module's store never evicts and WebAssembly memory never shrinks, so
   E2-31's 128 MiB cap no longer bounds module-held bytes until E2-42.
   Version 4 documents are unchanged.
+- 2026-12-24 — E2-38 is done, reviewed (mb-studio-sdk#4, #82). PDF import
+  (hayro) and La Poste extraction moved out of the Studio module into a
+  second module, `mb_studio_pdf`, that the worker loads only on the first
+  PDF call: the Studio module is 774,965 bytes brotli (1,904,895 before) and
+  the PDF module 1,266,550. The PDF glue is bundled into the worker and
+  precached; only its `.wasm` is fetched lazily, and a failed fetch can be
+  retried in Chromium, Firefox and WebKit. The PDF module has no resource
+  store; La Poste bytes stay in the worker's size-capped cache. Fixture PDFs
+  have recorded origins, and CI lists every browser spec after the build.
