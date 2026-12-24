@@ -7,10 +7,12 @@
  * execution. The host loads and initialises both and passes them in, so this package depends on neither SDK
  * (E0-16): `StudioSdkWasm` and `PrinterSdkWasm` type the functions the adapter calls.
  *
- * The adapter comes in three parts, so that each module can run in its own host (story E2-34): the Studio module's
- * methods (`createStudioMethods`, in the engine worker), the printer module's (`createPrinterMethods`, on the page) and
- * the print, which renders each document to a page with the first and plans the pages with the second
- * (`createPrintMethods`). `createPrinterSdk` puts the three together over two modules in one host.
+ * The adapter comes in parts, so that each module can run in its host (stories E2-34 and E2-45a): the Studio module's
+ * methods (`createStudioMethods`, in the engine worker), the printer module's (`createPrinterMethods`: its catalogue,
+ * media, status and execution on the page, its `plan` in the engine worker), and the print. A print renders each
+ * document to a page with the first and plans the pages with the second, in the host that holds both
+ * (`createPrintPlanner`, the engine worker), so the pages never cross; the page sends the job's documents in parts
+ * (`createPrintMethods`). `createPrinterSdk` puts them together over two modules in one host.
  *
  * PDF and La Poste imports run in a third module, the Studio SDK's PDF module (`@makersbrain/studio-sdk/pdf`, story
  * E2-38), which holds the PDF reader that the Studio module no longer does. The Studio methods load it through
@@ -27,7 +29,7 @@
 import { assertDocumentReadyForOutput } from '../core/continuous.js';
 import { defaultDocument, uuid, type LabelDocument, type Resource } from '../model/model.js';
 import { refusesBatch } from './batch-jobs.js';
-import { cancelledError } from './host.js';
+import { cancelledError, unknownError } from './host.js';
 import {
   DocumentMaterializationError,
   isZoneBatchPlanForRequest,
@@ -49,6 +51,7 @@ import {
   type PrinterDefinition,
   type PrinterSdk,
   type PrinterStatus,
+  type PrintJobOptions,
   type ProtocolPlan,
   type RasterPreview,
   type SdkCall,
@@ -162,7 +165,7 @@ export interface SdkMonoPage {
 }
 
 /** A page of one dot with a document's dpi and media, for the checks `plan` makes before it reads any dots. */
-const blankPage = ({ media }: LabelDocument): SdkMonoPage => ({
+export const blankPage = ({ media }: LabelDocument): SdkMonoPage => ({
   kind: 'mono',
   width: 1,
   height: 1,
@@ -207,12 +210,23 @@ export interface SdkBuildInfo {
 export type BrowserSdk = PrinterSdk &
   SheetExporter &
   DocumentMaterializer &
-  DocumentMeasurer & { readonly buildInfo: SdkBuildInfo; readonly printerBuildInfo: SdkBuildInfo };
+  DocumentMeasurer & {
+    readonly buildInfo: SdkBuildInfo;
+    readonly printerBuildInfo: SdkBuildInfo;
+    planPrint: NonNullable<PrinterSdk['planPrint']>;
+  };
 /** The options of a print, single or batch. */
 type PrintOptions = Parameters<PrinterSdk['plan']>[2];
 /**
+ * The documents of one job the page sends to the worker in one call (story E2-45a): the page posts each part in a task
+ * of its own, well under the 50 ms budget (E2-42 measured up to 101 ms at 4x for 255 documents in one), and the worker
+ * renders one part before it reads the next call, a preview's included.
+ */
+export const PRINT_PART_DOCUMENTS = 16;
+/**
  * The printer half of a print (story E2-34): the pages planned as one job on `printer`, by the printer module's
- * `plan`, with `batch: true` for a batch. The pages are not read after the call.
+ * `plan`, with `batch: true` for a batch. The pages are not read after the call. In the app it runs in the engine
+ * worker (story E2-45a), beside the Studio module that renders the pages.
  */
 export interface PagePlanner {
   planPages(
@@ -230,16 +244,42 @@ export interface PageRenderer {
   renderMonoPages(documents: LabelDocument[]): Promise<SdkMonoPage[]>;
 }
 /**
- * The members of `BrowserSdk` that the printer module alone serves, which the page keeps (story E2-28), with the
- * page plan of a print.
+ * The members of `BrowserSdk` that the printer module alone serves, with the plan of a print's pages (`planPages`). The
+ * page keeps the first (story E2-28) on the instance of the module the engine worker posted; the worker plans (story
+ * E2-45a).
  */
 export type PrinterMethods = Pick<
   BrowserSdk,
   'printerBuildInfo' | 'executePlan' | 'statusPlan' | 'parseStatus' | 'mediaPresets' | 'printerDefinitions'
 > &
   PagePlanner;
+/**
+ * The worker half of a print (story E2-45a), in the host that holds both modules: it renders a job's documents part by
+ * part and keeps their pages, then plans them, so the pages never leave it. The page sends the parts in order
+ * (`createPrintMethods`). `start` is the number of pages kept before the part, which the planner checks, so that a
+ * part never joins the pages of another job, or of a worker that stopped meanwhile. Each method takes a last `SdkCall`,
+ * which stays on the page.
+ */
+export interface PrintPlanner extends PagePlanner {
+  /** Renders `documents`, the part of job `job` that starts at page `start`, and keeps their pages: answers how many in all. */
+  renderPrintPart(job: number, start: number, documents: LabelDocument[], call?: SdkCall): Promise<number>;
+  /**
+   * Renders the last part of job `job`, then plans every page kept for it on `printer` in one call of the printer
+   * module, as one batch job with `options.batch`, and drops them.
+   */
+  planPrintPart(
+    job: number,
+    start: number,
+    documents: LabelDocument[],
+    printer: PrinterDefinition,
+    options: PrintJobOptions,
+    call?: SdkCall,
+  ): Promise<ProtocolPlan>;
+  /** Drops the pages kept for `job`, if any: the page gave the job up. */
+  dropPrint(job: number): Promise<void>;
+}
 /** The members of `BrowserSdk` that print: render with the Studio module, then plan with the printer module. */
-export type PrintMethods = Pick<BrowserSdk, 'plan' | 'planBatch'>;
+export type PrintMethods = Pick<BrowserSdk, 'plan' | 'planBatch' | 'planPrint'>;
 /**
  * The members of `BrowserSdk` that the Studio module alone serves, with the page render of a print: what the engine
  * worker serves (story E2-34).
@@ -269,29 +309,85 @@ export function createPrinterSdk(
 ): BrowserSdk {
   const documents = createStudioMethods(studio, options);
   const printer = createPrinterMethods(printers);
-  return { ...documents, ...printer, ...createPrintMethods(documents, printer) };
+  return { ...documents, ...printer, ...createPrintMethods(createPrintPlanner(documents, printer)) };
 }
 
 /**
- * The print (story E2-10): each document rendered to a page by `renderer`, then the pages planned as one job by
- * `planner`. A batch the printer module refuses whatever its pages show (`refusesBatch`) is refused before any render,
- * with the module's own text: `planner` gets a blank page per document, which carries the document's media. In the
- * app the renderer is the engine worker and the planner the page (story E2-34), and the pages cross between them.
+ * The worker half of a print (story E2-45a): the pages of each job, rendered by `renderer` part by part and kept here
+ * until `planner` plans them. A later part must start where the job's kept pages end, or it fails with
+ * `engine.unknown` and drops them. The pages are dropped once planned, whether the plan succeeds or not, and when the
+ * page gives the job up (`dropPrint`); a part whose render fails keeps the pages before it, so that the page may send it
+ * again (a `resource.missing` retry).
  */
-export function createPrintMethods(renderer: PageRenderer, planner: PagePlanner): PrintMethods {
+export function createPrintPlanner(renderer: PageRenderer, planner: PagePlanner): PrintPlanner {
+  const kept = new Map<number, SdkMonoPage[]>();
+  const render = async (job: number, start: number, documents: LabelDocument[]) => {
+    const before = start === 0 ? [] : kept.get(job);
+    if (before?.length !== start) {
+      kept.delete(job);
+      throw unknownError();
+    }
+    return [...before, ...(await renderer.renderMonoPages(documents))];
+  };
   return {
-    async plan(document, printer, options) {
-      assertDocumentReadyForOutput(document);
-      return planner.planPages(printer, await renderer.renderMonoPages([document]), options, false);
+    planPages: (printer, pages, options, batch) => planner.planPages(printer, pages, options, batch),
+    async renderPrintPart(job, start, documents, call) {
+      throwIfCancelled(call);
+      const pages = await render(job, start, documents);
+      kept.set(job, pages);
+      return pages.length;
     },
-    async planBatch(documents, printer, options) {
-      documents.forEach(assertDocumentReadyForOutput);
-      // `plan` throws its own error here, before the batch is rendered for nothing. Its answer is not used: a module
-      // that took such a batch after all would get the real pages below.
-      if (refusesBatch(documents, printer, options.copies))
-        await planner.planPages(printer, documents.map(blankPage), options, true);
-      return planner.planPages(printer, await renderer.renderMonoPages(documents), options, true);
+    async planPrintPart(job, start, documents, printer, options, call) {
+      throwIfCancelled(call);
+      const pages = await render(job, start, documents);
+      kept.delete(job);
+      return planner.planPages(printer, pages, options, !!options.batch);
     },
+    async dropPrint(job) {
+      kept.delete(job);
+    },
+  };
+}
+
+/**
+ * The print (stories E2-10 and E2-45a): each document rendered to a page, then the pages planned as one job, both by
+ * `planner`, the host that holds both modules (`createPrintPlanner`; in the app, the engine worker, so the pages never
+ * cross to the page). The documents go in parts of `PRINT_PART_DOCUMENTS`, each one call: between two of them the
+ * print stops once `call.signal` has fired, and a call made meanwhile, a preview's, runs before the next part. The
+ * last part also plans the pages, in one call of the printer module that runs to its end once started; a cancelled
+ * call's plan is dropped. A job given up after a part was sent drops the pages kept for it. A batch the printer module
+ * refuses whatever its pages show (`refusesBatch`) is refused before any render, with the module's own error:
+ * `planner` plans a blank page per document, which carries the document's media.
+ */
+export function createPrintMethods(planner: PrintPlanner): PrintMethods {
+  let jobs = 0;
+  const planPrint: NonNullable<PrinterSdk['planPrint']> = async ({ documents }, printer, options, call) => {
+    throwIfCancelled(call);
+    documents.forEach(assertDocumentReadyForOutput);
+    // `plan` throws its own error here, before the batch is rendered for nothing. Its answer is not used: a module
+    // that took such a batch after all would get the real pages below.
+    if (options.batch && refusesBatch(documents, printer, options.copies))
+      await planner.planPages(printer, documents.map(blankPage), options, true);
+    const job = ++jobs;
+    let start = 0;
+    let parted = false;
+    try {
+      while (documents.length - start > PRINT_PART_DOCUMENTS) {
+        throwIfCancelled(call);
+        parted = true;
+        start = await planner.renderPrintPart(job, start, documents.slice(start, start + PRINT_PART_DOCUMENTS), call);
+      }
+      throwIfCancelled(call);
+      return await planner.planPrintPart(job, start, documents.slice(start), printer, options, call);
+    } catch (error) {
+      if (parted) planner.dropPrint(job).catch(() => undefined);
+      throw error;
+    }
+  };
+  return {
+    planPrint,
+    plan: (document, printer, options) => planPrint({ documents: [document] }, printer, { ...options, batch: false }),
+    planBatch: (documents, printer, options) => planPrint({ documents }, printer, { ...options, batch: true }),
   };
 }
 
@@ -521,14 +617,43 @@ function nextTask(): Promise<void> {
 }
 
 /**
- * Makes the page's first printer calls once, each in a task of its own (story E2-34): the page compiles the printer
- * module itself, and V8 compiles each WebAssembly function on its first call, so the app's first calls would compile
- * them all in the one task that also updates the page. These are the printer catalogue and, for one printer of each
- * protocol, its media, its status plan and a status reading (the calls the worker made for the page in E2-29). A call
- * that fails has compiled what it ran all the same. `executePlan` and `plan` are left out: they need a printer or
- * pages, and a print waits on the printer anyway.
+ * A blank page of `preset` on `printer`, packed as the Studio module's `renderMonoPage` packs one, for the warm-up's
+ * `plan`: no Studio render, which would wait for the Studio module. Continuous stock gets 29 mm.
  */
-export async function warmUpPrinterMethods(methods: PrinterMethods): Promise<void> {
+function syntheticPage(printer: PrinterDefinition, preset: MediaPreset): SdkMonoPage {
+  const height = preset.heightMm || 29;
+  const dots = (millimetres: number) => Math.round((Math.round(millimetres * 1_000) * printer.dpi) / 25_400);
+  const width = dots(preset.widthMm);
+  return {
+    kind: 'mono',
+    width,
+    height: dots(height),
+    dpi: printer.dpi,
+    pixels: new Uint8Array(Math.ceil(width / 8) * dots(height)),
+    media: {
+      widthUm: Math.round(preset.widthMm * 1_000),
+      heightUm: Math.round(height * 1_000),
+      continuous: preset.shape === 'continuous',
+    },
+  };
+}
+
+/**
+ * Makes the page's first printer calls once, each in a task of its own (story E2-34): V8 compiles each WebAssembly
+ * function on its first call and keeps the code in the module, so the app's first calls would compile them all in the
+ * one task that also updates the page. These are the printer catalogue and, for one printer of each protocol, its
+ * media, its status plan and a status reading (the calls the worker made for the page in E2-29). A call that fails has
+ * compiled what it ran all the same. `executePlan` is left out: it needs a printer.
+ *
+ * The engine worker makes them on its own instance before it posts the printer module (story E2-45a), with `plan`: for
+ * one printer of each protocol, a one-page plan of a synthetic blank page of its first preset (`syntheticPage`), so the
+ * worker's first print does not compile the planner either. The page makes them, without `plan`, only where it
+ * compiled the module itself.
+ */
+export async function warmUpPrinterMethods(
+  methods: PrinterMethods,
+  { plan = false }: { plan?: boolean } = {},
+): Promise<void> {
   const attempt = async (call: () => Promise<unknown> | undefined) => {
     await nextTask();
     try {
@@ -541,15 +666,22 @@ export async function warmUpPrinterMethods(methods: PrinterMethods): Promise<voi
   await attempt(async () => (printers = await methods.printerDefinitions()));
   const byProtocol = new Map(printers.map((printer) => [printer.protocols[0], printer]));
   for (const printer of byProtocol.values()) {
-    await attempt(() => methods.mediaPresets?.(printer));
+    let presets: MediaPreset[] = [];
+    await attempt(async () => (presets = (await methods.mediaPresets?.(printer)) ?? []));
+    const [preset] = presets;
+    if (plan && preset)
+      await attempt(() =>
+        methods.planPages(printer, [syntheticPage(printer, preset)], { copies: 1, streaming: true }, false),
+      );
     await attempt(() => methods.statusPlan?.(printer));
     await attempt(() => methods.parseStatus?.(printer, [warmUpStatus()]));
   }
 }
 
 /**
- * The printer methods of `BrowserSdk` and the page plan of a print, from the printer module alone: the page makes them
- * of its own instance, and `createPrinterSdk` of the module it is given.
+ * The printer methods of `BrowserSdk` and the plan of a print's pages, from the printer module alone: the page makes
+ * them of its instance for the catalogue, media, status and execution, the engine worker of its own for the plan (story
+ * E2-45a), and `createPrinterSdk` of the module it is given.
  */
 export function createPrinterMethods(printers: PrinterSdkWasm): PrinterMethods {
   return {

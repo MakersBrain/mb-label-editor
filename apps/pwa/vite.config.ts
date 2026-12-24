@@ -27,7 +27,8 @@ const gitShortHash = (cwd: string): string | undefined => {
 };
 /**
  * The two SDK packages whose WebAssembly modules the app loads (story E2-18), with each module's name: the engine
- * worker compiles the Studio module and the page the printer module (story E2-34).
+ * worker compiles both (stories E2-34 and E2-45a) and posts them to the page, which compiles the printer module itself
+ * only where the worker posts none.
  */
 const ENGINE_PACKAGES = [
   ['@makersbrain/studio-sdk', 'mb_studio_wasm_bg.wasm'],

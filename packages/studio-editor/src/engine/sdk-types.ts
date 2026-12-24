@@ -248,6 +248,19 @@ export interface SdkCall {
 export interface DocumentMeasurer {
   measure(document: LabelDocument, call?: SdkCall): Promise<DocumentMeasurement>;
 }
+/** The documents of one print job (story E2-45a), resolved for output: one for a single print, or a batch. */
+export interface PrintSource {
+  documents: LabelDocument[];
+}
+/** The options of one print job: those of `plan`, and `batch` to plan the documents as one batch job. */
+export interface PrintJobOptions {
+  copies: number;
+  density?: number;
+  streaming?: boolean;
+  lzo?: boolean;
+  continuous?: ContinuousPrintOptions;
+  batch?: boolean;
+}
 export interface PrinterSdk extends Partial<DocumentMeasurer> {
   /** Validates an unmodified canonical value so schema-unknown fields cannot be lost by an adapter. */
   validateCanonical(value: unknown): Promise<{ valid: boolean; errors: string[] }>;
@@ -282,6 +295,17 @@ export interface PrinterSdk extends Partial<DocumentMeasurer> {
       lzo?: boolean;
       continuous?: ContinuousPrintOptions;
     },
+  ): Promise<ProtocolPlan>;
+  /**
+   * Renders and plans one print job where both modules are (story E2-45a): `plan` and `planBatch` in one call, which
+   * the direct print routes make. `options.batch` plans the documents as one batch job, as `planBatch` does. Rendering
+   * goes in chunks, and `call.signal` stops it between two of them; the plan step runs to its end once started.
+   */
+  planPrint?(
+    source: PrintSource,
+    printer: PrinterDefinition,
+    options: PrintJobOptions,
+    call?: SdkCall,
   ): Promise<ProtocolPlan>;
   /** Executes a protocol plan through the canonical printer-SDK browser adapter. */
   executePlan?: ProtocolPlanExecutor;

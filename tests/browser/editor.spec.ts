@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFile } from 'node:fs/promises';
 import { drawShape } from './draw-shape.js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './engine-fixture.js';
 import { PDFDocument } from 'pdf-lib';
 import { labelFileTypes } from '../../packages/studio-editor/src/formats/files.js';
 import { openPanel, panelButton } from './panels.js';
@@ -1512,120 +1513,132 @@ test('webp imports transcode to a printable halftone png', async ({ page }) => {
   await expect(page.locator('.media ~ .error, .error')).toHaveCount(0);
 });
 
-test('the compiled SDK builds a Brother status plan and decodes the reply', async ({ page }) => {
-  await page.goto('/');
-  const probe = await page.evaluate(async () => {
-    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
-    const sdk = await loadPrinterSdk();
-    const printers = await sdk.printerDefinitions();
-    const brother = printers.find((item) => item.id === 'ql-1110nwb')!;
-    const plan = await sdk.statusPlan!(brother);
-    const reply = new Uint8Array(32);
-    reply.set([0x80, 0x20, 0x42]);
-    reply[10] = 62;
-    reply[11] = 0x0b;
-    reply[17] = 29;
-    reply[8] = 1;
-    const parsed = await sdk.parseStatus!(brother, [reply]);
-    let unsupported = {};
-    try {
-      await sdk.statusPlan!(printers.find((item) => item.id === 'pm241')!);
-    } catch (error) {
-      // The printer module's wire error, with its code's fixed message (story E2-37).
-      const { name, code, message } = error as Error & { code: string };
-      unsupported = { name, code, message };
-    }
-    return {
-      request: [...(plan.actions.filter((action) => action.type === 'write').at(-1) as { data: Uint8Array }).data],
-      last: plan.actions.at(-1)?.type,
-      validate: (plan.actions.at(-1) as { validate?: string }).validate,
-      raster: plan.actions.some((action) => action.type === 'write' && action.chunkable),
-      status: {
-        width: parsed.mediaWidthMm,
-        length: parsed.mediaLengthMm,
-        type: parsed.mediaType,
-        errors: parsed.errors,
-      },
-      unsupported,
-    };
-  });
-  expect(probe.request).toEqual([0x1b, 0x69, 0x53]);
-  expect(probe.last).toBe('wait-response');
-  expect(probe.validate).toBe('brother-status32');
-  expect(probe.raster).toBe(false);
-  expect(probe.status).toEqual({ width: 62, length: 29, type: 'die-cut', errors: ['no media'] });
-  expect(probe.unsupported).toEqual({
-    name: 'PrinterModuleError',
-    code: 'printer.status_unsupported',
-    message: 'This printer cannot report its status.',
-  });
-});
+test(
+  'the compiled SDK builds a Brother status plan and decodes the reply',
+  { tag: '@direct-print' },
+  async ({ page }) => {
+    await page.goto('/');
+    const probe = await page.evaluate(async () => {
+      const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
+      const sdk = await loadPrinterSdk();
+      const printers = await sdk.printerDefinitions();
+      const brother = printers.find((item) => item.id === 'ql-1110nwb')!;
+      const plan = await sdk.statusPlan!(brother);
+      const reply = new Uint8Array(32);
+      reply.set([0x80, 0x20, 0x42]);
+      reply[10] = 62;
+      reply[11] = 0x0b;
+      reply[17] = 29;
+      reply[8] = 1;
+      const parsed = await sdk.parseStatus!(brother, [reply]);
+      let unsupported = {};
+      try {
+        await sdk.statusPlan!(printers.find((item) => item.id === 'pm241')!);
+      } catch (error) {
+        // The printer module's wire error, with its code's fixed message (story E2-37).
+        const { name, code, message } = error as Error & { code: string };
+        unsupported = { name, code, message };
+      }
+      return {
+        request: [...(plan.actions.filter((action) => action.type === 'write').at(-1) as { data: Uint8Array }).data],
+        last: plan.actions.at(-1)?.type,
+        validate: (plan.actions.at(-1) as { validate?: string }).validate,
+        raster: plan.actions.some((action) => action.type === 'write' && action.chunkable),
+        status: {
+          width: parsed.mediaWidthMm,
+          length: parsed.mediaLengthMm,
+          type: parsed.mediaType,
+          errors: parsed.errors,
+        },
+        unsupported,
+      };
+    });
+    expect(probe.request).toEqual([0x1b, 0x69, 0x53]);
+    expect(probe.last).toBe('wait-response');
+    expect(probe.validate).toBe('brother-status32');
+    expect(probe.raster).toBe(false);
+    expect(probe.status).toEqual({ width: 62, length: 29, type: 'die-cut', errors: ['no media'] });
+    expect(probe.unsupported).toEqual({
+      name: 'PrinterModuleError',
+      code: 'printer.status_unsupported',
+      message: 'This printer cannot report its status.',
+    });
+  },
+);
 
-test('the compiled SDK queries Phomemo status and decodes notification frames', async ({ page }) => {
-  await page.goto('/');
-  const probe = await page.evaluate(async () => {
-    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
-    const sdk = await loadPrinterSdk();
-    const printers = await sdk.printerDefinitions();
-    const phomemo = printers.find((item) => item.id === 'm110')!;
-    const plan = await sdk.statusPlan!(phomemo);
-    const parsed = await sdk.parseStatus!(phomemo, [
-      Uint8Array.from([0x1a, 0x04, 0xa2]),
-      Uint8Array.from([0x1a, 0x05, 0x98]),
-      Uint8Array.from([0x1a, 0x06, 0x88]),
-      Uint8Array.from([0x1a, 0x08, 0x4d, 0x42, 0x31]),
-    ]);
-    return {
-      subscribes: plan.actions[0]?.type,
-      queries: plan.actions
-        .filter((action) => action.type === 'write')
-        .map((action) => [...(action as { data: Uint8Array }).data]),
-      status: {
-        battery: parsed.battery,
-        cover: parsed.cover,
-        paper: parsed.paper,
-        serial: parsed.serial,
-        errors: parsed.errors,
-      },
-    };
-  });
-  expect(probe.subscribes).toBe('subscribe');
-  expect(probe.queries[0]).toEqual([0x1f, 0x11, 0x08]);
-  expect(probe.queries).toHaveLength(6);
-  expect(probe.status).toEqual({ battery: 5, cover: 'closed', paper: 'out', serial: 'MB1', errors: ['no media'] });
-});
+test(
+  'the compiled SDK queries Phomemo status and decodes notification frames',
+  { tag: '@direct-print' },
+  async ({ page }) => {
+    await page.goto('/');
+    const probe = await page.evaluate(async () => {
+      const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
+      const sdk = await loadPrinterSdk();
+      const printers = await sdk.printerDefinitions();
+      const phomemo = printers.find((item) => item.id === 'm110')!;
+      const plan = await sdk.statusPlan!(phomemo);
+      const parsed = await sdk.parseStatus!(phomemo, [
+        Uint8Array.from([0x1a, 0x04, 0xa2]),
+        Uint8Array.from([0x1a, 0x05, 0x98]),
+        Uint8Array.from([0x1a, 0x06, 0x88]),
+        Uint8Array.from([0x1a, 0x08, 0x4d, 0x42, 0x31]),
+      ]);
+      return {
+        subscribes: plan.actions[0]?.type,
+        queries: plan.actions
+          .filter((action) => action.type === 'write')
+          .map((action) => [...(action as { data: Uint8Array }).data]),
+        status: {
+          battery: parsed.battery,
+          cover: parsed.cover,
+          paper: parsed.paper,
+          serial: parsed.serial,
+          errors: parsed.errors,
+        },
+      };
+    });
+    expect(probe.subscribes).toBe('subscribe');
+    expect(probe.queries[0]).toEqual([0x1f, 0x11, 0x08]);
+    expect(probe.queries).toHaveLength(6);
+    expect(probe.status).toEqual({ battery: 5, cover: 'closed', paper: 'out', serial: 'MB1', errors: ['no media'] });
+  },
+);
 
-test('the SDK lists the media a model can carry and names what it reported', async ({ page }) => {
-  await page.goto('/');
-  const probe = await page.evaluate(async () => {
-    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
-    const sdk = await loadPrinterSdk();
-    const printers = await sdk.printerDefinitions();
-    const find = (id: string) => printers.find((item) => item.id === id)!;
-    const list = async (id: string) => (await sdk.mediaPresets!(find(id))).map((item) => item.id);
-    const brother = await sdk.mediaPresets!(find('ql-1110nwb'));
-    const reply = new Uint8Array(32);
-    reply.set([0x80, 0x20, 0x42]);
-    reply[10] = 62;
-    reply[11] = 0x0b;
-    reply[17] = 29;
-    const status = await sdk.parseStatus!(find('ql-1110nwb'), [reply]);
-    return {
-      brother: brother.map((item) => item.id),
-      narrow: await list('m110'),
-      wide: await list('m200'),
-      tape: await list('p12'),
-      media: status.media?.name,
-    };
-  });
-  expect(probe.brother).toContain('62x29');
-  expect(probe.brother).toContain('102x152');
-  expect(probe.narrow).toContain('40x30');
-  expect(probe.narrow).not.toContain('60x40');
-  expect(probe.wide).toContain('60x40');
-  expect(probe.tape.every((id) => ['30x6', '50x12', '40x12', '30x12'].includes(id))).toBe(true);
-  expect(probe.media).toBe('62mm x 29mm');
-});
+test(
+  'the SDK lists the media a model can carry and names what it reported',
+  { tag: '@direct-print' },
+  async ({ page }) => {
+    await page.goto('/');
+    const probe = await page.evaluate(async () => {
+      const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
+      const sdk = await loadPrinterSdk();
+      const printers = await sdk.printerDefinitions();
+      const find = (id: string) => printers.find((item) => item.id === id)!;
+      const list = async (id: string) => (await sdk.mediaPresets!(find(id))).map((item) => item.id);
+      const brother = await sdk.mediaPresets!(find('ql-1110nwb'));
+      const reply = new Uint8Array(32);
+      reply.set([0x80, 0x20, 0x42]);
+      reply[10] = 62;
+      reply[11] = 0x0b;
+      reply[17] = 29;
+      const status = await sdk.parseStatus!(find('ql-1110nwb'), [reply]);
+      return {
+        brother: brother.map((item) => item.id),
+        narrow: await list('m110'),
+        wide: await list('m200'),
+        tape: await list('p12'),
+        media: status.media?.name,
+      };
+    });
+    expect(probe.brother).toContain('62x29');
+    expect(probe.brother).toContain('102x152');
+    expect(probe.narrow).toContain('40x30');
+    expect(probe.narrow).not.toContain('60x40');
+    expect(probe.wide).toContain('60x40');
+    expect(probe.tape.every((id) => ['30x6', '50x12', '40x12', '30x12'].includes(id))).toBe(true);
+    expect(probe.media).toBe('62mm x 29mm');
+  },
+);
 
 test('the label takes its size from the media the printer reports', async ({ page }) => {
   await page.goto('/');
@@ -1794,55 +1807,57 @@ test('the print route follows the selected printer and stays where it is put', a
   await expect(route).toHaveValue('bluetooth');
 });
 
-test('the compiled SDK drops the pacing when the transport streams and rejects unqualified LZO compression', async ({
-  page,
-}) => {
-  await page.goto('/');
-  const probe = await page.evaluate(async () => {
-    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
-    const sdk = await loadPrinterSdk();
-    const printer = (await sdk.printerDefinitions()).find((item) => item.id === 'm110')!;
-    const document = {
-      version: 4 as const,
-      id: 'pace',
-      title: 'Pace',
-      media: {
-        width: 40,
-        height: 30,
-        unit: 'mm' as const,
-        dpi: 203,
-        orientation: 'portrait' as const,
-        printableBounds: { x: 0, y: 0, width: 40, height: 30 },
-        shape: 'rectangle' as const,
-      },
-      coordinateSystem: { unit: 'mm' as const, origin: 'top-left' as const },
-      elements: [],
-      resources: [],
-      fonts: [],
-      createdAt: '2026-01-01T00:00:00Z',
-      modifiedAt: '2026-01-01T00:00:00Z',
-    };
-    const bytes = async (options: Record<string, unknown>) => {
-      const plan = await sdk.plan(document as never, printer, { copies: 1, ...options });
-      const raster = plan.actions.find((action) => action.type === 'write' && action.chunkable) as {
-        data: Uint8Array;
-        delayAfterMs: number;
+test(
+  'the compiled SDK drops the pacing when the transport streams and rejects unqualified LZO compression',
+  { tag: '@direct-print' },
+  async ({ page }) => {
+    await page.goto('/');
+    const probe = await page.evaluate(async () => {
+      const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
+      const sdk = await loadPrinterSdk();
+      const printer = (await sdk.printerDefinitions()).find((item) => item.id === 'm110')!;
+      const document = {
+        version: 4 as const,
+        id: 'pace',
+        title: 'Pace',
+        media: {
+          width: 40,
+          height: 30,
+          unit: 'mm' as const,
+          dpi: 203,
+          orientation: 'portrait' as const,
+          printableBounds: { x: 0, y: 0, width: 40, height: 30 },
+          shape: 'rectangle' as const,
+        },
+        coordinateSystem: { unit: 'mm' as const, origin: 'top-left' as const },
+        elements: [],
+        resources: [],
+        fonts: [],
+        createdAt: '2026-01-01T00:00:00Z',
+        modifiedAt: '2026-01-01T00:00:00Z',
       };
-      return { delay: raster.delayAfterMs, length: raster.data.length };
-    };
-    return {
-      paced: await bytes({}),
-      streamed: await bytes({ streaming: true }),
-      compression: await bytes({ streaming: true, lzo: true }).catch(
-        (error: Error & { code: string }) => `${error.code}: ${error.message}`,
-      ),
-    };
-  });
-  expect(probe.paced.delay).toBe(20);
-  expect(probe.streamed.delay).toBe(0);
-  expect(probe.streamed.length).toBe(probe.paced.length);
-  expect(probe.compression).toBe('plan.unsupported: The printer does not support this print setting.');
-});
+      const bytes = async (options: Record<string, unknown>) => {
+        const plan = await sdk.plan(document as never, printer, { copies: 1, ...options });
+        const raster = plan.actions.find((action) => action.type === 'write' && action.chunkable) as {
+          data: Uint8Array;
+          delayAfterMs: number;
+        };
+        return { delay: raster.delayAfterMs, length: raster.data.length };
+      };
+      return {
+        paced: await bytes({}),
+        streamed: await bytes({ streaming: true }),
+        compression: await bytes({ streaming: true, lzo: true }).catch(
+          (error: Error & { code: string }) => `${error.code}: ${error.message}`,
+        ),
+      };
+    });
+    expect(probe.paced.delay).toBe(20);
+    expect(probe.streamed.delay).toBe(0);
+    expect(probe.streamed.length).toBe(probe.paced.length);
+    expect(probe.compression).toBe('plan.unsupported: The printer does not support this print setting.');
+  },
+);
 
 test('a dialog the app mounts outside the editor still carries its styling', async ({ page }) => {
   await page.goto('/');

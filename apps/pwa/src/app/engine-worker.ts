@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The engine worker (story E2-28): it loads the Studio SDK's WebAssembly module and serves today's adapter's document
- * methods to the page (`loadPrinterSdk` in printer-sdk.ts); the page loads the printer SDK's module itself (story
- * E2-34). The worker lives in the app because the editor package imports neither SDK; it passes the module to the
- * package's `serveEngine`.
+ * The engine worker (story E2-28): it loads the Studio SDK's WebAssembly module and the printer SDK's, and serves
+ * today's adapter's document methods and the print to the page (`loadPrinterSdk` in printer-sdk.ts). The worker lives
+ * in the app because the editor package imports neither SDK; it passes the modules to the package's `serveEngine`.
  *
- * The worker compiles the Studio module, not the page (stories E2-29 and E2-34): it compiles it while it downloads
- * (`compileModule`, from its bytes where the browser cannot) and instantiates it, and gives `serveEngine` the compiled
- * `WebAssembly.Module` too, which makes the inline host's calls once and posts it in `ready` for the page to
- * instantiate as its inline host.
+ * The worker compiles both modules, not the page (stories E2-29, E2-34 and E2-45a): it compiles each while it
+ * downloads (`compileModule`, from its bytes where the browser cannot) and instantiates it, and gives `serveEngine` the
+ * compiled `WebAssembly.Module` too. `serveEngine` makes the page's printer calls and a one-page plan once on the
+ * printer module and posts it as soon as it is warm, without waiting for the Studio module, for the page to
+ * instantiate for its printer calls; it makes the inline host's calls once on the Studio module and posts it in
+ * `ready`, for the page to instantiate as its inline host. A print renders and plans its pages here, with both.
  *
  * PDF and La Poste imports run in the Studio SDK's PDF module (story E2-38), which holds the PDF reader the Studio
  * module no longer does. Only this worker loads it, and only on the first import (`loadPdf`): its module is fetched
@@ -19,17 +20,28 @@
  */
 import initPdf, * as pdf from '@makersbrain/studio-sdk/pdf/web';
 import initStudio, * as studio from '@makersbrain/studio-sdk/web';
+import initPrinters, * as printers from '@makersbrain/printer-sdk/web';
 // The modules the glue would fetch itself; vite.config.ts names them, since the package exports no path to them.
 import studioModuleUrl from '@makersbrain/studio-sdk/module.wasm?url';
 import pdfModuleUrl from '@makersbrain/studio-sdk/pdf/module.wasm?url';
+import printerModuleUrl from '@makersbrain/printer-sdk/module.wasm?url';
 import { compileModule, serveEngine } from '@makersbrain/studio-editor/engine';
 
-serveEngine(async () => {
-  const module = await compileModule(fetch(studioModuleUrl));
-  await initStudio({ module_or_path: module });
-  // The warm-up's calls are reported too, before `ready`.
-  return { studio: import.meta.env.MODE === 'test' ? reported(studio) : studio, module, loadPdf };
-});
+serveEngine(
+  async () => {
+    const module = await compileModule(fetch(studioModuleUrl));
+    await initStudio({ module_or_path: module });
+    // The warm-up's calls are reported too, before `ready`.
+    return { studio: import.meta.env.MODE === 'test' ? reported(studio) : studio, module, loadPdf };
+  },
+  undefined,
+  // Called at once: the printer module loads beside the Studio module, and goes to the page before it.
+  async () => {
+    const module = await compileModule(fetch(printerModuleUrl));
+    await initPrinters({ module_or_path: module });
+    return { printers: import.meta.env.MODE === 'test' ? reported(printers) : printers, module };
+  },
+);
 
 /**
  * Fetches, compiles and initialises the PDF module, for the first import. `serveEngine` keeps what it gives, and calls

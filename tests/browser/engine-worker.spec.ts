@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './engine-fixture.js';
 import { openPanel } from './panels.js';
 import { serveRelease } from './release-server.js';
 
@@ -11,48 +12,17 @@ import { serveRelease } from './release-server.js';
  * and WebKit too.
  *
  * Each module runs in its host (E2-34): the worker loads the Studio module, compiles it and posts it in `ready`, and the
- * page instantiates it as its inline host without compiling it (E2-29); the page compiles the printer module itself,
- * the small printers-only build (E2-18). A print renders its pages in the worker and plans them on the page. The
- * project `chromium-module-withheld` of playwright.config.ts runs this spec again with `withholdModule`: the page
- * receives `ready` without the module, as where a browser cannot post one, and then has no inline host.
+ * page instantiates it as its inline host without compiling it (E2-29). Since E2-45a the worker compiles the printer
+ * module too, the small printers-only build (E2-18), warms it up and posts it in a message of its own before `ready`;
+ * the page instantiates it for the catalogue, the status and `execute`. A print renders and plans in the worker. The
+ * project `chromium-module-withheld` of playwright.config.ts runs this spec again with `withholdModule`
+ * (./engine-fixture.ts): the page receives neither module, as where a browser cannot post one, and then has no inline
+ * host and compiles the printer module itself.
  */
-const test = base.extend<{ withholdModule: boolean }>({
-  withholdModule: [false, { option: true }],
-  page: async ({ page, withholdModule }, use) => {
-    if (withholdModule) await page.addInitScript(withholdEngineModule);
-    await use(page);
-  },
-});
-
-/** Hands each listener of a worker's messages its `ready` without the module (an init script). */
-function withholdEngineModule() {
-  type Listener = (this: Worker, event: MessageEvent) => unknown;
-  const wrappers = new WeakMap<Listener, Listener>();
-  const { addEventListener, removeEventListener } = Worker.prototype;
-  const wrapped = (listener: Listener) => {
-    let wrapper = wrappers.get(listener);
-    if (!wrapper) {
-      wrapper = function (this: Worker, event: MessageEvent) {
-        const data = event.data as { type?: unknown; module?: unknown } | null;
-        if (data?.type !== 'ready' || !('module' in data)) return listener.call(this, event);
-        const { module: _module, ...withheld } = data;
-        return listener.call(this, new MessageEvent('message', { data: withheld }));
-      };
-      wrappers.set(listener, wrapper);
-    }
-    return wrapper;
-  };
-  Worker.prototype.addEventListener = function (this: Worker, type: string, listener: unknown, options?: unknown) {
-    const own = type === 'message' && typeof listener === 'function' ? wrapped(listener as Listener) : listener;
-    return addEventListener.call(this, type, own as EventListener, options as AddEventListenerOptions);
-  } as typeof addEventListener;
-  Worker.prototype.removeEventListener = function (this: Worker, type: string, listener: unknown, options?: unknown) {
-    const own = (type === 'message' && wrappers.get(listener as Listener)) || listener;
-    return removeEventListener.call(this, type, own as EventListener, options as EventListenerOptions);
-  } as typeof removeEventListener;
-}
-
-/** The module functions the page may call itself: the printer module's build, catalogue, media, status and plan. */
+/**
+ * The module functions the page may call itself: the printer module's build, catalogue, media, status and execute, and
+ * its plan, which the page makes only where it warms up a module it compiled itself (E2-45a).
+ */
 const PRINTER_FUNCTIONS = [
   'buildInfo',
   'printerCapabilities',
@@ -67,7 +37,7 @@ const root = new URL('../../', import.meta.url).pathname;
 const glue = (name: string) => `/@fs${fileURLToPath(import.meta.resolve(`${name}/web`))}`;
 const GLUE = { studioGlue: glue('@makersbrain/studio-sdk'), printerGlue: glue('@makersbrain/printer-sdk') };
 
-test('the page compiles only the printer module, and instantiates the Studio module the worker posts', async ({
+test('the page compiles no module, and instantiates both modules the worker posts', async ({
   page,
   withholdModule,
 }) => {
@@ -133,10 +103,13 @@ test('the page compiles only the printer module, and instantiates the Studio mod
       (window as unknown as { __mbWasm: { compiled: string[]; instantiated: { own: number; posted: number } } })
         .__mbWasm,
   );
-  // One compile on the page, of the printer module, while it downloads; the Studio module, posted or not, never.
-  expect(seen.compiled).toHaveLength(1);
-  expect(seen.compiled[0]).toMatch(/^compileStreaming \/.*mb_printer_wasm_bg\.wasm$/);
-  expect(seen.instantiated).toEqual({ own: 1, posted: withholdModule ? 0 : 1 });
+  // The page compiles nothing: the worker posts both modules (E2-45a). Where it posts none, the page compiles the
+  // printer module, while it downloads, and the Studio module never.
+  if (withholdModule) {
+    expect(seen.compiled).toHaveLength(1);
+    expect(seen.compiled[0]).toMatch(/^compileStreaming \/.*mb_printer_wasm_bg\.wasm$/);
+  } else expect(seen.compiled).toEqual([]);
+  expect(seen.instantiated).toEqual(withholdModule ? { own: 1, posted: 0 } : { own: 0, posted: 2 });
 });
 
 test("the footer shows the Studio SDK's version and names both builds in its tooltip", async ({ page }) => {
@@ -292,7 +265,7 @@ test('the PDF module loads in the worker on the first PDF import, and never on t
   expect(requested).toHaveLength(before);
 });
 
-test('a print renders in the worker and plans on the page, as in one host, and the inline store holds nothing', async ({
+test('a print renders and plans in the worker, as in one host, and the inline store holds nothing', async ({
   page,
   withholdModule,
 }) => {
@@ -344,10 +317,10 @@ test('a print renders in the worker and plans on the page, as in one host, and t
   expect(result.actions).toBeGreaterThan(0);
   expect(result.single).toBe(true);
   expect(result.batch).toBe(true);
-  // Three pages rendered in the worker, planned in two calls on the page.
+  // Three pages rendered in the worker and planned there in two calls (E2-45a); the page makes neither call.
   expect(result.calls.worker.filter((name) => name === 'renderMonoPage')).toHaveLength(3);
-  expect(result.calls.worker).not.toContain('plan');
-  expect(result.calls.page.filter((name) => name === 'plan')).toHaveLength(2);
+  expect(result.calls.worker.filter((name) => name === 'plan')).toHaveLength(2);
+  expect(result.calls.page).not.toContain('plan');
   expect(result.calls.page).not.toContain('renderMonoPage');
   // The page's instance of the posted Studio module, with an empty store (E2 keeps no resource inline).
   expect(result.inline).toEqual(withholdModule ? undefined : { resources: 0, build: true });
@@ -548,6 +521,18 @@ test('the worker answers ready, with the compiled module where the engine posts 
   expect(starts).toEqual([
     { type: 'ready', module: !withholdModule && READY_CARRIES_MODULE[browserName], code: undefined },
   ]);
+  // The printer module, compiled and warmed up, in a message of its own before `ready` (E2-45a).
+  const printerModule = (await engineMessages(page))
+    .filter(({ from, type }) => from === 'worker' && ['printer-module', 'ready'].includes(String(type)))
+    .map(({ type, module }) => ({ type, module }));
+  expect(printerModule).toEqual(
+    withholdModule
+      ? [{ type: 'ready', module: false }]
+      : [
+          { type: 'printer-module', module: READY_CARRIES_MODULE[browserName] },
+          { type: 'ready', module: READY_CARRIES_MODULE[browserName] },
+        ],
+  );
 });
 
 test('a cancelled queued call rejects with engine.cancelled and never runs in the worker', async ({ page }) => {

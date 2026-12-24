@@ -623,6 +623,69 @@ it('direct native batch asks the SDK for one plan and executes it once', async (
   expect(plannedHeights).toEqual([30, 45]);
 });
 
+describe('a direct print through planPrint (E2-45a)', () => {
+  const plan: ProtocolPlan = {
+    protocol: 'brother',
+    totalBytes: 1,
+    actions: [
+      { type: 'write', data: Uint8Array.of(1), chunkable: false, atomic: true, logicalChunkSize: 1, delayAfterMs: 0 },
+    ],
+  };
+  const setup = () => {
+    const transport: DirectTransport = {
+      kind: 'usb',
+      physicalWriteLimit: 64,
+      connect: vi.fn(async () => {}),
+      disconnect: vi.fn(async () => {}),
+      write: vi.fn(async () => {}),
+      subscribe: async () => {},
+      waitResponse: async () => new Uint8Array(),
+    };
+    const fake = sdk(plan);
+    const planPrint = vi.fn<NonNullable<PrinterSdk['planPrint']>>(async () => plan);
+    fake.planPrint = planPrint;
+    fake.plan = vi.fn(async () => plan);
+    return { fake, transport, planPrint, route: new DirectPrintRoute(fake, async () => transport, 'usb') };
+  };
+
+  it('renders and plans a label and a batch in one call each, with the print signal, in place of plan and planBatch', async () => {
+    const { fake, planPrint, route } = setup();
+    const signal = new AbortController().signal;
+    const documents = [defaultDocument(), defaultDocument()];
+    expect((await route.print({ document: documents[0], printer, copies: 2, signal })).outcome).toBe('completed');
+    expect((await route.printBatch!({ documents, printer, copies: 1, signal })).outcome).toBe('completed');
+    expect(fake.plan).not.toHaveBeenCalled();
+    expect(planPrint.mock.calls.map(([source, , options, call]) => [source.documents.length, options, call])).toEqual([
+      [1, expect.objectContaining({ copies: 2, streaming: true }), { signal }],
+      [2, expect.objectContaining({ copies: 1, streaming: true, batch: true }), { signal }],
+    ]);
+  });
+
+  it('sends nothing where the print is stopped while the worker renders, and the call rejects', async () => {
+    for (const batch of [false, true]) {
+      const { planPrint, transport, route } = setup();
+      const abort = new AbortController();
+      planPrint.mockImplementation(async () => {
+        abort.abort();
+        throw new DOMException('The operation was aborted.', 'AbortError');
+      });
+      const request = {
+        document: defaultDocument(),
+        documents: [defaultDocument()],
+        printer,
+        copies: 1,
+        signal: abort.signal,
+      };
+      expect(await (batch ? route.printBatch!(request) : route.print(request))).toMatchObject({
+        outcome: 'cancelled-before-send',
+        bytesSent: 0,
+      });
+      expect(transport.connect).not.toHaveBeenCalled();
+      expect(transport.write).not.toHaveBeenCalled();
+    }
+  });
+});
+
 describe('a direct batch of labels too large for one plan', () => {
   // 217,304 bytes each: one `plan` call takes 230 of them.
   const label = () => {

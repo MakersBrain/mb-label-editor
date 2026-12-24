@@ -4,7 +4,8 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizePdf } from '@makersbrain/studio-sdk/pdf/node';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { test } from './engine-fixture.js';
 import jsQR from 'jsqr';
 import { PDFDocument } from 'pdf-lib';
 import { mockDrive, testToken } from './mock-drive.js';
@@ -912,167 +913,171 @@ test('English validation explains invalid quantities and keeps printing disabled
   await expect(editor.getByRole('button', { name: 'Export PDF' })).toBeDisabled();
 });
 
-test('Sheets reuses large artwork and preserves preview pixels and printer commands', async ({ page }) => {
-  await page.goto('/#google-sheets');
-  const result = await page.evaluate(async (root) => {
-    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
-    // The /engine entry the app loads from dist, so the page holds one copy of the adapter.
-    const { imageDocument } = await import(`${root}packages/studio-editor/dist/engine/index.js`);
-    const { sheetRenderer } = await import('/src/integrations/google-sheets/thermal.js');
-    const sdk = await loadPrinterSdk();
-    const canvas = new OffscreenCanvas(768, 513);
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.clearRect(51, 40, 260, 120);
-    ctx.fillStyle = '#888';
-    ctx.fillRect(260, 110, 460, 360);
-    const png = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer());
-    const label = await imageDocument(png, 'Logo', { width: 30, height: 20, dpi: 203 });
-    const logo = label.elements[0];
-    logo.fit = 'contain';
-    logo.dither = { algorithm: 'threshold', threshold: 128 };
-    logo.transform = { x: 2, y: 1, width: 12.75, height: 7.25, rotation: 0 };
-    const printer = (await sdk.printerDefinitions()).find((p: { id: string }) => p.id === 'm110s');
-    let renders = 0;
-    const render = sheetRenderer(
-      {
-        exportPng(doc: typeof label) {
-          renders++;
-          return sdk.exportPng(doc);
+test(
+  'Sheets reuses large artwork and preserves preview pixels and printer commands',
+  { tag: '@direct-print' },
+  async ({ page }) => {
+    await page.goto('/#google-sheets');
+    const result = await page.evaluate(async (root) => {
+      const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
+      // The /engine entry the app loads from dist, so the page holds one copy of the adapter.
+      const { imageDocument } = await import(`${root}packages/studio-editor/dist/engine/index.js`);
+      const { sheetRenderer } = await import('/src/integrations/google-sheets/thermal.js');
+      const sdk = await loadPrinterSdk();
+      const canvas = new OffscreenCanvas(768, 513);
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(51, 40, 260, 120);
+      ctx.fillStyle = '#888';
+      ctx.fillRect(260, 110, 460, 360);
+      const png = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer());
+      const label = await imageDocument(png, 'Logo', { width: 30, height: 20, dpi: 203 });
+      const logo = label.elements[0];
+      logo.fit = 'contain';
+      logo.dither = { algorithm: 'threshold', threshold: 128 };
+      logo.transform = { x: 2, y: 1, width: 12.75, height: 7.25, rotation: 0 };
+      const printer = (await sdk.printerDefinitions()).find((p: { id: string }) => p.id === 'm110s');
+      let renders = 0;
+      const render = sheetRenderer(
+        {
+          exportPng(doc: typeof label) {
+            renders++;
+            return sdk.exportPng(doc);
+          },
         },
-      },
-      2,
-    );
-    const matches = [];
-    for (const copies of [1, 2]) {
-      const source = structuredClone(label);
-      source.elements.push({
-        id: 'qr',
-        name: 'Code',
-        type: 'qr',
-        value: '00' + copies,
-        errorCorrection: 'M',
-        fitToBox: true,
-        quietZone: 0,
-        visible: true,
-        locked: false,
-        zIndex: 1,
-        transform: { x: 16, y: 1, width: 12, height: 12, rotation: 0 },
-      });
-      const original = await sdk.render(source);
-      const { raster, document } = await render(source);
-      matches.push(
-        original.rgba.length === raster.rgba.length &&
-          original.rgba.every((v: number, i: number) => raster.rgba[i] === v),
+        2,
       );
-      for (const streaming of [false, true]) {
-        const options = { copies, streaming };
-        const before = await sdk.plan(source, printer, options);
-        const after = await sdk.plan(document, printer, options);
-        matches.push(before.totalBytes > 0 && JSON.stringify(before.actions) === JSON.stringify(after.actions));
+      const matches = [];
+      for (const copies of [1, 2]) {
+        const source = structuredClone(label);
+        source.elements.push({
+          id: 'qr',
+          name: 'Code',
+          type: 'qr',
+          value: '00' + copies,
+          errorCorrection: 'M',
+          fitToBox: true,
+          quietZone: 0,
+          visible: true,
+          locked: false,
+          zIndex: 1,
+          transform: { x: 16, y: 1, width: 12, height: 12, rotation: 0 },
+        });
+        const original = await sdk.render(source);
+        const { raster, document } = await render(source);
+        matches.push(
+          original.rgba.length === raster.rgba.length &&
+            original.rgba.every((v: number, i: number) => raster.rgba[i] === v),
+        );
+        for (const streaming of [false, true]) {
+          const options = { copies, streaming };
+          const before = await sdk.plan(source, printer, options);
+          const after = await sdk.plan(document, printer, options);
+          matches.push(before.totalBytes > 0 && JSON.stringify(before.actions) === JSON.stringify(after.actions));
+        }
       }
-    }
-    return { matches, renders };
-  }, `/@fs${root}`);
-  expect(result.renders).toBe(3);
-  expect(result.matches).toEqual([true, true, true, true, true, true]);
-});
+      return { matches, renders };
+    }, `/@fs${root}`);
+    expect(result.renders).toBe(3);
+    expect(result.matches).toEqual([true, true, true, true, true, true]);
+  },
+);
 
-test('Gestion confirms reviewed copies, sends ordered jobs and never repeats a failed write', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  const frame = await loadDialog(page, baseURL!, {
-    ...snapshot,
-    type: 'inventory.print',
-    tab: 'INVENTAIRE',
-    scope: 'selection',
-    rows: [snapshot.rows[0], { ...snapshot.rows[2], labelQuantity: 2 }, snapshot.rows[3]],
-  });
-  await context.addInitScript(() => {
-    new MutationObserver(() => {
-      if (document.querySelectorAll('li canvas').length === 1) {
-        const connect = document.querySelector<HTMLButtonElement>('.actions button');
-        Reflect.set(window, 'blockedWhilePartial', connect?.disabled);
-      }
-    }).observe(document, { childList: true, subtree: true });
-  });
-  await mockUsb(context);
-  const popup = context.waitForEvent('page');
-  await frame.getByRole('button', { name: 'Préparer les étiquettes' }).click();
-  const editor = await popup;
-  await expect(editor.getByText('3 étiquettes', { exact: true })).toBeVisible();
-  await expect(editor.locator('canvas')).toHaveCount(2);
-  expect(await editor.evaluate(() => Reflect.get(window, 'blockedWhilePartial'))).toBe(true);
-  const writes = () => editor.evaluate(() => Reflect.get(window, 'mockPrinter').writes);
-  await editor.getByRole('combobox', { name: 'Connexion' }).selectOption('usb', { timeout: 3500 });
-  const connect = editor.getByRole('button', { name: 'Connecter l’imprimante' });
-  const send = editor.getByRole('button', { name: 'Imprimer 3 étiquettes' });
-  await connect.click();
-  await expect(send).toBeVisible();
-  expect(await writes()).toBe(0);
-  await send.click();
-  await expect(editor.getByText(/Envoi terminé/)).toBeVisible({ timeout: 15000 });
-  const sent = await writes();
-  expect(sent).toBeGreaterThan(1);
-  await editor.evaluate(() => (Reflect.get(window, 'mockPrinter').fail = true));
-  await connect.click();
-  await send.click();
-  await expect(editor.getByText(/Arrêt à la ligne 6/)).toBeVisible();
-  expect(await writes()).toBe(sent + 1);
-  await expect(editor.getByText('Ligne 7 · 1 ex. · non envoyée')).toBeVisible();
-  expect((await storedLayouts(editor)).data).not.toMatch(/Tasse|Café|INVENTAIRE/);
-});
-
-test('Gestion Bluetooth holds the print lock and cancellation leaves later rows unsent', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  const frame = await loadDialog(page, baseURL!, {
-    ...snapshot,
-    type: 'inventory.requested',
-    tab: 'INVENTAIRE',
-    rows: snapshot.rows.slice(2, 4),
-  });
-  await context.addInitScript(() => {
-    const state = { writes: 0, max: 0 };
-    Object.assign(window, { mockPrinter: state });
-    const channel = Object.assign(new EventTarget(), {
-      async startNotifications() {
-        return channel;
-      },
-      async writeValueWithoutResponse(data: ArrayBuffer) {
-        state.writes++;
-        state.max = Math.max(state.max, data.byteLength);
-        await new Promise((resolve) => setTimeout(resolve, 80));
-      },
+test(
+  'Gestion confirms reviewed copies, sends ordered jobs and never repeats a failed write',
+  { tag: '@direct-print' },
+  async ({ page, context, baseURL }) => {
+    const frame = await loadDialog(page, baseURL!, {
+      ...snapshot,
+      type: 'inventory.print',
+      tab: 'INVENTAIRE',
+      scope: 'selection',
+      rows: [snapshot.rows[0], { ...snapshot.rows[2], labelQuantity: 2 }, snapshot.rows[3]],
     });
-    const server = { getPrimaryService: async () => ({ getCharacteristic: async () => channel }) };
-    const gatt = { connected: true, connect: async () => server, disconnect() {} };
-    Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => ({ gatt }) } });
-  });
-  const popup = context.waitForEvent('page');
-  await frame.getByRole('button', { name: 'Préparer les étiquettes' }).click();
-  const editor = await popup;
-  await expect(editor.locator('canvas')).toHaveCount(2);
-  await expect(editor.getByLabel('Quantité à utiliser')).toBeDisabled();
-  await editor.getByRole('button', { name: 'Connecter l’imprimante' }).click();
-  const stats = () => editor.evaluate(() => Reflect.get(window, 'mockPrinter'));
-  expect((await stats()).writes).toBe(0);
-  await editor.getByRole('button', { name: 'Imprimer 2 étiquettes' }).click();
-  await expect.poll(async () => (await stats()).writes).toBeGreaterThan(0);
-  expect(
-    await editor.evaluate(() =>
-      navigator.locks.request('makersbrain.device-output.v1', { ifAvailable: true }, (lock) => !!lock),
-    ),
-  ).toBe(false);
-  await editor.getByRole('button', { name: 'Annuler l’envoi' }).click();
-  await expect(editor.getByText('Ligne 6 · 1 ex. · à vérifier')).toBeVisible();
-  await expect(editor.getByText('Ligne 7 · 1 ex. · non envoyée')).toBeVisible();
-  expect((await stats()).max).toBeLessThanOrEqual(20);
-});
+    await context.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.querySelectorAll('li canvas').length === 1) {
+          const connect = document.querySelector<HTMLButtonElement>('.actions button');
+          Reflect.set(window, 'blockedWhilePartial', connect?.disabled);
+        }
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await mockUsb(context);
+    const popup = context.waitForEvent('page');
+    await frame.getByRole('button', { name: 'Préparer les étiquettes' }).click();
+    const editor = await popup;
+    await expect(editor.getByText('3 étiquettes', { exact: true })).toBeVisible();
+    await expect(editor.locator('canvas')).toHaveCount(2);
+    expect(await editor.evaluate(() => Reflect.get(window, 'blockedWhilePartial'))).toBe(true);
+    const writes = () => editor.evaluate(() => Reflect.get(window, 'mockPrinter').writes);
+    await editor.getByRole('combobox', { name: 'Connexion' }).selectOption('usb', { timeout: 3500 });
+    const connect = editor.getByRole('button', { name: 'Connecter l’imprimante' });
+    const send = editor.getByRole('button', { name: 'Imprimer 3 étiquettes' });
+    await connect.click();
+    await expect(send).toBeVisible();
+    expect(await writes()).toBe(0);
+    await send.click();
+    await expect(editor.getByText(/Envoi terminé/)).toBeVisible({ timeout: 15000 });
+    const sent = await writes();
+    expect(sent).toBeGreaterThan(1);
+    await editor.evaluate(() => (Reflect.get(window, 'mockPrinter').fail = true));
+    await connect.click();
+    await send.click();
+    await expect(editor.getByText(/Arrêt à la ligne 6/)).toBeVisible();
+    expect(await writes()).toBe(sent + 1);
+    await expect(editor.getByText('Ligne 7 · 1 ex. · non envoyée')).toBeVisible();
+    expect((await storedLayouts(editor)).data).not.toMatch(/Tasse|Café|INVENTAIRE/);
+  },
+);
+
+test(
+  'Gestion Bluetooth holds the print lock and cancellation leaves later rows unsent',
+  { tag: '@direct-print' },
+  async ({ page, context, baseURL }) => {
+    const frame = await loadDialog(page, baseURL!, {
+      ...snapshot,
+      type: 'inventory.requested',
+      tab: 'INVENTAIRE',
+      rows: snapshot.rows.slice(2, 4),
+    });
+    await context.addInitScript(() => {
+      const state = { writes: 0, max: 0 };
+      Object.assign(window, { mockPrinter: state });
+      const channel = Object.assign(new EventTarget(), {
+        async startNotifications() {
+          return channel;
+        },
+        async writeValueWithoutResponse(data: ArrayBuffer) {
+          state.writes++;
+          state.max = Math.max(state.max, data.byteLength);
+          await new Promise((resolve) => setTimeout(resolve, 80));
+        },
+      });
+      const server = { getPrimaryService: async () => ({ getCharacteristic: async () => channel }) };
+      const gatt = { connected: true, connect: async () => server, disconnect() {} };
+      Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => ({ gatt }) } });
+    });
+    const popup = context.waitForEvent('page');
+    await frame.getByRole('button', { name: 'Préparer les étiquettes' }).click();
+    const editor = await popup;
+    await expect(editor.locator('canvas')).toHaveCount(2);
+    await expect(editor.getByLabel('Quantité à utiliser')).toBeDisabled();
+    await editor.getByRole('button', { name: 'Connecter l’imprimante' }).click();
+    const stats = () => editor.evaluate(() => Reflect.get(window, 'mockPrinter'));
+    expect((await stats()).writes).toBe(0);
+    await editor.getByRole('button', { name: 'Imprimer 2 étiquettes' }).click();
+    await expect.poll(async () => (await stats()).writes).toBeGreaterThan(0);
+    expect(
+      await editor.evaluate(() =>
+        navigator.locks.request('makersbrain.device-output.v1', { ifAvailable: true }, (lock) => !!lock),
+      ),
+    ).toBe(false);
+    await editor.getByRole('button', { name: 'Annuler l’envoi' }).click();
+    await expect(editor.getByText('Ligne 6 · 1 ex. · à vérifier')).toBeVisible();
+    await expect(editor.getByText('Ligne 7 · 1 ex. · non envoyée')).toBeVisible();
+    expect((await stats()).max).toBeLessThanOrEqual(20);
+  },
+);
 
 async function decodeFirst(page: Page) {
   const image = await page

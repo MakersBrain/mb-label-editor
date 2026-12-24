@@ -13,6 +13,7 @@ import {
   type EngineError,
   type EngineMessage,
   type EngineMethods,
+  type EnginePrinterModule,
   type HostMessage,
   type HostRequest,
   type IsStructuredClone,
@@ -33,7 +34,7 @@ import {
   type HostService,
 } from '../src/engine/host.js';
 import type { BrowserSdk, SdkBuildInfo, SdkMonoPage } from '../src/engine/printer-sdk-adapter.js';
-import type { SdkCall } from '../src/engine/sdk-types.js';
+import type { PrintJobOptions, PrinterDefinition, ProtocolPlan, SdkCall } from '../src/engine/sdk-types.js';
 import type { LabelDocument } from '../src/model/model.js';
 import type { StudioDocument } from '../src/model/generated.js';
 
@@ -460,8 +461,9 @@ describe('engine host types', () => {
     expectTypeOf<MessagePort>().toMatchTypeOf<HostEndpoint>();
   });
 
-  it('makes the engine envelope one instance of the generic envelope', () => {
-    expectTypeOf<EngineMessage>().toEqualTypeOf<HostMessage<EngineMethods>>();
+  it('makes the engine envelope one instance of the generic envelope, with the printer module (E2-45a)', () => {
+    expectTypeOf<EngineMessage>().toEqualTypeOf<HostMessage<EngineMethods> | EnginePrinterModule>();
+    expectTypeOf<IsStructuredClone<EnginePrinterModule>>().toEqualTypeOf<true>();
     expectTypeOf<EngineMethods['putResource']['args']>().toEqualTypeOf<
       [sha256: string, mediaType: string, bytes: Uint8Array]
     >();
@@ -472,15 +474,35 @@ describe('engine host types', () => {
     type Methods<T> = {
       [K in keyof T]-?: NonNullable<T[K]> extends (...args: never[]) => unknown ? K : never;
     }[keyof T];
-    // A print is both (E2-34): the worker renders its pages, and the page plans them.
+    // A print renders and plans its pages in the worker (E2-45a), in calls the page's print methods make.
     expectTypeOf<Exclude<Methods<BrowserSdk>, DocumentMethod>>().toEqualTypeOf<
-      'executePlan' | 'statusPlan' | 'parseStatus' | 'mediaPresets' | 'printerDefinitions' | 'plan' | 'planBatch'
+      | 'executePlan'
+      | 'statusPlan'
+      | 'parseStatus'
+      | 'mediaPresets'
+      | 'printerDefinitions'
+      | 'plan'
+      | 'planBatch'
+      | 'planPrint'
     >();
-    expectTypeOf<Exclude<DocumentMethod, Methods<BrowserSdk>>>().toEqualTypeOf<'renderMonoPages'>();
-    expectTypeOf<DocumentMethods['renderMonoPages']>().toEqualTypeOf<{
-      args: [documents: LabelDocument[]];
-      result: SdkMonoPage[];
+    expectTypeOf<Exclude<DocumentMethod, Methods<BrowserSdk>>>().toEqualTypeOf<
+      'planPages' | 'renderPrintPart' | 'planPrintPart' | 'dropPrint'
+    >();
+    expectTypeOf<DocumentMethods['renderPrintPart']>().toEqualTypeOf<{
+      args: [job: number, start: number, documents: LabelDocument[]];
+      result: number;
     }>();
+    expectTypeOf<DocumentMethods['planPrintPart']>().toEqualTypeOf<{
+      args: [
+        job: number,
+        start: number,
+        documents: LabelDocument[],
+        printer: PrinterDefinition,
+        options: PrintJobOptions,
+      ];
+      result: ProtocolPlan;
+    }>();
+    expectTypeOf<DocumentMethods['planPages']['args'][1]>().toEqualTypeOf<SdkMonoPage[]>();
     expect(new Set(DOCUMENT_METHODS).size).toBe(DOCUMENT_METHODS.length);
     expectTypeOf<DocumentMethods['exportPdf']>().toEqualTypeOf<{
       args: [documents: LabelDocument[]];
@@ -502,6 +524,8 @@ describe('engine host types', () => {
       measure: 1;
       materializeRecord: 2 | 3;
       materializeZoneBatch: 3;
+      renderPrintPart: 3;
+      planPrintPart: 5;
     }>();
     expectTypeOf<DocumentMethods['render']['args']>().toEqualTypeOf<
       [document: LabelDocument, options?: { exactThermal?: boolean; record?: number }]
