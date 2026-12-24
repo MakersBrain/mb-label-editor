@@ -216,12 +216,10 @@ async function testEnginePrecache(url) {
   const cacheKey = /const CACHE = '([^']+)';/.exec(worker)?.[1];
   const precache = JSON.parse(/const PRECACHE = (\[[^\]]*\]);/.exec(worker)?.[1] ?? '[]');
   const lazy = JSON.parse(/const LAZY = (\[[^\]]*\]);/.exec(worker)?.[1] ?? '[]');
-  const pdfModule = (file) => /(?:^|\/)mb_studio_pdf/.test(file);
+  const pdfModule = (file) => /(?:^|\/)mb_studio_pdf_bg-[\w-]+\.wasm$/.test(file);
   if (precache.some(pdfModule)) throw new Error(`the build precaches the PDF module: ${JSON.stringify(precache)}`);
-  if (lazy.length !== 2 || !lazy.every(pdfModule) || !lazy.some((file) => file.endsWith('.wasm'))) {
-    throw new Error(
-      `the build did not list the PDF module and its glue as fetched on first use: ${JSON.stringify(lazy)}`,
-    );
+  if (lazy.length !== 1 || !lazy.every(pdfModule)) {
+    throw new Error(`the build did not list the PDF module alone as fetched on first use: ${JSON.stringify(lazy)}`);
   }
   const entry = /<script type="module"[^>]* src="\.\/([^"]+)"/.exec(
     await readFile(join(dist, 'index.html'), 'utf8'),
@@ -265,7 +263,7 @@ async function testEnginePrecache(url) {
   // The first import fetches the PDF module once, and the service worker caches it.
   await importInLaPoste(page, 'online, the first PDF import');
   if (lazy.some((file) => served.get(prefix + file) !== 1)) {
-    throw new Error(`the first import did not fetch ${lazy.join(' and ')} once`);
+    throw new Error(`the first import did not fetch ${lazy.join(', ')} once`);
   }
   const imported = await cacheContents(page);
   if (missing(imported[cacheKey], lazy).length) {

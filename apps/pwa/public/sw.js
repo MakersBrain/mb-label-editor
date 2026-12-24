@@ -8,9 +8,9 @@ const SHELL = [ROOT.href, new URL('manifest.webmanifest', ROOT).href, new URL('i
 // changes only with its content, so install and activate keep a file an earlier release already cached.
 const PRECACHE = [];
 const PRECACHE_URLS = PRECACHE.map(path => new URL(path, ROOT).href);
-// Hashed files the engine loads on first use and this worker caches then, also written by the build: the PDF module
-// and its glue, which the engine worker fetches on the first PDF import (story E2-38, question 11). Activate keeps
-// each one an earlier release cached, so PDF import stays offline across a release that leaves it unchanged.
+// Hashed files the engine loads on first use and this worker caches then, also written by the build: the PDF module,
+// which the engine worker fetches on the first PDF import (story E2-38, question 11). Activate keeps each one an
+// earlier release cached, so PDF import stays offline across a release that leaves it unchanged.
 const LAZY = [];
 const LAZY_URLS = LAZY.map(path => new URL(path, ROOT).href);
 

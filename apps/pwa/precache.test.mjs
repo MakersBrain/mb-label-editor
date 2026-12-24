@@ -80,8 +80,8 @@ test('lists a chunk that holds engine code outside the entry, with its imports',
   assert.ok(files.includes('assets/protocol-j.js'));
 });
 
-test('leaves out an engine file fetched on first use, by its source', () => {
-  const pdf = (path) => path.includes('/mb_pdf_import');
+test('leaves out an engine file fetched on first use, by its file name, even one built from an engine directory', () => {
+  const pdf = (file) => /(?:^|\/)(?:pdf-import|mb_pdf_import_bg)-[\w-]+\.(?:js|wasm)$/.test(file);
   const bundle = build(
     chunk('assets/pdf-import-k.js', [`${engineDir}/mb_pdf_import.js`], { isDynamicEntry: true }),
     asset('assets/mb_pdf_import_bg-l.wasm', [
@@ -90,7 +90,7 @@ test('leaves out an engine file fetched on first use, by its source', () => {
   );
   const all = precacheFiles(bundle, { root, base: './', engineDirs });
   assert.ok(all.includes('assets/pdf-import-k.js') && all.includes('assets/mb_pdf_import_bg-l.wasm'));
-  const files = precacheFiles(bundle, { root, base: './', engineDirs, leaveOut: pdf });
+  const files = precacheFiles(bundle, { root, base: './', engineDirs, leaveOutFile: pdf });
   assert.ok(!files.includes('assets/pdf-import-k.js'));
   assert.ok(!files.includes('assets/mb_pdf_import_bg-l.wasm'));
   assert.ok(files.includes('assets/mb_printer_wasm_bg-g.wasm'));
@@ -175,7 +175,7 @@ test("lists the assets of the engine worker's own build that its file names, suc
 });
 
 test("leaves out the PDF module that the engine worker's file names, by file name (E2-38)", () => {
-  // The worker imports the PDF module's glue on the first PDF import and fetches its module then: both are assets of
+  // The worker holds the PDF module's glue and fetches its module on the first PDF import: the module is an asset of
   // the worker's build, naming no source, which the worker's file names, as it names the Studio module.
   const loader = chunk('assets/index-a.js', [`${root}/src/main.ts`, `${engineDir}/mb_printer_wasm.js`], {
     isEntry: true,
@@ -188,15 +188,14 @@ test("leaves out the PDF module that the engine worker's file names, by file nam
       'assets/engine-worker-w.js',
       [],
       'new URL("/assets/mb_studio_wasm_bg-t.wasm", import.meta.url); new URL("/assets/mb_studio_pdf_bg-p.wasm", ' +
-        'import.meta.url); import("./mb_studio_pdf-q.js")',
+        'import.meta.url)',
     ),
     asset('assets/mb_studio_wasm_bg-t.wasm', []),
     asset('assets/mb_studio_pdf_bg-p.wasm', []),
-    asset('assets/mb_studio_pdf-q.js', []),
   );
   const options = { root, base: './', engineDirs, workers: [`${root}/src/app/engine-worker.ts`] };
   assert.ok(precacheFiles(bundle, options).includes('assets/mb_studio_pdf_bg-p.wasm'));
-  const leaveOutFile = (file) => /(?:^|\/)mb_studio_pdf(?:_bg)?-[\w-]+\.(?:js|wasm)$/.test(file);
+  const leaveOutFile = (file) => /(?:^|\/)mb_studio_pdf_bg-[\w-]+\.wasm$/.test(file);
   assert.deepEqual(precacheFiles(bundle, { ...options, leaveOutFile }), [
     'assets/engine-worker-w.js',
     'assets/index-a.js',

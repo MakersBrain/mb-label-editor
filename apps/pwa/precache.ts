@@ -13,14 +13,9 @@ export interface PrecacheOptions {
    */
   engineDirs: readonly string[];
   /**
-   * Engine files to leave out, by absolute source path: they are fetched on first use and the service worker
-   * caches them then.
-   */
-  leaveOut?: (source: string) => boolean;
-  /**
    * Built files to leave out, by file name, however they were found: those of a module worker's own build name no
-   * source. Question 11 leaves the PDF module (E2-38) out, the chunk of its glue and its WebAssembly module, which the
-   * engine worker loads on the first PDF import.
+   * source, so a file name is what tells them. The service worker caches them on first use instead. Question 11
+   * leaves the PDF module (E2-38) out, which the engine worker fetches on the first PDF import.
    */
   leaveOutFile?: (fileName: string) => boolean;
   /**
@@ -38,15 +33,14 @@ export interface PrecacheOptions {
 /**
  * The hashed files the service worker precaches so the editor starts its engine offline right after install:
  * the entry chunks and the chunks holding engine code, with their static imports, their CSS and the files it loads,
- * and the assets built from the engine directories, such as their WebAssembly modules. A file whose sources are all
- * left out is not listed, and neither is a file `leaveOutFile` names.
+ * and the assets built from the engine directories, such as their WebAssembly modules. A file `leaveOutFile` names is
+ * not listed.
  */
 export function precacheFiles(bundle: Rollup.OutputBundle, options: PrecacheOptions): string[] {
   const engineDirs = options.engineDirs.map((directory) => resolve(directory) + sep);
-  const leaveOut = options.leaveOut ?? (() => false);
   const fromEngine = (source: string) => {
     const path = resolve(options.root, source.replace(/\?.*$/, ''));
-    return engineDirs.some((directory) => path.startsWith(directory)) && !leaveOut(path);
+    return engineDirs.some((directory) => path.startsWith(directory));
   };
   const warn = options.warn ?? (() => {});
   /** The bundle file a stylesheet URL names, or null for data:, other schemes, fragments and other origins. */

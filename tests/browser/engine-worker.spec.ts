@@ -213,10 +213,10 @@ test('the PDF module loads in the worker on the first PDF import, and never on t
   page,
   context,
 }) => {
-  // Every request of the page and its workers for the PDF module's glue or module. The dev server also serves the
-  // worker the module's URL as a module of its own (`?import&url`), which the release build inlines: that one holds
-  // only the URL, so it is left out.
-  const pdfModule = /mb_studio_pdf/;
+  // Every request of the page and its workers for the PDF module. Its glue is part of the engine worker, which the dev
+  // server serves as a module of its own. So is the module's URL (`?import&url`), which the release build inlines:
+  // that one holds only the URL, so it is left out.
+  const pdfModule = /mb_studio_pdf_bg/;
   const requested: string[] = [];
   context.on('request', (request) => {
     const url = request.url();
@@ -271,7 +271,7 @@ test('the PDF module loads in the worker on the first PDF import, and never on t
       pageEntries: performance
         .getEntriesByType('resource')
         .map((entry) => entry.name)
-        .filter((name) => name.includes('mb_studio_pdf')),
+        .filter((name) => name.includes('mb_studio_pdf_bg')),
       worker: [...new Set(window.__mbPerf!.worker)],
       page: [...new Set(window.__mbPerf!.page)],
     };
@@ -572,6 +572,50 @@ test('the worker serves offline after one online start of the release build', as
  * origin, and WebAssembly compilation. mb-studio sets none today; docs/engine-worker-browsers.md says why each part.
  */
 const POLICY = "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'";
+
+test('a PDF import that could not fetch the PDF module fails alone, and the next one loads it in the same worker', async ({
+  page,
+  context,
+}) => {
+  // E2-38: the worker fetches the PDF module on the first import, and fetches it again where that failed. WebKit keeps
+  // a failed dynamic import() for the worker's life, so the module's glue is part of the worker and only the module
+  // is fetched then. The release build, as the service worker serves it in every engine.
+  test.slow();
+  const release = await serveRelease();
+  const requested: string[] = [];
+  context.on('request', (request) => {
+    if (/mb_studio_pdf_bg/.test(request.url())) requested.push(request.url());
+  });
+  try {
+    await page.addInitScript(recordEngineMessages);
+    await openEditor(page);
+    await page.goto(release.url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => engineStarts(page), { timeout: 20000 }).toHaveLength(1);
+    await renderThermalPreview(page);
+    expect(requested).toEqual([]);
+
+    await page.getByRole('group', { name: 'Workspace' }).getByRole('button', { name: 'Review', exact: true }).click();
+    await page.getByRole('tablist', { name: 'Output' }).getByRole('tab', { name: 'La Poste sheets' }).click();
+    const laposte = page.getByRole('tabpanel', { name: 'La Poste sheets' });
+    const status = laposte.locator('p[aria-live="polite"]');
+    const broken = { name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF') };
+    // The server stops: the module cannot be fetched, and the import fails with the fetch's error.
+    release.down = true;
+    await laposte.locator('input[type=file]').setInputFiles(broken);
+    await expect(status).not.toBeEmpty({ timeout: 20000 });
+    await expect(status).not.toContainText('PDF is malformed');
+    // The server runs again: the same worker fetches the module, and the module reads the file.
+    release.down = false;
+    await laposte.locator('input[type=file]').setInputFiles([]);
+    await laposte.locator('input[type=file]').setInputFiles(broken);
+    await expect(status).toHaveText('PDF is malformed or unsupported', { timeout: 20000 });
+    expect(await engineStarts(page)).toHaveLength(1);
+    expect(requested.length).toBeGreaterThan(0);
+  } finally {
+    await release.close();
+  }
+});
 
 test('the engine runs under a strict Content-Security-Policy, which it would break without wasm-unsafe-eval', async ({
   page,

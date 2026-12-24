@@ -40,10 +40,10 @@ const ENGINE_PACKAGES = [
  */
 const PDF_MODULE = ['@makersbrain/studio-sdk/pdf', 'mb_studio_pdf_bg.wasm'] as const;
 /**
- * The built files of the PDF module, which the precache leaves out: the chunk of its glue and its WebAssembly module,
- * each named after its source with Vite's hash (base64url).
+ * The built PDF module, which the precache leaves out: named after its source with Vite's hash (base64url). Its glue is
+ * part of the engine worker, which imports it statically (apps/pwa/src/app/engine-worker.ts says why).
  */
-const PDF_MODULE_FILE = /(?:^|\/)mb_studio_pdf(?:_bg)?-[\w-]+\.(?:js|wasm)$/;
+const PDF_MODULE_FILE = /(?:^|\/)mb_studio_pdf_bg-[\w-]+\.wasm$/;
 /**
  * Each SDK's WebAssembly module, beside the glue of its web build. The packages export no path to it, and the engine
  * worker and the page compile each from its URL (stories E2-29 and E2-34), so `<export>/module.wasm` names it:
@@ -142,8 +142,8 @@ export default defineConfig({
             warn: (message) => this.warn(message),
           });
           lazy = Object.keys(bundle).filter(leaveOutFile).sort();
-          if (!lazy.some((file) => file.endsWith('.wasm')) || !lazy.some((file) => file.endsWith('.js')))
-            throw new Error(`The build holds no PDF module (${PDF_MODULE[1]}) and glue: ${JSON.stringify(lazy)}`);
+          if (lazy.length !== 1)
+            throw new Error(`The build holds no single PDF module (${PDF_MODULE[1]}): ${JSON.stringify(lazy)}`);
           for (const [name, file] of ENGINE_PACKAGES) {
             const pattern = new RegExp(`(?:^|/)${file.replace(/\.wasm$/, '')}-[\\w-]+\\.wasm$`);
             if (!precache.some((listed) => pattern.test(listed)))
@@ -179,7 +179,7 @@ export default defineConfig({
     },
   },
   // Workers are ES modules, as the app starts them (`type: 'module'`), so that the engine worker can import more
-  // modules later, such as the glue of the PDF module (E2-38) on the first import.
+  // modules later.
   worker: { format: 'es' },
   build: { target: 'es2022' },
 });

@@ -11,10 +11,13 @@
  * instantiate as its inline host.
  *
  * PDF and La Poste imports run in the Studio SDK's PDF module (story E2-38), which holds the PDF reader the Studio
- * module no longer does. Only this worker loads it, and only on the first import (`loadPdf`): its glue is a chunk of
- * its own, imported then, and its module is fetched then. The service worker does not precache either; it caches them
- * on that first import (question 11 of the E2 stories).
+ * module no longer does. Only this worker loads it, and only on the first import (`loadPdf`): its module is fetched
+ * then. Its glue, a few kilobytes, is part of this worker: WebKit keeps the failure of a dynamic `import()` for the
+ * worker's life, so a glue chunk imported on first use would fail every later import once the first failed offline,
+ * while a fetch that failed is simply made again. The service worker does not precache the module; it caches it on
+ * that first import (question 11 of the E2 stories).
  */
+import initPdf, * as pdf from '@makersbrain/studio-sdk/pdf/web';
 import initStudio, * as studio from '@makersbrain/studio-sdk/web';
 // The modules the glue would fetch itself; vite.config.ts names them, since the package exports no path to them.
 import studioModuleUrl from '@makersbrain/studio-sdk/module.wasm?url';
@@ -28,13 +31,12 @@ serveEngine(async () => {
   return { studio: import.meta.env.MODE === 'test' ? reported(studio) : studio, module, loadPdf };
 });
 
-/** Loads the PDF module, its glue and its module side by side, for the first import (`serveEngine` keeps it). */
+/**
+ * Fetches, compiles and initialises the PDF module, for the first import. `serveEngine` keeps what it gives, and calls
+ * it again for the next import where it failed.
+ */
 async function loadPdf() {
-  const [pdf, module] = await Promise.all([
-    import('@makersbrain/studio-sdk/pdf/web'),
-    compileModule(fetch(pdfModuleUrl)),
-  ]);
-  await pdf.default({ module_or_path: module });
+  await initPdf({ module_or_path: await compileModule(fetch(pdfModuleUrl)) });
   return import.meta.env.MODE === 'test' ? reported(pdf) : pdf;
 }
 
