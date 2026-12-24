@@ -5,7 +5,7 @@
  * entry point exports these types until then.
  *
  * A v6 document's output profiles hold the intent only (decision D4): the kind of output, colour, resolution, marks,
- * sheet, media and at most a printer model. mb-printer-sdk's `schema/studio-output-profile.md` says who checks each
+ * sheet, media and at most a printer model. mb-studio-sdk's `schema/studio-output-profile.md` says who checks each
  * profile field. The route, the printer, its pairing and any token never enter the document: a binding keeps them on
  * the device, in the preferences, for one document and one of its profiles (E1 question 6). The same profile id in
  * another document, or the same document on another device, has a binding of its own. When a document has no binding

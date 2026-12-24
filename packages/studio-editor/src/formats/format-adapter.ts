@@ -13,7 +13,7 @@
  *   adapter's `import` adds faces instead, and places nothing.
  * - `export` writes a document as one file. Several files, such as one SVG per page, come as one zip. It takes the
  *   document and its blobs, the same pair `open` returns, because the native formats and SVG write the resources'
- *   bytes themselves: a flat file inlines each as `dataBase64` (rule 7 of mb-printer-sdk's `schema/studio-v6.md`), a
+ *   bytes themselves: a flat file inlines each as `dataBase64` (rule 7 of mb-studio-sdk's `schema/studio-v6.md`), a
  *   package stores `resources/<sha256>` (P15 of `schema/studio-package.md`), and `exportSvg` inlines them today
  *   (`formats/svg-export.ts:133`). The engine has no way to read a resource back. A parameter, not a reader on the
  *   context, because a map of `Blob`s is structured-cloneable and so reaches a worker adapter as is, and a `Blob`
@@ -22,7 +22,7 @@
  *   or imports content must declare it; the font adapter and an adapter that only exports cannot (`FormatAdapter`
  *   is the union of the three kinds).
  * - Every method rejects with an `EngineError` (engine/engine.ts), so a format error crosses a worker as the
- *   engine's do; the package reader uses the `package.*` codes of mb-printer-sdk's `schema/studio-package.md`.
+ *   engine's do; the package reader uses the `package.*` codes of mb-studio-sdk's `schema/studio-package.md`.
  *
  * Today's paths and the adapter id that takes each over, checked on the E0 layout. `App.svelte` is
  * `apps/pwa/src/App.svelte`; `google-drive/` and `google-sheets/` are in `apps/pwa/src/integrations/`; any other path

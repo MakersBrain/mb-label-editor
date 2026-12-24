@@ -15,7 +15,7 @@
  *   client and a worker dispatcher (story E2-25).
  * - `EngineError` is the safe wire error of the architecture review plan (8.2), with `isEngineError`.
  *
- * mb-printer-sdk's `docs/engine-api.md` names the Rust function E2 exports for each method, describes the resource
+ * mb-studio-sdk's `docs/engine-api.md` names the Rust function E2 exports for each method, describes the resource
  * store, the synchronous calls and what crosses as bytes, and maps each of today's 31 WebAssembly functions to a
  * method here. Only the envelope is implemented yet (`host.ts`), and no entry point exports these types until E2
  * (tests/layer-entry-points.test.ts lists the file as internal). Besides the model and core types, the file reuses
@@ -74,7 +74,7 @@ export interface EngineErrorDetails {
  * `request.too_large` or `resource.hash_mismatch`; `message` is fixed English text for the code. The message host
  * (`host.ts`) adds two codes of its own: `engine.cancelled`, for a call whose `AbortSignal` fired, and
  * `engine.unknown`, which stands for any thrown or received value that is not an `EngineError`, so that value is never
- * shown or logged. The page's worker client adds `engine.crashed` (`crashedError`). mb-printer-sdk's
+ * shown or logged. The page's worker client adds `engine.crashed` (`crashedError`). mb-studio-sdk's
  * `docs/engine-api.md` lists `engine.cancelled` and gains `engine.unknown` and `engine.crashed` in E2-36.
  */
 export interface EngineError {
