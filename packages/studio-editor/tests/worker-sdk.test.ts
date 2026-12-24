@@ -60,6 +60,7 @@ type FakeWasm = StudioSdkWasm &
 function fakeWasm(): FakeWasm {
   return {
     buildInfo: vi.fn(() => JSON.stringify(BUILD)),
+    evaluate: vi.fn(() => ''),
     measureDocument: vi.fn(() => JSON.stringify(MEASUREMENT)),
     materializeRecord: vi.fn((document: string) => document),
     planZoneBatch: vi.fn(() => '{}'),
@@ -535,8 +536,9 @@ describe('the Studio module, compiled once in the worker (E2-29, E2-34)', () => 
     const ready = await sdk;
     expect(received).toHaveLength(1);
     expect(received[0]).toBeInstanceOf(WebAssembly.Module);
-    // `buildInfo` for the worker's adapter, then once more for the warm-up: the inline host's one call in E2.
+    // `buildInfo` for the worker's adapter, then once more for the warm-up, with `evaluate`: the inline host's calls.
     expect(worker.buildInfo).toHaveBeenCalledTimes(2);
+    expect(worker.evaluate).toHaveBeenCalled();
     // The worker never calls the printer module: it does not load it.
     for (const name of ['printerCapabilities', 'mediaPresets', 'statusPlan', 'parseStatus', 'plan', 'executePlan'])
       expect(worker[name as keyof FakeWasm], name).not.toHaveBeenCalled();
@@ -571,6 +573,7 @@ describe('the Studio module, compiled once in the worker (E2-29, E2-34)', () => 
     expect(received).toEqual([undefined]);
     expect(builds).toEqual([BUILD]);
     expect(worker.buildInfo).toHaveBeenCalledTimes(1);
+    expect(worker.evaluate).not.toHaveBeenCalled();
     expect(await ready.exportPdf([defaultDocument()])).toEqual(new Uint8Array([37, 80, 68, 70]));
   });
 
@@ -921,6 +924,18 @@ describe('a worker that stops (E2-32)', () => {
     }
     expect(workers).toHaveLength(1);
     expect(workers[0].wasm.buildInfo).toHaveBeenCalledTimes(2);
+    expect(workers[0].wasm.validateDocument).not.toHaveBeenCalled();
+  });
+
+  it("fails the start of a worker whose module traps in the warm-up's evaluate", async () => {
+    const { sdk, workers } = restartable((worker, index) => {
+      worker.evaluate.mockImplementation(trap);
+      return index === 0 ? 'compiled' : undefined;
+    });
+    const error = await sdk.validate(defaultDocument()).catch((thrown: unknown) => thrown);
+    expect(String(error)).toBe('RuntimeError: unreachable');
+    expect(workers).toHaveLength(1);
+    expect(workers[0].wasm.evaluate).toHaveBeenCalledOnce();
     expect(workers[0].wasm.validateDocument).not.toHaveBeenCalled();
   });
 
