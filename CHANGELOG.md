@@ -5,6 +5,13 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 ## Unreleased
 
+- **`Engine.measureText` takes one frame's request** (story E2-41), in the
+  `/engine` exports. `measureText(request: TextFrameRequest)` replaces
+  `measureText(document, frame)`: the new `TextFrameRequest` type holds the
+  frame, its story, the fonts the story names, an optional path, the
+  profile's dpi for the `bitmap-8x8` face, and the selected record with the
+  derived columns, locale and `currentDate`. Nothing implements or calls
+  `measureText` yet; E4 adds it.
 - **A Brother printer that cannot print stops the job.** Printing directly from
   the browser reads the reply to the status request before each job:
   with no roll, an open cover, a cutter jam or a similar fault, the job ends as
