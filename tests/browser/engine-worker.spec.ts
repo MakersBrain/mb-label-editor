@@ -598,7 +598,10 @@ function keepWorkerBusy(page: Page) {
     { base: `/@fs${root}` },
   );
 }
-/** Aborts the batch chunks the worker has not started yet, and waits until each has settled. */
+/**
+ * Aborts the batch chunks the worker has not started yet. Their promises on the page settle at once; the worker drops
+ * the queued chunks as the cancels arrive, and finishes the one it is running.
+ */
 const stopBusyWorker = (page: Page) =>
   page.evaluate(async () => {
     const { controller, busy } = (
@@ -609,30 +612,30 @@ const stopBusyWorker = (page: Page) =>
   });
 
 /**
- * Whether the worker dropped the first call of `method` posted after the batch from its queue while it still had batch
- * chunks to start: it answered that call with `engine.cancelled`, and then started a chunk. The worker posts its
- * answers and its call log in one stream, so their order is the order of what happened there, however fast the
- * machine is; the call waited behind every chunk not yet started, so it never ran.
+ * `dropped` where the worker dropped the first call of `method` posted after the batch from its queue while it still
+ * had batch chunks to start: it answered that call with `engine.cancelled`, and then started a chunk. The worker posts
+ * its answers and its call log in one stream, so their order is the order of what happened there, however fast the
+ * machine is; the call waited behind every chunk not yet started, so it never ran. Otherwise, what is missing: `no
+ * call after batch`, `not cancelled by worker` or `no chunk after cancel`.
  */
 const droppedBehindBatch = async (page: Page, method: string) => {
   const messages = await engineMessages(page);
   const posted = (message: EngineMessage, name: string) =>
     message.from === 'page' && message.type === 'call' && message.method === name;
   const batch = messages.map((message) => posted(message, 'exportPdf')).lastIndexOf(true);
-  const first = messages.slice(batch + 1).find((message) => posted(message, method));
-  if (batch < 0 || !first) return false;
+  const first = batch < 0 ? undefined : messages.slice(batch + 1).find((message) => posted(message, method));
+  if (!first) return 'no call after batch';
   const dropped = messages.findIndex(
     (message) => message.from === 'worker' && message.id === first.id && message.code === 'engine.cancelled',
   );
-  return (
-    dropped >= 0 &&
-    messages
-      .slice(dropped)
-      .some(
-        (message) =>
-          message.from === 'worker' && message.type === 'mb-perf-worker-call' && message.name === 'renderBatchPdf',
-      )
-  );
+  if (dropped < 0) return 'not cancelled by worker';
+  const chunkAfter = messages
+    .slice(dropped)
+    .some(
+      (message) =>
+        message.from === 'worker' && message.type === 'mb-perf-worker-call' && message.name === 'renderBatchPdf',
+    );
+  return chunkAfter ? 'dropped' : 'no chunk after cancel';
 };
 
 test('a preview superseded while the worker is busy never renders there', async ({ page }) => {
@@ -641,11 +644,11 @@ test('a preview superseded while the worker is busy never renders there', async 
   await keepWorkerBusy(page);
   // Two edits, each past the debounce: the first preview's render waits behind the batch, and the second replaces it.
   await nudge(page, 1, 0);
-  await page.waitForTimeout(300);
+  await expect.poll(() => page.evaluate(() => window.__mbPerf!.render)).toBe(1);
   await nudge(page, 1, 0);
   // The worker dropped the first render from its queue while it still had batch chunks to start...
-  await expect.poll(() => droppedBehindBatch(page, 'render')).toBe(true);
-  // ...and the second was asked for before the rest of the batch stops.
+  await expect.poll(() => droppedBehindBatch(page, 'render')).toBe('dropped');
+  // ...and the second is asked for while chunks remain queued.
   await expect.poll(() => page.evaluate(() => window.__mbPerf!.render)).toBe(2);
   await stopBusyWorker(page);
   await expect.poll(() => workerRenders(page)).toBe(1);
@@ -664,11 +667,11 @@ test("a superseded preview's preparation never materializes its record in the wo
   // Two edits, each past the debounce: the first preparation's materialization waits behind the batch, and the
   // second edit cancels that preparation.
   await nudge(page, 1, 0);
-  await page.waitForTimeout(300);
+  await expect.poll(() => page.evaluate(() => window.__mbPerf!.materialize)).toBe(1);
   await nudge(page, 1, 0);
   // The worker dropped the first materialization from its queue while it still had batch chunks to start...
-  await expect.poll(() => droppedBehindBatch(page, 'materializeRecord')).toBe(true);
-  // ...and the second was asked for before the rest of the batch stops.
+  await expect.poll(() => droppedBehindBatch(page, 'materializeRecord')).toBe('dropped');
+  // ...and the second is asked for while chunks remain queued.
   await expect.poll(() => page.evaluate(() => window.__mbPerf!.materialize)).toBe(2);
   await stopBusyWorker(page);
   await expect.poll(() => workerRenders(page)).toBe(1);
