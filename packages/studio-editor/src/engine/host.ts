@@ -192,9 +192,10 @@ export function createHostClient<T extends MethodTable, Info extends BuildInfo =
     }
   };
   // A message from the worker that could not be deserialized. Before `ready` settles it can only have been `ready`
-  // (a module this page cannot receive) or `start-failed`, so `ready` rejects. After that it was a call's answer or
-  // progress, and the event does not say which call's: every pending call rejects with `unknownError()` rather than
-  // one of them waiting forever. Later calls go on as usual.
+  // (a module this page cannot receive), `start-failed`, or the engine worker's printer module (story E2-45a), so
+  // `ready` rejects. After that it was a call's answer or progress, or that printer module, and the event does not say
+  // which: every pending call rejects with `unknownError()` rather than one of them waiting forever. Later calls go on
+  // as usual.
   const deserializeFailed = () => {
     if (!started) rejectReady(unknownError());
     started = true;

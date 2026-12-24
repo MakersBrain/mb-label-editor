@@ -14,6 +14,7 @@ import {
   type EngineWorkerEndpoint,
   type InlineHost,
   type OpenDocument,
+  type PostedModules,
   type SdkBuildInfo,
   type SheetDiagnostic,
   type StudioValidator,
@@ -67,17 +68,20 @@ export function engineDocumentsChanged(): void {
 const UNKNOWN_STUDIO_BUILD: SdkBuildInfo = parseBuildInfo('{}');
 
 /**
- * Loads the two WebAssembly SDKs once, each in its host (story E2-34); later calls share the first adapter, and so its
- * diagnostics callback. The document calls (render, measure, materialize, export, import, and a print's render) run in
- * the engine worker (engine-worker.ts), which compiles the Studio module. The printer calls (status, presets,
- * definitions, a print's plan and its execution) run on the page, which compiles the printer module itself, while the
- * worker compiles the Studio module: it is the small, printers-only build (story E2-18), and the page makes its first
- * printer calls once, each in a task of its own (`warmUpPrinterMethods`). The worker posts the compiled Studio module in
- * `ready`, and the page instantiates it as its inline host (`inlineHost`); where `ready` carries no module, or the
- * worker could not start, the page has no inline host, and never compiles the Studio module. The worker reports the
- * Studio module's build in `ready`; where it could not start, the footer shows that build as unknown. A worker that
- * stops is replaced by a new one, started the same way, on the next document call (story E2-32); the page keeps its
- * own instances.
+ * Loads the two WebAssembly SDKs once, each in its host (stories E2-34 and E2-45a); later calls share the first
+ * adapter, and so its diagnostics callback. The document calls (render, measure, materialize, export, import) and a
+ * print's render and plan run in the engine worker (engine-worker.ts), which compiles both modules. The printer calls
+ * (status, presets, definitions and a print's execution) run on the page, on its instance of the printer module the
+ * worker posts as soon as it has compiled and warmed it up (`startPrinters`), apart from `ready`: the page neither
+ * compiles it nor warms it up. Where the worker's message comes without the module, or none comes because the worker
+ * could not start or stopped first, the page compiles it itself and warms it up, as before E2-45a. That compile starts
+ * only then, not at the page's start, so where the module is withheld (the `chromium-module-withheld` project) it may
+ * start after `ready`.
+ * The worker posts the compiled Studio module in `ready`, and the page instantiates it as its inline host
+ * (`inlineHost`); where `ready` carries no module, or the worker could not start, the page has no inline host, and
+ * never compiles the Studio module. The worker reports the Studio module's build in `ready`; where it could not start,
+ * the footer shows that build as unknown. A worker that stops is replaced by a new one, started the same way, on the
+ * next document call (story E2-32); the page keeps its own instances.
  *
  * Both modules load when the app starts. Loading the printer module only for the first print or printer view is left
  * to E5.
@@ -85,11 +89,12 @@ const UNKNOWN_STUDIO_BUILD: SdkBuildInfo = parseBuildInfo('{}');
 export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): Promise<BrowserSdk> {
   return (instance ??= (async () => {
     const worker = startEngineWorker();
-    // The printer side starts at once, while the worker compiles the Studio module.
-    const printerSide = startPrinters();
-    // Awaited below; a failure meanwhile is not unhandled.
-    printerSide.catch(() => undefined);
-    const page = async (studioModule: WebAssembly.Module | undefined, studioBuild: SdkBuildInfo | undefined) => {
+    const page = async ({ printers: posted, studio }: PostedModules) => {
+      // The printer side starts as soon as its module comes, while the worker compiles the Studio module.
+      const printerSide = posted.then(startPrinters);
+      // Awaited below; a failure meanwhile is not unhandled.
+      printerSide.catch(() => undefined);
+      const { module: studioModule, buildInfo: studioBuild } = await studio;
       let methods: Awaited<typeof printerSide>;
       try {
         [methods, inline] = await Promise.all([printerSide, studioModule && startInlineHost(studioModule)]);
@@ -97,6 +102,10 @@ export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): 
         worker.terminate?.();
         throw error;
       }
+      // The SDK resolves in a task of its own, so that the app's first printer calls and the render they cause do not
+      // join the inline host's start in one long task (story E2-45a: since the page no longer warms the printer module
+      // up, nothing else yields between them).
+      await new Promise((resolve) => setTimeout(resolve, 0));
       return { ...methods, buildInfo: studioBuild ?? UNKNOWN_STUDIO_BUILD };
     };
     engine = await startWorkerSdk(worker, page, {
@@ -119,13 +128,25 @@ export function inlineHost(): InlineHost | undefined {
 }
 
 /**
- * Compiles the printer module while it downloads, instantiates it, and makes its first printer calls once, each in a
- * task of its own (`warmUpPrinterMethods`), so that the app's first calls do not compile its functions in the task that
- * also updates the page.
+ * Instantiates the printer module the engine worker posted (story E2-45a), which it compiled and warmed up, so that
+ * the app's first calls compile nothing on the page. Where it posted none, or the page cannot instantiate the one it
+ * posted, the page compiles the module while it downloads, instantiates it, and makes its first printer calls once,
+ * each in a task of its own (`warmUpPrinterMethods`), so that the app's first calls do not compile its functions in
+ * the task that also updates the page.
  */
-async function startPrinters() {
-  await initPrinters({ module_or_path: await compileModule(fetch(printerModuleUrl)) });
-  await warmUpPrinterMethods(createPrinterMethods(printers));
+async function startPrinters(module: WebAssembly.Module | undefined) {
+  let posted = false;
+  if (module)
+    try {
+      await initPrinters({ module_or_path: module });
+      posted = true;
+    } catch {
+      // The glue keeps no half-made instance: the page's own compile below starts it afresh.
+    }
+  if (!posted) {
+    await initPrinters({ module_or_path: await compileModule(fetch(printerModuleUrl)) });
+    await warmUpPrinterMethods(createPrinterMethods(printers));
+  }
   // The app's calls are counted in test mode; the warm-up's are not.
   return createPrinterMethods(perf ? countedOnPage(printers, perf.page) : printers);
 }

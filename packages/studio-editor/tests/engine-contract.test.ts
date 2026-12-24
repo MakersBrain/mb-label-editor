@@ -9,6 +9,7 @@ import {
   type EngineError,
   type EngineFailure,
   type EngineMessage,
+  type EnginePrinterModule,
   type EngineProgressMessage,
   type EngineReady,
   type EngineRequest,
@@ -23,12 +24,18 @@ import {
   type PageToWorker,
   type PrinterClient,
   type PrinterPage,
+  type PrinterPageMethod,
+  type PrinterWorkerMethod,
+  type PrintSource,
+  type RasterSettings,
+  type RecordSelection,
   type TextFrameRequest,
   type ValidateOptions,
   type WorkerMethod,
   type WorkerToPage,
 } from '../src/engine/engine.js';
 import type { StudioDocument } from '../src/model/generated.js';
+import type { ProtocolPlan } from '../src/engine/sdk-types.js';
 
 /**
  * The engine contract of E1-09 (src/engine/engine.ts). The `expectTypeOf` assertions are checked by `npm run check`,
@@ -112,6 +119,26 @@ describe('worker message envelope types', () => {
     expectTypeOf<IsStructuredClone<EngineProgressMessage>>().toEqualTypeOf<true>();
     expectTypeOf<IsStructuredClone<StudioDocument>>().toEqualTypeOf<true>();
     expectTypeOf<IsStructuredClone<PrinterPage>>().toEqualTypeOf<true>();
+    // A print's source, its options and its plan (E2-45a), and the printer module the worker posts.
+    expectTypeOf<IsStructuredClone<EngineArgs<'planPrint'>>>().toEqualTypeOf<true>();
+    expectTypeOf<IsStructuredClone<ProtocolPlan>>().toEqualTypeOf<true>();
+    expectTypeOf<IsStructuredClone<EnginePrinterModule>>().toEqualTypeOf<true>();
+  });
+
+  it('renders and plans a print in the worker, from documents or from a template and its records (E2-45a)', () => {
+    expectTypeOf<EngineArgs<'planPrint'>>().toEqualTypeOf<[source: PrintSource, model: string, options: JobOptions]>();
+    expectTypeOf<PrintSource>().toEqualTypeOf<
+      { documents: StudioDocument[] } | { template: StudioDocument; records: RecordSelection }
+    >();
+    expectTypeOf<Extract<EngineResult, { method: 'planPrint' }>['value']>().toEqualTypeOf<ProtocolPlan>();
+    // The printer methods that take pages run in the worker, the others on the page.
+    expectTypeOf<PrinterWorkerMethod>().toEqualTypeOf<'plan' | 'prepare'>();
+    expectTypeOf<PrinterPageMethod>().toEqualTypeOf<
+      'definitions' | 'mediaPresets' | 'matchMedia' | 'statusPlan' | 'parseStatus' | 'execute'
+    >();
+    expectTypeOf<Parameters<PrinterClient['prepare']>>().toEqualTypeOf<
+      [pages: PrinterPage[], raster: RasterSettings, call?: EngineCall]
+    >();
   });
 
   it('tells the data a message may carry from what it may not', () => {
@@ -140,7 +167,7 @@ describe('worker message envelope types', () => {
 
   it("plans pages that carry their own media, as the printer module's plan does (E2-34)", () => {
     expectTypeOf<Parameters<PrinterClient['plan']>>().toEqualTypeOf<
-      [model: string, pages: PrinterPage[], options: JobOptions]
+      [model: string, pages: PrinterPage[], options: JobOptions, call?: EngineCall]
     >();
     expectTypeOf<PrinterPage['media']>().toEqualTypeOf<PageMedia>();
     expectTypeOf<PageMedia>().toEqualTypeOf<{ width: number; height: number; continuous: boolean }>();
@@ -161,8 +188,10 @@ describe('worker message envelope types', () => {
       | 'planSheet'
       | 'importPdf'
       | 'importLaPoste'
+      | 'planPrint'
     >();
     expectTypeOf<HostOf<'evaluate'>>().toEqualTypeOf<'inline'>();
+    expectTypeOf<HostOf<'planPrint'>>().toEqualTypeOf<'worker'>();
     expectTypeOf<HostOf<'export'>>().toEqualTypeOf<'worker'>();
     expectTypeOf<ReturnType<Engine['evaluate']>>().toEqualTypeOf<string>();
     expectTypeOf<ReturnType<Engine['measureText']>>().not.toMatchTypeOf<Promise<unknown>>();
@@ -205,6 +234,8 @@ describe('worker message envelope at run time', () => {
       { type: 'progress', id: 2, progress: { done: 40, total: 100 } },
       { type: 'result', id: 1, method: 'validate', value: { valid: true, document } },
       { type: 'error', id: 2, error: { ...error, details: { page: 0 } } },
+      { type: 'call', id: 5, method: 'planPrint', args: [{ documents: [document] }, 'ql-1110nwb', { copies: 1 }] },
+      { type: 'printer-module' },
     ];
     for (const message of messages) expect(structuredClone(message)).toEqual(message);
 

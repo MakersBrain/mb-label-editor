@@ -102,7 +102,11 @@ function connect(
   const traffic: Traffic = { sent: [], received: [] };
   const { port1, port2 } = new MessageChannel();
   const serve = () =>
-    serveEngine(async () => ({ studio: module, loadPdf: async () => pdf }), counting(port2, traffic.received));
+    serveEngine(
+      async () => ({ studio: module, loadPdf: async () => pdf }),
+      counting(port2, traffic.received),
+      async () => ({ printers: printerModule }),
+    );
   let dispatcher = serve();
   const sdk = createWorkerSdk(counting<EngineWorkerEndpoint>(port1, traffic.sent, edit), pageSide());
   cleanups.push(() => {

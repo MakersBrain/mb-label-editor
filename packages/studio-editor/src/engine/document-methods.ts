@@ -4,11 +4,12 @@
  * second instance of the envelope beside the v6 `Engine`. `worker-sdk.ts` (E2-28) serves these methods in the engine
  * worker over the dispatcher of `host.ts` and calls them through its client; the printer methods (`executePlan`,
  * `statusPlan`, `parseStatus`, `mediaPresets`, `printerDefinitions`) and `buildInfo` stay on the page. A print renders
- * its pages here (`renderMonoPages`) and plans them on the page (story E2-34), so `plan` and `planBatch` are not in
- * the table: they are the page's, and each calls `renderMonoPages` once. Their arguments
- * cross as the adapter's parameters are, except the `SdkCall` that the preview's and the batches' methods take last
- * (`CALL_PARAMETERS`, story E2-30), which stays on the page as the engine's `EngineCall` does, and a `validateV6`
- * document over 16 MiB, which crosses cut (`boundDocument`).
+ * and plans its pages here, where both modules are (story E2-45a, `PrintPlanner`): the page sends the job's documents
+ * in parts (`renderPrintPart`), the last with the plan (`planPrintPart`), so `plan`, `planBatch` and
+ * `planPrint` are not in the table: they are the page's, and call these. Their arguments cross as the adapter's
+ * parameters are, except the `SdkCall` that the preview's, the batches' and the print's methods take last
+ * (`CALL_PARAMETERS`, stories E2-30 and E2-45a), which stays on the page as the engine's `EngineCall` does, and a
+ * `validateV6` document over 16 MiB, which crosses cut (`boundDocument`).
  *
  * Today's callers keep the buffers they pass (`output/laposte/workflow.ts` passes one PDF to `inspectLaPoste` and then
  * to every `laPosteSlotDocument`), so a client of this table copies its arguments instead of transferring them
@@ -25,13 +26,16 @@
  * `retainResources` (story E2-47) as `Engine.retainResources`; each rejects with the `EngineError` itself, on the page
  * as in the worker.
  */
-import type { StudioMethods } from './printer-sdk-adapter.js';
+import type { PrintPlanner, StudioMethods } from './printer-sdk-adapter.js';
 import type { SdkCall } from './sdk-types.js';
 
+/** What the engine worker serves: the Studio module's methods and the print, which also holds the printer module. */
+type WorkerMethods = StudioMethods & PrintPlanner;
+
 /**
- * The methods of the Studio module that take a document or a file and run in the worker: the `BrowserSdk` methods in
- * the order the type lists them, then the page render of a print, then the v6 `Engine.validate` (`validateV6`, story
- * E2-40) and `Engine.retainResources` (story E2-47), which E3 moves to the `Engine`.
+ * The methods that take a document, a file or pages and run in the worker: the `BrowserSdk` methods of the Studio
+ * module in the order the type lists them, then the print's (story E2-45a), then the v6 `Engine.validate`
+ * (`validateV6`, story E2-40) and `Engine.retainResources` (story E2-47), which E3 moves to the `Engine`.
  */
 export const DOCUMENT_METHODS = [
   'validateCanonical',
@@ -48,10 +52,13 @@ export const DOCUMENT_METHODS = [
   'materializeZoneBatch',
   'planSheet',
   'exportSheetPdf',
-  'renderMonoPages',
+  'planPages',
+  'renderPrintPart',
+  'planPrintPart',
+  'dropPrint',
   'validateV6',
   'retainResources',
-] as const satisfies readonly (keyof StudioMethods)[];
+] as const satisfies readonly (keyof WorkerMethods)[];
 export type DocumentMethod = (typeof DOCUMENT_METHODS)[number];
 
 /**
@@ -64,6 +71,8 @@ export const CALL_PARAMETERS = {
   measure: 1,
   materializeRecord: 3,
   materializeZoneBatch: 3,
+  renderPrintPart: 3,
+  planPrintPart: 5,
   validateV6: 2,
   retainResources: 1,
 } as const satisfies Partial<Record<DocumentMethod, number>>;
@@ -86,12 +95,12 @@ export function boundDocument(json: Uint8Array, copy: boolean): Uint8Array {
 /** A method's parameters without its last `SdkCall`, where it takes one. */
 type WithoutCall<P extends readonly unknown[]> = P extends [...infer Args, (SdkCall | undefined)?] ? Args : P;
 /** The parameters of document method `M` on the page, its `SdkCall` included. */
-export type DocumentParameters<M extends DocumentMethod> = Parameters<NonNullable<StudioMethods[M]>>;
+export type DocumentParameters<M extends DocumentMethod> = Parameters<NonNullable<WorkerMethods[M]>>;
 
 /** The table: each method's parameters, less the `SdkCall`, as its arguments, and its awaited result. */
 export type DocumentMethods = {
   [M in DocumentMethod]: {
     args: M extends keyof typeof CALL_PARAMETERS ? WithoutCall<DocumentParameters<M>> : DocumentParameters<M>;
-    result: Awaited<ReturnType<NonNullable<StudioMethods[M]>>>;
+    result: Awaited<ReturnType<NonNullable<WorkerMethods[M]>>>;
   };
 };

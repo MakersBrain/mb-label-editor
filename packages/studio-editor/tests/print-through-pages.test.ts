@@ -12,6 +12,7 @@ import {
   createPrinterMethods,
   createPrinterSdk,
   parseBuildInfo,
+  PRINT_PART_DOCUMENTS,
   type BrowserSdk,
   type PrinterSdkWasm,
   type SdkMonoPage,
@@ -33,10 +34,11 @@ import { defaultDocument, type LabelDocument } from '../src/model/model.js';
  *
  * The cases are the plan records of story E2-02 (`fixtures/thermal-plan/records.json` in the Studio SDK): what the
  * editor sends to print, with the options the adapter writes, single and batch, every protocol, every continuous cut
- * mode and the mixed batches. Each runs through the adapter's own `plan` or `planBatch` on the Node builds of both
- * packages, twice: in one host (`createPrinterSdk`), and split as the app runs it (story E2-34), with the Studio module
- * in an engine worker over a `MessageChannel` (`serveEngine`) rendering the pages, which cross to the page, and the
- * printer module on the page (`createWorkerSdk`) planning them. The adapter is given a stand-in document per record
+ * mode and the mixed batches. Each runs through the adapter's `planPrint` (story E2-45a), which `plan` and `planBatch`
+ * call, on the Node builds of both packages, twice: in one host (`createPrinterSdk`), and as the app runs it, in an
+ * engine worker over a `MessageChannel` (`serveEngine`) that holds both modules, renders the pages and plans them, so
+ * that only the documents cross to it, in parts, and the plan comes back with its writes transferred
+ * (`createWorkerSdk`). The adapter is given a stand-in document per record
  * document and the Studio module the record's document
  * JSON in its place, so the module renders exactly the record's input; for the v5 corpus that JSON is what
  * `toThermalDocument` writes for the editor's document, which `npm run check:v5-corpus` checks byte for byte at the
@@ -168,9 +170,19 @@ const printerModule = printerNode as unknown as PrinterSdkWasm;
 interface Seen {
   rendered: string[];
   pages: SdkMonoPage[];
-  plans: { model: string; pages: SdkMonoPage[]; options: string; plan?: SdkProtocolPlan; text?: string }[];
+  plans: {
+    model: string;
+    pages: SdkMonoPage[];
+    options: string;
+    /** The module's plan; through the worker its writes are transferred to the page, and so emptied here. */
+    plan?: SdkProtocolPlan;
+    /** A copy of it, made before it left the module. */
+    copy?: SdkProtocolPlan;
+    text?: string;
+  }[];
 }
-let seen: Seen;
+// The worker's printer warm-up (story E2-45a) plans before the first test.
+let seen: Seen = { rendered: [], pages: [], plans: [] };
 /**
  * The Node modules, with the stand-in documents replaced by the record documents they name (a stand-in's title is the
  * record document's name, which `toThermalDocument` writes as `name`) and every `renderMonoPage` and `plan` call
@@ -191,18 +203,36 @@ const recordingPrinters: PrinterSdkWasm = {
   plan(model, pages, options) {
     const call: Seen['plans'][number] = { model, pages, options };
     seen.plans.push(call);
-    call.plan = printerModule.plan(model, pages, options);
+    const plan = printerModule.plan(model, pages, options);
+    call.plan = plan;
+    // A copy too: through the worker the plan's writes are transferred to the page (story E2-45a).
+    call.copy = structuredClone(plan);
     // Today's plan JSON, rebuilt from the bytes (story E2-37).
-    call.text = planJson(call.plan);
-    return call.plan;
+    call.text = planJson(plan);
+    return plan;
   },
 };
 const sdk: BrowserSdk = createPrinterSdk(recordingStudio, recordingPrinters);
-/** The same modules in their hosts (story E2-34): the Studio module in an engine worker, the printer module here. */
+/**
+ * The same modules in their hosts (story E2-45a): both in an engine worker, which renders and plans each print, and the
+ * printer module here too, for the catalogue.
+ */
 const channel = new MessageChannel();
-const dispatcher = serveEngine(async () => ({ studio: recordingStudio }), channel.port2);
+const dispatcher = serveEngine(
+  async () => ({ studio: recordingStudio }),
+  channel.port2,
+  async () => ({
+    printers: recordingPrinters,
+  }),
+);
+// The worker posts its printer module once the warm-up's plans are made, which the tests then do not count.
+const printerPosted = new Promise<void>((resolve) =>
+  channel.port1.addEventListener('message', ({ data }: MessageEvent<{ type?: string } | null>) => {
+    if (data?.type === 'printer-module') resolve();
+  }),
+);
 const workerSdk: BrowserSdk = createWorkerSdk(channel.port1, {
-  ...createPrinterMethods(recordingPrinters),
+  ...createPrinterMethods(printerModule),
   buildInfo: parseBuildInfo(studio.buildInfo()),
 });
 afterAll(() => {
@@ -213,6 +243,7 @@ afterAll(() => {
 let printers: PrinterDefinition[];
 beforeAll(async () => {
   printers = await sdk.printerDefinitions();
+  await printerPosted;
 });
 
 /** A document of the editor that stands in for record document `id`. */
@@ -256,27 +287,55 @@ const outcome = (text: string): Outcome => ({
   length: Buffer.byteLength(text),
   sha256: createHash('sha256').update(text).digest('hex'),
 });
-/** Prints a record through an adapter: its `plan`, or its `planBatch` for a batch record. */
+/** Prints a record through an adapter's `planPrint` (story E2-45a), with `batch` for a batch record. */
 async function newPath(record: PlanRecord, sdk: BrowserSdk) {
   seen = { rendered: [], pages: [], plans: [] };
   const printer = printers.find((item) => item.id === record.model);
   if (!printer) throw new Error(`No printer ${record.model}`);
   const options = adapterOptions(record.options);
   try {
-    const plan =
-      record.call === 'batch'
-        ? await sdk.planBatch!(record.documents.map(standIn), printer, options)
-        : await sdk.plan(standIn(record.documents[0]), printer, options);
+    const plan = await sdk.planPrint({ documents: record.documents.map(standIn) }, printer, {
+      ...options,
+      batch: record.call === 'batch',
+    });
     return { plan, seen };
   } catch (error) {
     return { error: error as unknown, failed: true, seen };
   }
 }
 
+describe('a batch sent to the engine worker in parts (E2-45a)', () => {
+  it('gives the same bytes as one host, from one plan of every page', async () => {
+    const record = records.find(
+      (item) =>
+        item.call === 'batch' &&
+        item.documents.length > 1 &&
+        !('error' in item.plan) &&
+        printers.find(({ id }) => id === item.model)?.protocols.includes('brother'),
+    )!;
+    const printer = printers.find(({ id }) => id === record.model)!;
+    const options = { ...adapterOptions(record.options), batch: true };
+    // More documents than three parts hold: two parts of 16 and a last one.
+    const names = Array.from({ length: 40 }, (_, index) => record.documents[index % record.documents.length]);
+    seen = { rendered: [], pages: [], plans: [] };
+    const worker = await workerSdk.planPrint({ documents: names.map(standIn) }, printer, options);
+    const parted = seen;
+    seen = { rendered: [], pages: [], plans: [] };
+    const inline = await sdk.planPrint({ documents: names.map(standIn) }, printer, options);
+    expect(PRINT_PART_DOCUMENTS * 2).toBeLessThan(names.length);
+    expect(parted.rendered).toEqual(names);
+    // One plan of the module, of all 40 pages in order, as in one host.
+    expect(parted.plans).toHaveLength(1);
+    expect(parted.plans[0].pages).toHaveLength(40);
+    expect(parted.plans[0].text).toBe(seen.plans[0].text);
+    expect(planJson(toSdkPlan(worker))).toBe(planJson(toSdkPlan(inline)));
+  });
+});
+
 describe.each([
   ['in one host', sdk],
-  ['with the render in the engine worker and the plan on the page (E2-34)', workerSdk],
-])('printing through the page and the plan (E2-10), %s', (_, sdk) => {
+  ['with the render and the plan in the engine worker (E2-45a)', workerSdk],
+])('printing through the page and the plan (E2-10), %s', (host, sdk) => {
   it('reads every E2-02 plan record, each under its own name', () => {
     expect(records.length).toBeGreaterThanOrEqual(250);
     expect(new Set(records.map((record) => record.name)).size).toBe(records.length);
@@ -313,14 +372,32 @@ describe.each([
       expectRecordedError(after.error, record.plan.error);
     } else {
       expect('failed' in after).toBe(false);
-      const [{ plan, text }] = after.seen.plans;
+      const [{ plan, copy, text }] = after.seen.plans;
       expect(outcome(text!)).toEqual(record.plan);
-      expect(after.plan).toEqual(adaptSdkProtocolPlan(plan!.protocol, plan!.actions, plan!.source_commit));
+      expect(after.plan).toEqual(adaptSdkProtocolPlan(copy!.protocol, copy!.actions, copy!.source_commit));
       // The editor executes the recorded plan byte for byte: `executePlan` gets the module's plan object, whose JSON
-      // is this text (story E2-45b).
+      // is this text (story E2-45b). In one host it is the module's own object; through the worker, its clone.
       const executed = toSdkPlan(after.plan!);
-      expect(executed.actions).toBe(plan!.actions);
+      if (host === 'in one host') expect(executed.actions).toBe(plan!.actions);
+      else expect(executed.actions).toEqual(copy!.actions);
       expect(planJson(executed)).toBe(text);
+    }
+  });
+
+  it('plans through plan and planBatch as through planPrint', async () => {
+    for (const record of [
+      records.find((item) => item.call === 'single' && !('error' in item.plan))!,
+      records.find((item) => item.call === 'batch' && item.documents.length > 1 && !('error' in item.plan))!,
+    ]) {
+      const printer = printers.find(({ id }) => id === record.model)!;
+      const options = adapterOptions(record.options);
+      const documents = record.documents.map(standIn);
+      const viaPrint = (await newPath(record, sdk)).plan;
+      const viaPlan =
+        record.call === 'batch'
+          ? await sdk.planBatch!(documents, printer, options)
+          : await sdk.plan(documents[0], printer, options);
+      expect(planJson(toSdkPlan(viaPlan))).toBe(planJson(toSdkPlan(viaPrint!)));
     }
   });
 

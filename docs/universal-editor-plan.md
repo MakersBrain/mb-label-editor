@@ -2162,6 +2162,19 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   6.5 MB for a 50 MB document put again; first puts are not hashed), and on
   `resource.missing` it forgets every hash the call left to the store, so
   the one retry puts back everything a module lost.
+- 2026-12-24 — E2-45a is done, reviewed (#93, mb-studio-sdk#10; start-window
+  harness on the kept branch `spike/e2-42-harness` at 7c7c64b). The engine
+  worker plans prints: the page renders the documents in parts of 16
+  (`renderPrintPart`, `planPrintPart`, `dropPrint`) and the worker's printer
+  module plans them, so a preview can run between parts and a failed or
+  cancelled print drops its pages. The worker posts its warm printer module
+  to the page, which falls back to its own compile when it gets none. At 4x
+  the longest main-thread task of a 1,000-label print is 16 ms (1,702 ms on
+  main, 6 tasks over 50 ms) and every printer task in the start window is
+  under 16 ms; at equal load `ready` comes 7 to 9 ms after main's and the
+  SDK is ready about 10 ms sooner. Open nits: a test for an unreadable
+  message before `printer-module`, and a bound on a replacement worker's
+  wait for a printer load that never settles.
 - 2026-12-24 — E2-47 is done, reviewed (mb-studio-sdk#12, #94). The
   Studio store keeps a resource until `retainResources` leaves its hash out,
   and refuses a put past 256 MiB with `resource.store_full`, which the editor

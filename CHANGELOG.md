@@ -5,14 +5,29 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 ## Unreleased
 
+- **Prints are planned in the engine worker** (story E2-45a). The worker
+  compiles the printer module beside the Studio module, warms it up and posts
+  it to the page before `ready`; the page instantiates it for the catalogue,
+  the status and execution, and compiles it only where none comes. A print
+  renders and plans in the worker: the page sends the documents in parts of
+  16 and gets the plan back with its writes transferred, so 1,000 labels in
+  four jobs no longer block the page for 1.7 s a job at 4x CPU throttling.
+  In the `/engine` exports, `PrinterSdk.planPrint`, `SdkPrintSource`,
+  `PrintJobOptions`, `createPrintPlanner`, `createPrintMethods` (which now
+  takes a `PrintPlanner`), `PrintPlanner` and `PRINT_PART_DOCUMENTS` are new; `warmUpPrinterMethods` takes `{ plan }` to plan one
+  page per protocol too; `startWorkerSdk` hands the page both posted modules
+  (`PostedModules`), and `serveEngine` takes the printer module's loader
+  (`PrinterModules`). The v6 contract gains
+  `Engine.planPrint`, `PrintSource`, `PrinterWorkerMethod`,
+  `PrinterPageMethod` and the `EnginePrinterModule` message.
 - **The engine keeps only the open documents' images and fonts** (story
   E2-47). Closing or replacing a document frees its resources in the label
   engine before the next document's are sent, so a long session of large
   images no longer grows the engine worker's memory without end: twenty
   documents of 50 MB each, one after another, take 11 % more memory than the
   first. Opening a file frees the open document before the file is checked,
-  and a print batch keeps its labels until its last job. Edits that replace
-  or delete an image send the change within a second. In the `/engine`
+  and a print batch keeps its labels until its last job. Edits that replace or delete an image send the change within a
+  second. In the `/engine`
   exports: `Engine.retainResources`, the
   `StudioValidator.retainResources` bridge, `InlineHost.retainResources`,
   `StudioSdkWasm.retainResources`, the code `resource.store_full` in
