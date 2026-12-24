@@ -17,8 +17,9 @@ serves "labels unchanged": its purpose is that today's labels print the same
 dots after the split. The maker persona (D2) is the user those workflows are
 for. Stories are in English (D7). Three stories write text that users can see:
 the build information in the footer (E2-18), the fixed message of each engine
-error (E2-36, E2-37), the message shown when the engine worker dies (E2-32)
-and one CLI error (E2-19). Each gives its English copy.
+error (E2-36, E2-37, and E2-47's `resource.store_full`), the message shown
+when the engine worker dies (E2-32) and one CLI error (E2-19). Each gives its
+English copy.
 Users also download less from E2-18 on (a printers-only printer module) and
 from E2-38 on (PDF import in its own module); nothing they do changes.
 
@@ -158,8 +159,8 @@ These apply to every E2 story, in addition to its own criteria:
 | The page boundary: `MediaSpec`, `Page` (a packed mono page with its dpi and media), head fitting, planning from pages | inside `render.rs` and the WASM glue | `mb_printer_core::page`, exports `plan` and `parseStatus` | E2-07 to E2-09 |
 | Document to plan records | none | `fixtures/thermal-plan/` (end to end, goes to mb-studio-sdk) | E2-02 |
 | Page to plan records | none | `fixtures/protocol/page-plans.json` (stays in mb-printer-sdk) | E2-02 |
-| `Engine` and `PrinterClient` types | mb-studio `src/engine/engine.ts`, internal | the same file, exported from `/engine` | E2-25, E2-40 |
-| The Rust side of the engine API | mb-printer-sdk `docs/engine-api.md` | `Engine` half in mb-studio-sdk, `PrinterClient` half in mb-printer-sdk | E2-12, E2-22 |
+| `Engine` and `PrinterClient` types | mb-studio `src/engine/engine.ts`, internal | the same file, exported from `/engine` | E2-25, E2-40, E2-45a, E2-47 |
+| The Rust side of the engine API | mb-printer-sdk `docs/engine-api.md` | `Engine` half in mb-studio-sdk, `PrinterClient` half in mb-printer-sdk | E2-12, E2-22, E2-45b, E2-47 |
 | Engine error codes and their fixtures | 22 exports throw text (`docs/engine-api.md:185-189`) | a fixture per module, run by both repositories | E2-36, E2-37 |
 | SDK pins | `.github/sdk-ref` in mb-studio and the CLI | two named refs in each | E2-17, E2-20 |
 | Root submodule | none | `mb-studio-sdk` in the root `.gitmodules` | E2-16 |
@@ -256,6 +257,8 @@ package (mb-studio)           E2-28 -> E2-30;  E2-28 -> E2-31 -> E2-32
 Track E, engine on the two    E2-18 + E2-29 -> E2-34 -> E2-35, E2-36, E2-38, E2-39
 packages                      E2-34 + E2-36 -> E2-40;  E2-39 + E2-40 -> E2-41
                               E2-23 -> E2-37;  E2-34 + E2-35 -> E2-42
+                              E2-37 + E2-42 -> E2-45a, E2-45b
+                              E2-35 -> E2-46 -> E2-47 (E2-42 decided both)
 ```
 
 - **State on 2026-12-23:** E2-01 is with the owner (#41 merged, the CLI's #5
@@ -1910,6 +1913,11 @@ the store's eviction rule are decided with numbers.
 - **Size:** M.
 - **Depends on:** E2-34, E2-35.
 - **English copy:** none.
+- **Outcome:** the decision record `docs/spikes/e2-42-plan-and-store.md`
+  (its harness on the kept branch `spike/e2-42-harness`) and four stories:
+  E2-45a and E2-45b (planning in the worker, execute without JSON), E2-46
+  (one allocation per put) and E2-47 (eviction by a keep-list, under a
+  ceiling).
 
 ### E2-43 Finish the v5 move: split the mixed tests, trim core, package
 
@@ -1982,6 +1990,172 @@ editor to it without touching the build.
 - **Depends on:** E2-17, E2-16, E2-12.
 - **English copy:** none.
 
+### E2-45a Plan prints in the engine worker
+
+As the Studio developer, I want the engine worker to render and plan each
+print job, so that a batch never blocks the page (E2-42: one 255-label plan
+blocks it 1,717 ms at 4x).
+
+- **Repository:** mb-studio.
+- **Serves:** labels unchanged; a batch print no longer freezes the editor.
+- **Tasks:**
+  1. The worker loads the printers-only printer module beside the Studio
+     module: it compiles it, warms it up (the page's printer calls once and
+     a one-page `plan`) and posts it in a message of its own as soon as it
+     is compiled, not in `ready`. The page instantiates it for `execute`,
+     `statusPlan`, `parseStatus` and the catalogue, and no longer compiles or
+     warms it at start (`apps/pwa/src/app/printer-sdk.ts:46-53`). Where no
+     module arrives (no worker, or the `chromium-module-withheld` project),
+     the page compiles it itself, as today.
+  2. A new worker method, `Engine.planPrint(source, model, options, call?)`,
+     with `source` either the job's documents or a template and its records
+     (`PrintSource`, the E2-42 record, D1): the worker materializes,
+     renders and plans in one call, so the pages never cross to the page,
+     and transfers each write's `Uint8Array` with the answer. A type test
+     checks `IsStructuredClone` of its arguments and of `ProtocolPlan`.
+     `PrinterClient.plan` and `prepare` take `call?: EngineCall` and run in
+     the worker (`PrinterWorkerMethod`); the batch print and the single
+     print call `planPrint` instead of `plan` and `planBatch`.
+  3. Rendering stays chunked, with the abort checked between chunks (E2-30);
+     the plan step runs to its end once started, and a cancelled call's plan
+     is dropped. A preview asked for during a print runs after the chunk or
+     plan step in progress.
+  4. The page posts no job's documents in one task over the budget: a batch
+     goes as its template and records, or in parts (E2-42 measured up to
+     101 ms at 4x for 255 documents).
+  5. The host rows of `docs/engine-api.md:34` in mb-studio-sdk and
+     `docs/printer-client-api.md:32` in mb-printer-sdk say that `plan` and
+     `prepare` run in the engine worker.
+- **Acceptance criteria:**
+  - Perf: with the E2-42 harness (`spike/e2-42-harness`, `e2e` mode), 1,000
+    labels in four jobs at 4x CPU throttling, no main-thread task over 50 ms,
+    median over at least 5 runs, from the first job's call to its last plan.
+  - Perf: the page-start window that Appendix D.1 P18 left unowned, from
+    navigation until the SDK is ready and the inline host has made its first
+    calls, has no task over 16 ms at 4x, median over at least 5 runs, with
+    the module cached. The PR records both sets of numbers with the load.
+  - The 397 plan records and 12 page plans of E2-02 give the same bytes
+    through `planPrint`; the engine-worker tests pass in Chromium, Firefox
+    and WebKit, and with the module withheld.
+- **Test level:** unit, contract, browser, perf.
+- **Size:** L.
+- **Depends on:** E2-37, E2-42.
+- **English copy:** none.
+
+### E2-45b Start execute without parsing the plan
+
+As the Studio developer, I want `execute` to start printing a large plan at
+once, so that the page does not stall before the first write (E2-42: 775 ms
+at 4x for 255 labels, 274 ms without the editor's JSON).
+
+- **Repository:** mb-printer-sdk and mb-studio (one PR each).
+- **Serves:** labels unchanged; a batch starts printing without freezing the
+  editor.
+- **Tasks:**
+  1. mb-printer-sdk: `executePlan` reads a plan object's actions straight
+     into its `Plan`, copying each `Uint8Array` once, instead of writing the
+     object out as JSON text and parsing it (`plan_text`,
+     `crates/mb-printer-wasm/src/wasm/bindings.rs:364`, and `:709`). Plan
+     JSON stays accepted; both forms execute the same bytes, checked against
+     `fixtures/protocol/` and the E2-02 page plans, and an object the module
+     cannot read rejects with `execute.invalid_plan` as today
+     (`fixtures/printer-errors.json`). `docs/printer-client-api.md` says so.
+  2. mb-studio: the executor passes the plan object with its `Uint8Array`
+     writes, which E2-37 accepts, and `toSdkPlanJson`
+     (`engine/sdk-executor.ts`) goes. The editor pins the new printer SDK
+     commit.
+- **Acceptance criteria:**
+  - Perf: with the E2-42 harness (`exec` mode, a stub transport), execute's
+    first task, from the call to the first transport write, is at most 50 ms
+    at 4x CPU throttling for one 255-label plan, median over at least 5
+    runs. The PR records the numbers with the load.
+  - The plan test still matches all 397 records byte for byte, and the
+    direct-print browser specs pass.
+- **Test level:** unit, contract, browser, perf.
+- **Size:** M.
+- **Depends on:** E2-37, E2-42.
+- **English copy:** none.
+
+### E2-46 One allocation per put
+
+As the Studio developer, I want each resource put into the Studio module to
+take one block of WebAssembly memory, so that the store grows by the bytes it
+holds (E2-42: 1.03 to 2.03 times, from two copies per put).
+
+- **Repository:** mb-studio-sdk and mb-studio (one PR each; mb-studio moves
+  its pin).
+- **Serves:** labels unchanged.
+- **Tasks:**
+  1. mb-studio-sdk: `put_resource` takes `bytes: Vec<u8>`
+     (`crates/mb-studio-wasm/src/wasm/bindings.rs:89`, `src/lib.rs:58`), and
+     `StoredBytes` holds `Arc<Vec<u8>>` (`store.rs:65`, `:177`), so the block
+     wasm-bindgen copies the argument into is the block the store keeps. The
+     `Engine.putResource` row of `docs/engine-api.md` (line 63) says so.
+  2. mb-studio: the editor pins the new commit. Optionally, the worker skips
+     a put whose hash its module already holds, by hash rather than by key
+     (`createResourceStore`, `engine/resource-store.ts:436`), which saves the
+     copy in of a re-put (E2-42: 6.5 MB for a 50 MB document put again).
+- **Acceptance criteria:**
+  - A test shows that a put does not copy the stored bytes.
+  - Perf: with the E2-42 harness (`store` mode, direct and through the app,
+    or `store-node.mjs`), the WebAssembly memory grows at most 1.05 times the
+    50,000,000 bytes held in each of the five orders (equal, mixed, largest
+    first, smallest first, one image). The PR records the numbers.
+  - Every output is byte-identical; the Node and Chromium equivalence tests
+    and `tests/resource_store.rs` pass.
+- **Test level:** unit, contract, perf.
+- **Size:** S.
+- **Depends on:** E2-35.
+- **English copy:** none.
+
+### E2-47 Retain only the open documents' resources
+
+As the Studio developer, I want the resource stores to keep only what the
+open documents use, under a hard ceiling, so that closing a document frees
+its images and many open images cannot crash the worker.
+
+- **Repository:** mb-studio-sdk and mb-studio (one PR each).
+- **Serves:** labels unchanged; long sessions with many large images keep
+  working.
+- **Tasks:**
+  1. mb-studio-sdk: `ResourceStore::retain` and the export
+     `retain_resources(keep_json)`: it drops every resource whose hash is not
+     in the JSON array; text that is not a JSON array of strings, or a string
+     that is not 64 lower-case hex digits, rejects with
+     `request.invalid_json` and leaves the store as it was.
+     `ResourceStore::put` refuses a put that would take the bytes it holds
+     over 256 MiB (`MAX_STORE_BYTES`) with a new code,
+     `resource.store_full`. `fixtures/engine-errors.json` gains the code and
+     a case each for it and the two refusals; as for E2-39's `evaluate`, a
+     new case's `text` is the text the new export gives. `docs/engine-api.md`
+     replaces "The stores live as long as the engine and evict nothing"
+     (line 210) with the rule, adds the method row and the code (the E2-42
+     record, D3).
+  2. mb-studio: `Engine.retainResources(keep, call?)` in `engine.ts`, run by
+     both hosts; the `WorkerMethod` comment (`engine.ts:382`) and
+     `putResource`'s comment name it. The editor sends the hashes of every
+     resource and embedded font that its open documents and running jobs
+     use, whenever that union shrinks (a document closed or replaced, an
+     image or font replaced or deleted), debounced to one call a second.
+     The worker's `held` keys (`engine/resource-store.ts:438`) and the
+     page's sender forget the dropped hashes. `resource.store_full` joins
+     `STUDIO_ERROR_CODES`; a put refused with it falls back to inline data,
+     as E2-35's refusals do.
+- **Acceptance criteria:**
+  - A browser test: after a second document of 50 MB of images replaces the
+    first, the worker's WebAssembly memory is at most 5 % above what the
+    first alone took (read as the E2-42 harness's `store` mode reads it),
+    and calls of the second document put nothing of the first.
+  - A test puts past 256 MiB and gets `resource.store_full`, then renders
+    the document from inline data; no worker is replaced.
+  - Every output is byte-identical; the Node and Chromium equivalence tests
+    pass with the retain cases.
+- **Test level:** unit, contract, browser, perf.
+- **Size:** M.
+- **Depends on:** E2-46.
+- **English copy:** "The label engine has no room for more images. Close a
+  document and try again." (the message of `resource.store_full`).
+
 ## Summary
 
 | Story | Title | Repository | Size | Depends on |
@@ -2030,24 +2204,29 @@ editor to it without touching the build.
 | E2-42 | Measure page-side planning and store memory | mb-studio | M | E2-34, E2-35 |
 | E2-43 | Finish the v5 move: split the mixed tests, trim core, package | mb-printer-sdk | M | E2-11 |
 | E2-44 | Build both packages in mb-studio's CI, workflows and images | mb-studio | M | E2-17, E2-16, E2-12 |
+| E2-45a | Plan prints in the engine worker | mb-studio | L | E2-37, E2-42 |
+| E2-45b | Start execute without parsing the plan | mb-printer-sdk, mb-studio | M | E2-37, E2-42 |
+| E2-46 | One allocation per put | mb-studio-sdk, mb-studio | S | E2-35 |
+| E2-47 | Retain only the open documents' resources | mb-studio-sdk, mb-studio | M | E2-46 |
 
 | Size | Stories | Count |
 | --- | --- | --- |
-| S | E2-01, E2-03, E2-04, E2-06, E2-16, E2-19, E2-24, E2-26, E2-32, E2-39, E2-40, E2-41 | 12 |
-| M | E2-02, E2-05, E2-07, E2-08, E2-09, E2-10, E2-14, E2-15, E2-17, E2-20, E2-21, E2-23, E2-25, E2-27, E2-29, E2-30, E2-31, E2-33, E2-34, E2-37, E2-38, E2-42, E2-43, E2-44 | 24 |
-| L | E2-11, E2-12, E2-13, E2-18, E2-22, E2-28, E2-35, E2-36 | 8 |
+| S | E2-01, E2-03, E2-04, E2-06, E2-16, E2-19, E2-24, E2-26, E2-32, E2-39, E2-40, E2-41, E2-46 | 13 |
+| M | E2-02, E2-05, E2-07, E2-08, E2-09, E2-10, E2-14, E2-15, E2-17, E2-20, E2-21, E2-23, E2-25, E2-27, E2-29, E2-30, E2-31, E2-33, E2-34, E2-37, E2-38, E2-42, E2-43, E2-44, E2-45b, E2-47 | 26 |
+| L | E2-11, E2-12, E2-13, E2-18, E2-22, E2-28, E2-35, E2-36, E2-45a | 9 |
 
-That is 44 stories, about 52 to 84 developer days, counted as in E0 and E1
+That is 48 stories, about 57 to 92 developer days, counted as in E0 and E1
 (S as one day, M as one to two, L as two to three); two of them (E2-01,
 E2-24) are the owner's, and E2-25 and E2-26 are reviewed. E2-43 and E2-44 were split off
 E2-11 and E2-18 after the first review, which found both bigger than L; the
-ids of the other stories did not change. Nine agent stories change two
+ids of the other stories did not change. E2-45a, E2-45b, E2-46 and E2-47
+came from E2-42's decision record on 2026-12-24; E2-45 is split in two
+because each half ships alone. Twelve agent stories change two
 repositories and need two linked issues and two PRs (E2-05, E2-13, E2-23,
-E2-35 to E2-40). The longest chain is E2-02, E2-06, E2-07, E2-08, E2-09,
-E2-11, E2-12, E2-13, E2-14, E2-17, E2-44 and E2-18, then either E2-22,
-E2-23 and E2-37 or E2-34, E2-35 and E2-42 (1 S, 9 M and 5 L), about 20 to
-34 days; with five
-agents the other tracks fit beside it.
+E2-35 to E2-40, E2-45b, E2-46, E2-47). The longest chain is E2-02, E2-06,
+E2-07, E2-08, E2-09, E2-11, E2-12, E2-13, E2-14, E2-17, E2-44 and E2-18,
+then E2-34, E2-35, E2-42 and E2-45a (1 S, 9 M and 6 L), about 22 to 37 days;
+with five agents the other tracks fit beside it.
 
 ## Appendix A: the WebAssembly functions by side
 
@@ -2217,7 +2396,7 @@ format later.
 | P15 | "The PWA loads each one only when it is needed" (3.2). | Today the one module loads when the app starts (`create-app.svelte.ts:76-87`, `:238`), and E2-34 keeps that for both modules: the printer module is about 0.16 MB brotli and compiles in about 15 ms (S3). Loading it on the first print or printer view is left to E5. |
 | P16 | Phase 2 extracts the Studio code (plan 8). | From E2-13 to E2-22 the code exists in both SDKs, and the consumers build from the mb-printer-sdk copy until E2-18 and E2-21. E2-13 freezes that copy with a CI check (question 13). |
 | P17 | Engine failures reach the editor as the wire error of 8.2, with a fixed message and no document data. | Since E2-36 every Studio export that can fail does, but `validateDocument` does not fail: it returns the validation's texts as its result. Those texts can quote the document, and they still reach the UI through `formats/files.ts:36` ("Document validation failed: ...") until E3 moves the editor to the v6 `Engine.validate` (E2-40). |
-| P18 | X2 and E2-39: with the module cached, at 4x, no main-thread stall from the start of compile through the first inline call exceeds 16 ms (S3, plan 10). | S3 measured that on a page that did nothing else. In the app the window also holds the page's own start, so E2-39's criterion is read as the inline host's own stall, as S3's harness measured it: the instantiation of the posted module and its first calls block the page 5.7 to 9.2 ms (medians), and the host is ready about 66 ms after the worker starts. The longest block of the whole window is about 16 to 26 ms (medians, on `main` and on E2-39 alike). It comes from three tasks of 11 to 16 ms each at 4x: the app's first render, the page's compile of the printer module, and the first call of the printer warm-up (E2-34). No story owns the whole start window yet. |
+| P18 | X2 and E2-39: with the module cached, at 4x, no main-thread stall from the start of compile through the first inline call exceeds 16 ms (S3, plan 10). | S3 measured that on a page that did nothing else. In the app the window also holds the page's own start, so E2-39's criterion is read as the inline host's own stall, as S3's harness measured it: the instantiation of the posted module and its first calls block the page 5.7 to 9.2 ms (medians), and the host is ready about 66 ms after the worker starts. The longest block of the whole window is about 16 to 26 ms (medians, on `main` and on E2-39 alike). It comes from three tasks of 11 to 16 ms each at 4x: the app's first render, the page's compile of the printer module, and the first call of the printer warm-up (E2-34). E2-45a owns the whole start window: the worker compiles and warms the printer module and posts it, and the window is measured against a 16 ms task limit (E2-42). |
 
 ### D.2 The research notes
 
