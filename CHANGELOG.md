@@ -5,6 +5,22 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 ## Unreleased
 
+- **Prints are planned in the engine worker** (story E2-45a). The worker
+  compiles the printer module beside the Studio module, warms it up and posts
+  it to the page before `ready`; the page instantiates it for the catalogue,
+  the status and execution, and compiles it only where none comes. A print
+  renders and plans in the worker: the page sends the documents in parts of
+  16 and gets the plan back with its writes transferred, so 1,000 labels in
+  four jobs no longer block the page for 1.7 s a job at 4x CPU throttling.
+  In the `/engine` exports, `PrinterSdk.planPrint`, `SdkPrintSource`,
+  `PrintJobOptions`, `createPrintPlanner`, `createPrintMethods` (which now
+  takes a `PrintPlanner`), `PrintPlanner`, `PRINT_PART_DOCUMENTS` and
+  `blankPage` are new; `warmUpPrinterMethods` takes `{ plan }` to plan one
+  page per protocol too; `startWorkerSdk` hands the page both posted modules
+  (`PostedModules`), and `serveEngine` takes the printer module's loader
+  (`PrinterModules`). The v6 contract gains
+  `Engine.planPrint`, `PrintSource`, `PrinterWorkerMethod`,
+  `PrinterPageMethod` and the `EnginePrinterModule` message.
 - **A Brother printer that cannot print stops the job.** Printing directly from
   the browser reads the reply to the status request before each job:
   with no roll, an open cover, a cutter jam or a similar fault, the job ends as
