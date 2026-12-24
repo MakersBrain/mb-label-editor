@@ -2044,3 +2044,15 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   calls yet. `PrinterClient.plan` is now `(model, pages, options)`, each page
   carrying its media. mb-printer-sdk's and mb-studio-sdk's `engine-api.md`
   still list `media_json` at row 100.
+- 2026-12-24 — E2-36 is done, reviewed (mb-studio-sdk#5, #83). Every
+  Studio export that can fail rejects with the 8.2 object: 44 codes, each
+  with one fixed sentence and a triggering request in
+  `fixtures/engine-errors.json` (run natively, in Node and in Chromium), and
+  a marker test proves no message holds request data. The fixture also lists
+  the host codes (`engine.cancelled`, `engine.unknown`, `engine.crashed`,
+  `resource.missing`), which the editor's messages must match. The editor
+  wraps module errors as `StudioSdkError` and shows each code's sentence
+  where it showed the Rust text (question 9); its own fixed messages are
+  unchanged. `validateDocument` still returns texts, which reach the UI
+  through `formats/files.ts` until E3 (Appendix D.1, P17). E2-35 adds the
+  `putResource` codes; E2-38's PDF module must type its errors the same way.
