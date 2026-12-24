@@ -21,6 +21,8 @@ interface Window {
     materialize: number;
     page: string[];
     worker: string[];
+    /** The characters of text, the JSON, each call of `worker` passed into WebAssembly (story E2-35). */
+    workerJson: number[];
     /** About how many bytes each message to the engine worker took, and each message from it, in order. */
     posted: number[];
     received: number[];

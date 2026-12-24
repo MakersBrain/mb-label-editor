@@ -23,6 +23,7 @@ declare global {
       materialize: number;
       page: string[];
       worker: string[];
+      workerJson: number[];
       posted: number[];
       received: number[];
       workers: number;
