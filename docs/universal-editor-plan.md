@@ -1927,13 +1927,16 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   with `batch: true` for a batch), and mb-studio pins mb-printer-sdk
   `e000903`. All 397 E2-02 records, the mixed batches included, give the
   same plan bytes as the old call. Limits: the 16 MiB check now applies to
-  each document, a batch's pages may total at most 50 MB of packed pixels,
-  batch documents are validated as single prints are, and a batch of more
-  than 1,000 documents is still refused before any render. Still open:
+  each document, the pages of one `plan` call may total at most 50 MB of
+  packed pixels, and batch documents are validated as single prints are.
+  The direct route prints a larger batch as several jobs
+  (`engine/batch-jobs.ts`), except with one cut after the complete job,
+  which it refuses before anything prints: that case needs a higher limit
+  in the SDK. A batch the SDK refuses whatever its pages show (over 1,000
+  documents or 255 labels, mixed rolls, a printer that cannot batch
+  natively) is refused before any render, with the SDK's text. Still open:
   `engine.ts`'s `PrinterClient.plan` takes a separate media argument while
-  the SDK's pages carry their own; E2-34 aligns it. A batch to a printer
-  that cannot batch natively now renders its documents before the same
-  refusal; the batch route should check first (follow-up).
+  the SDK's pages carry their own; E2-34 aligns it.
 - 2026-12-24 — E2-43 is done, reviewed (mb-printer-sdk#51). The mixed test
   files are split, the printer tests are back in `mb-printer-core`
   (`tests/core.rs`, a new `tests/raster.rs`), and `mb-printer-core`'s normal

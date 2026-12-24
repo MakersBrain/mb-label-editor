@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import * as nodeSdk from '@makersbrain/printer-sdk/node';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { batchJobs, MAX_PLAN_BYTES, pageBytes, refusesBatch } from '../src/engine/batch-jobs.js';
 import { createPrinterSdk, type BrowserSdk, type PrinterSdkWasm } from '../src/engine/printer-sdk-adapter.js';
 import { adaptSdkProtocolPlan, type PrinterDefinition, type SdkPlanAction } from '../src/engine/sdk-types.js';
 import { defaultDocument, type LabelDocument } from '../src/model/model.js';
@@ -205,7 +206,16 @@ describe('printing through the page and the plan (E2-10)', () => {
     const after = await newPath(record);
     // The adapter renders each document, in order, and plans their pages in one call with the record's options.
     expect(after.seen.rendered).toEqual(record.documents.slice(0, after.seen.rendered.length));
-    if (after.seen.plans.length) {
+    const printer = printers.find(({ id }) => id === record.model)!;
+    if (
+      record.call === 'batch' &&
+      refusesBatch(record.documents.map(standIn), printer, adapterOptions(record.options).copies)
+    ) {
+      // Except a batch the module refuses whatever its pages show, which is refused before any render.
+      expect(before.error).toBeDefined();
+      expect(after.seen.rendered).toEqual([]);
+      expect(after.seen.plans).toHaveLength(1);
+    } else if (after.seen.plans.length) {
       expect(after.seen.rendered).toEqual(record.documents);
       expect(after.seen.plans).toHaveLength(1);
       const [call] = after.seen.plans;
@@ -272,5 +282,112 @@ describe('printing through the page and the plan (E2-10)', () => {
     expect(after.seen.rendered).toEqual([]);
     expect(after.seen.plans).toHaveLength(1);
     expect(after.seen.plans[0].pages).toHaveLength(1_001);
+  });
+
+  it.each([
+    ['more labels than the cutter counts', 'ql-1100', 256, 1, 'batch label count exceeds cut-every range'],
+    ['more labels with their copies', 'ql-1100', 100, 3, 'batch label count exceeds cut-every range'],
+    [
+      'a printer without native batches',
+      'm110',
+      3,
+      1,
+      'printer protocol does not support native variable-raster batches',
+    ],
+  ])('refuses %s with the old text, rendering none', async (_, model, count, copies, error) => {
+    const record: PlanRecord = {
+      name: 'refused',
+      call: 'batch',
+      documents: Array<string>(count).fill('v5/example-label'),
+      model,
+      options: JSON.stringify({ copies, streaming: false, lzo: false }),
+      plan: { error },
+    };
+    expect(oldCall(record).error).toBe(error);
+    const after = await newPath(record);
+    expect(after.error).toBe(error);
+    expect(after.seen.rendered).toEqual([]);
+  });
+});
+
+describe('the pages one batch job holds', () => {
+  const brother = () => printers.find(({ id }) => id === 'ql-1100')!;
+  const label = (width: number, height: number, dpi: number, shape: LabelDocument['media']['shape'] = 'rectangle') => {
+    const document = defaultDocument();
+    Object.assign(document.media, { width, height, dpi, shape, printableBounds: { x: 0, y: 0, width, height } });
+    return document;
+  };
+
+  it('knows the bytes of a page before it is rendered', async () => {
+    const sizes: number[] = [];
+    const plain = createPrinterSdk({
+      ...real,
+      renderMonoPage(input) {
+        const page = real.renderMonoPage(input);
+        sizes.push(page.pixels.byteLength);
+        return page;
+      },
+    });
+    const printer = brother();
+    const documents = [
+      label(62, 29, 300),
+      label(29.05, 90.3, 300),
+      label(50, 30, 203),
+      label(102.5, 51.17, 300),
+      label(0.9, 12.345, 203),
+    ];
+    for (const document of documents) await plain.plan(document, printer, { copies: 1 }).catch(() => undefined);
+    expect(sizes).toEqual(documents.map(pageBytes));
+  });
+
+  it('splits a batch exactly where the module refuses one more page', () => {
+    // 732 x 2,362 dots, 217,304 bytes: a QL-1100 roll of 62 mm in labels of 200 mm.
+    const document = label(62, 200, 300, 'continuous');
+    const jobs = batchJobs(Array<LabelDocument>(255).fill(document), brother(), 1);
+    expect(jobs.map((job) => job.length)).toEqual([230, 25]);
+    const page: MonoPage = {
+      kind: 'mono',
+      width: 732,
+      height: 2_362,
+      dpi: 300,
+      pixels: new Uint8Array(pageBytes(document)),
+      media: { widthUm: 62_000, heightUm: 200_000, continuous: true },
+    };
+    // A printer that cannot batch is refused once the pages are read, so nothing is planned from 50 MB of them.
+    const read = (count: number) => () =>
+      real.plan('m110', Array<MonoPage>(count).fill(page), JSON.stringify({ copies: 1, batch: true }));
+    expect(read(231)).toThrow('pages exceed processing limit');
+    expect(read(230)).toThrow('printer protocol does not support native variable-raster batches');
+  });
+
+  it('keeps the order, leaves a small batch whole and gives a page over the limit its own job', () => {
+    const small = Array.from({ length: 255 }, () => label(62, 29, 300));
+    expect(batchJobs(small, brother(), 1)).toEqual([small]);
+    const huge = label(62, 50_000, 300);
+    expect(pageBytes(huge)).toBeGreaterThan(MAX_PLAN_BYTES);
+    const mixed = [small[0], huge, small[1], small[2]];
+    expect(batchJobs(mixed, brother(), 1)).toEqual([[small[0]], [huge], [small[1], small[2]]]);
+  });
+
+  it('leaves a batch whole that the module refuses, so that none of it prints', async () => {
+    const long = Array<LabelDocument>(240).fill(label(62, 200, 300, 'continuous'));
+    expect(batchJobs(long, brother(), 1)).toHaveLength(2);
+    expect(batchJobs(long, brother(), 2)).toEqual([long]);
+    expect(batchJobs([...long, ...long], brother(), 1)).toHaveLength(1);
+    expect(
+      batchJobs(
+        long,
+        printers.find(({ id }) => id === 'm110')!,
+        1,
+      ),
+    ).toEqual([long]);
+    const rolls = [...long, label(29, 200, 300, 'continuous')];
+    expect(batchJobs(rolls, brother(), 1)).toEqual([rolls]);
+    // The module's own refusal, from the media alone.
+    let renders = 0;
+    const counting = createPrinterSdk({ ...real, renderMonoPage: (input) => (renders++, real.renderMonoPage(input)) });
+    const small = [label(62, 29, 300), label(29, 90, 300)];
+    await expect(counting.planBatch!(small, brother(), { copies: 1 })).rejects.toThrow(/mixed|media/i);
+    expect(renders).toBe(0);
   });
 });

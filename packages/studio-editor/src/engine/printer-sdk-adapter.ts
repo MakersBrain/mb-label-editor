@@ -9,6 +9,7 @@
  */
 import { assertDocumentReadyForOutput } from '../core/continuous.js';
 import { defaultDocument, uuid, type LabelDocument, type Resource } from '../model/model.js';
+import { refusesBatch } from './batch-jobs.js';
 import { cancelledError } from './host.js';
 import {
   DocumentMaterializationError,
@@ -80,21 +81,19 @@ interface SdkMonoPage {
   pixels: Uint8Array;
   media: { widthUm: number; heightUm: number; continuous: boolean };
 }
-/**
- * The most pages one `plan` call takes (`PlanLimits::max_batch_pages`). Past it `plan` refuses the job with its count
- * error without reading the pages, as the batch call that rendered and planned in one go refused the documents before
- * rendering any, so a longer batch is not rendered.
- */
-const MAX_PLAN_PAGES = 1_000;
-/** What `plan` is given for each document of a batch it refuses by count: it reads none of them. */
-const UNREAD_PAGE: SdkMonoPage = {
+/** A page of one dot with a document's dpi and media, for the checks `plan` makes before it reads any dots. */
+const blankPage = ({ media }: LabelDocument): SdkMonoPage => ({
   kind: 'mono',
-  width: 0,
-  height: 0,
-  dpi: 0,
-  pixels: new Uint8Array(0),
-  media: { widthUm: 0, heightUm: 0, continuous: false },
-};
+  width: 1,
+  height: 1,
+  dpi: media.dpi,
+  pixels: new Uint8Array(1),
+  media: {
+    widthUm: Math.round(media.width * 1_000),
+    heightUm: Math.round(media.height * 1_000),
+    continuous: media.shape === 'continuous',
+  },
+});
 
 /** The SDK calls the performance hook reports. */
 export type PrinterSdkCall = 'render' | 'measure' | 'materialize';
@@ -300,11 +299,12 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
     },
     async planBatch(documents, printer, options) {
       documents.forEach(assertDocumentReadyForOutput);
-      const pages =
-        documents.length > MAX_PLAN_PAGES
-          ? documents.map(() => UNREAD_PAGE)
-          : documents.map((document) => wasm.renderMonoPage(JSON.stringify(toThermalDocument(document))));
-      return protocolPlan(wasm.plan(printer.id, pages, printRequest(options, true)));
+      const request = printRequest(options, true);
+      // `plan` throws its own error here, before the batch is rendered for nothing. Its answer is not used: a module
+      // that took such a batch after all would get the real pages below.
+      if (refusesBatch(documents, printer, options.copies)) wasm.plan(printer.id, documents.map(blankPage), request);
+      const pages = documents.map((document) => wasm.renderMonoPage(JSON.stringify(toThermalDocument(document))));
+      return protocolPlan(wasm.plan(printer.id, pages, request));
     },
     executePlan: sdkPlanExecutor(wasm.executePlan),
     async mediaPresets(printer): Promise<MediaPreset[]> {

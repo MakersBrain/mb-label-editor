@@ -68,15 +68,30 @@ export async function executeBatch(
       counts && mixed
         ? request.documents.flatMap((document, index) => Array<LabelDocument>(counts[index]).fill(document))
         : request.documents;
-    const result = await request.route.printBatch({
-      documents,
-      printer: request.printer,
-      copies: mixed ? 1 : copies,
-      continuous: request.continuous,
-      signal: request.signal,
-      onProgress: request.onProgress,
-    });
-    return { completed: result.outcome === 'completed' ? request.documents.length : 0, result };
+    const job = { printer: request.printer, copies: mixed ? 1 : copies, continuous: request.continuous };
+    const jobs = request.route.batchJobs?.({ ...job, documents }) ?? [documents];
+    if (afterJob && jobs.length > 1) {
+      throw new ContinuousPrintError(
+        'continuous.batch_route_unsupported',
+        `Cut after complete job needs a single print job, which holds only the first ${jobs[0].length * job.copies} of these ${documents.length * job.copies} labels. Select fewer labels or change the cutting mode.`,
+      );
+    }
+    let sent = 0;
+    let result: PrintResult = { outcome: 'completed', lastCompletedAction: -1, bytesSent: 0 };
+    for (const labels of jobs) {
+      const before = sent;
+      result = await request.route.printBatch({
+        ...job,
+        documents: labels,
+        signal: request.signal,
+        onProgress: (progress) =>
+          request.onProgress?.({ ...progress, item: before + progress.item, items: documents.length }),
+      });
+      if (result.outcome !== 'completed') return { completed: sent, result };
+      sent += labels.length;
+    }
+    // Not `sent`: unequal quantities repeat their documents, always in a single job.
+    return { completed: request.documents.length, result };
   }
   let completed = 0;
   for (const document of request.documents) {
