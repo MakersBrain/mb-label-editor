@@ -86,7 +86,7 @@ In Firefox the engine is slower. The resource test (E2-31) exports 100 labels
 twice; it took two minutes in Firefox on a 24-core host, and about 20 s in WebKit.
 The `firefox` project therefore has a 150-second test timeout, which that slow
 test triples, so it holds on CI's 4-vCPU runner too, where both engines run at
-once. The spec took under three minutes in Firefox and WebKit together, one
+once. The spec took 2.7 to 3.5 minutes in Firefox and WebKit together, one
 worker each.
 
 ### When the worker stops
