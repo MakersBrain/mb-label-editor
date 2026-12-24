@@ -201,7 +201,7 @@ jobs:
         with:
           repository: MakersBrain/mb-printer-cli
           path: cli-integration/mb-printer-cli
-          ref: 475ee2fe8fee018012ec99ee17687ca624059560 # MakersBrain/mb-printer-cli#9 (E2-23), printer SDK 0.2.0
+          ref: 85aab5761434350cda00d16f2fb05da5236204ab # merge of MakersBrain/mb-printer-cli#9 (E2-23), printer SDK 0.2.0
       # The CLI builds its printer code from mb-printer-sdk and its document code from mb-studio-sdk, both by
       # relative path at its own pins (its .github/printer-sdk-ref and .github/studio-sdk-ref, story E2-20). Keep
       # those checkouts separate from the SDKs the editor's WebAssembly packages are built from.
