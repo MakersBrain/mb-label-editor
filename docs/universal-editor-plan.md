@@ -1922,3 +1922,14 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   engine. Firefox and WebKit run in a CI job of their own, `engines`.
   `docs/engine-worker-browsers.md` records the results; the owner waived the
   Safari device check on 2026-12-24, so its steps stay as a reference.
+- 2026-12-24 — E2-12 is done, reviewed (mb-printer-sdk#52).
+  `crates/mb-studio-wasm` exports the 17 Studio functions as the private
+  package `@makersbrain/studio-sdk`, and holds no `mb-printer-*` crate.
+  `mb-printer-wasm` gates its Studio code behind a default `studio`
+  feature: the default package is unchanged (mb-studio pins it as before),
+  and `npm run build:printers` makes the printers-only module, 125 KB
+  brotli against 1.99 MB, that mb-studio ships from E2-18. The E2-02
+  document records now run from `mb-studio-render`. Follow-up for the
+  SDK (from the E2-10 review): `plan` refuses a batch over 50 MB of packed
+  pixels even when the job is cut only at its end; raise that page limit in
+  E2-37 or a small story.
