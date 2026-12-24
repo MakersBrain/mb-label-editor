@@ -38,9 +38,10 @@ import {
 
 /**
  * The functions of the printer SDK's WebAssembly module that the adapter calls, as `@makersbrain/printer-sdk/web`
- * exports them once its `init()` has run. Documents, records, options and results cross as JSON text. The members are
- * function properties rather than methods, so that checking the real module against them compares parameters strictly
- * (tests/printer-sdk-wasm-types.ts).
+ * exports them once its `init()` has run. Documents, records, options and results cross as JSON text, and the pages
+ * of a print as objects whose pixels are a `Uint8Array`. The editor prints in two steps (story E2-10): `renderMonoPage`
+ * renders each document to a page, and `plan` plans the pages. The members are function properties rather than
+ * methods, so that checking the real module against them compares parameters strictly (tests/printer-sdk-wasm-types.ts).
  */
 export interface PrinterSdkWasm {
   buildInfo: () => string;
@@ -53,8 +54,8 @@ export interface PrinterSdkWasm {
   renderBatchPdf: (input: string) => Uint8Array;
   planSheet: (planInputJson: string, layoutJson: string, optionsJson: string) => string;
   buildSheetPdf: (documentsJson: string, layoutJson: string, optionsJson: string) => Uint8Array;
-  renderProtocolPlanWithOptions: (input: string, model: string, optionsJson: string) => string;
-  renderProtocolBatchPlanWithOptions: (input: string, model: string, optionsJson: string) => string;
+  renderMonoPage: (input: string) => SdkMonoPage;
+  plan: (model: string, pages: SdkMonoPage[], optionsJson: string) => string;
   executePlan: SdkExecutePlan;
   mediaPresets: (model: string) => string;
   statusPlan: (model: string) => string;
@@ -65,6 +66,35 @@ export interface PrinterSdkWasm {
   normalizePdf: (bytes: Uint8Array, dpi: number, firstPageOnly: boolean) => string;
   extractLaPostePdf: (code: string, bytes: Uint8Array, dpi: number) => string;
 }
+
+/**
+ * A page as the module's `renderMonoPage` returns it and its `plan` takes it (`MonoPage` in the SDK's types): one bit
+ * per dot, 1 for a printed dot, packed most significant bit first, each row padded to whole bytes, with its dpi and
+ * the media of the document it was rendered from, in micrometres. `plan` reads each page's own media.
+ */
+interface SdkMonoPage {
+  kind: 'mono';
+  width: number;
+  height: number;
+  dpi: number;
+  pixels: Uint8Array;
+  media: { widthUm: number; heightUm: number; continuous: boolean };
+}
+/**
+ * The most pages one `plan` call takes (`PlanLimits::max_batch_pages`). Past it `plan` refuses the job with its count
+ * error without reading the pages, as the batch call that rendered and planned in one go refused the documents before
+ * rendering any, so a longer batch is not rendered.
+ */
+const MAX_PLAN_PAGES = 1_000;
+/** What `plan` is given for each document of a batch it refuses by count: it reads none of them. */
+const UNREAD_PAGE: SdkMonoPage = {
+  kind: 'mono',
+  width: 0,
+  height: 0,
+  dpi: 0,
+  pixels: new Uint8Array(0),
+  media: { widthUm: 0, heightUm: 0, continuous: false },
+};
 
 /** The SDK calls the performance hook reports. */
 export type PrinterSdkCall = 'render' | 'measure' | 'materialize';
@@ -265,49 +295,16 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
     },
     async plan(document, printer, options) {
       assertDocumentReadyForOutput(document);
-      const request = JSON.stringify({
-        copies: options.copies,
-        ...(options.density === undefined ? {} : { density: options.density }),
-        streaming: !!options.streaming,
-        lzo: !!options.lzo,
-        ...(options.continuous
-          ? {
-              continuous: {
-                cutMode: options.continuous.cutMode,
-                extraFeedBeforeUm: Math.round(options.continuous.extraFeedBeforeMm * 1_000),
-                extraFeedAfterUm: Math.round(options.continuous.extraFeedAfterMm * 1_000),
-                chainCopies: options.continuous.chainCopies,
-              },
-            }
-          : {}),
-      });
-      const parsed = JSON.parse(
-        wasm.renderProtocolPlanWithOptions(JSON.stringify(toThermalDocument(document)), printer.id, request),
-      ) as { protocol: string; source_commit?: string; actions: SdkPlanAction[] };
-      return adaptSdkProtocolPlan(parsed.protocol, parsed.actions, parsed.source_commit);
+      const page = wasm.renderMonoPage(JSON.stringify(toThermalDocument(document)));
+      return protocolPlan(wasm.plan(printer.id, [page], printRequest(options)));
     },
     async planBatch(documents, printer, options) {
       documents.forEach(assertDocumentReadyForOutput);
-      const request = JSON.stringify({
-        copies: options.copies,
-        ...(options.density === undefined ? {} : { density: options.density }),
-        streaming: !!options.streaming,
-        lzo: !!options.lzo,
-        ...(options.continuous
-          ? {
-              continuous: {
-                cutMode: options.continuous.cutMode,
-                extraFeedBeforeUm: Math.round(options.continuous.extraFeedBeforeMm * 1_000),
-                extraFeedAfterUm: Math.round(options.continuous.extraFeedAfterMm * 1_000),
-                chainCopies: options.continuous.chainCopies,
-              },
-            }
-          : {}),
-      });
-      const parsed = JSON.parse(
-        wasm.renderProtocolBatchPlanWithOptions(JSON.stringify(documents.map(toThermalDocument)), printer.id, request),
-      ) as { protocol: string; source_commit?: string; actions: SdkPlanAction[] };
-      return adaptSdkProtocolPlan(parsed.protocol, parsed.actions, parsed.source_commit);
+      const pages =
+        documents.length > MAX_PLAN_PAGES
+          ? documents.map(() => UNREAD_PAGE)
+          : documents.map((document) => wasm.renderMonoPage(JSON.stringify(toThermalDocument(document))));
+      return protocolPlan(wasm.plan(printer.id, pages, printRequest(options, true)));
     },
     executePlan: sdkPlanExecutor(wasm.executePlan),
     async mediaPresets(printer): Promise<MediaPreset[]> {
@@ -410,6 +407,35 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
       return imageDocument(await grayPng(stamp), `La Poste ${format} page ${stamp.page} slot ${stamp.slot}`);
     },
   };
+}
+
+/**
+ * The options JSON of `plan`: the job's options as the print calls took them, and `batch: true` for a batch, which
+ * plans the pages as one Brother job of variable rasters.
+ */
+function printRequest(options: Parameters<PrinterSdk['plan']>[2], batch = false): string {
+  return JSON.stringify({
+    copies: options.copies,
+    ...(options.density === undefined ? {} : { density: options.density }),
+    streaming: !!options.streaming,
+    lzo: !!options.lzo,
+    ...(options.continuous
+      ? {
+          continuous: {
+            cutMode: options.continuous.cutMode,
+            extraFeedBeforeUm: Math.round(options.continuous.extraFeedBeforeMm * 1_000),
+            extraFeedAfterUm: Math.round(options.continuous.extraFeedAfterMm * 1_000),
+            chainCopies: options.continuous.chainCopies,
+          },
+        }
+      : {}),
+    ...(batch ? { batch: true } : {}),
+  });
+}
+/** Reads the plan JSON that the module's `plan` returns. */
+function protocolPlan(json: string) {
+  const parsed = JSON.parse(json) as { protocol: string; source_commit?: string; actions: SdkPlanAction[] };
+  return adaptSdkProtocolPlan(parsed.protocol, parsed.actions, parsed.source_commit);
 }
 
 /** Reads the SDK's `buildInfo()` JSON; a missing or empty field reads as `unknown`, a missing `dirty` as false. */
