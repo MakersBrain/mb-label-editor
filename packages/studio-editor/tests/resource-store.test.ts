@@ -20,7 +20,12 @@ import {
   type PrinterSdkWasm,
   type StudioSdkWasm,
 } from '../src/engine/printer-sdk-adapter.js';
+import { createHostClient } from '../src/engine/host.js';
 import { createResourceRetainer } from '../src/engine/resource-retainer.js';
+import type { PrinterDefinition } from '../src/engine/sdk-types.js';
+import { openDocument, serializeDocument } from '../src/formats/files.js';
+import type { PrintRoute } from '../src/output/print-types.js';
+import { executeHeldBatch } from '../src/output/print/batch.js';
 import { createResourceSender, createResourceStore } from '../src/engine/resource-store.js';
 import { fromSdkDocument } from '../src/engine/sdk-document.js';
 import { createWorkerSdk, serveEngine, type EngineWorkerEndpoint, type PageSdk } from '../src/engine/worker-sdk.js';
@@ -304,7 +309,7 @@ describe('resources sent to the engine worker once', () => {
     const ports: MessagePort[] = [];
     const startWorker = () => {
       const { port1, port2 } = new MessageChannel();
-      const dispatcher = serveEngine(async () => ({ studio: module }), port2);
+      const dispatcher = serveEngine(async () => ({ studio: module as StudioSdkWasm }), port2);
       ports.push(port1);
       cleanups.push(() => {
         dispatcher.close();
@@ -1007,6 +1012,11 @@ describe('retaining only the open documents resources (E2-47)', () => {
     const keep = new Set([a.sha256]);
     const dropped = store.retain(keep);
     expect(dropped).toEqual([b.sha256]);
+    // A call that still names B's key, as a page that had not forgotten it would send: the worker lacks it.
+    const stale = structuredClone([resource(b.sha256, '')]);
+    await expect(
+      store.receive(stale, { puts: [], shared: [{ path: [0, 'resources', 0, 'data'], key: b.sha256 }] }),
+    ).rejects.toEqual(expect.objectContaining({ code: 'resource.missing', details: { field: '/0/resources/0/data' } }));
     sender.retain(keep, dropped, 1);
     const next = await send([resource(a.sha256, a.data), resource(b.sha256, b.data)]);
     expect(next.keys).toEqual([`${b.sha256}.1`]);
@@ -1087,6 +1097,147 @@ describe('retaining only the open documents resources (E2-47)', () => {
     retainer.dispose();
   });
 
+  it("answers a call naming only a key a retain dropped with the worker's resource.missing, before the module", async () => {
+    const module = spied();
+    const { port1, port2 } = new MessageChannel();
+    const dispatcher = serveEngine(async () => ({ studio: module as StudioSdkWasm }), port2);
+    const client = createHostClient<Record<string, { args: unknown[]; result: unknown }>>(port1, {
+      transferArguments: false,
+    });
+    cleanups.push(() => {
+      dispatcher.close();
+      port1.close();
+      port2.close();
+    });
+    const image = smallPng(90, 2_000);
+    const path = [0, 'resources', 0, 'data'];
+    const put = { puts: [{ key: image.sha256, data: image.data }], shared: [{ path, key: image.sha256 }] };
+    await client.call('validate', [[labelWith(image)], [], put]);
+    expect(module.putResource).toHaveBeenCalledOnce();
+    await client.call('retainResources', [[[]], [], { puts: [], shared: [] }]);
+    module.validateDocument.mockClear();
+    const document = labelWith({ ...image, data: '' });
+    await expect(
+      client.call('validate', [[document], [], { puts: [], shared: [{ path, key: image.sha256 }] }]),
+    ).rejects.toEqual(expect.objectContaining({ code: 'resource.missing', details: { field: '/0/resources/0/data' } }));
+    expect(module.validateDocument).not.toHaveBeenCalled();
+  });
+
+  it('frees the current document before a file that replaces it is checked, and keeps it on a failed open', async () => {
+    const module = spied();
+    const { sdk: worker } = connect(module);
+    const retainer = createResourceRetainer({ retain: (keep) => worker.retainResources(keep) });
+    const sdk = retainer.wrap(worker);
+    const [a, b] = [smallPng(40, 3_000), smallPng(200, 3_000)];
+    const open = { session: 1, document: labelWith(a) };
+    const source = () => open;
+    retainer.open(source);
+    await sdk.validate(open.document);
+    // The open path: `replacing`, then the file's check (`validateCanonical`), then the replace.
+    const leaving = retainer.replacing(source);
+    const file = new File([serializeDocument(labelWith(b))], 'next.mbs.json', { type: 'application/json' });
+    const opened = await openDocument(file, sdk);
+    open.session = 2;
+    open.document = opened.document;
+    leaving();
+    await sdk.validate(open.document);
+    const order = (name: 'putResource' | 'retainResources', index: number) =>
+      module[name].mock.invocationCallOrder[index];
+    expect(module.putResource.mock.calls.map(([sha256]) => sha256)).toEqual([a.sha256, b.sha256]);
+    expect(module.retainResources.mock.calls[1]).toEqual(['[]']);
+    expect(order('retainResources', 1)).toBeLessThan(order('putResource', 1));
+    expect(module.retainResources.mock.calls.at(-1)).toEqual([JSON.stringify([b.sha256])]);
+    // An open that fails keeps the current document again: its next call puts its resources again, once.
+    const failing = retainer.replacing(source);
+    await expect(openDocument(new File(['{'], 'broken.mbs.json'), sdk)).rejects.toThrow();
+    failing();
+    await sdk.validate(open.document);
+    await sdk.validate(open.document);
+    expect(module.putResource.mock.calls.map(([sha256]) => sha256)).toEqual([a.sha256, b.sha256, b.sha256]);
+    retainer.dispose();
+  });
+
+  /** A retainer over the worker whose `method` opens another document after its first call: a list sent mid-job. */
+  function midJob(module: ReturnType<typeof spied<StudioSdkWasm>>, method: 'exportPdf' | 'materializeRecord') {
+    const { sdk: worker } = connect(module);
+    const open = { session: 1, document: label() as unknown };
+    let first = true;
+    const call = worker[method] as (...args: unknown[]) => Promise<unknown>;
+    const retainer = createResourceRetainer({ retain: (keep) => worker.retainResources(keep) });
+    const sdk = retainer.wrap({
+      ...worker,
+      [method]: async (...args: unknown[]) => {
+        const value = await call(...args);
+        if (first) {
+          first = false;
+          open.session = 2;
+          open.document = defaultDocument();
+          retainer.changed();
+        }
+        return value;
+      },
+    });
+    retainer.open(() => open);
+    cleanups.push(() => retainer.dispose());
+    return sdk;
+  }
+
+  it('keeps the labels of an export running while another document opens', async () => {
+    const module = spied();
+    const sdk = midJob(module, 'exportPdf');
+    // Two chunks: the labels' JSON passes the 4 MiB of one request.
+    const jobs = Array.from({ length: 30 }, () => ({ document: label(), copies: 1 }));
+    await exportBatchPdf(sdk, jobs);
+    expect(module.renderBatchPdf).toHaveBeenCalledTimes(2);
+    // The list sent between the chunks kept the artwork: the second chunk put nothing.
+    expect(module.retainResources.mock.calls.at(-2)).toEqual([JSON.stringify([FIXTURE.resources[0].sha256])]);
+    expect(module.putResource).toHaveBeenCalledOnce();
+    // Once the export ended, the artwork goes with the next list.
+    await vi.waitFor(() => expect(module.retainResources.mock.calls.at(-1)).toEqual(['[]']), { timeout: 3_000 });
+  });
+
+  it('keeps the template of a batch materializing while another document opens', async () => {
+    const module = spied();
+    const sdk = midJob(module, 'materializeRecord');
+    const document: LabelDocument = {
+      ...label(),
+      template: {
+        fields: ['name', 'price', 'price_short', 'ref', 'batch', 'qr'],
+        records: Array.from({ length: 3 }, (_, index) => record(index)),
+        currentRecord: 0,
+      },
+    };
+    await materializeBatchPages(document, sdk, []);
+    expect(module.materializeRecord).toHaveBeenCalledTimes(3);
+    expect(module.putResource).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the labels of a print batch until its last job', async () => {
+    const retain = vi.fn((_keep: string[]) => Promise.resolve());
+    const retainer = createResourceRetainer({ retain });
+    const open = { session: 1, document: defaultDocument() as unknown };
+    retainer.open(() => open);
+    const sdk = retainer.wrap({});
+    const labels = [label(), label()];
+    let during: string[] | undefined;
+    const route = {
+      id: 'test',
+      label: 'Test',
+      printBatch: async () => {
+        open.session = 2;
+        retainer.changed();
+        during = retain.mock.calls.at(-1)?.[0];
+        return { outcome: 'completed' as const, lastCompletedAction: 0, bytesSent: 1 };
+      },
+    } as unknown as PrintRoute;
+    const printer = { id: 'p', protocols: ['brother'] } as unknown as PrinterDefinition;
+    await executeHeldBatch(sdk, { documents: labels, route, printer, copies: 1 });
+    expect(during).toEqual([FIXTURE.resources[0].sha256]);
+    retainer.changed();
+    await vi.waitFor(() => expect(retain.mock.calls.at(-1)).toEqual([[]]), { timeout: 3_000 });
+    retainer.dispose();
+  });
+
   for (const build of ['emulated', 'small-store'] as const)
     it.skipIf(build === 'small-store' && !smallStoreBuild)(
       `renders from inline data what a full store refuses, and puts it once a retain frees room (${build})`,
@@ -1117,9 +1268,12 @@ describe('retaining only the open documents resources (E2-47)', () => {
         expect(await sdk.exportPng(second)).toEqual(await inline.exportPng(second));
         expect(traffic.sent[0]).toBeLessThanOrEqual(withData - b.data.length);
         expect(module.putResource).toHaveBeenCalledTimes(2);
-        // A retain that frees A: the next call puts B, which now fits, and the module reads it from its store.
+        // A retain that frees A: the worker answers B's refused key, so the next call puts B in its one message, which
+        // now fits, and the module reads it from its store.
         await sdk.retainResources([b.sha256]);
+        traffic.sent.length = 0;
         expect(await sdk.exportPng(second)).toEqual(await inline.exportPng(second));
+        expect(traffic.sent).toHaveLength(1);
         expect(module.putResource.mock.calls.map(([sha256]) => sha256)).toEqual([a.sha256, b.sha256, b.sha256]);
         expect(module.putResource.mock.results[2].type).toBe('return');
         expect(module.renderPng.mock.calls.at(-1)![0]).not.toContain(b.data);
