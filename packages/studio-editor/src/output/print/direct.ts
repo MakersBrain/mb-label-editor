@@ -126,16 +126,20 @@ export class DirectPrintRoute implements PrintRoute {
           continuous: request.continuous,
         },
       }),
-      // Only GATT needs reference pacing; serial and bulk endpoints stream.
-      () =>
-        this.sdk.plan(request.document, request.printer, {
+      // Only GATT needs reference pacing; serial and bulk endpoints stream. Rendered and planned in the engine worker
+      // where the SDK can (story E2-45a), which the signal stops before the plan step.
+      () => {
+        const options = {
           copies: request.copies,
           density: request.density,
-          record: request.record,
           streaming: this.kind !== 'bluetooth',
           lzo: request.compressRaster,
           continuous: request.continuous,
-        }),
+        };
+        return this.sdk.planPrint
+          ? this.sdk.planPrint({ documents: [request.document] }, request.printer, options, { signal: request.signal })
+          : this.sdk.plan(request.document, request.printer, { ...options, record: request.record });
+      },
       request.signal,
       (progress) => request.onProgress?.(progress),
     );
@@ -161,7 +165,7 @@ export class DirectPrintRoute implements PrintRoute {
         error: 'Batch printing requires at least one document.',
       };
     assertPrintable(request);
-    if (!this.sdk.planBatch)
+    if (!this.sdk.planBatch && !this.sdk.planPrint)
       return {
         outcome: 'failed',
         bytesSent: 0,
@@ -180,12 +184,23 @@ export class DirectPrintRoute implements PrintRoute {
           continuous: request.continuous,
         },
       }),
-      () =>
-        this.sdk.planBatch!(request.documents, request.printer, {
+      () => {
+        const options = {
           copies: request.copies,
           streaming: this.kind !== 'bluetooth',
           continuous: request.continuous,
-        }),
+        };
+        return this.sdk.planPrint
+          ? this.sdk.planPrint(
+              { documents: request.documents },
+              request.printer,
+              { ...options, batch: true },
+              {
+                signal: request.signal,
+              },
+            )
+          : this.sdk.planBatch!(request.documents, request.printer, options);
+      },
       request.signal,
       (current, plan, state) => {
         const startedPages = (plan.sdkActions ?? [])
@@ -228,7 +243,14 @@ export class DirectPrintRoute implements PrintRoute {
       return result;
     };
     try {
-      const plan = await planFactory();
+      let plan: ProtocolPlan;
+      try {
+        plan = await planFactory();
+      } catch (error) {
+        // Stopped while it rendered: nothing was sent, as when it is stopped right after the plan.
+        if (signal?.aborted) return await finish({ outcome: 'cancelled-before-send', bytesSent, lastCompletedAction });
+        throw error;
+      }
       if (!this.sdk.executePlan) throw new Error('The installed printer SDK cannot execute browser print plans.');
       transport = this.transport;
       if (!transport) {

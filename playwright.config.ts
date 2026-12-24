@@ -8,7 +8,7 @@ const origin = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${port}`;
  * dev shell's Firefox and WebKit builds do not speak this Playwright's protocol (docs/spikes/s3-wasm-size.md).
  */
 const allEngines = process.env.PLAYWRIGHT_ALL_ENGINES === '1';
-/** `withholdModule`: the engine worker's `ready` reaches the page without its module (tests/browser/engine-worker.spec.ts). */
+/** `withholdModule`: the page receives neither module the engine worker posts (tests/browser/engine-fixture.ts). */
 export default defineConfig<{ withholdModule: boolean }>({
   testDir: 'tests/browser',
   timeout: 30000,
@@ -29,9 +29,15 @@ export default defineConfig<{ withholdModule: boolean }>({
   },
   projects: [
     { name: 'chromium' },
-    // `ready` carries no module (E2-29): since E2-34 the page then starts no inline host and never compiles the
-    // Studio module.
-    { name: 'chromium-module-withheld', testMatch: 'engine-worker.spec.ts', use: { withholdModule: true } },
+    // The page receives neither module the engine worker posts (E2-29): since E2-34 it then starts no inline host and
+    // never compiles the Studio module, and since E2-45a it compiles the printer module itself. The engine-worker spec
+    // and the direct prints (tagged @direct-print, and the M110S spec) run so.
+    {
+      name: 'chromium-module-withheld',
+      testMatch: ['engine-worker.spec.ts', 'm110s.spec.ts', 'editor.spec.ts', 'google-sheets.spec.ts'],
+      grep: [/engine-worker\.spec\.ts/, /m110s\.spec\.ts/, /@direct-print/],
+      use: { withholdModule: true },
+    },
     // The Chromium launch options above (CHROMIUM_PATH, --no-sandbox) do not apply to these browsers.
     ...(allEngines
       ? (['firefox', 'webkit'] as const).map((browserName) => ({

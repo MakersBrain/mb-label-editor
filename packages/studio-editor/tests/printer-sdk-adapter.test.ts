@@ -13,6 +13,9 @@ import {
   sdkBuildLabel,
   sdkBuildTitle,
   warmUpPrinterMethods,
+  createPrintPlanner,
+  PRINT_PART_DOCUMENTS,
+  type PrintPlanner,
   type PdfSdkWasm,
   type PrinterSdkCall,
   type PrinterSdkWasm,
@@ -22,7 +25,8 @@ import {
 import { PrinterModuleError } from '../src/engine/printer-error.js';
 import { toSdkDocument } from '../src/engine/sdk-document.js';
 import type { LaPosteSlot, PrinterDefinition, SdkPlanAction, SheetDiagnostic } from '../src/engine/sdk-types.js';
-import { defaultDocument, type ImageElement } from '../src/model/model.js';
+import { unknownError } from '../src/engine/host.js';
+import { defaultDocument, type ImageElement, type LabelDocument } from '../src/model/model.js';
 
 /**
  * Node has no image decoding, so these stand-ins replace `createImageBitmap`, `OffscreenCanvas` and `ImageData`.
@@ -486,6 +490,65 @@ describe('createPrinterSdk', () => {
     expect(printers.executePlan).not.toHaveBeenCalled();
   });
 
+  it("warms up the engine worker's plan too, with one synthetic page of each protocol's first preset (E2-45a)", async () => {
+    const printers = fakeWasm();
+    printers.printerCapabilities.mockReturnValue(
+      JSON.stringify([
+        { id: 'm220', name: 'M220', dpi: 203, protocol: 'm110', widthBytes: 72 },
+        { id: 'ql-1110nwb', name: 'QL-1110NWB', dpi: 300, protocol: 'brother' },
+        { id: 'pm241', name: 'PM-241', dpi: 203, protocol: 'tspl' },
+      ]),
+    );
+    printers.mediaPresets.mockImplementation((model: string) =>
+      JSON.stringify(
+        model === 'm220'
+          ? [{ id: '50x30', name: '50 x 30 mm', widthMm: 50, heightMm: 30, shape: 'rectangle' }]
+          : model === 'ql-1110nwb'
+            ? [{ id: '62', name: '62 mm', widthMm: 62, heightMm: 0, shape: 'continuous' }]
+            : [],
+      ),
+    );
+    printers.plan.mockImplementationOnce(() => {
+      throw 'plan failed';
+    });
+    await warmUpPrinterMethods(createPrinterMethods(printers), { plan: true });
+    // One plan per protocol with a preset, past the one that failed; none for a printer without presets.
+    expect(
+      printers.plan.mock.calls.map(([model, pages, options]) => [model, pages, JSON.parse(options as string)]),
+    ).toEqual([
+      [
+        'm220',
+        [
+          {
+            kind: 'mono',
+            width: 400,
+            height: 240,
+            dpi: 203,
+            pixels: new Uint8Array(50 * 240),
+            media: { widthUm: 50_000, heightUm: 30_000, continuous: false },
+          },
+        ],
+        { copies: 1, streaming: true, lzo: false },
+      ],
+      [
+        'ql-1110nwb',
+        [
+          {
+            kind: 'mono',
+            width: 732,
+            height: 343,
+            dpi: 300,
+            pixels: new Uint8Array(92 * 343),
+            media: { widthUm: 62_000, heightUm: 29_000, continuous: true },
+          },
+        ],
+        { copies: 1, streaming: true, lzo: false },
+      ],
+    ]);
+    expect(printers.statusPlan).toHaveBeenCalledTimes(3);
+    expect(printers.executePlan).not.toHaveBeenCalled();
+  });
+
   it('makes the Studio methods of the Studio module alone, with the page render of a print (E2-34)', async () => {
     const studio = fakeWasm();
     const methods = createStudioMethods(studio);
@@ -516,14 +579,16 @@ describe('createPrinterSdk', () => {
     const order: string[] = [];
     const page = studioPage();
     const print = createPrintMethods(
-      { renderMonoPages: async (documents) => (order.push(`render ${documents.length}`), documents.map(() => page)) },
-      {
-        planPages: async (_, pages, options, batch) => {
-          order.push(`plan ${pages.length}${batch ? ' batch' : ''}`);
-          if (pages[0].width === 1) throw 'printer protocol does not support native variable-raster batches';
-          return { protocol: 'brother', actions: [], totalBytes: 0 };
+      createPrintPlanner(
+        { renderMonoPages: async (documents) => (order.push(`render ${documents.length}`), documents.map(() => page)) },
+        {
+          planPages: async (_, pages, options, batch) => {
+            order.push(`plan ${pages.length}${batch ? ' batch' : ''}`);
+            if (pages[0].width === 1) throw 'printer protocol does not support native variable-raster batches';
+            return { protocol: 'brother', actions: [], totalBytes: 0 };
+          },
         },
-      },
+      ),
     );
     await print.plan(defaultDocument(), PRINTER, { copies: 1 });
     await print.planBatch!(
@@ -538,6 +603,107 @@ describe('createPrinterSdk', () => {
       print.planBatch!([defaultDocument(), defaultDocument()], { ...PRINTER, protocols: ['m110'] }, { copies: 1 }),
     ).rejects.toBe('printer protocol does not support native variable-raster batches');
     expect(order).toEqual(['plan 2 batch']);
+  });
+
+  it(`sends a job's documents in parts of ${PRINT_PART_DOCUMENTS}, the last with the plan, and stops between parts (E2-45a)`, async () => {
+    const calls: string[] = [];
+    let stop: (() => void) | undefined;
+    const renderer: { renderMonoPages: (documents: LabelDocument[]) => Promise<SdkMonoPage[]> } = {
+      renderMonoPages: async (documents: LabelDocument[]) => {
+        calls.push(`render ${documents.map((document) => document.title).join(',')}`);
+        stop?.();
+        return documents.map((document) => ({ ...studioPage(), width: Number(document.title) }));
+      },
+    };
+    const planned: number[][] = [];
+    const planner = createPrintPlanner(renderer, {
+      planPages: async (_, pages, options, batch) => {
+        planned.push(pages.map((page) => page.width));
+        calls.push(`plan ${pages.length}${batch ? ' batch' : ''}`);
+        return { protocol: 'brother', actions: [], totalBytes: 0 };
+      },
+    });
+    const parts: string[] = [];
+    const watched: PrintPlanner = {
+      ...planner,
+      renderPrintPart: (job, start, documents, call) => (
+        parts.push(`part ${job} ${start} ${documents.length}`),
+        planner.renderPrintPart(job, start, documents, call)
+      ),
+      planPrintPart: (job, start, documents, printer, options, call) => (
+        parts.push(`last ${job} ${start} ${documents.length}`),
+        planner.planPrintPart(job, start, documents, printer, options, call)
+      ),
+      dropPrint: (job) => (parts.push(`drop ${job}`), planner.dropPrint(job)),
+    };
+    const print = createPrintMethods(watched);
+    const labels = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ ...defaultDocument(), title: String(index + 1) }));
+    const brother = { ...PRINTER, protocols: ['brother'] };
+    await print.planPrint({ documents: labels(40) }, brother, { copies: 1, batch: true });
+    expect(parts).toEqual(['part 1 0 16', 'part 1 16 16', 'last 1 32 8']);
+    // Every page, in order, in one plan.
+    expect(planned).toEqual([Array.from({ length: 40 }, (_, index) => index + 1)]);
+    expect(calls.at(-1)).toBe('plan 40 batch');
+
+    // A single print is one call: its part and the plan.
+    parts.length = 0;
+    await print.plan(labels(1)[0], PRINTER, { copies: 2 });
+    expect(parts).toEqual(['last 2 0 1']);
+
+    // Stopped while a part renders: no further part goes, and the job's pages are dropped.
+    parts.length = 0;
+    const controller = new AbortController();
+    stop = () => controller.abort();
+    await expect(
+      print.planPrint({ documents: labels(40) }, brother, { copies: 1, batch: true }, { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(parts).toEqual(['part 3 0 16', 'drop 3']);
+    stop = undefined;
+    // A last part that fails drops the job too, a single print's included.
+    parts.length = 0;
+    const render = renderer.renderMonoPages;
+    renderer.renderMonoPages = async () => {
+      throw 'raster dimensions exceed processing limit';
+    };
+    await expect(print.plan(labels(1)[0], PRINTER, { copies: 1 })).rejects.toBe(
+      'raster dimensions exceed processing limit',
+    );
+    expect(parts).toEqual(['last 4 0 1', 'drop 4']);
+    // In the worker, a last part whose render fails keeps the pages before it, for a retry, until the job is dropped.
+    renderer.renderMonoPages = render;
+    await planner.renderPrintPart(8, 0, labels(2));
+    renderer.renderMonoPages = async () => {
+      throw 'raster dimensions exceed processing limit';
+    };
+    await expect(planner.planPrintPart(8, 2, labels(1), brother, { copies: 1 })).rejects.toBe(
+      'raster dimensions exceed processing limit',
+    );
+    renderer.renderMonoPages = render;
+    planned.length = 0;
+    await planner.planPrintPart(8, 2, labels(1), brother, { copies: 1 });
+    expect(planned).toEqual([[1, 2, 1]]);
+    await planner.renderPrintPart(8, 0, labels(2));
+    await planner.dropPrint(8);
+    await expect(planner.planPrintPart(8, 2, labels(1), brother, { copies: 1 })).rejects.toEqual(unknownError());
+    // A later part that does not continue the job the planner keeps is refused, and drops what it kept.
+    await planner.renderPrintPart(9, 0, labels(2));
+    await expect(planner.renderPrintPart(9, 3, labels(2))).rejects.toEqual(unknownError());
+    await expect(planner.planPrintPart(9, 2, labels(1), brother, { copies: 1 })).rejects.toEqual(unknownError());
+    // Jobs keep their pages apart, however their calls interleave, as in one host.
+    planned.length = 0;
+    await Promise.all([
+      planner
+        .renderPrintPart(10, 0, labels(2))
+        .then(() => planner.planPrintPart(10, 2, labels(3), brother, { copies: 1 })),
+      planner.planPrintPart(11, 0, labels(1), brother, { copies: 1 }),
+    ]);
+    expect(planned).toEqual(expect.arrayContaining([[1], [1, 2, 1, 2, 3]]));
+    expect(planned).toHaveLength(2);
+    // A job given up keeps nothing.
+    await planner.renderPrintPart(12, 0, labels(2));
+    await planner.dropPrint(12);
+    await expect(planner.planPrintPart(12, 2, labels(1), brother, { copies: 1 })).rejects.toEqual(unknownError());
   });
 });
 

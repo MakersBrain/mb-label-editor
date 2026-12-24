@@ -7,12 +7,19 @@
  * - `Engine` is the Studio module (`mb-studio-wasm`, `@makersbrain/studio-sdk`). It runs in two hosts with one
  *   module: inline on the page for the small synchronous calls (`evaluate`, `measureText`) and in a worker for
  *   everything else. The editor holds one `Engine` and never sees the hosts; the methods are routed by `HostOf`.
- * - `PrinterClient` is the printer module (`mb-printer-wasm`, `@makersbrain/printer-sdk`). It runs on the page,
- *   because `execute` drives the page's transports (Web Bluetooth, WebUSB, Web Serial, the local agent).
+ * - `PrinterClient` is the printer module (`mb-printer-wasm`, `@makersbrain/printer-sdk`). It runs in both hosts
+ *   (story E2-45a): `plan` and `prepare`, which take pages, in the engine worker beside the Studio module
+ *   (`PrinterWorkerMethod`), and every other method on the page (`PrinterPageMethod`), because `execute` drives the
+ *   page's transports (Web Bluetooth, WebUSB, Web Serial, the local agent). A print is one worker call,
+ *   `Engine.planPrint`, which renders the job's pages and plans them where both modules are, so the pages never
+ *   cross to the page. Today's v5 path sends the documents in page-driven parts instead: `renderPrintPart` for each
+ *   part but the last, `planPrintPart` for the last, which also plans, and `dropPrint` where the job fails or is
+ *   cancelled (`worker-sdk.ts`). The worker compiles the printer module and posts it to the page in a message of its
+ *   own (`EnginePrinterModule`), which the page instantiates instead of compiling it.
  * - `HostMessage` is the worker message envelope, generic over a method table; `EngineMessage` is its instance for
- *   the engine's worker methods. It carries only structured-clone data and transferable buffers: `IsStructuredClone`
- *   states the rule, and tests/engine-contract.test.ts checks it for every message. `host.ts` speaks it: a page
- *   client and a worker dispatcher (story E2-25).
+ *   the engine's worker methods, with the printer module's message. It carries only structured-clone data and
+ *   transferable buffers: `IsStructuredClone` states the rule, and tests/engine-contract.test.ts checks it for every
+ *   message. `host.ts` speaks it: a page client and a worker dispatcher (story E2-25).
  * - `EngineError` is the safe wire error of the architecture review plan (8.2), with `isEngineError`.
  *
  * mb-studio-sdk's `docs/engine-api.md` names the Rust function E2 exports for each method, describes the resource
@@ -420,7 +427,23 @@ export interface Engine {
   importPdf(bytes: Uint8Array, options: PdfImportOptions, call?: EngineCall): Promise<ImportedContent>;
   /** The stamps of a La Poste PDF, through the PDF import module. */
   importLaPoste(bytes: Uint8Array, options: LaPosteImportOptions, call?: EngineCall): Promise<LaPosteStamp[]>;
+  /**
+   * Renders the pages of one job and plans them on `model`, in the worker, which holds both modules (E2-45a). The
+   * pages never leave the worker; the plan's writes are transferred to the page. Rejects with an `EngineError`: those
+   * of the Studio module's `materialize_record` and `render_mono_page` and of the printer module's `plan`, and the
+   * host's.
+   *
+   * Rendering goes in chunks, and the call stops between two of them once `call.signal` fires, so a call made
+   * meanwhile, a preview's, runs after the chunk in progress. The plan step is one synchronous call of the printer
+   * module: once it runs it runs to its end, and a cancelled call's plan is dropped. No task of the page posts a
+   * source over the 50 ms budget: a large batch goes as its template and records, or in parts.
+   */
+  planPrint(source: PrintSource, model: string, options: JobOptions, call?: EngineCall): Promise<ProtocolPlan>;
 }
+
+/** The documents of one print job: each document, or a template and the records that fill it (E2-45a). */
+export type PrintSource =
+  { documents: StudioDocument[] } | { template: StudioDocument; records: MaterializeRequest['records'] };
 
 /** Where the engine's module runs. */
 export type EngineHost = 'inline' | 'worker';
@@ -482,14 +505,17 @@ export interface JobOptions {
 }
 
 /**
- * The printers: catalogue, media, planning, status and execution. Every method rejects with an `EngineError`.
+ * The printers: catalogue, media, planning, status and execution. Every method rejects with an `EngineError`. `plan`
+ * and `prepare` run in the engine worker (`PrinterWorkerMethod`, story E2-45a): their pages cross to the worker and
+ * are detached by the call, and they take an `EngineCall` as the worker methods of `Engine` do. The other methods run
+ * on the page (`PrinterPageMethod`), whose instance of the printer module the worker posted.
  *
  * Nothing implements it in E2: the editor prints through the printer adapter's `PrinterSdk` methods
- * (`createPrinterMethods`), whose errors are `Error`s for the call sites that show `error.message`; from story E2-37
- * on, the printer module's refusals there keep its `EngineError` in `wire` (`PrinterModuleError`), and a
- * `PrinterClient` built on that adapter rejects with that `wire`, never with the `Error`. In E2 the printer module's
- * `plan` takes mono pages only, each carrying its media, and refuses every other kind with a typed error; `prepare`
- * and the grey, RGBA and PDF pages wait for E4.
+ * (`createPrinterMethods`, and `planPrint` in the worker), whose errors are `Error`s for the call sites that show
+ * `error.message`; from story E2-37 on, the printer module's refusals there keep its `EngineError` in `wire`
+ * (`PrinterModuleError`), and a `PrinterClient` built on that adapter rejects with that `wire`, never with the
+ * `Error`. In E2 the printer module's `plan` takes mono pages only, each carrying its media, and refuses every other
+ * kind with a typed error; `prepare` and the grey, RGBA and PDF pages wait for E4.
  */
 export interface PrinterClient {
   /** The printer module's build, read when the client starts. */
@@ -504,19 +530,30 @@ export interface PrinterClient {
    * one `raster` setting per call cannot apply an image's own `rasterHint`, which overrides the profile's setting
    * for that image (see `docs/engine-api.md`).
    */
-  prepare(pages: PrinterPage[], raster: RasterSettings): Promise<PrinterPage[]>;
+  prepare(pages: PrinterPage[], raster: RasterSettings, call?: EngineCall): Promise<PrinterPage[]>;
   /**
    * Plans a job on a printer model: pages prepared if needed, then the model's page language. Each page carries the
    * media it was rendered for (story E2-34 aligned this with the printer module's `plan`, which takes no separate
-   * media).
+   * media). A print plans with `Engine.planPrint`, which renders its pages in the worker; this is for pages the page
+   * already has.
    */
-  plan(model: string, pages: PrinterPage[], options: JobOptions): Promise<ProtocolPlan>;
+  plan(model: string, pages: PrinterPage[], options: JobOptions, call?: EngineCall): Promise<ProtocolPlan>;
   /** Document-free plan that only asks the printer for its status. Absent when the protocol cannot answer. */
   statusPlan(model: string): Promise<ProtocolPlan | undefined>;
   /** Decodes the captured status replies; the status names the matched media. */
   parseStatus(model: string, frames: Uint8Array[]): Promise<PrinterStatus>;
+  /** Executes a plan, with each write's bytes as a `Uint8Array`, through the page's transport. */
   execute: ProtocolPlanExecutor;
 }
+
+/** The methods of `PrinterClient`, by name. */
+type PrinterMethodName = {
+  [M in keyof PrinterClient]: PrinterClient[M] extends (...args: never[]) => unknown ? M : never;
+}[keyof PrinterClient];
+/** The printer methods the engine worker runs (story E2-45a): those that take pages. */
+export type PrinterWorkerMethod = 'plan' | 'prepare';
+/** The printer methods the page runs: every other one, on the instance of the module the worker posted. */
+export type PrinterPageMethod = Exclude<PrinterMethodName, PrinterWorkerMethod>;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Worker message envelope
@@ -605,6 +642,17 @@ export interface HostReady<Info extends BuildInfo = BuildInfo> {
   buildInfo: Info;
   module?: WebAssembly.Module;
 }
+/**
+ * Engine worker to page, once (story E2-45a): the printer module, compiled and warmed up by the worker, for the page
+ * to instantiate for its printer methods (`PrinterPageMethod`), so the page never compiles it. The worker posts it as
+ * soon as the module is ready, before or after `ready`, which waits for neither. `module` is absent where the worker
+ * could not load or post it; the page then compiles the module itself, as it does where the worker could not start
+ * or stopped before the message came.
+ */
+export interface EnginePrinterModule {
+  type: 'printer-module';
+  module?: WebAssembly.Module;
+}
 /** Worker to page, instead of `ready`: the module could not start. */
 export interface HostStartFailed {
   type: 'start-failed';
@@ -656,6 +704,6 @@ export type EngineFailure = HostFailure;
 /** Worker to page: a long call's progress, at most a few times a second. */
 export type EngineProgressMessage = HostProgress;
 export type PageToWorker = HostPageToWorker<EngineMethods>;
-export type WorkerToPage = HostWorkerToPage<EngineMethods>;
+export type WorkerToPage = HostWorkerToPage<EngineMethods> | EnginePrinterModule;
 /** Every message between the page and the engine worker. */
-export type EngineMessage = HostMessage<EngineMethods>;
+export type EngineMessage = HostMessage<EngineMethods> | EnginePrinterModule;
