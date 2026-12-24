@@ -373,7 +373,7 @@ describe('createPrinterSdk', () => {
       expect(printers[name], name).not.toHaveBeenCalled();
   });
 
-  it('keeps the bytes of a plan and writes them back as the plan JSON that executePlan reads (E2-37)', async () => {
+  it('keeps the bytes of a plan and passes them back to executePlan as they are (E2-37, E2-45b)', async () => {
     const printers = fakeWasm();
     const actions: SdkPlanAction[] = [
       { action: 'job-boundary', kind: 'start' },
@@ -406,13 +406,9 @@ describe('createPrinterSdk', () => {
       waitForResponse: async () => ({ kind: 'timeout' as const }),
     };
     await methods.executePlan!(plan, transport);
-    expect(printers.executePlan.mock.calls[0][0]).toBe(
-      JSON.stringify({
-        protocol: 'm110',
-        source_commit: 'abc',
-        actions: actions.map((action) => ('bytes' in action ? { ...action, bytes: Array.from(action.bytes) } : action)),
-      }),
-    );
+    // The plan object, without JSON: the module's own actions, their writes the same `Uint8Array`s.
+    expect(printers.executePlan.mock.calls[0][0]).toEqual({ protocol: 'm110', source_commit: 'abc', actions });
+    expect(printers.executePlan.mock.calls[0][0].actions).toBe(actions);
   });
 
   it("throws the printer module's wire error as a PrinterModuleError with the code's message (E2-37)", async () => {
