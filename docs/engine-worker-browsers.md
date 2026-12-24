@@ -71,6 +71,7 @@ Chromium 156. Firefox 153.0 and WebKit 26.5 are the builds in
 | Serves offline after one online start | pass | pass | pass (server stopped only) |
 | Runs under the policy below | pass | pass | pass |
 | The worker fails to start without `'wasm-unsafe-eval'` | yes | yes | yes |
+| A crashed worker is replaced (E2-32) | pass | pass | pass |
 | The rest of the spec | pass | pass | pass |
 
 With the module withheld in Chromium, the page compiles the module itself. The
@@ -83,6 +84,32 @@ exporting a PDF of 20 copies of the product label through the worker took
 two exports of 100 labels take about two minutes in Firefox, so the `firefox`
 project has a 90-second test timeout, which that slow test triples. The whole
 spec takes about two and a half minutes in Firefox, and less in WebKit.
+
+### When the worker stops
+
+The page replaces a worker that stops (story E2-32) when the worker reports its
+death: an `error` event, or an `engine.crashed` answer after its module trapped.
+A worker that stops without either leaves the calls pending there unanswered.
+A probe with a small worker in each engine found the same behaviour in all
+three:
+
+| How the worker stops | Chromium | Firefox | WebKit |
+| --- | --- | --- | --- |
+| Throws an error it does not catch | `error` event | `error` event | `error` event |
+| Its module traps outside a promise | `error` event | `error` event | `error` event |
+| Closes itself (`self.close()`) | nothing | nothing | nothing |
+
+So no engine stops the engine worker silently on an error. A worker that
+closes itself, or that the browser stops for another reason such as memory,
+remains the known gap. The probe did not try memory exhaustion.
+
+An unhandled promise rejection, and a trap inside a promise, fire nothing in
+any engine either. They do not stop the worker. `serveEngine` catches a trap
+itself and answers `engine.crashed`.
+
+WebKit drops an event dispatched on a worker after `terminate()`. The crash
+test's hook (`crashOn` in `apps/pwa/src/app/printer-sdk.ts`) therefore
+dispatches its `error` event before it terminates the worker.
 
 ## Content-Security-Policy
 
