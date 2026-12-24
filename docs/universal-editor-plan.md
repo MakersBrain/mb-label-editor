@@ -2033,3 +2033,14 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   browser job builds the CLI at `85aab57` beside both SDKs, and
   `check:workflows` enforces both CLI pins. The manual Bluetooth emulator
   check is deferred by the owner; the root gitlinks move after this merge.
+- 2026-12-24 — E2-34 is done, reviewed (#80). The worker loads only the
+  Studio module and the page compiles only the printers-only printer module
+  (stall 10.6 to 12.8 ms at 4x, at most 16 ms), then warms its calls up in
+  tasks of their own; the SDK is ready about 21 ms later than before, which
+  no story limits. A print renders its mono pages in the worker
+  (`renderMonoPages`), moves their pixels to the page, and plans there; the
+  batch refusal and jobs of E2-10 are unchanged. The page instantiates the
+  posted Studio module as the inline host with an empty store, which nothing
+  calls yet. `PrinterClient.plan` is now `(model, pages, options)`, each page
+  carrying its media. mb-printer-sdk's and mb-studio-sdk's `engine-api.md`
+  still list `media_json` at row 100.
