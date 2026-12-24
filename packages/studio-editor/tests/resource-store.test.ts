@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,10 +25,11 @@ import { materializeBatchPages } from '../src/output/print/batch-documents.js';
 import { exportBatchPdf } from '../src/output/print/batch-pdf.js';
 
 /**
- * Each resource sent to the engine worker once (src/engine/resource-store.ts, story E2-31), over a Node
- * `MessageChannel` with the SDKs' Node modules: the Studio module on the worker's side, whose calls take the resources,
- * and the printer module on the page's (story E2-34). A message's size is the length of its structured clone, as
- * `postMessage` writes it (`v8.serialize`).
+ * Each resource sent to the engine worker once (src/engine/resource-store.ts, story E2-31) and into the Studio module's
+ * store once (story E2-35), over a Node `MessageChannel` with the SDKs' Node modules: the Studio module on the worker's
+ * side, whose store holds the resources, and the printer module on the page's (story E2-34). A message's size is the
+ * length of its structured clone, as `postMessage` writes it (`v8.serialize`); what enters WebAssembly is the text the
+ * worker passes the module's functions.
  */
 
 const FIXTURE = JSON.parse(
@@ -35,7 +37,7 @@ const FIXTURE = JSON.parse(
     resolve(dirname(fileURLToPath(import.meta.url)), '../../../tests/fixtures/product-label.mbs.json'),
     'utf8',
   ),
-) as { resources: { dataBase64: string }[] };
+) as { resources: { sha256: string; dataBase64: string }[] };
 const wasm = studioNode as unknown as StudioSdkWasm;
 const printerModule = printerNode as unknown as PrinterSdkWasm;
 /** The page's side: its printer module, and the Studio build. */
@@ -109,6 +111,29 @@ function spied(module: StudioSdkWasm = wasm) {
 }
 
 const sum = (sizes: number[]) => sizes.reduce((total, size) => total + size, 0);
+/** The characters of text each call of a spied module's functions other than `putResource` was given, in order. */
+function jsonIn(module: ReturnType<typeof spied>): number[] {
+  return Object.entries(module)
+    .filter(([name, value]) => name !== 'putResource' && vi.isMockFunction(value))
+    .flatMap(([, value]) =>
+      (value as ReturnType<typeof vi.fn>).mock.invocationCallOrder.map((order, index) => ({
+        order,
+        json: (value as ReturnType<typeof vi.fn>).mock.calls[index].reduce(
+          (total: number, arg: unknown) => total + (typeof arg === 'string' ? arg.length : 0),
+          0,
+        ),
+      })),
+    )
+    .sort((a, b) => a.order - b.order)
+    .map(({ json }) => json);
+}
+const clearAll = (module: ReturnType<typeof spied>) =>
+  Object.values(module).forEach((value) => vi.isMockFunction(value) && value.mockClear());
+/** Base64 text of `bytes`, and their SHA-256. */
+const encoded = (bytes: Uint8Array) => ({
+  data: Buffer.from(bytes).toString('base64'),
+  sha256: createHash('sha256').update(bytes).digest('hex'),
+});
 
 describe('resources sent to the engine worker once', () => {
   it("posts the product label's artwork once, and each later call in at most 4 KB, with the same output", async () => {
@@ -147,6 +172,43 @@ describe('resources sent to the engine worker once', () => {
       if (name === 'materializeRecord') expect(traffic.received[0], name).toBeLessThanOrEqual(4_096);
     }
     // Takes 3.6 to 5.2 s on CI; the default limit is 5 s.
+  }, 60_000);
+
+  it("puts the product label's artwork into the module once, and each later call enters WebAssembly with at most 4 KB", async () => {
+    const module = spied();
+    const { sdk } = connect(module);
+    const page = spied();
+    const inline = createPrinterSdk(page, printerModule);
+    const document = label();
+    const printers = await inline.printerDefinitions();
+    const plans = await Promise.allSettled(printers.map((printer) => inline.plan(document, printer, { copies: 1 })));
+    const printer = printers[plans.findIndex(({ status }) => status === 'fulfilled')];
+    const calls: [string, (sdk: BrowserSdk) => Promise<unknown>][] = [
+      ['exportPng', (sdk) => sdk.exportPng(document)],
+      ['exportPdf', (sdk) => sdk.exportPdf([document])],
+      ['measure', (sdk) => sdk.measure!(document)],
+      ['validate', (sdk) => sdk.validate(document)],
+      ['materializeRecord', (sdk) => sdk.materializeRecord(document, record(1), OPTIONS)],
+      ['plan', (sdk) => sdk.plan(document, printer, { copies: 1 })],
+    ];
+    // The first call puts the artwork; the module hashes it then, and only then.
+    await sdk.exportPng(document);
+    expect(module.putResource).toHaveBeenCalledOnce();
+    const [sha256, mediaType, bytes] = module.putResource.mock.calls[0] as [string, string, Uint8Array];
+    expect([sha256, mediaType]).toEqual([FIXTURE.resources[0].sha256, 'image/png']);
+    expect(Buffer.from(bytes).toString('base64')).toBe(FIXTURE.resources[0].dataBase64);
+    for (const [name, call] of calls) {
+      clearAll(module);
+      clearAll(page);
+      const [worker, own] = await Promise.all([call(sdk), call(inline)]);
+      if (name === 'materializeRecord') (worker as LabelDocument).id = (own as LabelDocument).id;
+      expect(worker, name).toEqual(own);
+      // On the page, each module call takes the whole document, 181,742 characters of it.
+      expect(Math.max(...jsonIn(page)), name).toBeGreaterThan(178_304);
+      expect(jsonIn(module).length, name).toBeGreaterThan(0);
+      expect(Math.max(...jsonIn(module)), name).toBeLessThanOrEqual(4_096);
+      expect(module.putResource, name).not.toHaveBeenCalled();
+    }
   }, 60_000);
 
   it('posts at most 15 MB in all for a batch of 1,000 records of the product label, exported to PDF', async () => {
@@ -189,13 +251,14 @@ describe('resources sent to the engine worker once', () => {
     // About 546 MB before E2-31: the artwork in and out of each materialization, and in again for the export.
     expect(total).toBeLessThanOrEqual(15_000_000);
     expect(module.materializeRecord).toHaveBeenCalledTimes(1_000);
-    // The module was given each whole document, as on the page.
+    // The module was given each document without its artwork, which it read from its store, where it went once.
     const exported = module.renderBatchPdf.mock.calls.flatMap(([json]) => JSON.parse(json as string) as unknown[]);
     expect(exported).toHaveLength(1_000);
-    for (const sent of exported)
-      expect((sent as { resources: { dataBase64: string }[] }).resources[0].dataBase64).toBe(
-        FIXTURE.resources[0].dataBase64,
-      );
+    for (const sent of exported) {
+      const [resource] = (sent as { resources: { sha256: string; dataBase64: string }[] }).resources;
+      expect([resource.sha256, resource.dataBase64]).toEqual([FIXTURE.resources[0].sha256, '']);
+    }
+    expect(module.putResource).toHaveBeenCalledOnce();
   }, 60_000);
 
   it('puts a resource once for calls made together', async () => {
@@ -287,29 +350,101 @@ describe('resources sent to the engine worker once', () => {
     expect(await sdk.validate(document)).toEqual({ valid: true, errors: [] });
   });
 
-  it('shares embedded fonts as it shares artwork', async () => {
+  it('shares embedded fonts as it shares artwork, into the module once', async () => {
     const module = spied();
     const { sdk, traffic } = connect(module);
     const document = defaultDocument();
-    const data = 'A'.repeat(40_000);
+    const bytes = new Uint8Array(30_000).map((_, index) => (index * 7) % 256);
+    const { data, sha256 } = encoded(bytes);
     document.fonts = [
       {
         id: 'font-1',
         name: 'Font.ttf',
         mimeType: 'font/ttf',
-        sha256: 'a'.repeat(64),
+        sha256,
         data,
         family: 'Font',
         weight: 400,
         style: 'normal',
       },
     ];
-    await sdk.validate(document);
+    const expected = await createPrinterSdk(wasm, printerModule).validate(document);
+    expect(await sdk.validate(document)).toEqual(expected);
     traffic.sent.length = 0;
-    await sdk.validate(document);
+    expect(await sdk.validate(document)).toEqual(expected);
     expect(traffic.sent[0]).toBeLessThanOrEqual(4_096);
+    expect(module.putResource).toHaveBeenCalledOnce();
+    expect(module.putResource.mock.calls[0].slice(0, 2)).toEqual([sha256, 'font/ttf']);
+    expect(module.putResource.mock.calls[0][2]).toEqual(bytes);
+    for (const [json] of module.validateDocument.mock.calls) {
+      expect(json).not.toContain(data);
+      expect((JSON.parse(json as string) as { resources: { dataBase64: string }[] }).resources[0].dataBase64).toBe('');
+    }
+  });
+
+  it('puts a resource again into a module that answers resource.missing, and retries the call once', async () => {
+    // A hash this test alone puts, so the module's store does not hold it already.
+    const bytes = new Uint8Array(30_000).map((_, index) => (index * 11) % 256);
+    const font = encoded(bytes);
+    let lost = true;
+    // The first put of the font is accepted and lost, as if the module had dropped it.
+    const module = spied({
+      ...wasm,
+      putResource: (sha256: string, mediaType: string, bytes: Uint8Array) => {
+        if (sha256 === font.sha256 && lost) lost = false;
+        else wasm.putResource(sha256, mediaType, bytes);
+      },
+    });
+    const { sdk, traffic } = connect(module);
+    const document = label();
+    document.fonts = [
+      {
+        id: 'font-lost',
+        name: 'Font.ttf',
+        mimeType: 'font/ttf',
+        ...font,
+        family: 'Font',
+        weight: 400,
+        style: 'normal',
+      },
+    ];
+    expect(await sdk.measure!(document)).toEqual(await createPrinterSdk(wasm, printerModule).measure!(document));
+    // The call, its retry with every resource put again, then nothing more.
+    expect(module.measureDocument).toHaveBeenCalledTimes(2);
+    expect(module.putResource.mock.calls.filter(([sha256]) => sha256 === font.sha256)).toHaveLength(2);
+    traffic.sent.length = 0;
+    await sdk.measure!(document);
+    expect(traffic.sent).toHaveLength(1);
+    expect(traffic.sent[0]).toBeLessThanOrEqual(4_096);
+  });
+
+  it('writes back the data the module refuses, so the module reads the document as it would with its data', async () => {
+    const module = spied();
+    const { sdk, traffic } = connect(module);
+    const document = defaultDocument();
+    // Base64 whose bytes do not have the resource's hash, and text that is not canonical base64.
+    const [damaged, loose] = ['A'.repeat(40_000), `${'B'.repeat(39_999)}=`];
+    document.fonts = [damaged, loose].map((data, index) => ({
+      id: `font-${index}`,
+      name: 'Font.ttf',
+      mimeType: 'font/ttf',
+      sha256: String(index).repeat(64),
+      data,
+      family: 'Font',
+      weight: 400,
+      style: 'normal' as const,
+    }));
+    const expected = await createPrinterSdk(wasm, printerModule).validate(document);
+    expect(expected.valid).toBe(false);
+    expect(await sdk.validate(document)).toEqual(expected);
+    traffic.sent.length = 0;
+    expect(await sdk.validate(document)).toEqual(expected);
+    expect(traffic.sent[0]).toBeLessThanOrEqual(4_096);
+    // Put once and refused, as only bytes of canonical base64 are put; the data reaches the module each time.
+    expect(module.putResource).toHaveBeenCalledOnce();
     expect(module.validateDocument.mock.calls[1][0]).toBe(module.validateDocument.mock.calls[0][0]);
-    expect(module.validateDocument.mock.calls[1][0]).toContain(data);
+    expect(module.validateDocument.mock.calls[1][0]).toContain(damaged);
+    expect(module.validateDocument.mock.calls[1][0]).toContain(loose);
   });
 
   it('sends a La Poste PDF once for its inspection and every slot', async () => {
@@ -369,7 +504,12 @@ describe('resources sent again', () => {
       resources: { dataBase64: string }[];
     };
     expect(sent.name).toBe(title);
-    expect(sent.resources[0].dataBase64).toBe(FIXTURE.resources[0].dataBase64);
+    // The artwork the new worker put into its module is the one the call was made with.
+    expect(sent.resources[0].dataBase64).toBe('');
+    expect(module.putResource).toHaveBeenCalledTimes(2);
+    expect(Buffer.from(module.putResource.mock.calls[1][2] as Uint8Array).toString('base64')).toBe(
+      FIXTURE.resources[0].dataBase64,
+    );
   });
 
   it('shares the bytes a La Poste call was made with, whatever the caller changes later', async () => {
@@ -429,7 +569,8 @@ describe('the store on each side', () => {
 
   it('puts a hash under a new key once the page has dropped it, and the worker keeps the first data of a key', () => {
     const sender = createResourceSender(1_000);
-    const store = createResourceStore(1_000);
+    // Not the hash of their data: the module refuses each, and the worker keeps what was put.
+    const store = createResourceStore(wasm, 1_000);
     const [a, b] = ['a'.repeat(64), 'b'.repeat(64)];
     const send = (value: unknown) => {
       const args = structuredClone(value);
@@ -446,17 +587,36 @@ describe('the store on each side', () => {
     expect(again.args).toEqual(resource(a, 'z'.repeat(600)));
   });
 
+  it('leaves the data the module holds empty, and lists it where a result has it empty too', () => {
+    const sender = createResourceSender();
+    const module = spied();
+    const store = createResourceStore(module);
+    const { data, sha256 } = encoded(new Uint8Array(1_000).map((_, index) => index % 13));
+    const send = () => {
+      const args = structuredClone([resource(sha256, data)]);
+      const { resources } = sender.share(args, new Map());
+      return { args, call: store.receive(args, resources) };
+    };
+    send();
+    const { args, call } = send();
+    expect(args).toEqual([resource(sha256, '')]);
+    expect(module.putResource).toHaveBeenCalledOnce();
+    const result = { ...resource(sha256, ''), other: resource('e'.repeat(64), '') };
+    expect(store.strip(result, call)).toEqual([{ path: ['resources', 0, 'data'], key: sha256 }]);
+  });
+
   it('answers resource.missing with the field of the data it lacks', () => {
-    const store = createResourceStore();
+    const store = createResourceStore(wasm);
     const args = [resource('c'.repeat(64), '')];
     expect(() => store.receive(args, { puts: [], shared: [{ path: [0, 'resources', 0, 'data'], key: 'c' }] })).toThrow(
       expect.objectContaining({ code: 'resource.missing', details: { field: '/0/resources/0/data' } }),
     );
   });
 
-  it('leaves short data and resources without a SHA-256 in the arguments', () => {
+  it('leaves empty data and resources without a SHA-256 in the arguments, and shares short data', () => {
     const sender = createResourceSender();
-    const args = [resource('d'.repeat(64), 'short'), resource('not-a-hash', 'x'.repeat(600))];
+    expect(sender.share([resource('d'.repeat(64), 'AA==')], new Map()).resources.puts).toHaveLength(1);
+    const args = [resource('d'.repeat(64), ''), resource('not-a-hash', 'x'.repeat(600))];
     const copy = structuredClone(args);
     expect(sender.share(copy, new Map()).resources).toEqual({ puts: [], shared: [] });
     expect(copy).toEqual(args);

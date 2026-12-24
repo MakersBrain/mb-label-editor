@@ -58,6 +58,7 @@ type FakeWasm = StudioSdkWasm &
 function fakeWasm(): FakeWasm {
   return {
     buildInfo: vi.fn(() => JSON.stringify(BUILD)),
+    putResource: vi.fn(),
     measureDocument: vi.fn(() => JSON.stringify(MEASUREMENT)),
     materializeRecord: vi.fn((document: string) => document),
     planZoneBatch: vi.fn(() => '{}'),
