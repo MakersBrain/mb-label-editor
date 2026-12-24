@@ -5,6 +5,18 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 ## Unreleased
 
+- **The engine keeps only the open documents' images and fonts** (story
+  E2-47). Closing or replacing a document frees its resources in the label
+  engine before the next document's are sent, so a long session of large
+  images no longer grows the engine worker's memory without end: twenty
+  documents of 50 MB each, one after another, take 11 % more memory than the
+  first. Edits that replace or delete an image send the change within a
+  second. In the `/engine` exports: `Engine.retainResources`, the
+  `StudioValidator.retainResources` bridge, `InlineHost.retainResources`,
+  `StudioSdkWasm.retainResources`, the code `resource.store_full` in
+  `STUDIO_ERROR_CODES`, and the new `createResourceRetainer`,
+  `documentHashes` and `holdResources`. A resource the engine has no room for
+  is sent with each call instead.
 - **`Engine.measureText` takes one frame's request** (story E2-41), in the
   `/engine` exports. `measureText(request: TextFrameRequest)` replaces
   `measureText(document, frame)`: the new `TextFrameRequest` type holds the

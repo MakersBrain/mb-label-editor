@@ -26,7 +26,10 @@ import { compileModule, serveEngine } from '@makersbrain/studio-editor/engine';
 
 serveEngine(async () => {
   const module = await compileModule(fetch(studioModuleUrl));
-  await initStudio({ module_or_path: module });
+  const { memory } = await initStudio({ module_or_path: module });
+  // The bytes of the Studio module's memory, for tests/browser/engine-store.spec.ts (test mode only, story E2-47).
+  if (import.meta.env.MODE === 'test')
+    (self as unknown as { __mbStudioMemory?: () => number }).__mbStudioMemory = () => memory.buffer.byteLength;
   // The warm-up's calls are reported too, before `ready`.
   return { studio: import.meta.env.MODE === 'test' ? reported(studio) : studio, module, loadPdf };
 });
