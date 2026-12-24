@@ -360,8 +360,11 @@ test('the worker serves offline after one online start of the release build', as
     const failed: string[] = [];
     page.on('requestfailed', (request) => failed.push(request.url()));
     await page.reload();
+    // The engine starts from the precache first, so a file missing there fails here, naming the start.
+    await expect
+      .poll(async () => (await engineStarts(page)).map(({ type }) => type), { timeout: 20000 })
+      .toEqual(['ready']);
     await renderThermalPreview(page);
-    expect((await engineStarts(page)).map(({ type }) => type)).toEqual(['ready']);
     expect(failed).toEqual([]);
   } finally {
     await context.setOffline(false);
@@ -386,6 +389,7 @@ test('the engine runs under a strict Content-Security-Policy, which it would bre
   );
   try {
     await page.addInitScript(recordEngineMessages);
+    // The document's violations only: the worker's are not reported here, and its ready or start-failed covers it.
     await page.addInitScript(() => {
       const violations: string[] = ((window as unknown as { __violations: string[] }).__violations = []);
       document.addEventListener('securitypolicyviolation', (event) =>

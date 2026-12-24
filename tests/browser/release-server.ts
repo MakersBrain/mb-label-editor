@@ -26,7 +26,7 @@ export interface ReleaseServer {
 }
 
 /**
- * Serves the production build of the app (apps/pwa/dist, written by `npm run build`), with its service worker and
+ * Serves the production build of the app (apps/pwa/dist, written by `npm run build`, which must be current), with its service worker and
  * engine precache (story E2-27), as `npm run test:pwa-release` does, for the tests that need the release build in
  * every Playwright engine (story E2-33). Every response carries `headers` and `cache-control: no-store`, so only the
  * service worker can spare a download. `down` drops each request instead of answering it: `context.setOffline` does
@@ -35,14 +35,24 @@ export interface ReleaseServer {
 export async function serveRelease(headers: Record<string, string> = {}): Promise<ReleaseServer> {
   const worker = await readFile(join(dist, 'sw.js'), 'utf8').catch(() => '');
   if (!/const PRECACHE = \["/.test(worker))
-    throw new Error('apps/pwa/dist holds no release build with its engine precache: run npm run build first.');
+    throw new Error(
+      'apps/pwa/dist holds no release build with its engine precache: run npm run build first, and again after a change.',
+    );
   const server = createServer((request, response) => {
     if (state.down) {
       request.socket.destroy();
       return;
     }
     const { pathname } = new URL(request.url ?? '/', 'http://localhost');
-    const path = join(dist, normalize(pathname === '/' ? 'index.html' : decodeURIComponent(pathname)));
+    let relative: string;
+    try {
+      relative = pathname === '/' ? 'index.html' : decodeURIComponent(pathname);
+    } catch {
+      // A malformed escape (URIError).
+      response.writeHead(400, headers).end();
+      return;
+    }
+    const path = join(dist, normalize(relative));
     readFile(path).then(
       (body) => {
         response.writeHead(200, {
