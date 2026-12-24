@@ -1897,3 +1897,28 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   once, then at most one every 5 s; any answer resets the count. A worker
   that dies without an `error` event still leaves its calls pending.
   Nothing changes for users unless the engine crashes.
+- 2026-12-24 — E2-09 is done, reviewed (mb-printer-sdk#49). The printer
+  WebAssembly package exports `renderMonoPage`, `plan` and `parseStatus`, the
+  page render and the page plan that E2-10 prints through. JS values are read
+  only through calls that catch, a batch of pages is capped at 1,000 pages and
+  50 MB of packed pixels, and `parseStatus` refuses more than 100,000 frames.
+  Still open: `engine.ts`'s `PrinterClient.plan` takes a separate media
+  argument, while the SDK's pages carry their own; settle it in E2-34.
+- 2026-12-24 — E2-11 is done, reviewed (mb-printer-sdk#50). The v5 document
+  code, its tests and fixtures moved from `mb-printer-core` to
+  `crates/mb-studio-render/src/v5/` with their history (a moves-only first
+  commit), behind the features `v5` and `import-pdf`. `render_for_printer*`
+  became `mb-printer-wasm`'s own composition, and core lost
+  `ProcessingLimits` and the `*_with_limits` wrappers, so the CLI cannot pin
+  past it before E2-21. `mb-printer-wasm` is left out of `cargo package`
+  until E2-22, which now has a task to restore it. The test names and the
+  E2-02 records are unchanged.
+- 2026-12-24 — E2-33 is done, reviewed. The engine worker passes the same
+  checks in Chromium, Firefox and WebKit (Playwright's engines): it answers
+  `ready` with the module in all three, renders the equivalence fixture to
+  the same bytes, rejects a cancelled queued call, and serves offline after
+  one online start. A Content-Security-Policy of `script-src 'self'
+  'wasm-unsafe-eval'; worker-src 'self'` is enough for the editor and the
+  engine. Firefox and WebKit run in a CI job of their own, `engines`.
+  `docs/engine-worker-browsers.md` records the results; the owner waived the
+  Safari device check on 2026-12-24, so its steps stay as a reference.
