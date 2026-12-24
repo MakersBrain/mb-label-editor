@@ -68,8 +68,9 @@ The entrypoint validates the complete set and inserts it into the HTML on
 tmpfs. The browser requires an exact origin match. Leave all four unset for
 a release without Drive. Never pass an OAuth secret or operator credentials.
 
-1. Select `build-staging`. The workflow checks both dependency pins against
-   their repositories, smoke-tests the image and signs its GHCR digest.
+1. Select `build-staging`. The workflow checks the printer SDK, Studio SDK and
+   UI pins against their repositories' `main`, smoke-tests the image and signs
+   its GHCR digest.
 2. From the infrastructure repository, run
    `bash scripts/deploy-service.sh staging studio sha256:…` using the digest
    from the workflow summary. Verify the staging editor at
