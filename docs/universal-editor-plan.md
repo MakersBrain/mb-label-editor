@@ -2141,16 +2141,6 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   columns, locale and date it evaluates with); `engine.ts` and plan 3.3 now
   say so, and `docs/engine-api.md` gives its checks and errors. E4 builds it,
   including the derived columns that only the editor computes today.
-- 2026-12-24 — E2-46 is done, reviewed (mb-studio-sdk#9, #92). `putResource`
-  takes `Vec<u8>` and the store keeps that block as `Arc<Vec<u8>>`, so a put
-  makes one allocation: the worker's WebAssembly memory grows 1.000 to 1.026
-  times the 50 MB held in the five E2-42 orders (1.03 to 2.03 before), shown
-  by a pointer test, a counting allocator and growth checks in Node and
-  Chromium. The worker keeps the hashes its module holds and skips a re-put
-  only when `crypto.subtle` SHA-256 of the bytes matches (+0 instead of
-  6.5 MB for a 50 MB document put again; first puts are not hashed), and on
-  `resource.missing` it forgets every hash the call left to the store, so
-  the one retry puts back everything a module lost.
 - 2026-12-24 — E2-45b is done, reviewed (mb-printer-sdk#58, #90). The
   printer module's `executePlan` reads a plan object's actions directly,
   copying each `Uint8Array` write once, instead of writing the object out as
@@ -2162,3 +2152,13 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   `SdkExecutePlan` now takes the object, a breaking change in `/engine`).
   Execute's first task for a 255-label batch at 4x is 36 ms (792 ms before).
   The printer module is 131.8 KB brotli (127.4 before).
+- 2026-12-24 — E2-46 is done, reviewed (mb-studio-sdk#9, #92). `putResource`
+  takes `Vec<u8>` and the store keeps that block as `Arc<Vec<u8>>`, so a put
+  makes one allocation: the worker's WebAssembly memory grows 1.000 to 1.026
+  times the 50 MB held in the five E2-42 orders (1.03 to 2.03 before), shown
+  by a pointer test, a counting allocator and growth checks in Node and
+  Chromium. The worker keeps the hashes its module holds and skips a re-put
+  only when `crypto.subtle` SHA-256 of the bytes matches (+0 instead of
+  6.5 MB for a 50 MB document put again; first puts are not hashed), and on
+  `resource.missing` it forgets every hash the call left to the store, so
+  the one retry puts back everything a module lost.
