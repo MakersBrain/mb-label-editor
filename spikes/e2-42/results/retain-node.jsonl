@@ -1,0 +1,10 @@
+{"order":"retain-before-second","name":"mixed -> reversed","firstGrowth":50593792,"total":53215232,"overFirst":"5.2%"}
+{"order":"retain-before-second","name":"descending -> ascending","firstGrowth":50003968,"total":54198272,"overFirst":"8.4%"}
+{"order":"retain-before-second","name":"ascending -> descending","firstGrowth":50593792,"total":50593792,"overFirst":"0%"}
+{"order":"retain-before-second","name":"ascending -> one 50 MB","firstGrowth":50593792,"total":100597760,"overFirst":"98.8%"}
+{"order":"retain-before-second","name":"one 50 MB -> mixed","firstGrowth":50003968,"total":50003968,"overFirst":"0%"}
+{"order":"retain-after-second","name":"mixed -> reversed","firstGrowth":50593792,"total":100597760,"overFirst":"98.8%"}
+{"order":"retain-after-second","name":"descending -> ascending","firstGrowth":50003968,"total":100597760,"overFirst":"101.2%"}
+{"order":"retain-after-second","name":"ascending -> descending","firstGrowth":50593792,"total":100204544,"overFirst":"98.1%"}
+{"order":"retain-after-second","name":"ascending -> one 50 MB","firstGrowth":50593792,"total":100597760,"overFirst":"98.8%"}
+{"order":"retain-after-second","name":"one 50 MB -> mixed","firstGrowth":50003968,"total":100597760,"overFirst":"101.2%"}

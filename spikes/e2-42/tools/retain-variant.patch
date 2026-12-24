@@ -1,0 +1,96 @@
+diff --git a/crates/mb-studio-render/src/store.rs b/crates/mb-studio-render/src/store.rs
+index de5d556..16fffc2 100644
+--- a/crates/mb-studio-render/src/store.rs
++++ b/crates/mb-studio-render/src/store.rs
+@@ -62,7 +62,7 @@ pub fn hash_count() -> u64 {
+ /// The bytes of a stored resource, shared by the store and every document
+ /// that reads them: cloning copies no byte.
+ #[derive(Clone, PartialEq, Eq)]
+-pub struct StoredBytes(Arc<[u8]>);
++pub struct StoredBytes(Arc<Vec<u8>>);
+ 
+ impl std::ops::Deref for StoredBytes {
+     type Target = [u8];
+@@ -153,7 +153,7 @@ impl ResourceStore {
+     /// [`StoreError::TooLarge`] for more than [`MAX_RESOURCE_BYTES`], checked
+     /// first; [`StoreError::HashMismatch`] when `sha256` is not 64
+     /// lower-case hex digits or is not the SHA-256 of `bytes`.
+-    pub fn put(&mut self, sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), StoreError> {
++    pub fn put(&mut self, sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), StoreError> {
+         if bytes.len() > MAX_RESOURCE_BYTES {
+             return Err(StoreError::TooLarge);
+         }
+@@ -167,19 +167,24 @@ impl ResourceStore {
+                 Err(StoreError::HashMismatch)
+             };
+         }
+-        if sha256_hex(bytes) != sha256 {
++        if sha256_hex(&bytes) != sha256 {
+             return Err(StoreError::HashMismatch);
+         }
+         self.entries.insert(
+             sha256.to_owned(),
+             StoredResource {
+                 media_type: media_type.to_owned(),
+-                bytes: StoredBytes(Arc::from(bytes)),
++                bytes: StoredBytes(Arc::new(bytes)),
+             },
+         );
+         Ok(())
+     }
+ 
++    /// Review scratch: keeps only the hashes in `keep`.
++    pub fn retain(&mut self, keep: &std::collections::HashSet<String>) {
++        self.entries.retain(|hash, _| keep.contains(hash));
++    }
++
+     /// The resource stored under `sha256`, if any.
+     #[must_use]
+     pub fn get(&self, sha256: &str) -> Option<&StoredResource> {
+diff --git a/crates/mb-studio-wasm/src/lib.rs b/crates/mb-studio-wasm/src/lib.rs
+index eda0d30..8d01573 100644
+--- a/crates/mb-studio-wasm/src/lib.rs
++++ b/crates/mb-studio-wasm/src/lib.rs
+@@ -55,7 +55,7 @@ thread_local! {
+ /// `resource.too_large` for more than 50 MiB; `resource.hash_mismatch` when
+ /// `sha256` is not the SHA-256 of `bytes`, written as 64 lower-case hex
+ /// digits, or names other bytes than the store holds.
+-pub fn put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), StudioError> {
++pub fn put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), StudioError> {
+     STORE
+         .with(|store| store.borrow_mut().put(sha256, media_type, bytes))
+         .map_err(|error| {
+@@ -67,6 +67,13 @@ pub fn put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(),
+         })
+ }
+ 
++/// Review scratch: drops every stored resource whose hash is not in the JSON array.
++pub fn retain_resources(keep_json: &str) -> Result<(), StudioError> {
++    let keep: std::collections::HashSet<String> = serde_json::from_str(keep_json).map_err(invalid_json)?;
++    STORE.with(|store| store.borrow_mut().retain(&keep));
++    Ok(())
++}
++
+ /// How many resources this thread has hashed: the store's puts and the hash
+ /// checks of document validation (test builds only).
+ #[cfg(feature = "hash-count")]
+diff --git a/crates/mb-studio-wasm/src/wasm/bindings.rs b/crates/mb-studio-wasm/src/wasm/bindings.rs
+index 0331d5b..9689915 100644
+--- a/crates/mb-studio-wasm/src/wasm/bindings.rs
++++ b/crates/mb-studio-wasm/src/wasm/bindings.rs
+@@ -86,9 +86,14 @@ pub fn validate_document(input: &str) -> Result<String, JsValue> {
+ /// Keeps a resource's bytes in the module's store under their SHA-256, for
+ /// documents that name it with an empty `dataBase64` (story E2-35).
+ #[wasm_bindgen(js_name=putResource)]
+-pub fn put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), JsValue> {
++pub fn put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), JsValue> {
+     super::put_resource(sha256, media_type, bytes).map_err(wire)
+ }
++/// Review scratch.
++#[wasm_bindgen(js_name=retainResources)]
++pub fn retain_resources(keep_json: &str) -> Result<(), JsValue> {
++    super::retain_resources(keep_json).map_err(wire)
++}
+ /// JSON `BuildInfo`: package name and version plus the git commit the
+ /// WebAssembly module was compiled from.
+ #[wasm_bindgen(js_name=buildInfo)]

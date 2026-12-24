@@ -39,6 +39,13 @@ after it; time runs end with a summary line.
 
 The store orders are `equal`, `mixed`, `ascending`, `descending`, `single`
 and `twoDocuments`. `tools/build-variant-a.sh` builds the Studio module with
-`tools/d2-variant-a.patch` (one allocation per put) for `store-node.mjs`.
+`tools/d2-variant-a.patch` (one allocation per put) for `store-node.mjs`, or
+with `tools/retain-variant.patch` (one allocation per put and a working
+`retainResources`, the review's) for the eviction runs:
+
+| Command | Measures |
+| --- | --- |
+| `node retain-node.mjs <pkg/web>` | two documents, the keep-list sent before or after the second's puts (the review's) |
+| `node retain-churn.mjs <pkg/web>` | twenty documents in a row, each closed by the keep-list before the next is put |
 
 `results/` holds the runs the record cites, `review-*` those of its review.
