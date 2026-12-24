@@ -112,6 +112,16 @@ export interface PrintRoute {
   connect?(options?: { signal?: AbortSignal }): Promise<void>;
   disconnect?(): Promise<void>;
   print(request: PrintRequest): Promise<PrintResult>;
+  /**
+   * The documents of a batch, in order, as the native jobs that can hold them; throws, before anything prints, for a
+   * document the route cannot print. Absent: one job takes any batch.
+   */
+  batchJobs?(request: {
+    documents: LabelDocument[];
+    printer: PrinterDefinition;
+    copies: number;
+    continuous?: ContinuousPrintOptions;
+  }): LabelDocument[][];
   /** One physical job. Required for batch-level cutting; never emulate after-job with separate jobs. */
   printBatch?(request: {
     documents: LabelDocument[];

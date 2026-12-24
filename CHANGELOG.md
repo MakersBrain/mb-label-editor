@@ -119,7 +119,15 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 - Printing renders each label to a page with the Studio SDK and plans the
   pages with the printer SDK. The SDK's 16 MiB JSON limit now applies to
   each document rendered, not to a whole batch request, and the pages of one
-  plan may hold at most 50 MB of packed pixels (400 million dots).
+  plan may hold at most 50 MB of packed pixels (400 million dots). The
+  direct route prints a larger batch as several jobs, in order, except with
+  one cut after the complete job, which it refuses before anything prints.
+  A batch the SDK refuses whatever its pages show (over 1,000 documents or
+  255 labels, mixed rolls, a printer that cannot batch natively) is refused
+  before any label is rendered, with the SDK's text. Batch documents are
+  validated as single prints are. The engine exports `batchJobs`,
+  `refusesBatch`, `pageBytes` and `MAX_PLAN_BYTES`, and a print route may
+  offer `batchJobs`.
 
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.

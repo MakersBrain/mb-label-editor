@@ -6,8 +6,8 @@
  * module stops fitting the interface. Its `renderMonoPage` returns the module's `MonoPage`, field for field, so a
  * change to it fails here. tests/printer-sdk-wasm-types.ts checks the printer module.
  *
- * The package does not list the SDK. This file (types) and batch-pdf.test.ts, text-runs.test.ts, worker-sdk.test.ts
- * and resource-store.test.ts (the node build, at runtime) get it through the PWA's workspace dependency, which npm
+ * The package does not list the SDK. This file (types) and batch-pdf.test.ts, text-runs.test.ts,
+ * print-through-pages.test.ts, worker-sdk.test.ts and resource-store.test.ts (the node build, at runtime) get it through the PWA's workspace dependency, which npm
  * hoists to the root.
  */
 import type * as web from '@makersbrain/studio-sdk/web';

@@ -7,8 +7,8 @@
  * subset of the full module's, so this check holds for either build. Its `plan` takes the module's `MonoPage`, field
  * for field, so a change to it fails here. tests/studio-sdk-wasm-types.ts checks the Studio module.
  *
- * The package does not list the SDK. This file (types) and print.test.ts, worker-sdk.test.ts and
- * resource-store.test.ts (the node build, at runtime) get it through the PWA's workspace dependency, which npm hoists
+ * The package does not list the SDK. This file (types) and print.test.ts, print-through-pages.test.ts,
+ * worker-sdk.test.ts and resource-store.test.ts (the node build, at runtime) get it through the PWA's workspace dependency, which npm hoists
  * to the root.
  */
 import type * as web from '@makersbrain/printer-sdk/web';
