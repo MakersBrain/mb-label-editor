@@ -27,7 +27,7 @@ layers below it, never the Svelte components:
 | --- | --- |
 | `@makersbrain/studio-editor/model` | label document types and document helpers |
 | `@makersbrain/studio-editor/core` | commands, history, geometry, text runs, templates, codes, `EditorPort` |
-| `@makersbrain/studio-editor/engine` | printer SDK boundary: document translation, materialization, plan execution, `createPrinterSdk` and the `PrinterSdkWasm` module interface |
+| `@makersbrain/studio-editor/engine` | SDK boundary: document translation, materialization, plan execution, `createPrinterSdk` and the `StudioSdkWasm` and `PrinterSdkWasm` module interfaces |
 | `@makersbrain/studio-editor/persistence` | `EditorDatabase` (IndexedDB) and the autosaver |
 | `@makersbrain/studio-editor/formats` | Studio files, asset imports, SVG export, browser file helpers |
 | `@makersbrain/studio-editor/output` | print routes and jobs, continuous media, batches, sheets, La Poste, device transports |

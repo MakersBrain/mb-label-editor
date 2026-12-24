@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Proves the SDK pin rules (story E2-17) and the SDK package rules (story E2-44) of scripts/check-workflows.mjs:
+// Proves the SDK pin rules (story E2-17) and the SDK package rules (stories E2-44 and E2-18) of
+// scripts/check-workflows.mjs:
 // each case copies the script, the workflows, the pins, scripts/build-public-editor.sh and the Dockerfile into a
 // scratch folder, breaks one thing and expects `npm run check:workflows` to fail.
 import assert from 'node:assert/strict';
@@ -230,6 +231,39 @@ for (const job of BUILDERS['ci.yml']) {
   });
 }
 
+// Story E2-18: every build of the printer package is the printers-only one, cached under a key that names it.
+for (const [name, jobNames] of Object.entries(BUILDERS)) {
+  test(`fails when ${name} builds the full printer package`, () => {
+    const result = check(({ rewrite }) =>
+      rewrite(`.github/workflows/${name}`, (text) => text.replaceAll('npm run build:printers', 'npm run build')),
+    );
+    fails(result, new RegExp(`${name}:\\d+: the mb-printer-sdk package must be built with npm run build:printers`));
+    assert.equal(result.stderr.match(/package must be built with/g)?.length, jobNames.length, result.stderr);
+  });
+}
+
+test('fails when ci.yml builds the Studio package with the printers-only script', () => {
+  fails(
+    check(({ rewrite }) =>
+      rewrite('.github/workflows/ci.yml', (text) =>
+        text.replace(
+          `npm ci && npm run build\n        ${STUDIO_BUILD}`,
+          `npm ci && npm run build:printers\n        ${STUDIO_BUILD}`,
+        ),
+      ),
+    ),
+    /ci\.yml:\d+: the mb-studio-sdk package must be built with npm run build$/m,
+  );
+});
+
+test("fails when ci.yml caches the printers-only package under the full build's key", () => {
+  const result = check(({ rewrite }) =>
+    rewrite('.github/workflows/ci.yml', (text) => text.replaceAll('key: sdk-wasm-printers-v1-', 'key: sdk-wasm-v1-')),
+  );
+  fails(result, /ci\.yml:\d+: the mb-printer-sdk package's cache key must start with sdk-wasm-printers-v1-/);
+  assert.equal(result.stderr.match(/cache key must start with/g)?.length, 3, result.stderr);
+});
+
 test("fails when ci.yml caches the Studio package under the printer SDK's pin", () => {
   fails(
     check(({ rewrite }) =>
@@ -350,6 +384,12 @@ for (const [what, file, change, message] of [
       return text.slice(0, at) + text.slice(at).replace('&& npm run build', '&& npm run lint');
     },
     /Dockerfile: the RUN after WORKDIR \/workspace\/mb-studio-sdk\/crates\/mb-studio-wasm must run npm run build/,
+  ],
+  [
+    'the Dockerfile builds the full printer package',
+    'Dockerfile',
+    (text) => text.replace('&& npm run build:printers', '&& npm run build'),
+    /Dockerfile: the RUN after WORKDIR \/workspace\/mb-printer-sdk\/crates\/mb-printer-wasm must run npm run build:printers/,
   ],
 ]) {
   test(`fails when ${what}`, () => {

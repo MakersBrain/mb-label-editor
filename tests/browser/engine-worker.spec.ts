@@ -6,13 +6,14 @@ import { openPanel } from './panels.js';
 import { serveRelease } from './release-server.js';
 
 /**
- * The engine worker of E2-28: the printer SDK's document calls run in apps/pwa/src/app/engine-worker.ts, behind the
+ * The engine worker of E2-28: the SDKs' document calls run in apps/pwa/src/app/engine-worker.ts, behind the
  * `BrowserSdk` that `loadPrinterSdk()` returns, and give what they gave on the page. E2-33 runs this spec in Firefox
  * and WebKit too.
  *
- * The worker compiles the module and posts it in `ready`, and the page only instantiates it (E2-29). The project
- * `chromium-module-withheld` of playwright.config.ts runs this spec again with `withholdModule`: the page receives
- * `ready` without the module, as where a browser cannot post one, and compiles the module itself.
+ * The worker loads both modules, the Studio one and the printer one (E2-18). It compiles the printer module and posts
+ * it in `ready`, and the page only instantiates it (E2-29). The project `chromium-module-withheld` of
+ * playwright.config.ts runs this spec again with `withholdModule`: the page receives `ready` without the module, as
+ * where a browser cannot post one, and compiles the printer module itself.
  */
 const test = base.extend<{ withholdModule: boolean }>({
   withholdModule: [false, { option: true }],
@@ -50,20 +51,22 @@ function withholdEngineModule() {
   } as typeof removeEventListener;
 }
 
-/** The module functions the page may call itself: the printer catalogue, media, status and execution. */
+/**
+ * The module functions the page may call itself: the printer module's catalogue, media, status and execution, and
+ * each module's build (the Studio module's only where the worker could not report it).
+ */
 const PRINTER_FUNCTIONS = [
   'buildInfo',
   'printerCapabilities',
   'mediaPresets',
-  'matchMedia',
   'statusPlan',
-  'parseBrotherStatus',
-  'parsePhomemoStatus',
+  'parseStatus',
   'executePlan',
 ];
 const root = new URL('../../', import.meta.url).pathname;
-/** The SDK glue the app imports, served by the dev server from where it resolves. */
-const glue = `/@fs${fileURLToPath(import.meta.resolve('@makersbrain/printer-sdk/web'))}`;
+/** The SDK glue the app imports, of each SDK, served by the dev server from where it resolves. */
+const glue = (name: string) => `/@fs${fileURLToPath(import.meta.resolve(`${name}/web`))}`;
+const GLUE = { studioGlue: glue('@makersbrain/studio-sdk'), printerGlue: glue('@makersbrain/printer-sdk') };
 
 test('the page instantiates the module the worker compiled, and compiles none itself', async ({
   page,
@@ -108,6 +111,20 @@ test('the page instantiates the module the worker compiled, and compiles none it
     expect(seen.compiled).toHaveLength(1);
     expect(seen.instantiated).toBe(0);
   } else expect(seen).toEqual({ compiled: [], instantiated: 1 });
+});
+
+test("the footer shows the Studio SDK's version and names both builds in its tooltip", async ({ page }) => {
+  await page.goto('/');
+  const label = page.locator('footer .build span', { hasText: /^sdk-/ });
+  await expect(label).toHaveText(/^sdk-[0-9]/, { timeout: 20000 });
+  const build = (sdk: string, name: string) => `${sdk} ${name} [^ ,]+, commit [0-9a-f]{40}(?: \\(modified tree\\))?\\.`;
+  await expect(label).toHaveAttribute(
+    'title',
+    new RegExp(`^${build('Studio SDK', 'mb-studio-wasm')} ${build('Printer SDK', 'mb-printer-wasm')}$`),
+  );
+  // The label is the Studio SDK's version: the version its tooltip names first.
+  const [, version] = /^Studio SDK \S+ ([^ ,]+),/.exec((await label.getAttribute('title')) ?? '') ?? [];
+  await expect(label).toHaveText(new RegExp(`^sdk-${version.replaceAll('.', '\\.')}`));
 });
 
 test('no document call runs on the main thread', async ({ page }) => {
@@ -172,13 +189,13 @@ test('the equivalence fixture renders to the same bytes through the worker as on
   ) as { document: Record<string, unknown>; expectedPackedHex: string };
   await page.goto('/');
   const result = await page.evaluate(
-    async ({ base, sdkGlue, document }) => {
+    async ({ base, studioGlue, printerGlue, document }) => {
       const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
       // The /engine entry the app loads, and an adapter on the page of the SDK glue the app loads.
       const engine = await import(`${base}packages/studio-editor/dist/engine/index.js`);
-      const wasm = await import(sdkGlue);
-      await wasm.default();
-      const inline = engine.createPrinterSdk(wasm);
+      const [studio, printers] = await Promise.all([import(studioGlue), import(printerGlue)]);
+      await Promise.all([studio.default(), printers.default()]);
+      const inline = engine.createPrinterSdk(studio, printers);
       const worker = await loadPrinterSdk();
       const label = engine.fromSdkDocument(document);
       const hex = (bytes: Uint8Array) => [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -200,7 +217,11 @@ test('the equivalence fixture renders to the same bytes through the worker as on
       };
     },
     // The fixture is a v4 document; read as v5, its one filled rectangle is the same document.
-    { base: `/@fs${root}`, sdkGlue: glue, document: { ...fixture.document, version: 5 } },
+    {
+      base: `/@fs${root}`,
+      ...GLUE,
+      document: { ...fixture.document, version: 5 },
+    },
   );
   expect(result.png[0].length).toBeGreaterThan(16);
   expect(result.png[0]).toBe(result.png[1]);
@@ -693,7 +714,7 @@ test('a 300-record batch export reports rising progress, stops within one chunk,
   await page.goto('/');
   await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
   const result = await page.evaluate(
-    async ({ base, sdkGlue }) => {
+    async ({ base, studioGlue, printerGlue }) => {
       const url = performance
         .getEntriesByType('resource')
         .map((entry) => entry.name)
@@ -705,9 +726,9 @@ test('a 300-record batch export reports rising progress, stops within one chunk,
       const { materializeBatchPages } = await import(
         `${base}packages/studio-editor/dist/output/print/batch-documents.js`
       );
-      const wasm = await import(sdkGlue);
-      await wasm.default();
-      const inline = engine.createPrinterSdk(wasm);
+      const [studio, printers] = await Promise.all([import(studioGlue), import(printerGlue)]);
+      await Promise.all([studio.default(), printers.default()]);
+      const inline = engine.createPrinterSdk(studio, printers);
       const sdk = await loadPrinterSdk();
       const perf = window.__mbPerf!;
 
@@ -790,7 +811,7 @@ test('a 300-record batch export reports rising progress, stops within one chunk,
         chunksAfterAbort: perf.worker.filter((name) => name === 'renderBatchPdf').length,
       };
     },
-    { base: `/@fs${root}`, sdkGlue: glue },
+    { base: `/@fs${root}`, ...GLUE },
   );
   expect(result.materializing).toEqual([
     ...Array.from({ length: 14 }, (_, index) => `${(index + 1) * 20}/300`),
@@ -814,13 +835,13 @@ test('each resource goes to the worker once: a later call of the product label p
   await page.goto('/');
   await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
   const result = await page.evaluate(
-    async ({ base, sdkGlue, source }) => {
+    async ({ base, studioGlue, printerGlue, source }) => {
       const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
       const engine = await import(`${base}packages/studio-editor/dist/engine/index.js`);
       const output = await import(`${base}packages/studio-editor/dist/output/index.js`);
-      const wasm = await import(sdkGlue);
-      await wasm.default();
-      const inline = engine.createPrinterSdk(wasm);
+      const [studio, printers] = await Promise.all([import(studioGlue), import(printerGlue)]);
+      await Promise.all([studio.default(), printers.default()]);
+      const inline = engine.createPrinterSdk(studio, printers);
       const sdk = await loadPrinterSdk();
       const perf = window.__mbPerf!;
       const label = engine.fromSdkDocument(source);
@@ -870,7 +891,7 @@ test('each resource goes to the worker once: a later call of the product label p
     },
     {
       base: `/@fs${root}`,
-      sdkGlue: glue,
+      ...GLUE,
       source: source as unknown,
     },
   );

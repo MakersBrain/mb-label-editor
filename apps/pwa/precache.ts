@@ -7,8 +7,11 @@ export interface PrecacheOptions {
   root: string;
   /** Vite's `base`; a stylesheet names its files relative to itself when it is `./`, and from the base otherwise. */
   base: string;
-  /** Absolute directory of the engine's glue and WebAssembly module (the SDK's `pkg/web`). */
-  engineDir: string;
+  /**
+   * Absolute directories of the engine's glue and WebAssembly modules: each SDK's `pkg/web`, the Studio SDK's and the
+   * printer SDK's (story E2-18).
+   */
+  engineDirs: readonly string[];
   /**
    * Engine files to leave out, by absolute source path: they are fetched on first use and the service worker
    * caches them then. Question 11 leaves the PDF import module (E2-38) out.
@@ -17,7 +20,9 @@ export interface PrecacheOptions {
   /**
    * Module workers whose built file to precache, by absolute source path, such as the engine worker (E2-28). Vite
    * emits a worker into the page's bundle as an asset that names no source (`originalFileNames` is empty), so each is
-   * found by its file name, `<source name>-<hash>.js`, and only when a listed chunk names that file.
+   * found by its file name, `<source name>-<hash>.js`, and only when a listed chunk names that file. The assets of the
+   * worker's own build name no source either, such as the Studio SDK's module, which only the engine worker loads
+   * (story E2-18): each that a listed worker's file names is listed with it.
    */
   workers?: string[];
   /** Told about a stylesheet URL that names no file of the build, which is then not precached. */
@@ -27,15 +32,15 @@ export interface PrecacheOptions {
 /**
  * The hashed files the service worker precaches so the editor starts its engine offline right after install:
  * the entry chunks and the chunks holding engine code, with their static imports, their CSS and the files it loads,
- * and the assets built from the engine directory, such as its WebAssembly module. A file whose sources are all
+ * and the assets built from the engine directories, such as their WebAssembly modules. A file whose sources are all
  * left out is not listed.
  */
 export function precacheFiles(bundle: Rollup.OutputBundle, options: PrecacheOptions): string[] {
-  const engineDir = resolve(options.engineDir) + sep;
+  const engineDirs = options.engineDirs.map((directory) => resolve(directory) + sep);
   const leaveOut = options.leaveOut ?? (() => false);
   const fromEngine = (source: string) => {
     const path = resolve(options.root, source.replace(/\?.*$/, ''));
-    return path.startsWith(engineDir) && !leaveOut(path);
+    return engineDirs.some((directory) => path.startsWith(directory)) && !leaveOut(path);
   };
   const warn = options.warn ?? (() => {});
   /** The bundle file a stylesheet URL names, or null for data:, other schemes, fragments and other origins. */
@@ -85,8 +90,18 @@ export function precacheFiles(bundle: Rollup.OutputBundle, options: PrecacheOpti
       });
     for (const output of Object.values(bundle)) {
       const file = posix.basename(output.fileName);
-      if (output.type === 'asset' && !output.originalFileNames.length && pattern.test(file) && named(file))
+      if (output.type === 'asset' && !output.originalFileNames.length && pattern.test(file) && named(file)) {
         files.add(output.fileName);
+        const code = typeof output.source === 'string' ? output.source : new TextDecoder().decode(output.source);
+        for (const loaded of Object.values(bundle)) {
+          if (
+            loaded.type === 'asset' &&
+            !loaded.originalFileNames.length &&
+            code.includes(posix.basename(loaded.fileName))
+          )
+            files.add(loaded.fileName);
+        }
+      }
     }
   }
   return [...files].sort();

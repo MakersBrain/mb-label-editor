@@ -29,6 +29,8 @@ ARG SCCACHE_PREFIX=rust-v1
 
 WORKDIR /workspace
 COPY mb-printer-sdk ./mb-printer-sdk
+# The printer package is built without the Studio code (npm run build:printers, story E2-18), so
+# users download one full engine, the Studio package's, beside the small printer module.
 # The SDK build script stamps this commit into its buildInfo() export when no git repository is present.
 ARG MB_SDK_GIT_COMMIT=
 ENV MB_SDK_GIT_COMMIT=$MB_SDK_GIT_COMMIT
@@ -40,12 +42,12 @@ RUN --mount=type=secret,id=aws_access_key_id,env=AWS_ACCESS_KEY_ID \
     export RUSTC_WRAPPER SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION \
            SCCACHE_S3_USE_SSL=true SCCACHE_S3_KEY_PREFIX="$SCCACHE_PREFIX" \
            SCCACHE_BASEDIRS=/workspace:/root/.cargo/registry \
-    && npm ci --no-audit --no-fund && npm run build
+    && npm ci --no-audit --no-fund && npm run build:printers
 
 # The Studio SDK package, after the printer one so that a Studio SDK change keeps the printer layer.
 # Each SDK's build script installs wasm-bindgen and wasm-opt into that SDK's own .tools and calls
-# them from there, so each package is built with the versions its SDK pins. Nothing imports the
-# Studio package yet (story E2-44): the app bundle does not change until E2-18.
+# them from there, so each package is built with the versions its SDK pins. The editor takes its
+# document functions from the Studio package (story E2-18).
 WORKDIR /workspace
 COPY mb-studio-sdk ./mb-studio-sdk
 # Stamped into the Studio package's buildInfo() export when no git repository is present; not the

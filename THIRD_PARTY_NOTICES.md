@@ -2,7 +2,8 @@
 # Third-party notices
 
 The application links to Svelte, Vite, TypeScript, Playwright, Vitest, AJV,
-`@makersbrain/ui`, and the sibling `@makersbrain/printer-sdk`. Package versions
+`@makersbrain/ui`, and the sibling `@makersbrain/studio-sdk` and
+`@makersbrain/printer-sdk`. Package versions
 and publisher license metadata are locked in `package-lock.json`. MakersBrain UI
 is AGPL-3.0-only; its Bitter and IBM Plex Sans WOFF2 subsets retain the
 SIL Open Font License 1.1. Studio also bundles static TrueType faces

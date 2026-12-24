@@ -60,7 +60,7 @@
   import ReviewView from './review/ReviewView.svelte';
   import StorageSync from './storage/StorageSync.svelte';
   import { dataFileAccept } from '@makersbrain/studio-editor/data';
-  import { sdkBuildLabel } from '@makersbrain/studio-editor/engine';
+  import { sdkBuildLabel, sdkBuildTitle } from '@makersbrain/studio-editor/engine';
   const original = createEditorStore(defaultDocument());
   function changeCount(row: number, value: string) {
     const template = editor.document.template;
@@ -794,9 +794,8 @@
       · action {progress.action}/{progress.actions}, {progress.bytesSent}/{progress.totalBytes} bytes{/if}<span
       class="build"
       ><span title="Editor build">tag-{__MB_BUILD_TAG__}</span> · {#if sdk}<span
-          title={`Printer SDK ${sdk.buildInfo.name} ${sdk.buildInfo.version}, commit ${sdk.buildInfo.commit}${sdk.buildInfo.dirty ? ' (modified tree)' : ''}`}
-          >sdk-{sdkBuildLabel(sdk.buildInfo)}</span
-        >{:else}<span title="Printer SDK (WebAssembly)">sdk-loading</span>{/if}</span
+          title={sdkBuildTitle(sdk.buildInfo, sdk.printerBuildInfo)}>sdk-{sdkBuildLabel(sdk.buildInfo)}</span
+        >{:else}<span title="Studio SDK and Printer SDK (WebAssembly)">sdk-loading</span>{/if}</span
     >
   </footer>
   <Modal open={!!printFailure} title="Print problem" onClose={() => (printFailure = '')}>

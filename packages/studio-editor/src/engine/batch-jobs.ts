@@ -10,7 +10,10 @@ import type { PrinterDefinition } from './sdk-types.js';
 const MAX_PLAN_PAGES = 1_000;
 /** The most labels, copies included, one Brother job counts for its cutter. */
 const MAX_JOB_LABELS = 255;
-/** The most packed page bytes one `plan` call takes: `PlanLimits::max_total_pixels`, 400,000,000 dots at 8 a byte. */
+/**
+ * The most packed page bytes one `plan` call takes. It mirrors the printer SDK's `PlanLimits::max_total_pixels` / 8
+ * (400,000,000 dots at 8 a byte), which `plan` refuses beyond with "pages exceed processing limit"; keep the two in step.
+ */
 export const MAX_PLAN_BYTES = 50_000_000;
 
 const dots = (millimetres: number, dpi: number) => Math.round((Math.round(millimetres * 1_000) * dpi) / 25_400);

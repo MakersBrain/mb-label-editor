@@ -173,14 +173,25 @@ for (const [name, workflow] of workflows) {
 
 // Every job that builds the printer package also builds the Studio package (story E2-44), and each package has
 // its own cache entry: a cache step holds one SDK's package under a key that names that SDK's pin, and a build
-// that a cache hit skips is skipped only by the cache of its own package. Nothing imports the Studio package
-// until E2-18, so a Studio build that is skipped, or restored from the other SDK's pin, would pass every other
-// check. The service release builds both in the Dockerfile, through scripts/build-public-editor.sh: see the
-// checks of those two files below.
+// that a cache hit skips is skipped only by the cache of its own package. The printer package is E2-12's
+// printers-only build (story E2-18, question 14), so users download one full engine, the Studio package's: each
+// build of it runs `npm run build:printers`, and its cache key names that feature set (`sdk-wasm-printers-v1-`), so
+// that no cache restores the full printer module E2-44 cached under the same pin (`sdk-wasm-v1-`). The service
+// release builds both in the Dockerfile, through scripts/build-public-editor.sh: see the checks of those two files
+// below.
 const PACKAGES = new Map([
   ['printer-sdk', 'mb-printer-sdk/crates/mb-printer-wasm'],
   ['studio-sdk', 'mb-studio-sdk/crates/mb-studio-wasm'],
 ]);
+/** The npm script each package is built with: the printer package without its Studio code. */
+const BUILD_SCRIPTS = new Map([
+  ['printer-sdk', 'build:printers'],
+  ['studio-sdk', 'build'],
+]);
+/** The npm build scripts a command runs, such as `build` and `build:printers`. */
+const buildScripts = (text) => [...text.matchAll(/\bnpm run (build(?::[\w-]+)?)(?![\w:-])/g)].map((match) => match[1]);
+/** The start of the printer package's cache key, which names the printers-only feature set. */
+const PRINTERS_CACHE_KEY = 'sdk-wasm-printers-v1-';
 /** The value of `key` in a step, to the end of its line. */
 const lineOf = (text, key) => new RegExp(`^\\s*(?:-\\s+)?${key}:\\s*(.*)$`, 'm').exec(text)?.[1] ?? '';
 for (const [name, workflow] of workflows) {
@@ -198,6 +209,12 @@ for (const [name, workflow] of workflows) {
       if (cache.sdks.length > 1) {
         errors.push(
           `${name}:${cache.line}: one cache step holds both SDK packages; give each its own, keyed by its pin`,
+        );
+      }
+      if (cache.sdks.includes('printer-sdk') && !cache.key.startsWith(PRINTERS_CACHE_KEY)) {
+        errors.push(
+          `${name}:${cache.line}: the mb-printer-sdk package's cache key must start with ${PRINTERS_CACHE_KEY}, ` +
+            'the printers-only build, so that no full module cached under the same pin is restored',
         );
       }
       for (const sdk of cache.sdks) {
@@ -220,6 +237,10 @@ for (const [name, workflow] of workflows) {
     }
     for (const sdk of SDKS) {
       for (const step of builds(sdk)) {
+        const expected = BUILD_SCRIPTS.get(sdk);
+        if (buildScripts(step.text).some((script) => script !== expected)) {
+          errors.push(`${name}:${step.line}: the mb-${sdk} package must be built with npm run ${expected}`);
+        }
         for (const [, id] of lineOf(step.text, 'if').matchAll(/\bsteps\.(\w+)\.outputs\.cache-hit\b/g)) {
           if (!caches.some((cache) => cache.id === id && cache.sdks.includes(sdk))) {
             errors.push(
@@ -281,11 +302,13 @@ for (const [sdk, directory] of PACKAGES) {
   for (const required of [`COPY mb-${sdk} ./mb-${sdk}`, `WORKDIR /workspace/${directory}`]) {
     if (!dockerfile.includes(required)) errors.push(`Dockerfile: missing ${required}`);
   }
-  // The first RUN after the package's WORKDIR builds it.
+  // The first RUN after the package's WORKDIR builds it, with the package's own build script.
   const after = dockerfile.split(`WORKDIR /workspace/${directory}\n`)[1] ?? '';
   const run = /^RUN\b(?:.*\\\n)*.*$/m.exec(after)?.[0] ?? '';
-  if (after && !/\bnpm run build\b/.test(run)) {
-    errors.push(`Dockerfile: the RUN after WORKDIR /workspace/${directory} must run npm run build`);
+  const expected = BUILD_SCRIPTS.get(sdk);
+  const scripts = buildScripts(run);
+  if (after && (!scripts.length || scripts.some((script) => script !== expected))) {
+    errors.push(`Dockerfile: the RUN after WORKDIR /workspace/${directory} must run npm run ${expected}`);
   }
 }
 for (const required of ['ARG MB_SDK_GIT_COMMIT', 'ARG MB_STUDIO_SDK_GIT_COMMIT']) {

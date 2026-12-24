@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The adapter from the printer SDK's WebAssembly module to the editor's `PrinterSdk`, sheet export, materialization
- * and measurement contracts. The host loads and initialises the module (`@makersbrain/printer-sdk/web`) and passes it
- * in, so this package does not depend on the SDK: `PrinterSdkWasm` types the functions the adapter calls.
+ * The adapter from the two WebAssembly modules to the editor's `PrinterSdk`, sheet export, materialization and
+ * measurement contracts (story E2-18). The Studio module (`@makersbrain/studio-sdk/web`) validates, renders,
+ * measures, materializes, exports and imports documents; the printer module (`@makersbrain/printer-sdk/web`, built
+ * without the Studio code: E2-12's printers-only build) holds the printer catalogue, media, planning, status and
+ * execution. The host loads and initialises both and passes them in, so this package depends on neither SDK
+ * (E0-16): `StudioSdkWasm` and `PrinterSdkWasm` type the functions the adapter calls.
  *
  * PDF imports, La Poste stamps and `render` draw through `createImageBitmap` and `OffscreenCanvas`, so they need a
  * browser or a worker.
@@ -38,13 +41,13 @@ import {
 } from './sdk-types.js';
 
 /**
- * The functions of the printer SDK's WebAssembly module that the adapter calls, as `@makersbrain/printer-sdk/web`
- * exports them once its `init()` has run. Documents, records, options and results cross as JSON text, and the pages
- * of a print as objects whose pixels are a `Uint8Array`. The editor prints in two steps (story E2-10): `renderMonoPage`
- * renders each document to a page, and `plan` plans the pages. The members are function properties rather than
- * methods, so that checking the real module against them compares parameters strictly (tests/printer-sdk-wasm-types.ts).
+ * The functions of the Studio SDK's WebAssembly module that the adapter calls, as `@makersbrain/studio-sdk/web`
+ * exports them once its `init()` has run. Documents, records, options and results cross as JSON text; a page
+ * (`renderMonoPage`) as an object whose pixels are a `Uint8Array`. The members are function properties rather than
+ * methods, so that checking the real module against them compares parameters strictly
+ * (tests/studio-sdk-wasm-types.ts).
  */
-export interface PrinterSdkWasm {
+export interface StudioSdkWasm {
   buildInfo: () => string;
   measureDocument: (input: string) => string;
   materializeRecord: (documentJson: string, recordJson: string, optionsJson: string) => string;
@@ -55,25 +58,35 @@ export interface PrinterSdkWasm {
   renderBatchPdf: (input: string) => Uint8Array;
   planSheet: (planInputJson: string, layoutJson: string, optionsJson: string) => string;
   buildSheetPdf: (documentsJson: string, layoutJson: string, optionsJson: string) => Uint8Array;
+  normalizePdf: (bytes: Uint8Array, dpi: number, firstPageOnly: boolean) => string;
+  extractLaPostePdf: (code: string, bytes: Uint8Array, dpi: number) => string;
   renderMonoPage: (input: string) => SdkMonoPage;
+}
+
+/**
+ * The functions of the printer SDK's WebAssembly module that the adapter calls, as `@makersbrain/printer-sdk/web`
+ * exports them once its `init()` has run: the printers-only module holds every one of them. A print renders each
+ * document to a page in the Studio module (`renderMonoPage`) and plans the pages here (`plan`); `parseStatus` reads
+ * a printer's status frames and names the media it reported. Function properties, as in `StudioSdkWasm`
+ * (tests/printer-sdk-wasm-types.ts).
+ */
+export interface PrinterSdkWasm {
+  buildInfo: () => string;
   plan: (model: string, pages: SdkMonoPage[], optionsJson: string) => string;
   executePlan: SdkExecutePlan;
   mediaPresets: (model: string) => string;
   statusPlan: (model: string) => string;
-  parseBrotherStatus: (data: Uint8Array) => string;
-  parsePhomemoStatus: (framesJson: string) => string;
-  matchMedia: (model: string, widthMm: number, heightMm: number) => string;
+  parseStatus: (model: string, frames: Uint8Array[]) => string;
   printerCapabilities: () => string;
-  normalizePdf: (bytes: Uint8Array, dpi: number, firstPageOnly: boolean) => string;
-  extractLaPostePdf: (code: string, bytes: Uint8Array, dpi: number) => string;
 }
 
 /**
- * A page as the module's `renderMonoPage` returns it and its `plan` takes it (`MonoPage` in the SDK's types): one bit
- * per dot, 1 for a printed dot, packed most significant bit first, each row padded to whole bytes, with its dpi and
- * the media of the document it was rendered from, in micrometres. `plan` reads each page's own media.
+ * A page as the Studio module's `renderMonoPage` returns it and the printer module's `plan` takes it (`MonoPage` in
+ * both SDKs' types): one bit per dot, 1 for a printed dot, packed most significant bit first, each row padded to whole
+ * bytes, with its dpi and the media of the document it was rendered from, in micrometres. `plan` reads each page's
+ * own media.
  */
-interface SdkMonoPage {
+export interface SdkMonoPage {
   kind: 'mono';
   width: number;
   height: number;
@@ -81,6 +94,7 @@ interface SdkMonoPage {
   pixels: Uint8Array;
   media: { widthUm: number; heightUm: number; continuous: boolean };
 }
+
 /** A page of one dot with a document's dpi and media, for the checks `plan` makes before it reads any dots. */
 const blankPage = ({ media }: LabelDocument): SdkMonoPage => ({
   kind: 'mono',
@@ -115,7 +129,7 @@ interface NormalizedPage {
 interface Stamp extends NormalizedPage {
   slot: number;
 }
-/** Identity of the embedded WebAssembly SDK, as reported by its `buildInfo()` export. */
+/** Identity of an embedded WebAssembly SDK, as reported by its `buildInfo()` export. */
 export interface SdkBuildInfo {
   name: string;
   version: string;
@@ -123,11 +137,19 @@ export interface SdkBuildInfo {
   dirty: boolean;
   protocolSourceCommit: string;
 }
-/** Every contract the WebAssembly SDK fulfils, with the identity of its build. */
+/**
+ * Every contract the two WebAssembly modules fulfil, with the identity of each build: `buildInfo` is the Studio
+ * module's, which renders every label, and `printerBuildInfo` the printer module's.
+ */
 export type BrowserSdk = PrinterSdk &
   SheetExporter &
   DocumentMaterializer &
-  DocumentMeasurer & { readonly buildInfo: SdkBuildInfo };
+  DocumentMeasurer & { readonly buildInfo: SdkBuildInfo; readonly printerBuildInfo: SdkBuildInfo };
+/** The members of `BrowserSdk` that the printer module alone serves, which the page keeps (story E2-28). */
+export type PrinterMethods = Pick<
+  BrowserSdk,
+  'printerBuildInfo' | 'executePlan' | 'statusPlan' | 'parseStatus' | 'mediaPresets' | 'printerDefinitions'
+>;
 
 /**
  * What a document call rejects with once its `SdkCall.signal` has fired, here and through the engine worker: an
@@ -141,8 +163,14 @@ const throwIfCancelled = (call: SdkCall | undefined) => {
   if (call?.signal?.aborted) throw callCancelled();
 };
 
-/** Adapts an initialised printer SDK module. Each adapter keeps its own cache of extracted La Poste stamps. */
-export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOptions = {}): BrowserSdk {
+/**
+ * Adapts the initialised Studio and printer modules. Each adapter keeps its own cache of extracted La Poste stamps.
+ */
+export function createPrinterSdk(
+  studio: StudioSdkWasm,
+  printers: PrinterSdkWasm,
+  options: PrinterSdkOptions = {},
+): BrowserSdk {
   const { diagnostics, onCall } = options;
   // Extracted stamps are kept for the slot picker; bounded and packed so repeated inspection cannot grow without limit.
   const stampCache = new Map<string, Stamp>();
@@ -166,11 +194,12 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
     return stamp;
   };
   return {
-    buildInfo: parseBuildInfo(wasm.buildInfo()),
+    buildInfo: parseBuildInfo(studio.buildInfo()),
+    ...createPrinterMethods(printers),
     async measure(document, call) {
       throwIfCancelled(call);
       onCall?.('measure');
-      return measurement(JSON.parse(wasm.measureDocument(JSON.stringify(toThermalDocument(document)))) as unknown);
+      return measurement(JSON.parse(studio.measureDocument(JSON.stringify(toThermalDocument(document)))) as unknown);
     },
     async materializeRecord(document, record, options, call) {
       throwIfCancelled(call);
@@ -178,7 +207,7 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
       try {
         return materializedDocument(
           JSON.parse(
-            wasm.materializeRecord(
+            studio.materializeRecord(
               JSON.stringify(toSdkDocument(document)),
               JSON.stringify(record),
               JSON.stringify(materializeOptions(options)),
@@ -193,7 +222,7 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
     async planZoneBatch(document, input) {
       try {
         const plan = JSON.parse(
-          wasm.planZoneBatch(JSON.stringify(toSdkDocument(document)), JSON.stringify(input)),
+          studio.planZoneBatch(JSON.stringify(toSdkDocument(document)), JSON.stringify(input)),
         ) as unknown;
         if (!isZoneBatchPlanForRequest(plan, input)) throw new DocumentMaterializationError('request.encode_failed');
         return plan;
@@ -205,7 +234,7 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
       throwIfCancelled(call);
       try {
         const pages = JSON.parse(
-          wasm.materializeZoneBatch(
+          studio.materializeZoneBatch(
             JSON.stringify(toSdkDocument(document)),
             JSON.stringify(records),
             JSON.stringify(materializeOptions(options)),
@@ -218,33 +247,33 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
       }
     },
     async validateCanonical(value) {
-      const errors = JSON.parse(wasm.validateDocument(JSON.stringify(value))) as string[];
+      const errors = JSON.parse(studio.validateDocument(JSON.stringify(value))) as string[];
       return { valid: !errors.length, errors };
     },
     async validate(document) {
-      const errors = JSON.parse(wasm.validateDocument(JSON.stringify(toSdkDocument(document)))) as string[];
+      const errors = JSON.parse(studio.validateDocument(JSON.stringify(toSdkDocument(document)))) as string[];
       return { valid: !errors.length, errors };
     },
     async render(document, _options, call) {
       throwIfCancelled(call);
       onCall?.('render');
       assertDocumentReadyForOutput(document);
-      return decodePng(wasm.renderPng(JSON.stringify(toThermalDocument(document))));
+      return decodePng(studio.renderPng(JSON.stringify(toThermalDocument(document))));
     },
     async exportPng(document) {
       assertDocumentReadyForOutput(document);
-      return wasm.renderPng(JSON.stringify(toThermalDocument(document)));
+      return studio.renderPng(JSON.stringify(toThermalDocument(document)));
     },
     async exportPdf(documents, call) {
       throwIfCancelled(call);
       documents.forEach(assertDocumentReadyForOutput);
-      return wasm.renderBatchPdf(JSON.stringify(documents.map(toThermalDocument)));
+      return studio.renderBatchPdf(JSON.stringify(documents.map(toThermalDocument)));
     },
     async planSheet(input, layout, options) {
       const started = performance.now();
       try {
         const plan = JSON.parse(
-          wasm.planSheet(JSON.stringify(input), JSON.stringify(layout), JSON.stringify(options)),
+          studio.planSheet(JSON.stringify(input), JSON.stringify(layout), JSON.stringify(options)),
         ) as unknown;
         if (!isSheetPlan(plan)) throw new Error('The printer SDK returned an invalid sheet plan.');
         diagnostics?.({
@@ -269,7 +298,7 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
     async exportSheetPdf(documents, layout, options) {
       const started = performance.now();
       try {
-        const data = wasm.buildSheetPdf(
+        const data = studio.buildSheetPdf(
           JSON.stringify(documents.map(toThermalDocument)),
           JSON.stringify(layout),
           JSON.stringify(options),
@@ -292,53 +321,87 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
         throw error;
       }
     },
+    // The composition stays in the adapter until story E2-34 runs the render in the worker and the plan on the page.
     async plan(document, printer, options) {
       assertDocumentReadyForOutput(document);
-      const page = wasm.renderMonoPage(JSON.stringify(toThermalDocument(document)));
-      return protocolPlan(wasm.plan(printer.id, [page], printRequest(options)));
+      const page = studio.renderMonoPage(JSON.stringify(toThermalDocument(document)));
+      return protocolPlan(printers.plan(printer.id, [page], printRequest(options)));
     },
     async planBatch(documents, printer, options) {
       documents.forEach(assertDocumentReadyForOutput);
       const request = printRequest(options, true);
       // `plan` throws its own error here, before the batch is rendered for nothing. Its answer is not used: a module
       // that took such a batch after all would get the real pages below.
-      if (refusesBatch(documents, printer, options.copies)) wasm.plan(printer.id, documents.map(blankPage), request);
-      const pages = documents.map((document) => wasm.renderMonoPage(JSON.stringify(toThermalDocument(document))));
-      return protocolPlan(wasm.plan(printer.id, pages, request));
+      if (refusesBatch(documents, printer, options.copies))
+        printers.plan(printer.id, documents.map(blankPage), request);
+      const pages = documents.map((document) => studio.renderMonoPage(JSON.stringify(toThermalDocument(document))));
+      return protocolPlan(printers.plan(printer.id, pages, request));
     },
-    executePlan: sdkPlanExecutor(wasm.executePlan),
+    async importFirstPdfPage(data, dpi) {
+      const [page] = JSON.parse(studio.normalizePdf(data, dpi, true)) as NormalizedPage[];
+      if (!page) throw new Error('PDF contains no page.');
+      return {
+        mimeType: 'image/png',
+        data: await grayPng(page),
+        widthMm: page.widthUm / 1000,
+        heightMm: page.heightUm / 1000,
+      };
+    },
+    async inspectLaPoste(data, format, options) {
+      const stamps = JSON.parse(studio.extractLaPostePdf(format, data, options?.dpi ?? 203)) as Stamp[];
+      return stamps
+        .filter((stamp) => !options?.pages || options.pages.includes(stamp.page))
+        .map((stamp) => {
+          const id = `${format}:${stamp.page}:${stamp.slot}`;
+          const packed = rememberStamp(id, stamp);
+          return {
+            id,
+            sourcePage: stamp.page,
+            slot: stamp.slot,
+            occupied: true,
+            widthMm: 63.5,
+            heightMm: 33.9,
+            preview: grayPreview(packed),
+          };
+        });
+    },
+    async laPosteSlotDocument(data, format, slot) {
+      let stamp = recallStamp(slot.id);
+      if (!stamp)
+        stamp = (JSON.parse(studio.extractLaPostePdf(format, data, 203)) as Stamp[]).find(
+          (item) => item.page === slot.sourcePage && item.slot === slot.slot,
+        );
+      if (!stamp) throw new Error('Selected La Poste slot is no longer available.');
+      return imageDocument(await grayPng(stamp), `La Poste ${format} page ${stamp.page} slot ${stamp.slot}`);
+    },
+  };
+}
+
+/**
+ * The printer methods of `BrowserSdk`, from the printer module alone: the page makes them of its own instance, and
+ * `createPrinterSdk` of the module it is given.
+ */
+export function createPrinterMethods(printers: PrinterSdkWasm): PrinterMethods {
+  return {
+    printerBuildInfo: parseBuildInfo(printers.buildInfo()),
+    executePlan: sdkPlanExecutor(printers.executePlan),
     async mediaPresets(printer): Promise<MediaPreset[]> {
-      return JSON.parse(wasm.mediaPresets(printer.id)) as MediaPreset[];
+      return JSON.parse(printers.mediaPresets(printer.id)) as MediaPreset[];
     },
     async statusPlan(printer) {
-      const parsed = JSON.parse(wasm.statusPlan(printer.id)) as {
-        protocol: string;
-        source_commit?: string;
-        actions: SdkPlanAction[];
-      };
-      return adaptSdkProtocolPlan(parsed.protocol, parsed.actions, parsed.source_commit);
+      return protocolPlan(printers.statusPlan(printer.id));
     },
     async parseStatus(printer: PrinterDefinition, frames: Uint8Array[]): Promise<PrinterStatus> {
-      const protocol = printer.protocols[0] ?? 'brother';
-      if (protocol === 'brother') {
-        const status = JSON.parse(wasm.parseBrotherStatus(frames[frames.length - 1])) as Omit<
-          PrinterStatus,
-          'protocol' | 'raw'
-        >;
-        // Name the roll the printer just reported, so the reading is actionable.
-        const media = JSON.parse(
-          wasm.matchMedia(printer.id, status.mediaWidthMm ?? 0, status.mediaLengthMm ?? 0),
-        ) as MediaPreset | null;
-        return { protocol, ...status, media: media ?? undefined, raw: frames };
-      }
-      const status = JSON.parse(wasm.parsePhomemoStatus(JSON.stringify(frames.map((frame) => [...frame])))) as Omit<
+      // The module reads the last Brother frame and names the roll it reports, so the reading is actionable, or
+      // reads every Phomemo frame.
+      const { protocol: _protocol, ...status } = JSON.parse(printers.parseStatus(printer.id, frames)) as Omit<
         PrinterStatus,
-        'protocol' | 'raw'
+        'raw'
       >;
-      return { protocol, ...status, raw: frames };
+      return { protocol: printer.protocols[0] ?? 'brother', ...status, raw: frames };
     },
     async printerDefinitions() {
-      const definitions = JSON.parse(wasm.printerCapabilities()) as {
+      const definitions = JSON.parse(printers.printerCapabilities()) as {
         id: string;
         name: string;
         dpi: number;
@@ -369,49 +432,12 @@ export function createPrinterSdk(wasm: PrinterSdkWasm, options: PrinterSdkOption
         };
       });
     },
-    async importFirstPdfPage(data, dpi) {
-      const [page] = JSON.parse(wasm.normalizePdf(data, dpi, true)) as NormalizedPage[];
-      if (!page) throw new Error('PDF contains no page.');
-      return {
-        mimeType: 'image/png',
-        data: await grayPng(page),
-        widthMm: page.widthUm / 1000,
-        heightMm: page.heightUm / 1000,
-      };
-    },
-    async inspectLaPoste(data, format, options) {
-      const stamps = JSON.parse(wasm.extractLaPostePdf(format, data, options?.dpi ?? 203)) as Stamp[];
-      return stamps
-        .filter((stamp) => !options?.pages || options.pages.includes(stamp.page))
-        .map((stamp) => {
-          const id = `${format}:${stamp.page}:${stamp.slot}`;
-          const packed = rememberStamp(id, stamp);
-          return {
-            id,
-            sourcePage: stamp.page,
-            slot: stamp.slot,
-            occupied: true,
-            widthMm: 63.5,
-            heightMm: 33.9,
-            preview: grayPreview(packed),
-          };
-        });
-    },
-    async laPosteSlotDocument(data, format, slot) {
-      let stamp = recallStamp(slot.id);
-      if (!stamp)
-        stamp = (JSON.parse(wasm.extractLaPostePdf(format, data, 203)) as Stamp[]).find(
-          (item) => item.page === slot.sourcePage && item.slot === slot.slot,
-        );
-      if (!stamp) throw new Error('Selected La Poste slot is no longer available.');
-      return imageDocument(await grayPng(stamp), `La Poste ${format} page ${stamp.page} slot ${stamp.slot}`);
-    },
   };
 }
 
 /**
- * The options JSON of `plan`: the job's options as the print calls took them, and `batch: true` for a batch, which
- * plans the pages as one Brother job of variable rasters.
+ * The options JSON of the printer module's `plan`: the job's options as the print calls take them, and `batch: true`
+ * for a batch, which plans the pages as one Brother job of variable rasters.
  */
 function printRequest(options: Parameters<PrinterSdk['plan']>[2], batch = false): string {
   return JSON.stringify({
@@ -432,7 +458,7 @@ function printRequest(options: Parameters<PrinterSdk['plan']>[2], batch = false)
     ...(batch ? { batch: true } : {}),
   });
 }
-/** Reads the plan JSON that the module's `plan` returns. */
+/** Reads the plan JSON that the printer module's `plan` and `statusPlan` return. */
 function protocolPlan(json: string) {
   const parsed = JSON.parse(json) as { protocol: string; source_commit?: string; actions: SdkPlanAction[] };
   return adaptSdkProtocolPlan(parsed.protocol, parsed.actions, parsed.source_commit);
@@ -449,6 +475,15 @@ export function parseBuildInfo(json: string): SdkBuildInfo {
     dirty: raw.dirty === true,
     protocolSourceCommit: text(raw.protocolSourceCommit),
   };
+}
+/**
+ * The footer's tooltip on its SDK label (story E2-18): the Studio SDK's build, then the printer SDK's, each followed
+ * by " (modified tree)" when its tree was dirty.
+ */
+export function sdkBuildTitle(studio: SdkBuildInfo, printer: SdkBuildInfo): string {
+  const build = (sdk: string, info: SdkBuildInfo) =>
+    `${sdk} ${info.name} ${info.version}, commit ${info.commit}${info.dirty ? ' (modified tree)' : ''}.`;
+  return `${build('Studio SDK', studio)} ${build('Printer SDK', printer)}`;
 }
 /** Short footer label such as `0.1.0+0a5cf33f`, with a trailing `*` when the SDK was built from a modified tree. */
 export function sdkBuildLabel(info: SdkBuildInfo): string {

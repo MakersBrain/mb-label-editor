@@ -117,10 +117,12 @@ jobs:
       # of the same pin is reused instead of recompiling wasm-bindgen and the SDK. Each package has
       # its own entry, keyed by its own pin, so moving one pin rebuilds only that package. The
       # browser and engines jobs use the same keys and paths, so the three jobs share both entries.
+      # The printer package is the printers-only build (story E2-18), so its key names that feature
+      # set: the full module E2-44 cached under the same pin (sdk-wasm-v1-...) is never restored.
       - id: sdk_wasm
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          key: sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.printer-sdk }}-rust${{ env.RUST_TOOLCHAIN }}-node${{ env.NODE_VERSION }}
+          key: sdk-wasm-printers-v1-${{ runner.os }}-${{ steps.sdk.outputs.printer-sdk }}-rust${{ env.RUST_TOOLCHAIN }}-node${{ env.NODE_VERSION }}
           path: |
             mb-printer-sdk/crates/mb-printer-wasm/pkg
             mb-printer-sdk/crates/mb-printer-wasm/dist
@@ -145,9 +147,8 @@ jobs:
             mb-printer-sdk/crates/mb-printer-wasm/package-lock.json
             mb-studio-sdk/crates/mb-studio-wasm/package-lock.json
       - if: steps.sdk_wasm.outputs.cache-hit != 'true'
-        run: npm ci && npm run build
+        run: npm ci && npm run build:printers
         working-directory: mb-printer-sdk/crates/mb-printer-wasm
-      # Nothing imports the Studio package yet (story E2-44); the editor switches to it in E2-18.
       - if: steps.studio_wasm.outputs.cache-hit != 'true'
         run: npm ci && npm run build
         working-directory: mb-studio-sdk/crates/mb-studio-wasm
@@ -222,7 +223,7 @@ jobs:
       - id: sdk_wasm
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          key: sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.printer-sdk }}-rust${{ env.RUST_TOOLCHAIN }}-node${{ env.NODE_VERSION }}
+          key: sdk-wasm-printers-v1-${{ runner.os }}-${{ steps.sdk.outputs.printer-sdk }}-rust${{ env.RUST_TOOLCHAIN }}-node${{ env.NODE_VERSION }}
           path: |
             mb-printer-sdk/crates/mb-printer-wasm/pkg
             mb-printer-sdk/crates/mb-printer-wasm/dist
@@ -259,9 +260,8 @@ jobs:
             mb-printer-sdk/crates/mb-printer-wasm/package-lock.json
             mb-studio-sdk/crates/mb-studio-wasm/package-lock.json
       - if: steps.sdk_wasm.outputs.cache-hit != 'true'
-        run: npm ci && npm run build
+        run: npm ci && npm run build:printers
         working-directory: mb-printer-sdk/crates/mb-printer-wasm
-      # Nothing imports the Studio package yet (story E2-44); the editor switches to it in E2-18.
       - if: steps.studio_wasm.outputs.cache-hit != 'true'
         run: npm ci && npm run build
         working-directory: mb-studio-sdk/crates/mb-studio-wasm
@@ -336,7 +336,7 @@ jobs:
       - id: sdk_wasm
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          key: sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.printer-sdk }}-rust${{ env.RUST_TOOLCHAIN }}-node${{ env.NODE_VERSION }}
+          key: sdk-wasm-printers-v1-${{ runner.os }}-${{ steps.sdk.outputs.printer-sdk }}-rust${{ env.RUST_TOOLCHAIN }}-node${{ env.NODE_VERSION }}
           path: |
             mb-printer-sdk/crates/mb-printer-wasm/pkg
             mb-printer-sdk/crates/mb-printer-wasm/dist
@@ -360,9 +360,8 @@ jobs:
             mb-printer-sdk/crates/mb-printer-wasm/package-lock.json
             mb-studio-sdk/crates/mb-studio-wasm/package-lock.json
       - if: steps.sdk_wasm.outputs.cache-hit != 'true'
-        run: npm ci && npm run build
+        run: npm ci && npm run build:printers
         working-directory: mb-printer-sdk/crates/mb-printer-wasm
-      # Nothing imports the Studio package yet (story E2-44); the editor switches to it in E2-18.
       - if: steps.studio_wasm.outputs.cache-hit != 'true'
         run: npm ci && npm run build
         working-directory: mb-studio-sdk/crates/mb-studio-wasm

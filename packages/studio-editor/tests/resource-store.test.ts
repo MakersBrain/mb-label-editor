@@ -3,11 +3,17 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serialize } from 'node:v8';
-import * as nodeSdk from '@makersbrain/printer-sdk/node';
+import * as printerNode from '@makersbrain/printer-sdk/node';
+import * as studioNode from '@makersbrain/studio-sdk/node';
 import { PDFDocument } from 'pdf-lib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HostEndpoint } from '../src/engine/host.js';
-import { createPrinterSdk, type BrowserSdk, type PrinterSdkWasm } from '../src/engine/printer-sdk-adapter.js';
+import {
+  createPrinterSdk,
+  type BrowserSdk,
+  type PrinterSdkWasm,
+  type StudioSdkWasm,
+} from '../src/engine/printer-sdk-adapter.js';
 import { createResourceSender, createResourceStore } from '../src/engine/resource-store.js';
 import { fromSdkDocument } from '../src/engine/sdk-document.js';
 import { createWorkerSdk, serveEngine, type EngineWorkerEndpoint } from '../src/engine/worker-sdk.js';
@@ -17,7 +23,8 @@ import { exportBatchPdf } from '../src/output/print/batch-pdf.js';
 
 /**
  * Each resource sent to the engine worker once (src/engine/resource-store.ts, story E2-31), over a Node
- * `MessageChannel` with the printer SDK's Node module on the worker's side. A message's size is the length of its
+ * `MessageChannel` with the SDKs' Node modules on the worker's side: the Studio module, whose calls take the resources,
+ * and the printer module. A message's size is the length of its
  * structured clone, as `postMessage` writes it (`v8.serialize`).
  */
 
@@ -27,7 +34,8 @@ const FIXTURE = JSON.parse(
     'utf8',
   ),
 ) as { resources: { dataBase64: string }[] };
-const wasm = nodeSdk as unknown as PrinterSdkWasm;
+const wasm = studioNode as unknown as StudioSdkWasm;
+const printerModule = printerNode as unknown as PrinterSdkWasm;
 const label = () => fromSdkDocument(structuredClone(FIXTURE));
 const record = (index: number) => ({
   name: `Produit ${index}`,
@@ -64,13 +72,17 @@ function counting<E extends HostEndpoint>(port: MessagePort, sizes: number[], ed
   } as unknown as E;
 }
 
-/** The page's SDK and the worker's, counted; `module` is what the worker loads. */
-function connect(module: PrinterSdkWasm = wasm, edit?: (message: unknown) => unknown) {
+/** The page's SDK and the worker's, counted; `module` is the Studio module the worker loads. */
+function connect(module: StudioSdkWasm = wasm, edit?: (message: unknown) => unknown) {
   const traffic: Traffic = { sent: [], received: [] };
   const { port1, port2 } = new MessageChannel();
-  const serve = () => serveEngine(async () => module, counting(port2, traffic.received));
+  const serve = () =>
+    serveEngine(async () => ({ studio: module, printers: printerModule }), counting(port2, traffic.received));
   let dispatcher = serve();
-  const sdk = createWorkerSdk(counting<EngineWorkerEndpoint>(port1, traffic.sent, edit), createPrinterSdk(wasm));
+  const sdk = createWorkerSdk(
+    counting<EngineWorkerEndpoint>(port1, traffic.sent, edit),
+    createPrinterSdk(wasm, printerModule),
+  );
   cleanups.push(() => {
     dispatcher.close();
     port1.close();
@@ -85,12 +97,12 @@ function connect(module: PrinterSdkWasm = wasm, edit?: (message: unknown) => unk
 }
 
 /** A copy of the module whose functions record the arguments they get. */
-function spied(module: PrinterSdkWasm = wasm) {
+function spied(module: StudioSdkWasm = wasm) {
   const entries = Object.entries(module).map(([name, value]) => [
     name,
     typeof value === 'function' ? vi.fn(value as (...args: unknown[]) => unknown) : value,
   ]);
-  return Object.fromEntries(entries) as PrinterSdkWasm & Record<keyof PrinterSdkWasm, ReturnType<typeof vi.fn>>;
+  return Object.fromEntries(entries) as StudioSdkWasm & Record<keyof StudioSdkWasm, ReturnType<typeof vi.fn>>;
 }
 
 const sum = (sizes: number[]) => sizes.reduce((total, size) => total + size, 0);
@@ -98,7 +110,7 @@ const sum = (sizes: number[]) => sizes.reduce((total, size) => total + size, 0);
 describe('resources sent to the engine worker once', () => {
   it("posts the product label's artwork once, and each later call in at most 4 KB, with the same output", async () => {
     const { sdk, traffic } = connect();
-    const inline = createPrinterSdk(wasm);
+    const inline = createPrinterSdk(wasm, printerModule);
     const document = label();
     // A printer whose head is wide enough for the label.
     const printers = await inline.printerDefinitions();
@@ -214,7 +226,7 @@ describe('resources sent to the engine worker once', () => {
     const ports: MessagePort[] = [];
     const startWorker = () => {
       const { port1, port2 } = new MessageChannel();
-      const dispatcher = serveEngine(async () => module, port2);
+      const dispatcher = serveEngine(async () => ({ studio: module, printers: printerModule }), port2);
       ports.push(port1);
       cleanups.push(() => {
         dispatcher.close();
@@ -223,7 +235,7 @@ describe('resources sent to the engine worker once', () => {
       });
       return counting<EngineWorkerEndpoint>(port1, traffic.sent);
     };
-    const sdk = createWorkerSdk(startWorker(), createPrinterSdk(wasm), { startWorker });
+    const sdk = createWorkerSdk(startWorker(), createPrinterSdk(wasm, printerModule), { startWorker });
     const document = label();
     await sdk.validate(document);
     // The worker crashes: the page starts a new one for the next call, which holds nothing yet.
@@ -262,7 +274,7 @@ describe('resources sent to the engine worker once', () => {
     damaged.resources[0].data = damaged.resources[0].data.replace(/^iVBOR/, 'AAAAA');
     await sdk.validate(document);
     const result = await sdk.validate(damaged);
-    expect(result).toEqual(await createPrinterSdk(wasm).validate(damaged));
+    expect(result).toEqual(await createPrinterSdk(wasm, printerModule).validate(damaged));
     expect(result.valid).toBe(false);
     const sent = JSON.parse(module.validateDocument.mock.calls[1][0] as string) as {
       resources: { dataBase64: string }[];
@@ -397,7 +409,7 @@ describe('resources sent again', () => {
     await sdk.validate(document);
     traffic.received.length = 0;
     const materialized = await sdk.materializeRecord(document, record(1), OPTIONS);
-    const inline = await createPrinterSdk(module).materializeRecord(document, record(1), OPTIONS);
+    const inline = await createPrinterSdk(module, printerModule).materializeRecord(document, record(1), OPTIONS);
     expect(materialized.resources.map(({ data }) => data)).toEqual([
       FIXTURE.resources[0].dataBase64,
       FIXTURE.resources[0].dataBase64,
@@ -459,11 +471,14 @@ describe('cancelled calls and resources (E2-30)', () => {
     const dispatcher = serveEngine(
       async () => {
         await started;
-        return module;
+        return { studio: module, printers: printerModule };
       },
       counting(port2, traffic.received),
     );
-    const sdk = createWorkerSdk(counting<EngineWorkerEndpoint>(port1, traffic.sent), createPrinterSdk(wasm));
+    const sdk = createWorkerSdk(
+      counting<EngineWorkerEndpoint>(port1, traffic.sent),
+      createPrinterSdk(wasm, printerModule),
+    );
     cleanups.push(() => {
       dispatcher.close();
       port1.close();
@@ -509,7 +524,7 @@ describe('cancelled calls and resources (E2-30)', () => {
     calls = 0;
     const materialized = await sdk.materializeRecord(document, record(1), OPTIONS, { signal: controller.signal });
     expect(calls).toBe(2);
-    const inline = await createPrinterSdk(wasm).materializeRecord(document, record(1), OPTIONS);
+    const inline = await createPrinterSdk(wasm, printerModule).materializeRecord(document, record(1), OPTIONS);
     // Each materialization gets a new id; the rest is the same.
     expect({ ...materialized, id: '' }).toEqual({ ...inline, id: '' });
 

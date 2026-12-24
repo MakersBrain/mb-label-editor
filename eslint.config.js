@@ -105,7 +105,7 @@ function restrictImports(
 }
 // Inside src/, modules import each other by relative path. The package name resolves to dist/, and
 // `packages/...` resolves through the root tsconfig's baseUrl; both would skip the layer rules.
-// The package does not depend on the printer SDK either: the host passes its module in (E0-16).
+// The package depends on neither SDK either: the host passes their modules in (E0-16, E2-18).
 const NO_PACKAGE_PATHS = [
   {
     regex: '^@makersbrain/studio-editor(?:/|$)',
@@ -115,6 +115,10 @@ const NO_PACKAGE_PATHS = [
   {
     regex: '^@makersbrain/printer-sdk(?:/|$)',
     message: 'The package does not depend on the printer SDK: the host passes its module to createPrinterSdk.',
+  },
+  {
+    regex: '^@makersbrain/studio-sdk(?:/|$)',
+    message: 'The package does not depend on the Studio SDK: the host passes its module to createPrinterSdk.',
   },
 ];
 // The data file readers are optional peer dependencies of the package. Only the worker entries directly in

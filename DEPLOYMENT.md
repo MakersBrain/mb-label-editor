@@ -6,7 +6,9 @@ Run `npm ci`, `npm run check`, `npm test`, `npm run check:licenses`, then
 navigation fallback and short caching for `sw.js`. HTTPS or localhost is
 required for device APIs, service workers, and Local Network Access.
 
-Include the `@makersbrain/printer-sdk` WASM package. The local route expects
+Include both WASM packages: `@makersbrain/studio-sdk`, built with
+`npm run build`, and `@makersbrain/printer-sdk`, built without its Studio code
+with `npm run build:printers`. The local route expects
 `mb-printer api` at `127.0.0.1:9847` with the deployed origin allowlisted.
 Public deployments may contain only publication-policy output; private
 collections stay in browser IndexedDB.

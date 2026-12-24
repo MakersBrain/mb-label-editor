@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { renderBatchPdf } from '@makersbrain/printer-sdk/node';
+import { renderBatchPdf } from '@makersbrain/studio-sdk/node';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultDocument, type LabelDocument } from '../src/model/model.js';

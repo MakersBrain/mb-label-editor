@@ -109,6 +109,26 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   Home opens it as a page from Assets and from the Template card. The app has
   no production asset sources yet, so it still shows the older panel.
 
+- The footer's `sdk-<version>` label is the Studio SDK's build, and its
+  tooltip names both SDK builds: "Studio SDK `<name>` `<version>`, commit
+  `<commit>`. Printer SDK `<name>` `<version>`, commit `<commit>`.", each
+  followed by "(modified tree)" when it was built from a modified tree. The
+  editor loads the Studio SDK and the printer SDK without its Studio code,
+  so the app downloads one full engine. Where the engine worker cannot
+  start, the Studio build shows as unknown.
+- Printing renders each label to a page with the Studio SDK and plans the
+  pages with the printer SDK. The SDK's 16 MiB JSON limit now applies to
+  each document rendered, not to a whole batch request, and the pages of one
+  plan may hold at most 50 MB of packed pixels (400 million dots). The
+  direct route prints a larger batch as several jobs, in order, except with
+  one cut after the complete job, which it refuses before anything prints.
+  A batch the SDK refuses whatever its pages show (over 1,000 documents or
+  255 labels, mixed rolls, a printer that cannot batch natively) is refused
+  before any label is rendered, with the SDK's text. Batch documents are
+  validated as single prints are. The engine exports `batchJobs`,
+  `refusesBatch`, `pageBytes` and `MAX_PLAN_BYTES`, and a print route may
+  offer `batchJobs`.
+
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.
 - Added the optional MB UI/Shadcn semantic adapter and applied it, including the
@@ -132,10 +152,15 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   `onOpenTemplate`, `onChooseData` and `persistData`). They keep working
   until the next major release, and a prop wins over the same service given
   through `setStudioServices`.
-- The adapter from the printer SDK's WebAssembly module is in `/engine`:
-  `createPrinterSdk(wasm, { diagnostics, onCall })` adapts the module the
-  host loads (`PrinterSdkWasm` types it), and the package no longer depends
-  on `@makersbrain/printer-sdk`. On the unreleased layer entry points,
+- The adapter from the SDKs' WebAssembly modules is in `/engine`:
+  `createPrinterSdk(studio, printers, { diagnostics, onCall })` adapts the
+  Studio SDK's module and the printer SDK's module that the host loads
+  (`StudioSdkWasm` and `PrinterSdkWasm` type them), and the package depends
+  on neither `@makersbrain/studio-sdk` nor `@makersbrain/printer-sdk`.
+  `createPrinterMethods(printers)` makes the printer methods of the printer
+  module alone. `BrowserSdk.buildInfo` is the Studio SDK's build and
+  `printerBuildInfo` the printer SDK's; `sdkBuildTitle` writes the footer's
+  tooltip. On the unreleased layer entry points,
   `isSheetPlan`, `SheetPlan`, `SheetPlanInput`, `SheetOptions`,
   `SheetDefinition`, `SheetGridDefinition`, `SheetExplicitDefinition`,
   `SheetSlot`, `SheetFillOrder`, `SheetExporter` and `SheetDiagnostic`

@@ -2,17 +2,20 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  createPrinterMethods,
   createPrinterSdk,
   decodePng,
   imageDocument,
   parseBuildInfo,
   pngResource,
   sdkBuildLabel,
+  sdkBuildTitle,
   type PrinterSdkCall,
   type PrinterSdkWasm,
+  type StudioSdkWasm,
 } from '../src/engine/printer-sdk-adapter.js';
 import { toSdkDocument } from '../src/engine/sdk-document.js';
-import type { LaPosteSlot, SheetDiagnostic } from '../src/engine/sdk-types.js';
+import type { LaPosteSlot, PrinterDefinition, SheetDiagnostic } from '../src/engine/sdk-types.js';
 import { defaultDocument, type ImageElement } from '../src/model/model.js';
 
 /**
@@ -66,6 +69,14 @@ const BUILD = {
   dirty: false,
   protocolSourceCommit: 'c1',
 };
+const STUDIO_BUILD = { name: 'mb-studio-wasm', version: '0.2.0', commit: 'f2a99304', dirty: true };
+const PRINTER: PrinterDefinition = {
+  id: 'ql-820nwb',
+  displayName: 'QL-820NWB',
+  dpi: 300,
+  protocols: ['brother'],
+  media: { minWidth: 1, maxWidth: 62, minHeight: 1, maxHeight: 1000 },
+};
 const RENDERED = fakePng(1, 1, [9, 8, 7, 255]);
 const MEASUREMENT = {
   layoutVersion: 'layout-v1',
@@ -93,8 +104,14 @@ const stamps = () =>
     pixels: [slot, 200 + slot],
   }));
 
-/** A stand-in for the WebAssembly module: JSON in, canned JSON or bytes out. */
-function fakeWasm(): PrinterSdkWasm & Record<keyof PrinterSdkWasm, ReturnType<typeof vi.fn>> {
+type FakeWasm = StudioSdkWasm &
+  PrinterSdkWasm &
+  Record<keyof (StudioSdkWasm & PrinterSdkWasm), ReturnType<typeof vi.fn>>;
+/**
+ * A stand-in for both WebAssembly modules, the Studio functions and the printer ones: JSON in, canned JSON or bytes
+ * out. A test passes it as both modules, unless it tells them apart.
+ */
+function fakeWasm(): FakeWasm {
   return {
     buildInfo: vi.fn(() => JSON.stringify(BUILD)),
     measureDocument: vi.fn(() => JSON.stringify(MEASUREMENT)),
@@ -118,13 +135,11 @@ function fakeWasm(): PrinterSdkWasm & Record<keyof PrinterSdkWasm, ReturnType<ty
     executePlan: vi.fn(),
     mediaPresets: vi.fn(() => '[]'),
     statusPlan: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
-    parseBrotherStatus: vi.fn(() => '{}'),
-    parsePhomemoStatus: vi.fn(() => '{}'),
-    matchMedia: vi.fn(() => 'null'),
+    parseStatus: vi.fn(() => '{}'),
     printerCapabilities: vi.fn(() => '[]'),
     normalizePdf: vi.fn(() => '[]'),
     extractLaPostePdf: vi.fn(() => JSON.stringify(stamps())),
-  } as unknown as PrinterSdkWasm & Record<keyof PrinterSdkWasm, ReturnType<typeof vi.fn>>;
+  } as unknown as FakeWasm;
 }
 
 beforeEach(() => {
@@ -162,12 +177,35 @@ describe('sdkBuildLabel', () => {
   });
 });
 
+describe('sdkBuildTitle', () => {
+  const studio = { ...STUDIO_BUILD, dirty: false, protocolSourceCommit: 'unknown' };
+
+  it('names the Studio build, then the printer build', () => {
+    expect(sdkBuildTitle(studio, BUILD)).toBe(
+      'Studio SDK mb-studio-wasm 0.2.0, commit f2a99304. Printer SDK mb-printer-wasm 0.1.0, commit 0a5cf33f9d.',
+    );
+  });
+
+  it('marks each build from a modified tree', () => {
+    expect(sdkBuildTitle({ ...studio, dirty: true }, BUILD)).toBe(
+      'Studio SDK mb-studio-wasm 0.2.0, commit f2a99304 (modified tree). Printer SDK mb-printer-wasm 0.1.0, commit 0a5cf33f9d.',
+    );
+    expect(sdkBuildTitle(studio, { ...BUILD, dirty: true })).toBe(
+      'Studio SDK mb-studio-wasm 0.2.0, commit f2a99304. Printer SDK mb-printer-wasm 0.1.0, commit 0a5cf33f9d (modified tree).',
+    );
+  });
+});
+
 describe('createPrinterSdk', () => {
-  it('calls the module it is given and reads its build information once', async () => {
+  it('calls the modules it is given and reads the build information of each once', async () => {
     const wasm = fakeWasm();
-    const sdk = createPrinterSdk(wasm);
-    expect(sdk.buildInfo).toEqual(BUILD);
+    const printers = fakeWasm();
+    wasm.buildInfo.mockReturnValue(JSON.stringify(STUDIO_BUILD));
+    const sdk = createPrinterSdk(wasm, printers);
+    expect(sdk.buildInfo).toEqual({ ...STUDIO_BUILD, protocolSourceCommit: 'unknown' });
+    expect(sdk.printerBuildInfo).toEqual(BUILD);
     expect(wasm.buildInfo).toHaveBeenCalledTimes(1);
+    expect(printers.buildInfo).toHaveBeenCalledTimes(1);
 
     const document = defaultDocument();
     expect(await sdk.render(document)).toEqual({ width: 1, height: 1, rgba: new Uint8Array([9, 8, 7, 255]) });
@@ -186,7 +224,7 @@ describe('createPrinterSdk', () => {
   it('reports each render, measurement and record materialization to the performance hook', async () => {
     const wasm = fakeWasm();
     const calls: PrinterSdkCall[] = [];
-    const sdk = createPrinterSdk(wasm, { onCall: (call) => calls.push(call) });
+    const sdk = createPrinterSdk(wasm, wasm, { onCall: (call) => calls.push(call) });
     const document = defaultDocument();
 
     await sdk.render(document);
@@ -204,7 +242,7 @@ describe('createPrinterSdk', () => {
   it('counts a render before refusing an unresolved continuous document', async () => {
     const wasm = fakeWasm();
     const calls: PrinterSdkCall[] = [];
-    const sdk = createPrinterSdk(wasm, { onCall: (call) => calls.push(call) });
+    const sdk = createPrinterSdk(wasm, wasm, { onCall: (call) => calls.push(call) });
     const document = defaultDocument();
     document.media.shape = 'continuous';
     await expect(sdk.render(document)).rejects.toThrow(/Continuous labels must be prepared/);
@@ -213,14 +251,14 @@ describe('createPrinterSdk', () => {
   });
 
   it('works without options', async () => {
-    const sdk = createPrinterSdk(fakeWasm());
+    const sdk = createPrinterSdk(fakeWasm(), fakeWasm());
     await expect(sdk.measure(defaultDocument())).resolves.toMatchObject({ layoutVersion: 'layout-v1' });
   });
 
   it('reports sheet plans and exports to the diagnostics callback', async () => {
     const wasm = fakeWasm();
     const events: SheetDiagnostic[] = [];
-    const sdk = createPrinterSdk(wasm, { diagnostics: (event) => events.push(event) });
+    const sdk = createPrinterSdk(wasm, wasm, { diagnostics: (event) => events.push(event) });
     const input = { itemCount: 1, labelWidthUm: 50_000, labelHeightUm: 30_000 };
     const layout = { kind: 'explicit' as const, id: 'grid', paperWidthUm: 210_000, paperHeightUm: 297_000, slots: [] };
     const options = { firstSlot: 0, dpi: 300 };
@@ -242,6 +280,76 @@ describe('createPrinterSdk', () => {
       },
     ]);
   });
+
+  it('prints by rendering each document in the Studio module and planning the pages in the printer module', async () => {
+    const studio = fakeWasm();
+    const printers = fakeWasm();
+    const sdk = createPrinterSdk(studio, printers);
+    const printer = { ...PRINTER, id: 'ql-820nwb' };
+    const first = { ...defaultDocument(), title: 'first' };
+    const second = { ...defaultDocument(), title: 'second' };
+    const continuous = {
+      cutMode: 'after-each' as const,
+      extraFeedBeforeMm: 1.5,
+      extraFeedAfterMm: 0,
+      chainCopies: true,
+    };
+
+    await expect(sdk.plan(first, printer, { copies: 2, density: 3 })).resolves.toMatchObject({ protocol: 'brother' });
+    await sdk.planBatch!([first, second], printer, { copies: 1, lzo: true, continuous });
+
+    expect(studio.renderMonoPage.mock.calls.map(([input]) => (JSON.parse(input) as { name: string }).name)).toEqual([
+      'first',
+      'first',
+      'second',
+    ]);
+    expect(studio.plan).not.toHaveBeenCalled();
+    expect(printers.renderMonoPage).not.toHaveBeenCalled();
+    const [single, batch] = printers.plan.mock.calls;
+    expect(single[0]).toBe('ql-820nwb');
+    expect(single[1]).toEqual([studio.renderMonoPage.mock.results[0].value]);
+    expect(JSON.parse(single[2])).toEqual({ copies: 2, density: 3, streaming: false, lzo: false });
+    expect(batch[1]).toHaveLength(2);
+    expect(JSON.parse(batch[2])).toEqual({
+      copies: 1,
+      streaming: false,
+      lzo: true,
+      continuous: { cutMode: 'after-each', extraFeedBeforeUm: 1_500, extraFeedAfterUm: 0, chainCopies: true },
+      batch: true,
+    });
+  });
+
+  it('reads a status through the printer module, with the protocol of the printer definition', async () => {
+    const printers = fakeWasm();
+    const media = { id: 'dk-22205', name: 'DK-22205', widthMm: 62 };
+    printers.parseStatus.mockReturnValue(
+      JSON.stringify({ protocol: 'brother', mediaWidthMm: 62, mediaLengthMm: 0, errors: [], media }),
+    );
+    const frames = [new Uint8Array([1]), new Uint8Array([0x80, 0x20])];
+    const status = await createPrinterMethods(printers).parseStatus!({ ...PRINTER, protocols: ['brother'] }, frames);
+    expect(status).toEqual({ protocol: 'brother', mediaWidthMm: 62, mediaLengthMm: 0, errors: [], media, raw: frames });
+    expect(printers.parseStatus).toHaveBeenCalledWith('ql-820nwb', frames);
+  });
+
+  it('makes the printer methods of the printer module alone', async () => {
+    const printers = fakeWasm();
+    const methods = createPrinterMethods(printers);
+    expect(Object.keys(methods).sort()).toEqual([
+      'executePlan',
+      'mediaPresets',
+      'parseStatus',
+      'printerBuildInfo',
+      'printerDefinitions',
+      'statusPlan',
+    ]);
+    expect(methods.printerBuildInfo).toEqual(BUILD);
+    await methods.mediaPresets!(PRINTER);
+    await methods.statusPlan!(PRINTER);
+    await methods.printerDefinitions();
+    expect(printers.mediaPresets).toHaveBeenCalledWith('ql-820nwb');
+    expect(printers.statusPlan).toHaveBeenCalledWith('ql-820nwb');
+    expect(printers.printerCapabilities).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('the La Poste stamp cache', () => {
@@ -252,7 +360,7 @@ describe('the La Poste stamp cache', () => {
 
   it('shows each inspected stamp in gray and builds its document without extracting it again', async () => {
     const wasm = fakeWasm();
-    const sdk = createPrinterSdk(wasm);
+    const sdk = createPrinterSdk(wasm, wasm);
     const inspected = await sdk.inspectLaPoste(pdf, 'L24A');
     expect(inspected).toHaveLength(10);
     expect(slot(inspected, 9)).toMatchObject({ id: 'L24A:1:9', sourcePage: 1, slot: 9, widthMm: 63.5, heightMm: 33.9 });
@@ -266,7 +374,7 @@ describe('the La Poste stamp cache', () => {
 
   it('keeps the eight stamps used last and extracts an evicted one again', async () => {
     const wasm = fakeWasm();
-    const sdk = createPrinterSdk(wasm);
+    const sdk = createPrinterSdk(wasm, wasm);
     const inspected = await sdk.inspectLaPoste(pdf, 'L24A');
     // Slots 0 and 1 were evicted; using slot 2 makes it the newest of 2..9.
     await sdk.laPosteSlotDocument(pdf, 'L24A', slot(inspected, 2));
@@ -288,16 +396,16 @@ describe('the La Poste stamp cache', () => {
   });
 
   it('keeps each adapter’s cache to itself', async () => {
-    const first = createPrinterSdk(fakeWasm());
+    const first = createPrinterSdk(fakeWasm(), fakeWasm());
     const inspected = await first.inspectLaPoste(pdf, 'L24A');
     const wasm = fakeWasm();
-    await createPrinterSdk(wasm).laPosteSlotDocument(pdf, 'L24A', slot(inspected, 9));
+    await createPrinterSdk(wasm, wasm).laPosteSlotDocument(pdf, 'L24A', slot(inspected, 9));
     expect(wasm.extractLaPostePdf).toHaveBeenCalledTimes(1);
   });
 
   it('fails when the slot is no longer in the PDF', async () => {
     const wasm = fakeWasm();
-    const sdk = createPrinterSdk(wasm);
+    const sdk = createPrinterSdk(wasm, wasm);
     const [stamp] = await sdk.inspectLaPoste(pdf, 'L24A');
     await expect(sdk.laPosteSlotDocument(pdf, 'L24A', { ...stamp, id: 'L24A:2:0', sourcePage: 2 })).rejects.toThrow(
       'Selected La Poste slot is no longer available.',
