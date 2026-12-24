@@ -194,7 +194,7 @@ async function importInLaPoste(page, phase) {
     .locator('input[type=file]')
     .setInputFiles({ name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF') });
   try {
-    await laposte.getByText('PDF is malformed or unsupported').waitFor({ timeout: 30000 });
+    await laposte.getByText('The PDF is malformed or not supported.').waitFor({ timeout: 30000 });
   } catch (error) {
     const shown = await laposte.innerText().catch(() => '');
     throw new Error(`${phase}: the PDF module did not read the La Poste import (${shown}): ${error.message}`);

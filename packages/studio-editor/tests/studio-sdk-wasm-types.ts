@@ -14,7 +14,9 @@
  */
 import type * as pdfWeb from '@makersbrain/studio-sdk/pdf/web';
 import type * as web from '@makersbrain/studio-sdk/web';
+import type { EngineError } from '../src/engine/engine.js';
 import type { PdfSdkWasm, StudioSdkWasm } from '../src/engine/printer-sdk-adapter.js';
+import type { STUDIO_ERROR_CODES } from '../src/engine/studio-errors.js';
 
 /** The real module, as `import * as wasm from '@makersbrain/studio-sdk/web'` gives it, assigned to the interface. */
 export const realModule = (module: typeof web): StudioSdkWasm => module;
@@ -22,3 +24,10 @@ export const realModule = (module: typeof web): StudioSdkWasm => module;
 export const realPdfModule = (module: typeof pdfWeb): PdfSdkWasm => module;
 /** The Studio module no longer holds the PDF import: it is the PDF module's alone. */
 export const noPdfImport: Extract<keyof typeof web, keyof PdfSdkWasm> extends never ? true : never = true;
+/** What the module throws (story E2-36) is an `EngineError`. */
+export const thrownError = (error: web.StudioError): EngineError => error;
+/** So is what the PDF module throws (story E2-38): the same type, declared in its own types. */
+export const thrownPdfError = (error: pdfWeb.StudioError): EngineError => error;
+/** The editor's list of codes and the package's union of them name the same codes. */
+export const listedCode = (code: (typeof STUDIO_ERROR_CODES)[number]): web.StudioErrorCode => code;
+export const unionCode = (code: web.StudioErrorCode): (typeof STUDIO_ERROR_CODES)[number] => code;

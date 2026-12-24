@@ -33,6 +33,7 @@ import {
   type ZoneBatchOptions,
 } from './materialization.js';
 import { fromSdkDocument, toSdkDocument, toThermalDocument } from './sdk-document.js';
+import { withStudioErrors } from './studio-errors.js';
 import { sdkPlanExecutor, type SdkExecutePlan } from './sdk-executor.js';
 import {
   adaptSdkProtocolPlan,
@@ -269,13 +270,20 @@ export function createPrintMethods(renderer: PageRenderer, planner: PagePlanner)
 
 /**
  * The methods of the Studio module alone, with the page render of a print: the engine worker's (story E2-34). Each
- * keeps its own cache of extracted La Poste stamps.
+ * keeps its own cache of extracted La Poste stamps. What the module throws, its wire error, leaves as a
+ * `StudioSdkError` (story E2-36), or as a `DocumentMaterializationError` for a materialization.
  */
-export function createStudioMethods(studio: StudioSdkWasm, options: PrinterSdkOptions = {}): StudioMethods {
+export function createStudioMethods(module: StudioSdkWasm, options: PrinterSdkOptions = {}): StudioMethods {
   const { diagnostics, onCall, loadPdf } = options;
+  // Each function throws its wire error as a `StudioSdkError` (story E2-36).
+  const studio = withStudioErrors(module);
+  // The PDF module's too (story E2-38), wrapped once for each module `loadPdf` gives.
+  let pdf: { module: PdfSdkWasm; wrapped: PdfSdkWasm } | undefined;
   const pdfModule = async (): Promise<PdfSdkWasm> => {
     if (!loadPdf) throw new Error('The PDF import module is not loaded.');
-    return loadPdf();
+    const loaded = await loadPdf();
+    if (pdf?.module !== loaded) pdf = { module: loaded, wrapped: withStudioErrors(loaded) };
+    return pdf.wrapped;
   };
   // Extracted stamps are kept for the slot picker; bounded so repeated inspection cannot grow without limit. Their
   // pixels are the PDF module's bytes (story E2-38).
