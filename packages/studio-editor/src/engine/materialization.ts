@@ -105,10 +105,12 @@ export function structuredMaterializationError(error: unknown): DocumentMaterial
         details[key] = Number(wire.details[key]);
   return new DocumentMaterializationError(wire.code, details);
 }
+// The codes the editor has a message of its own for. `request.too_large` and `request.too_many_documents` read as
+// `materialize.unknown` ("Document materialization failed."), as they did before story E2-36. Giving them a message
+// of their own is a follow-up that changes visible text, so it needs the owner's agreement first.
 const codes = new Set([
   'request.invalid_json',
   'request.encode_failed',
-  'request.input_too_large',
   'materialize.invalid_document',
   'materialize.template',
   'materialize.limit_exceeded',
@@ -119,7 +121,6 @@ const codes = new Set([
 const messages: Record<string, string> = {
   'request.invalid_json': 'The materialization request is invalid.',
   'request.encode_failed': 'The materialized document could not be encoded.',
-  'request.input_too_large': 'The materialization request is too large.',
   'materialize.invalid_document': 'The label document is invalid.',
   'materialize.template': 'A template expression could not be evaluated.',
   'materialize.limit_exceeded': 'The materialized output exceeds the safe processing limits.',

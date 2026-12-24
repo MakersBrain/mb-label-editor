@@ -218,6 +218,7 @@ function builtIn(name: string, message: string): Error {
 function adapterThrown(error: EngineError): unknown {
   const { code, message } = error;
   if (STUDIO_CODES.has(code)) return new StudioSdkError(error);
+  // The Studio module no longer throws strings (story E2-36): only an adapter or test that throws one reaches this.
   if (code === TEXT) return message;
   if (code === cancelledError().code) return callCancelled();
   if (code.startsWith(MATERIALIZATION)) return new DocumentMaterializationError(code.slice(MATERIALIZATION.length));
