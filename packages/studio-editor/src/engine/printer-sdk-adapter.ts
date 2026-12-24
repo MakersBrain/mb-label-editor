@@ -332,7 +332,8 @@ export function createPrinterSdk(
       const request = printRequest(options, true);
       // `plan` throws its own error here, before the batch is rendered for nothing. Its answer is not used: a module
       // that took such a batch after all would get the real pages below.
-      if (refusesBatch(documents, printer, options.copies)) printers.plan(printer.id, documents.map(blankPage), request);
+      if (refusesBatch(documents, printer, options.copies))
+        printers.plan(printer.id, documents.map(blankPage), request);
       const pages = documents.map((document) => studio.renderMonoPage(JSON.stringify(toThermalDocument(document))));
       return protocolPlan(printers.plan(printer.id, pages, request));
     },
