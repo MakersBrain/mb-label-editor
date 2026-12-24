@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { printerModuleError } from './printer-error.js';
+import { printerModuleError } from './printer-calls.js';
 import {
   toSdkPlanActions,
   type ProtocolExecutionProgress,

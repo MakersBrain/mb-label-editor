@@ -31,7 +31,7 @@ import {
   type MaterializeOptions,
   type ZoneBatchOptions,
 } from './materialization.js';
-import { printerCall } from './printer-error.js';
+import { printerCall } from './printer-calls.js';
 import { fromSdkDocument, toSdkDocument, toThermalDocument } from './sdk-document.js';
 import { sdkPlanExecutor, type SdkExecutePlan } from './sdk-executor.js';
 import {

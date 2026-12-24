@@ -5,7 +5,8 @@ import { dirname, join } from 'node:path';
 import * as printerNode from '@makersbrain/printer-sdk/node';
 import { describe, expect, it } from 'vitest';
 import { isEngineError, type EngineError } from '../src/engine/engine.js';
-import { PrinterModuleError, printerModuleError } from '../src/engine/printer-error.js';
+import { printerModuleError } from '../src/engine/printer-calls.js';
+import { PRINTER_ERROR_CODES, PrinterModuleError } from '../src/engine/printer-error.js';
 import { createPrinterMethods, type PrinterSdkWasm } from '../src/engine/printer-sdk-adapter.js';
 import { sdkPlanExecutor, type SdkExecutePlan } from '../src/engine/sdk-executor.js';
 import type { PrinterDefinition, ProtocolExecutionTransport, SdkPlanAction } from '../src/engine/sdk-types.js';
@@ -32,14 +33,24 @@ const printerSdkRoot = join(dirname(realpathSync(require.resolve('@makersbrain/p
 const fixture = JSON.parse(readFileSync(join(printerSdkRoot, 'fixtures/printer-errors.json'), 'utf8')) as {
   codes: { code: string; message: string }[];
   cases: ErrorCase[];
+  accepted: { name: string; export: string; args: unknown[]; sameAs: unknown[] }[];
 };
 const messages = new Map(fixture.codes.map(({ code, message }) => [code, message]));
-const transport = (payloadLimit: number): ProtocolExecutionTransport => ({
-  payloadLimit,
-  subscribeNotifications: async () => false,
-  write: async () => undefined,
-  waitForResponse: async () => ({ kind: 'timeout' }),
-});
+/** A transport that records every write; its `payloadLimit` getter throws when the limit is `"$throws"`. */
+type RecordingTransport = ProtocolExecutionTransport & { writes: number[][] };
+const transport = (limit: number | '$throws'): RecordingTransport => {
+  const writes: number[][] = [];
+  return {
+    writes,
+    get payloadLimit(): number {
+      if (limit === '$throws') throw new Error('e2-37-marker');
+      return limit;
+    },
+    subscribeNotifications: async () => false,
+    write: async (bytes) => void writes.push(Array.from(bytes)),
+    waitForResponse: async () => ({ kind: 'timeout' }),
+  };
+};
 /** A case's arguments as the export takes them. */
 function decode(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(decode);
@@ -49,7 +60,7 @@ function decode(value: unknown): unknown {
   if ('$zeros' in form) return new Uint8Array(form.$zeros as number);
   if ('$string' in form) return (form.$string as string).repeat(form.$times as number);
   if ('$repeat' in form) return Array<unknown>(form.$times as number).fill(decode(form.$repeat));
-  if ('$transport' in form) return transport((form.$transport as { payloadLimit: number }).payloadLimit);
+  if ('$transport' in form) return transport((form.$transport as { payloadLimit: number | '$throws' }).payloadLimit);
   return Object.fromEntries(Object.entries(form).map(([key, item]) => [key, decode(item)]));
 }
 const exports = printerNode as unknown as Record<string, (...args: unknown[]) => unknown>;
@@ -72,9 +83,19 @@ const printer = (id: string): PrinterDefinition => ({
 });
 
 describe('the errors of the printer module (E2-37)', () => {
-  it('reads a case of every code, each with its fixed English message', () => {
-    expect(fixture.codes.length).toBeGreaterThanOrEqual(29);
-    expect(new Set(fixture.cases.map((test) => test.error.code))).toEqual(new Set(messages.keys()));
+  it('knows every code of the pinned module, and reads a case of each, with its fixed English message', () => {
+    expect(fixture.codes.map(({ code }) => code)).toEqual([...PRINTER_ERROR_CODES]);
+    expect(new Set(fixture.cases.map((test) => test.error.code))).toEqual(new Set(PRINTER_ERROR_CODES));
+  });
+
+  it.each(fixture.accepted)('$name: both requests resolve alike and write the same bytes', async (test) => {
+    const [args, sameAs] = [decode(test.args), decode(test.sameAs)] as [unknown[], unknown[]];
+    const [result, expected] = [await exports[test.export](...args), await exports[test.export](...sameAs)];
+    expect(result).toMatchObject({ status: 'completed' });
+    expect(result).toEqual(expected);
+    const [written, reference] = [args[1], sameAs[1]] as [RecordingTransport, RecordingTransport];
+    expect(written.writes.length).toBeGreaterThan(0);
+    expect(written.writes).toEqual(reference.writes);
   });
 
   it.each(fixture.cases)('$name rejects with its wire error', async (test) => {
@@ -112,6 +133,7 @@ describe('the errors of the printer module (E2-37)', () => {
       expect(error).toBeInstanceOf(Error);
       expect(error).toMatchObject({ name: 'PrinterModuleError', code: test.error.code, message: test.error.message });
       expect((error as PrinterModuleError).details).toEqual(test.error.details);
+      expect((error as PrinterModuleError).wire).toEqual(test.error);
       expect(String(error)).toBe(`PrinterModuleError: ${messages.get(test.error.code)}`);
     },
   );
