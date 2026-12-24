@@ -12,7 +12,7 @@ import {
   type ValidateOptions,
   type ValidationResult,
 } from '../src/engine/engine.js';
-import { cancelledError } from '../src/engine/host.js';
+import { cancelledError, unknownError } from '../src/engine/host.js';
 import {
   createPrinterMethods,
   createStudioMethods,
@@ -83,15 +83,15 @@ function recorded(name: string, result: ValidationResult): ValidationCase['resul
 }
 
 describe('Engine.validate in the Studio module (E2-40)', () => {
-  it('has a validation case for every v6 fixture, the valid ones as a flat file and as a package', () => {
-    const named = new Set(
-      fixture.validationCases.flatMap(({ args: [document] }) =>
-        [document.$file, document.$packaged].filter((path) => typeof path === 'string'),
-      ),
-    );
+  it('has a validation case for every v6 fixture, the valid and invalid ones as a flat file and as a package', () => {
+    const named = new Set(fixture.validationCases.flatMap(({ args: [document] }) => document.$file ?? []));
+    const packaged = new Set(fixture.validationCases.flatMap(({ args: [document] }) => document.$packaged ?? []));
     for (const kind of ['valid', 'marked', 'invalid', 'invalid-semantic'])
-      for (const file of readdirSync(join(studioSdkRoot, 'fixtures/v6', kind)))
-        expect(named.has(`fixtures/v6/${kind}/${file}`), `fixtures/v6/${kind}/${file}`).toBe(true);
+      for (const file of readdirSync(join(studioSdkRoot, 'fixtures/v6', kind))) {
+        const path = `fixtures/v6/${kind}/${file}`;
+        expect(named.has(path), path).toBe(true);
+        expect(packaged.has(path), `${path} as a package`).toBe(kind !== 'invalid-semantic');
+      }
     const containers = new Set(fixture.validationCases.map(({ args: [, options] }) => options.$json.container));
     expect([...containers].sort()).toEqual(['flat', 'package']);
   });
@@ -189,11 +189,12 @@ describe('Engine.validate through the engine worker (E2-40)', () => {
     );
   });
 
-  it('rejects with engine.crashed when the module traps', async () => {
+  it('rejects with engine.crashed when the module traps in the worker, and rethrows the trap in one host', async () => {
+    const trap = new WebAssembly.RuntimeError('unreachable');
     const trapping = {
       ...studio,
       validate: () => {
-        throw new WebAssembly.RuntimeError('unreachable');
+        throw trap;
       },
     };
     const worker = connect(() => ({ studio: trapping }));
@@ -202,6 +203,33 @@ describe('Engine.validate through the engine worker (E2-40)', () => {
       expect(error).toEqual(crashedError());
     } finally {
       worker.close();
+    }
+    expect(await failure(createStudioMethods(trapping).validateV6(new Uint8Array(2), { container: 'package' }))).toBe(
+      trap,
+    );
+  });
+
+  it('rejects anything else the module throws with engine.unknown, without its text, in the worker and in one host', async () => {
+    for (const thrown of [new Error('e2-36-marker'), 'e2-36-marker']) {
+      const throwing = {
+        ...studio,
+        validate: () => {
+          throw thrown;
+        },
+      };
+      const worker = connect(() => ({ studio: throwing }));
+      const errors: unknown[] = [];
+      try {
+        errors.push(await failure(worker.sdk.validateV6(new Uint8Array(2), { container: 'flat' })));
+      } finally {
+        worker.close();
+      }
+      errors.push(await failure(createStudioMethods(throwing).validateV6(new Uint8Array(2), { container: 'flat' })));
+      for (const error of errors) {
+        expect(error, String(thrown)).toEqual(unknownError());
+        expect(error).not.toBeInstanceOf(Error);
+        expect([JSON.stringify(error), String(error)].join(' ')).not.toMatch(MARKERS);
+      }
     }
   });
 });
