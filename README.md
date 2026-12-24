@@ -22,9 +22,12 @@ restart, revocation, CORS, and Private Network Access preflight. If the CLI
 binary is not already built, Cargo and access to the sibling
 `../mb-printer-cli` workspace are required.
 
-The printer SDK is connected through `PrinterSdk`, a narrow injectable
-interface. The production app loads `@makersbrain/printer-sdk`; tests may use a
-deterministic in-memory implementation.
+The SDKs are connected through `PrinterSdk`, a narrow injectable interface. The
+production app loads two WebAssembly packages: `@makersbrain/studio-sdk`, which
+validates, renders, measures, materializes, exports and imports documents, and
+the printers-only build of `@makersbrain/printer-sdk`, which holds the printer
+catalogue, media, planning, status and execution. Tests may use a deterministic
+in-memory implementation.
 
 The reusable package remains independent of `@makersbrain/ui`: consumers select
 `core.css` plus the dependency-free `themes/standalone.css`. The first-party PWA
@@ -33,8 +36,8 @@ contract through MB UI's Shadcn-compatible semantic variables and adds the
 canonical `BrandLockup` in the application shell.
 
 The production browser-WASM and Node-WASM artifacts are built from the sibling
-SDK and smoke-tested against its shared exact packed-raster, PNG, PDF, and La
-Poste fixtures. Web Bluetooth/WebUSB still require explicit browser permission
+SDKs and smoke-tested against the Studio SDK's shared exact packed-raster, PNG,
+PDF, and La Poste fixtures. Web Bluetooth/WebUSB still require explicit browser permission
 and physical hardware for the device acceptance matrix.
 
 Operational documentation is in [docs/user-guide.md](docs/user-guide.md),
@@ -87,13 +90,18 @@ PWA, source, SBOM, notice, and checksum evidence to `release-artifacts/`.
 The editor follows two SDKs, each from a sibling checkout pinned to a commit
 rather than to its moving `main`:
 
-- `MakersBrain/mb-printer-sdk` at `.github/printer-sdk-ref`, from which CI
-  builds the WASM printer SDK;
+- `MakersBrain/mb-printer-sdk` at `.github/printer-sdk-ref`, from which CI,
+  the workflows and the Docker image build the WASM printer SDK
+  (`@makersbrain/printer-sdk`) without its Studio code, with
+  `npm run build:printers`;
 - `MakersBrain/mb-studio-sdk` at `.github/studio-sdk-ref`, which holds the
   Studio document schemas, fixtures and v5 corpus that the model types, the
   corpus check and the tests read, and from which CI, the workflows and the
-  Docker image also build the WASM Studio SDK (`@makersbrain/studio-sdk`,
-  which the editor does not load yet).
+  Docker image build the WASM Studio SDK (`@makersbrain/studio-sdk`) with
+  `npm run build`.
+
+The editor footer shows the Studio SDK's build as `sdk-<version>`; its tooltip
+names both builds.
 
 A change that spans repositories therefore lands in the SDK first:
 
