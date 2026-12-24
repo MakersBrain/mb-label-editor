@@ -317,6 +317,31 @@ field on the label, in field mapping, in batch output and in the CSV export
 (which can leave them out). The sheet shows them read-only with a formula
 editor.
 
+## Artwork for a print shop
+
+On **Home**, **Print shop** starts a design at the size a VistaPrint product is
+printed at. Choose the country (France, United Kingdom or United States), then
+the product: business cards, flyers, postcards, stickers, product labels, hang
+tags or thank-you cards. Each country has its own sizes, and not every product
+is listed for every country.
+
+The canvas shows three lines:
+
+- The solid line is the finished edge, where the piece is cut.
+- The dashed line outside it is the bleed. Extend backgrounds and pictures to
+  this line, so that no white edge shows if the cut is slightly off.
+- The dashed line inside it is the safe area. Keep text and logos within it.
+
+**File → Export print PNG** downloads the design in colour at 300 DPI with the
+bleed included and without the guide lines. Upload that file on the shop's own
+site and check its preview before you order. A two-sided piece needs one design
+for each side.
+
+The PNG is RGB; the shop converts it to its inks, so strong colours can print
+duller than on screen. The sizes were read from VistaPrint's templates in
+December 2026: if its preview shows a different size, follow the preview. Studio
+is not affiliated with VistaPrint.
+
 ## Printing on label sheets
 
 Use **Print → Label sheet…** to place the current label on adhesive sheets for

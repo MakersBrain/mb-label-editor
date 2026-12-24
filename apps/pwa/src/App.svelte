@@ -17,6 +17,7 @@
     createEditorStore,
     defaultDocument,
     downloadBytes,
+    exportPrintPng,
     exportSvg,
     prepareDocumentForOutput,
     printCurrentLabel,
@@ -405,6 +406,18 @@
       status = message(error);
     }
   }
+  /** The colour image a print shop takes. The other PNG is the thermal printer's own dots. */
+  async function exportPrintImage() {
+    try {
+      const prepared = await prepareCurrent();
+      const image = await exportPrintPng(prepared.document);
+      const name = editor.document.title.trim() || 'Untitled';
+      downloadBytes(image.bytes, { filename: `${name}-print.png`, mimeType: 'image/png' });
+      status = `Exported print PNG: ${image.width} × ${image.height} pixels at ${image.dpi} DPI.`;
+    } catch (error) {
+      status = message(error);
+    }
+  }
   async function print() {
     if (printing) return;
     printing = true;
@@ -659,6 +672,7 @@
                 disabled={!!outputSettingsError}
                 title={outputSettingsError || undefined}>Export PDF</button
               >
+              <button onclick={exportPrintImage}>Export print PNG</button>
               <button onclick={exportSvgFile}>Export SVG</button>
               <hr />
               <label
@@ -749,7 +763,10 @@
         {#snippet laposte()}{@render laposteOutput()}{/snippet}
         {#snippet output()}
           <div class="export-output">
-            <p>Download this design. PNG and PDF use the selected printer's resolution.</p>
+            <p>
+              Download this design. PNG and PDF use the selected printer's resolution. For a print shop, use print PNG:
+              full colour at 300 DPI, with the bleed.
+            </p>
             <div class="export-actions">
               <button
                 onclick={() => exportFile('png')}
@@ -761,6 +778,7 @@
                 disabled={!!outputSettingsError}
                 title={outputSettingsError || undefined}>Export PDF</button
               >
+              <button onclick={exportPrintImage}>Export print PNG</button>
               <button onclick={exportSvgFile}>Export SVG</button>
               <button onclick={exportJson} disabled={!!outputSettingsError} title={outputSettingsError || undefined}
                 >{routes.workingCopy ? 'Export JSON with records' : 'Export JSON'}</button
