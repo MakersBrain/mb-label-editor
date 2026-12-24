@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test as base, type Page } from '@playwright/test';
 import { openPanel } from './panels.js';
+import { serveRelease } from './release-server.js';
 
 /**
  * The engine worker of E2-28: the printer SDK's document calls run in apps/pwa/src/app/engine-worker.ts, behind the
@@ -206,6 +207,209 @@ test('the equivalence fixture renders to the same bytes through the worker as on
   expect(result.pdf[0]).toBe(result.pdf[1]);
   expect(result.rgba[0]).toBe(result.rgba[1]);
   expect(result.packed).toEqual([fixture.expectedPackedHex, fixture.expectedPackedHex]);
+});
+
+// Story E2-33: the worker host in every Playwright engine. Firefox and WebKit run this spec in CI's engines job and in
+// the pinned image (`npm run test:engines`); docs/engine-worker-browsers.md records what each engine does.
+
+/**
+ * Whether the worker's `ready` carries the compiled module in each engine (E2-29: the page compiles it itself where
+ * it does not), as Playwright 1.62.1's builds behave. docs/engine-worker-browsers.md records the same table.
+ */
+const READY_CARRIES_MODULE: Record<string, boolean> = { chromium: true, firefox: true, webkit: true };
+
+type EngineMessage = {
+  from: 'page' | 'worker';
+  type: unknown;
+  id: unknown;
+  method: unknown;
+  module: boolean;
+  code: unknown;
+};
+
+/**
+ * Keeps a summary of each message between the page and the engine worker in `window.__mbEngineMessages` (an init
+ * script, so it works in the release build too): who sent it, its type, call id and method, whether it carried a
+ * compiled module, and the code of its error. A message the page could not deserialize shows as `messageerror`.
+ */
+function recordEngineMessages() {
+  const log: EngineMessage[] = ((window as unknown as { __mbEngineMessages: EngineMessage[] }).__mbEngineMessages = []);
+  const summary = (from: EngineMessage['from'], data: unknown): EngineMessage => {
+    const message = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
+    const error = message.error as { code?: unknown } | undefined;
+    const module = message.module instanceof WebAssembly.Module;
+    return { from, type: message.type, id: message.id, method: message.method, module, code: error?.code };
+  };
+  // No class fields: Playwright's transform of an init script would call helpers the page lacks.
+  const engines = new WeakSet<Worker>();
+  class RecordedWorker extends Worker {
+    constructor(url: string | URL, options?: WorkerOptions) {
+      super(url, options);
+      if (!String(url).includes('engine-worker')) return;
+      engines.add(this);
+      this.addEventListener('message', (event) => log.push(summary('worker', event.data)));
+      this.addEventListener('messageerror', () => log.push(summary('worker', { type: 'messageerror' })));
+    }
+    postMessage(message: unknown, transfer?: Transferable[] | StructuredSerializeOptions) {
+      if (engines.has(this)) log.push(summary('page', message));
+      super.postMessage(message, transfer as Transferable[]);
+    }
+  }
+  window.Worker = RecordedWorker;
+}
+const engineMessages = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __mbEngineMessages: EngineMessage[] }).__mbEngineMessages);
+/** How the worker started, from the messages recorded: `ready` (with or without the module) or its failure. */
+const engineStarts = async (page: Page) =>
+  (await engineMessages(page))
+    .filter(({ from, type }) => from === 'worker' && ['ready', 'start-failed', 'messageerror'].includes(String(type)))
+    .map(({ type, module, code }) => ({ type, module, code }));
+
+/** Turns on the thermal preview in the editor, which the engine worker renders; the button waits for the engine. */
+async function renderThermalPreview(page: Page) {
+  await page
+    .getByRole('group', { name: 'Rendering mode' })
+    .getByRole('button', { name: 'Thermal preview' })
+    .click({ timeout: 30000 });
+  await expect(page.locator('canvas[aria-label="Exact thermal SDK preview"]')).toBeAttached({ timeout: 30000 });
+}
+/** Opens the release build in the editor, as a returning user would: the release server is an origin of its own. */
+const openEditor = (page: Page) => page.addInitScript(() => localStorage.setItem('mb-studio:view', 'editor'));
+
+test('the worker answers ready, with the compiled module where the engine posts one', async ({
+  page,
+  browserName,
+  withholdModule,
+}) => {
+  await page.addInitScript(recordEngineMessages);
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  const starts = await engineStarts(page);
+  test.info().annotations.push({ type: 'ready', description: JSON.stringify(starts) });
+  expect(starts).toEqual([
+    { type: 'ready', module: !withholdModule && READY_CARRIES_MODULE[browserName], code: undefined },
+  ]);
+});
+
+test('a cancelled queued call rejects with engine.cancelled and never runs in the worker', async ({ page }) => {
+  await page.addInitScript(recordEngineMessages);
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  const result = await page.evaluate(
+    async ({ base }) => {
+      const url = performance
+        .getEntriesByType('resource')
+        .map((entry) => entry.name)
+        .find((name) => new URL(name).pathname === '/src/app/printer-sdk.ts')!;
+      const { loadPrinterSdk } = (await import(url)) as typeof import('../../apps/pwa/src/app/printer-sdk.js');
+      const { defaultDocument } = await import(`${base}packages/studio-editor/dist/model/index.js`);
+      const sdk = await loadPrinterSdk();
+      const log = (window as unknown as { __mbEngineMessages: EngineMessage[] }).__mbEngineMessages;
+      const until = async (found: () => EngineMessage | undefined) => {
+        for (let tries = 0; tries < 600; tries++) {
+          const message = found();
+          if (message) return message;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        throw new Error('the engine worker never sent the message awaited');
+      };
+      window.__mbPerf!.reset();
+      // Three PDFs of 100 labels keep the worker busy, so the render posted after them waits in its queue.
+      const labels = Array.from({ length: 100 }, () => defaultDocument());
+      const busy = Promise.all(Array.from({ length: 3 }, () => sdk.exportPdf(labels)));
+      const controller = new AbortController();
+      const render = sdk.render(defaultDocument(), undefined, { signal: controller.signal }).then(
+        () => 'resolved',
+        (error: unknown) => (error instanceof DOMException ? [error.name, error.message] : String(error)),
+      );
+      const posted = await until(() => log.find(({ from, method }) => from === 'page' && method === 'render'));
+      controller.abort();
+      // The page rejects at once; the worker drops the call from its queue and answers its own error.
+      const rejected = await render;
+      const answer = await until(() => log.find(({ from, id }) => from === 'worker' && id === posted.id));
+      await busy;
+      const worker = [...window.__mbPerf!.worker];
+      return { rejected, answer: { type: answer.type, code: answer.code }, worker };
+    },
+    { base: `/@fs${root}` },
+  );
+  expect(result.rejected).toEqual(['AbortError', 'The call was cancelled.']);
+  expect(result.answer).toEqual({ type: 'error', code: 'engine.cancelled' });
+  expect(result.worker.filter((name) => name === 'renderBatchPdf')).toHaveLength(3);
+  expect(result.worker).not.toContain('renderPng');
+});
+
+test('the worker serves offline after one online start of the release build', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.slow();
+  const release = await serveRelease();
+  try {
+    await page.addInitScript(recordEngineMessages);
+    await openEditor(page);
+    // One online start: the service worker installs, precaching the engine, and the engine worker starts.
+    await page.goto(release.url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => engineStarts(page), { timeout: 20000 }).toHaveLength(1);
+    // Offline: the server drops every request. Playwright's WebKit fails any navigation while the context is set
+    // offline, even one the service worker answers, so there the stopped server alone stands for the network.
+    release.down = true;
+    if (browserName !== 'webkit') await context.setOffline(true);
+    const failed: string[] = [];
+    page.on('requestfailed', (request) => failed.push(request.url()));
+    await page.reload();
+    // The engine starts from the precache first, so a file missing there fails here, naming the start.
+    await expect
+      .poll(async () => (await engineStarts(page)).map(({ type }) => type), { timeout: 20000 })
+      .toEqual(['ready']);
+    await renderThermalPreview(page);
+    expect(failed).toEqual([]);
+  } finally {
+    await context.setOffline(false);
+    await release.close();
+  }
+});
+
+/**
+ * The Content-Security-Policy a deployment could set without changing the app: scripts and workers from the app's
+ * origin, and WebAssembly compilation. mb-studio sets none today; docs/engine-worker-browsers.md says why each part.
+ */
+const POLICY = "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'";
+
+test('the engine runs under a strict Content-Security-Policy, which it would break without wasm-unsafe-eval', async ({
+  page,
+  withholdModule,
+}) => {
+  test.slow();
+  const policies = [POLICY, "script-src 'self'; worker-src 'self'"];
+  const [release, strict] = await Promise.all(
+    policies.map((policy) => serveRelease({ 'content-security-policy': policy })),
+  );
+  try {
+    await page.addInitScript(recordEngineMessages);
+    // The document's violations only: the worker's are not reported here, and its ready or start-failed covers it.
+    await page.addInitScript(() => {
+      const violations: string[] = ((window as unknown as { __violations: string[] }).__violations = []);
+      document.addEventListener('securitypolicyviolation', (event) =>
+        violations.push(`${event.effectiveDirective} ${event.blockedURI}`),
+      );
+    });
+    await openEditor(page);
+    await page.goto(release.url);
+    await renderThermalPreview(page);
+    expect(await engineStarts(page)).toEqual([{ type: 'ready', module: !withholdModule, code: undefined }]);
+    expect(await page.evaluate(() => (window as unknown as { __violations: string[] }).__violations)).toEqual([]);
+
+    // The control: without 'wasm-unsafe-eval' the worker cannot compile the module, so the policy is in force.
+    await page.goto(strict.url);
+    await expect
+      .poll(async () => (await engineStarts(page)).map(({ type }) => type), { timeout: 20000 })
+      .toEqual(['start-failed']);
+  } finally {
+    await Promise.all([release.close(), strict.close()]);
+  }
 });
 
 test('a sheet PDF export still reports its time, and a failed one its code, in the status line', async ({ page }) => {
