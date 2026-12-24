@@ -155,12 +155,14 @@ describe('createWorkerSdk and serveEngine', () => {
     const { sdk, worker, page } = connect();
     const [printer] = await sdk.printerDefinitions();
     const pixels = Uint8Array.of(0b1010_0000);
+    // The pixels as the worker rendered them, kept on its side of the channel.
+    const rendered: Uint8Array[] = [];
     worker.renderMonoPage.mockImplementation((): SdkMonoPage => ({
       kind: 'mono',
       width: 8,
       height: 1,
       dpi: 203,
-      pixels: pixels.slice(),
+      pixels: rendered[rendered.push(pixels.slice()) - 1],
       media: { widthUm: 1_000, heightUm: 125, continuous: false },
     }));
     const planned: SdkMonoPage[][] = [];
@@ -187,11 +189,15 @@ describe('createWorkerSdk and serveEngine', () => {
         media: { widthUm: 1_000, heightUm: 125, continuous: false },
       },
     ]);
+    // Moved, not copied: the worker's buffer is detached once the page has crossed.
+    expect(rendered).toHaveLength(1);
+    expect(rendered[0].byteLength).toBe(0);
 
     const brother = { ...printer, protocols: ['brother'] };
     await sdk.planBatch!([document, defaultDocument()], brother, { copies: 1 });
     expect(worker.renderMonoPage).toHaveBeenCalledTimes(3);
     expect(planned[1]).toHaveLength(2);
+    expect(rendered.map((page) => page.byteLength)).toEqual([0, 0, 0]);
     expect(JSON.parse(page.plan.mock.calls[1][2] as string)).toMatchObject({ batch: true });
   });
 
