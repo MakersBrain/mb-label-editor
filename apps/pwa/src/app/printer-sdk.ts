@@ -50,10 +50,11 @@ function startEngineWorker(): EngineWorkerEndpoint {
     perf.worker.push(data.name);
     if (data.name !== perf.crashOn) return;
     // Killed as the call starts there. A terminated worker tells the page nothing, so the test reports the death
-    // as the browser reports a worker that throws an error it does not catch.
+    // as the browser reports a worker that throws an error it does not catch. The event goes first: WebKit drops
+    // an event dispatched on a worker it has terminated (docs/engine-worker-browsers.md).
     perf.crashOn = undefined;
-    worker.terminate();
     worker.dispatchEvent(new Event('error'));
+    worker.terminate();
   });
   return countedWorker(worker, perf);
 }
