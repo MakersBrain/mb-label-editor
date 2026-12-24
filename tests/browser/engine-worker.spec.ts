@@ -612,9 +612,26 @@ test('the worker serves offline after one online start of the release build', as
     await page.goto(release.url);
     await page.evaluate(() => navigator.serviceWorker.ready);
     await expect.poll(() => engineStarts(page), { timeout: 20000 }).toHaveLength(1);
-    // Offline: the server drops every request. Playwright's WebKit fails any navigation while the context is set
-    // offline, even one the service worker answers, so there the stopped server alone stands for the network.
-    release.down = true;
+    // The online start ends once the service worker controls the page and the page has loaded the Studio glue of its
+    // inline host, which it imports only after a `ready` that carries the module. Going offline sooner fails a request
+    // of the online start: the glue still on its way, from the network while the page is not yet controlled, or
+    // aborted by the reload.
+    const [{ module: inlineHost }] = await engineStarts(page);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => ({
+            controlled: navigator.serviceWorker.controller !== null,
+            glue: performance
+              .getEntriesByType('resource')
+              .some(({ name }) => /\/assets\/mb_studio_wasm-[^/]*\.js$/.test(name)),
+          })),
+        { timeout: 20000 },
+      )
+      .toEqual({ controlled: true, glue: inlineHost });
+    // Offline: the server stops. Playwright's WebKit fails any navigation while the context is set offline, even one
+    // the service worker answers, so there the stopped server alone stands for the network.
+    await release.stop();
     if (browserName !== 'webkit') await context.setOffline(true);
     const failed: string[] = [];
     page.on('requestfailed', (request) => failed.push(request.url()));
@@ -665,12 +682,12 @@ test('a PDF import that could not fetch the PDF module fails alone, and the next
     const status = laposte.locator('p[aria-live="polite"]');
     const broken = { name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF') };
     // The server stops: the module cannot be fetched, and the import fails with the fetch's error.
-    release.down = true;
+    await release.stop();
     await laposte.locator('input[type=file]').setInputFiles(broken);
     await expect(status).not.toBeEmpty({ timeout: 20000 });
     await expect(status).not.toContainText('PDF is malformed');
     // The server runs again: the same worker fetches the module, and the module reads the file.
-    release.down = false;
+    await release.start();
     await laposte.locator('input[type=file]').setInputFiles([]);
     await laposte.locator('input[type=file]').setInputFiles(broken);
     await expect(status).toHaveText('The PDF is malformed or not supported.', { timeout: 20000 });
