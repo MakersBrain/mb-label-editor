@@ -5,10 +5,12 @@
  * in `ready`; the page only instantiates it (`startWorkerSdk`), and never compiles it: where `ready` carries no module,
  * the page has no inline host. The host loads the module, because this package depends on neither SDK (E0-16).
  *
- * In E2 the inline host makes one call, `buildInfo`, as it starts. Its resource store, keyed by SHA-256, holds the
- * fonts its calls read (`putResource` takes the media type), and so stays empty until `measureText` arrives in E4;
- * `evaluate` arrives in E3.
+ * The inline host evaluates templates (`evaluate`, story E2-39), synchronously, in the module's `evaluate`. The editor
+ * keeps the TypeScript evaluator (`core/template/evaluate.ts`) until E3 switches to the engine's and deletes it. Its
+ * resource store, keyed by SHA-256, holds the fonts its calls read (`putResource` takes the media type), and so stays
+ * empty until `measureText` arrives in E4.
  */
+import type { EvaluationContext } from '../core/template/context.js';
 import { parseBuildInfo, type SdkBuildInfo, type StudioSdkWasm } from './printer-sdk-adapter.js';
 
 /** A resource the inline host holds: its bytes and media type. */
@@ -22,9 +24,57 @@ export interface InlineHost {
   readonly buildInfo: SdkBuildInfo;
   /** The resources the inline host holds, by SHA-256: none in E2. */
   readonly resources: ReadonlyMap<string, InlineResource>;
+  /**
+   * `Engine.evaluate`: evaluates a `{{field}}` template against a record in the module, synchronously, with the result
+   * of the TypeScript evaluator (`evaluateTemplate`). `now` is sent as `currentDate` (`evaluationContextJson`). It
+   * throws what the module throws: the Rust error's text, as the TypeScript evaluator's message, until E2-36 gives
+   * the Studio module's errors their codes.
+   */
+  evaluate(source: string, context: EvaluationContext): string;
+}
+
+/**
+ * The first calls the inline host makes, as it starts: in the worker's warm-up (`serveEngine`), they make V8 compile
+ * the functions `evaluate` runs before the module is posted, so the page's first call does not stall it (spike S3).
+ * Between them they run every transform and a failure, and each must give its result, or the host does not start.
+ */
+const WARM_UP: readonly { source: string; context: EvaluationContext; result: string | undefined }[] = [
+  {
+    source:
+      '{{name|trim|upper|lower|ascii|prefix:"<"|suffix:">"}} {{missing|default:"-"}} {{empty|if-empty:none:some}} ' +
+      '{{name|trim|if-eq:Ada:yes:no}} {{amount|number:2}} {{amount|decimals:1}} {{@date|date:%d/%m/%Y %%}}',
+    context: { record: { name: ' Ada ', empty: '', amount: '2.675' }, locale: 'fr', currentDate: '2026-12-24' },
+    result: '<ada> - none yes 2,68 2,7 24/12/2026 %',
+  },
+  // An unknown field fails: the module builds and throws its error.
+  { source: '{{nobody}}', context: { record: {} }, result: undefined },
+];
+
+/**
+ * The JSON context the Studio module's `evaluate` takes: the record, the locale and `currentDate`, which is `now`'s
+ * UTC date where `currentDate` is absent, as the TypeScript evaluator reads them; the module takes no `now`. Absent
+ * values stay absent, and the module then uses `en` and `1970-01-01`, as the TypeScript evaluator does.
+ */
+export function evaluationContextJson(context: EvaluationContext): string {
+  const currentDate = context.currentDate ?? context.now?.toISOString().slice(0, 10);
+  return JSON.stringify({ record: context.record, locale: context.locale, currentDate });
 }
 
 /** Makes the inline host of an initialised instance of the Studio module, and makes the calls it makes as it starts. */
-export function createInlineHost(studio: Pick<StudioSdkWasm, 'buildInfo'>): InlineHost {
-  return { buildInfo: parseBuildInfo(studio.buildInfo()), resources: new Map() };
+export function createInlineHost(studio: Pick<StudioSdkWasm, 'buildInfo' | 'evaluate'>): InlineHost {
+  const buildInfo = parseBuildInfo(studio.buildInfo());
+  const evaluate = (source: string, context: EvaluationContext) =>
+    studio.evaluate(source, evaluationContextJson(context));
+  for (const { source, context, result } of WARM_UP) {
+    let value: string | undefined;
+    try {
+      value = evaluate(source, context);
+    } catch (error) {
+      // A trap is no template error: the instance may not be used again.
+      if (error instanceof WebAssembly.RuntimeError) throw error;
+      value = undefined;
+    }
+    if (value !== result) throw new Error('The Studio module evaluates templates differently.');
+  }
+  return { buildInfo, resources: new Map(), evaluate };
 }

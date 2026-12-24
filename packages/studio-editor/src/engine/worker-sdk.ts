@@ -323,12 +323,9 @@ export async function compileModule(source: Response | PromiseLike<Response>): P
 /**
  * Makes the calls the inline host makes on its own instance once, in the worker, before the module is posted: V8
  * compiles each WebAssembly function on its first call and keeps the code in the module, so the page instantiates a
- * module whose functions are compiled already, and its first calls do not stall it (spike S3). In E2 the inline host
- * makes one call as it starts, `buildInfo`; the calls E3 and E4 give it (`evaluate`, `measureText`) join the warm-up
- * then. A call that fails has compiled what it ran all the same.
- *
- * Until then this is a placeholder: `createInlineHost` only calls `buildInfo` again, which the worker's start ran
- * already. It holds the place where E2-39 and E4 add the inline host's calls, so the page never meets a cold one.
+ * module whose functions are compiled already, and its first calls do not stall it (spike S3). The inline host makes
+ * its calls as it starts (`createInlineHost`): `buildInfo`, and `evaluate` (story E2-39) on templates that run every
+ * transform and a failure; E4 adds `measureText` there. A call that fails has compiled what it ran all the same.
  */
 function warmUp(studio: StudioSdkWasm): void {
   try {
