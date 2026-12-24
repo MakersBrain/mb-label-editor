@@ -103,7 +103,8 @@ export function resourceMissingError(path: WirePath): EngineError {
   return {
     version: 1,
     code: RESOURCE_MISSING,
-    message: 'A resource the call refers to is not in the engine worker.',
+    // The Studio module's message for the code (story E2-35), so the page shows one message for either.
+    message: 'A resource the call refers to is not in the label engine.',
     ...(field && { details: { field } }),
   };
 }

@@ -74,7 +74,7 @@ export interface EngineErrorDetails {
  * (`host.ts`) adds two codes of its own: `engine.cancelled`, for a call whose `AbortSignal` fired, and
  * `engine.unknown`, which stands for any thrown or received value that is not an `EngineError`, so that value is never
  * shown or logged. The page's worker client adds `engine.crashed` (`crashedError`). mb-studio-sdk's
- * `docs/engine-api.md` lists `engine.cancelled` and gains `engine.unknown` and `engine.crashed` in E2-36.
+ * `docs/engine-api.md` lists these three with the Studio module's own codes (story E2-36, `studio-errors.ts`).
  */
 export interface EngineError {
   version: 1;

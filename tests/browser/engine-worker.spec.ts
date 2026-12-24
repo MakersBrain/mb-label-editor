@@ -549,7 +549,7 @@ test('a sheet PDF export still reports its time, and a failed one its code, in t
   const statuses = await page.evaluate(() => (window as unknown as { __statuses: string[] }).__statuses);
   expect(statuses.some((text) => /Sheet PDF built in \d+ ms\./.test(text))).toBe(true);
 
-  // A sheet export the SDK refuses: its diagnostics name the SDK's code. The SDK is the app's own, which reports to
+  // A sheet export the SDK refuses, with its code's fixed message (story E2-36): its diagnostics name the SDK's code. The SDK is the app's own, which reports to
   // the status line: the module as the app loaded it (the dev server may add a query to its URL).
   const error = await page.evaluate(async () => {
     const url = performance
@@ -570,27 +570,29 @@ test('a sheet PDF export still reports its time, and a failed one its code, in t
       (reason: unknown) => [reason instanceof Error, reason instanceof Error ? reason.message : String(reason)],
     );
   });
-  expect(error).toEqual([true, 'sheet DPI must be positive']);
+  expect(error).toEqual([true, 'The sheet resolution must be positive.']);
   await expect(page.locator('footer')).toContainText('Sheet export failed (sheet.invalid_dpi).');
 });
 
-test("an SDK error reaches the status line with today's text", async ({ page }) => {
+test("an SDK error reaches the status line with its code's fixed message", async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
   const broken = { name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF') };
-  // The Rust error's text, which the SDK throws as a string: the asset import shows it as it is...
+  // The SDK rejects with the code `pdf.invalid` and its fixed message (story E2-36), where it threw the Rust error's
+  // text before: the asset import shows the message...
   await openPanel(page, 'Assets');
   await page.locator('input[type=file][accept*="application/pdf"]').first().setInputFiles(broken);
   await expect(page.getByRole('status').filter({ hasText: 'PDF is malformed' })).toHaveText(
-    'PDF is malformed or unsupported',
+    'The PDF is malformed or not supported.',
   );
-  // ...and so does the La Poste panel, which shows `String(error)`: a string, not an Error ("Error: ...").
+  // ...and so does the La Poste panel, which shows `String(error)`: the message alone, not "Error: ...".
   await page.getByRole('group', { name: 'Workspace' }).getByRole('button', { name: 'Review', exact: true }).click();
   await page.getByRole('tablist', { name: 'Output' }).getByRole('tab', { name: 'La Poste sheets' }).click();
   const laposte = page.getByRole('tabpanel', { name: 'La Poste sheets' });
   await laposte.locator('input[type=file]').setInputFiles(broken);
-  await expect(laposte).toContainText('PDF is malformed or unsupported');
-  await expect(laposte).not.toContainText('Error: PDF');
+  await expect(laposte).toContainText('The PDF is malformed or not supported.');
+  await expect(laposte).not.toContainText('Error: The PDF');
+  await expect(laposte).not.toContainText('StudioSdkError');
 });
 
 test("a fixed message of the adapter reaches the canvas's preview error", async ({ page }) => {
