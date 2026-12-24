@@ -480,7 +480,10 @@ describe('engine host types', () => {
       'executePlan' | 'statusPlan' | 'parseStatus' | 'mediaPresets' | 'printerDefinitions' | 'plan' | 'planBatch'
     >();
     // The v6 validation (E2-40) is the worker's too, typed as `Engine.validate`.
-    expectTypeOf<Exclude<DocumentMethod, Methods<BrowserSdk>>>().toEqualTypeOf<'renderMonoPages' | 'validateV6'>();
+    expectTypeOf<Exclude<DocumentMethod, Methods<BrowserSdk>>>().toEqualTypeOf<
+      'renderMonoPages' | 'validateV6' | 'retainResources'
+    >();
+    expectTypeOf<DocumentMethods['retainResources']>().toEqualTypeOf<EngineMethods['retainResources']>();
     expectTypeOf<DocumentMethods['validateV6']>().toEqualTypeOf<{
       args: [json: Uint8Array, options: ValidateOptions];
       result: ValidationResult;
@@ -503,7 +506,7 @@ describe('engine host types', () => {
   it('finds the SdkCall where CALL_PARAMETERS says, and leaves it out of the arguments that cross (E2-30)', () => {
     type Calls = typeof CALL_PARAMETERS;
     expectTypeOf<{ [M in keyof Calls]: DocumentParameters<M>[Calls[M]] }>().toEqualTypeOf<{
-      [M in keyof Calls]: M extends 'validateV6' ? EngineCall | undefined : SdkCall | undefined;
+      [M in keyof Calls]: M extends 'validateV6' | 'retainResources' ? EngineCall | undefined : SdkCall | undefined;
     }>();
     expectTypeOf<{ -readonly [M in keyof Calls]: DocumentMethods[M]['args']['length'] }>().toEqualTypeOf<{
       render: 1 | 2;
@@ -512,6 +515,7 @@ describe('engine host types', () => {
       materializeRecord: 2 | 3;
       materializeZoneBatch: 3;
       validateV6: 2;
+      retainResources: 1;
     }>();
     expectTypeOf<DocumentMethods['render']['args']>().toEqualTypeOf<
       [document: LabelDocument, options?: { exactThermal?: boolean; record?: number }]

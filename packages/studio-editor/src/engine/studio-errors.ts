@@ -66,6 +66,7 @@ export const STUDIO_ERROR_CODES = [
   'resource.missing',
   'resource.hash_mismatch',
   'resource.too_large',
+  'resource.store_full',
 ] as const;
 
 /**

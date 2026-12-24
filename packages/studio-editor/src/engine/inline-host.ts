@@ -8,7 +8,8 @@
  * The inline host evaluates templates (`evaluate`, story E2-39), synchronously, in the module's `evaluate`. The editor
  * keeps the TypeScript evaluator (`core/template/evaluate.ts`) until E3 switches to the engine's and deletes it. Its
  * resource store, keyed by SHA-256, holds the fonts its calls read (`putResource` takes the media type), and so stays
- * empty until `measureText` arrives in E4.
+ * empty until `measureText` arrives in E4. `retainResources` (story E2-47) keeps in it, and in the module's own store,
+ * only the hashes the editor lists, as the engine worker does in its own.
  */
 import type { EvaluationContext } from '../core/template/context.js';
 import { isEngineError } from './engine.js';
@@ -34,6 +35,12 @@ export interface InlineHost {
    * again.
    */
   evaluate(source: string, context: EvaluationContext): string;
+  /**
+   * `Engine.retainResources` in this host (story E2-47): keeps in `resources` and in the module's store only the hashes
+   * in `keep`. It throws the module's `EngineError`, `request.invalid_json` for a list that is not one of SHA-256s,
+   * and then keeps everything; a trap is rethrown as it is.
+   */
+  retainResources(keep: readonly string[]): void;
 }
 
 /**
@@ -69,7 +76,9 @@ export function evaluationContextJson(context: EvaluationContext): string {
 }
 
 /** Makes the inline host of an initialised instance of the Studio module, and makes the calls it makes as it starts. */
-export function createInlineHost(studio: Pick<StudioSdkWasm, 'buildInfo' | 'evaluate'>): InlineHost {
+export function createInlineHost(
+  studio: Pick<StudioSdkWasm, 'buildInfo' | 'evaluate' | 'retainResources'>,
+): InlineHost {
   const buildInfo = parseBuildInfo(studio.buildInfo());
   if (typeof studio.evaluate !== 'function')
     throw new Error('The Studio module has no evaluate: its SDK predates story E2-39.');
@@ -92,5 +101,16 @@ export function createInlineHost(studio: Pick<StudioSdkWasm, 'buildInfo' | 'eval
     }
     if (value !== result) throw new Error('The Studio module evaluates templates differently.');
   }
-  return { buildInfo, resources: new Map(), evaluate };
+  const resources = new Map<string, InlineResource>();
+  const retainResources = (keep: readonly string[]) => {
+    try {
+      studio.retainResources(JSON.stringify(keep));
+    } catch (error) {
+      if (isTrap(error) || isEngineError(error)) throw error;
+      throw unknownError();
+    }
+    const kept = new Set(keep);
+    for (const sha256 of [...resources.keys()]) if (!kept.has(sha256)) resources.delete(sha256);
+  };
+  return { buildInfo, resources, evaluate, retainResources };
 }

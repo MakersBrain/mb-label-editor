@@ -38,6 +38,8 @@ interface ErrorCase {
   export: string;
   args: unknown[];
   error: EngineError;
+  /** A test-build feature the case needs (`small-store`, story E2-47): the shipped build skips it. */
+  feature?: string;
 }
 interface ErrorFixture {
   codes: { code: string; message: string }[];
@@ -52,6 +54,11 @@ const require = createRequire(import.meta.url);
 const studioSdkRoot = join(dirname(realpathSync(require.resolve('@makersbrain/studio-sdk/node'))), '../../../..');
 const fixture = JSON.parse(readFileSync(join(studioSdkRoot, 'fixtures/engine-errors.json'), 'utf8')) as ErrorFixture;
 const messages = new Map(fixture.codes.map(({ code, message }) => [code, message]));
+/**
+ * The cases the shipped build runs. A case that needs a test-build feature (`resource.store_full` needs `small-store`,
+ * whose store holds 1 KiB) runs in the SDK's own tests; its code still counts as covered.
+ */
+const shipped = fixture.cases.filter((test) => test.feature === undefined);
 
 const studio = studioNode as unknown as StudioSdkWasm & Record<string, (...args: unknown[]) => unknown>;
 const pdf = pdfNode as unknown as PdfSdkWasm & Record<string, (...args: unknown[]) => unknown>;
@@ -114,8 +121,8 @@ describe('the Studio module rejects with codes and fixed messages (E2-36)', () =
   });
 
   it('rejects every case with an EngineError of the fixture, which holds no value of the request', () => {
-    const codes = new Set<string>();
-    for (const test of fixture.cases) {
+    const codes = new Set(fixture.cases.filter((test) => test.feature !== undefined).map((test) => test.error.code));
+    for (const test of shipped) {
       const error = thrown(() => moduleOf(test)[test.export](...(readForms(test.args) as unknown[])));
       expect(isEngineError(error), test.name).toBe(true);
       expect(error, test.name).toEqual(test.error);
@@ -129,7 +136,7 @@ describe('the Studio module rejects with codes and fixed messages (E2-36)', () =
 
   it("throws each from the adapter as a StudioSdkError that reads as the code's message", () => {
     const adapted = { studio: withStudioErrors(studio), pdf: withStudioErrors(pdf) };
-    for (const test of fixture.cases) {
+    for (const test of shipped) {
       const module = moduleOf(test) === pdf ? adapted.pdf : adapted.studio;
       const error = thrown(() => module[test.export](...(readForms(test.args) as unknown[])));
       expect(error, test.name).toBeInstanceOf(StudioSdkError);

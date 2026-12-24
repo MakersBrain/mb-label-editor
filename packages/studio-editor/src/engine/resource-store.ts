@@ -23,16 +23,20 @@
  *   (a materialized record keeps the template's artwork) is listed with its key, and so is one whose data equals the
  *   data the worker wrote back under the same `sha256`, which the worker empties; the page writes each back from the
  *   arguments it sent. A resource the worker made (a La Poste stamp) comes back whole.
- * - **A key the worker lacks.** The module's store keeps everything put into it for as long as the worker lives
- *   (story E2-42 decides an eviction rule); what the worker keeps of its own has a size cap and drops the entry used
- *   longest ago. A call that names a key the worker lacks fails with `resource.missing` before the adapter runs; the
- *   page forgets the keys of that call, puts them again and retries once. A key that another failed call has already
- *   put again since this call was shared is not forgotten twice, so calls that fail together put each resource again
- *   once. A module that answers `resource.missing` for a resource the call left to its store fails the call the same
- *   way, with the field of the page's data. One that answers it for data the page did not empty (a version 5 document
- *   that names stored bytes itself) gives the document's own error: the page retries only a `resource.missing` whose
- *   field is the path of data it shared, and passes any other on as it is. A new worker starts empty, and the page
- *   gives it a new sender, which holds nothing (E2-32).
+ * - **What the stores keep** (story E2-47). The module's store keeps what is put into it until `retainResources`
+ *   leaves its hash out, and refuses a put past its ceiling (256 MiB) with `resource.store_full`, which the worker
+ *   keeps as the other refusals. A retain the module accepts makes the worker forget each key whose hash it drops
+ *   (`ResourceStore.retain`), so the worker never counts as held a hash the module lacks, and drop each refusal for a
+ *   full store, so the next call that names it puts it again; the page then forgets those keys too
+ *   (`ResourceSender.retain`). What the worker keeps of its own has a size cap and drops the entry used longest ago.
+ * - **A key the worker lacks.** A call that names a key the worker lacks fails with `resource.missing` before the
+ *   adapter runs; the page forgets the keys of that call, puts them again and retries once. A key that another
+ *   failed call has already put again since this call was shared is not forgotten twice, so calls that fail together
+ *   put each resource again once. A module that answers `resource.missing` for a resource the call left to its store
+ *   fails the call the same way, with the field of the page's data. One that answers it for data the page did not
+ *   empty (a version 5 document that names stored bytes itself) gives the document's own error: the page retries only
+ *   a `resource.missing` whose field is the path of data it shared, and passes any other on as it is. A new worker
+ *   starts empty, and the page gives it a new sender, which holds nothing (E2-32).
  *
  * A resource's `sha256` is what its document says, not checked on the page (the module checks it). So a key stands
  * for the exact text the page put under it: the page shares a resource only when its data is the text it put under
@@ -190,6 +194,9 @@ class Lru<V> {
   constructor(budget: number) {
     this.#budget = budget;
   }
+  keys() {
+    return this.#entries.keys();
+  }
   get(key: string): V | undefined {
     const entry = this.#entries.get(key);
     if (!entry) return undefined;
@@ -260,6 +267,13 @@ export interface ResourceSender {
    * puts them again. A key put by a later share (another failed call's retry) is kept: that put is on its way.
    */
   forget(keys: Iterable<string>, serial: number): void;
+  /**
+   * After the worker answered a `retainResources` of serial `serial` (story E2-47): forgets every text key whose hash
+   * is not in `keep`, and the keys the worker `dropped`, so the next call that names one puts it again. A key put by a
+   * later share is kept, as for `forget`: the worker ran the retain before that put. Byte keys are the worker's own,
+   * which no retain drops.
+   */
+  retain(keep: ReadonlySet<string>, dropped: Iterable<string>, serial: number): void;
   /** Writes back, in a result, the data the worker emptied, from the arguments of its call. */
   restore(value: unknown, shared: WireResource[], local: Map<string, string | Uint8Array>): void;
 }
@@ -281,6 +295,14 @@ export function createResourceSender(budget = RESOURCE_STORE_BUDGET): ResourceSe
     if (key.startsWith(BYTES)) return;
     const sha256 = key.slice(0, 64);
     if (key === textKey(sha256)) generations.set(sha256, (generations.get(sha256) ?? 0) + 1);
+  };
+  const forget = (keys: Iterable<string>, serial: number) => {
+    for (const key of keys) {
+      const entry = held.peek(key);
+      if (entry && entry.serial > serial) continue;
+      held.delete(key);
+      retire(key);
+    }
   };
   return {
     digest(args) {
@@ -340,13 +362,10 @@ export function createResourceSender(budget = RESOURCE_STORE_BUDGET): ResourceSe
       held.trim(new Set(local.keys())).forEach(retire);
       return { resources: { puts, shared }, local, serial };
     },
-    forget(keys, serial) {
-      for (const key of keys) {
-        const entry = held.peek(key);
-        if (entry && entry.serial > serial) continue;
-        held.delete(key);
-        retire(key);
-      }
+    forget,
+    retain(keep, dropped, serial) {
+      const freed = [...held.keys()].filter((key) => !key.startsWith(BYTES) && !keep.has(key.slice(0, 64)));
+      forget([...freed, ...dropped], serial);
     },
     restore(value, shared, local) {
       for (const { path, key } of shared) {
@@ -397,7 +416,17 @@ export interface ResourceStore {
    * all again, and each goes into the module.
    */
   missing(call: ReceivedCall, sha256: string | undefined): EngineError | undefined;
+  /**
+   * After the module's `retainResources` kept only `keep` (story E2-47): forgets each text key and hash it dropped,
+   * drops each key the module refused with `resource.store_full`, so the next put of it reaches the module, which may
+   * have room again, and drops refused text whose hash is not in `keep`. Returns the keys dropped, for the page to
+   * forget. Byte arguments stay: the module never held them.
+   */
+  retain(keep: ReadonlySet<string>): string[];
 }
+
+/** The module's refusal of a put past its store's ceiling (story E2-47). */
+export const RESOURCE_STORE_FULL = 'resource.store_full';
 
 const isResourceError = (error: unknown) =>
   typeof error === 'object' &&
@@ -460,6 +489,8 @@ export function createResourceStore(module: ResourceModule, budget = RESOURCE_ST
   const hashes = new Set<string>();
   // The byte arguments, and the text the module refused, which the worker writes back itself.
   const kept = new Lru<string | Uint8Array>(budget);
+  // The keys of `kept` the module refused with `resource.store_full`: a retain may free room for them.
+  const full = new Set<string>();
   const put = async (key: string, data: string, mediaType: string) => {
     // Bytes over the module's limit are refused there; refused here, they never grow its memory.
     const bytes = (data.length / 4) * 3 - 2 > MAX_RESOURCE_BYTES ? undefined : canonicalBytes(data);
@@ -477,6 +508,7 @@ export function createResourceStore(module: ResourceModule, budget = RESOURCE_ST
       } catch (error) {
         // A trap is not a refusal: the call fails with it.
         if (!isResourceError(error)) throw error;
+        if ((error as { code: string }).code === RESOURCE_STORE_FULL) full.add(key);
       }
     }
     kept.set(key, data, data.length);
@@ -537,6 +569,22 @@ export function createResourceStore(module: ResourceModule, budget = RESOURCE_ST
       // into it again, not only that one.
       for (const hash of stored.keys()) hashes.delete(hash);
       return resourceMissingError(entry.path);
+    },
+    retain(keep) {
+      const dropped: string[] = [];
+      for (const key of held)
+        if (!keep.has(key.slice(0, 64))) {
+          held.delete(key);
+          dropped.push(key);
+        }
+      for (const hash of hashes) if (!keep.has(hash)) hashes.delete(hash);
+      for (const key of [...kept.keys()]) {
+        if (key.startsWith(BYTES) || (keep.has(key.slice(0, 64)) && !full.has(key))) continue;
+        kept.delete(key);
+        dropped.push(key);
+      }
+      full.clear();
+      return dropped;
     },
   };
 }

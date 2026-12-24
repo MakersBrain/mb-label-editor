@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serialize } from 'node:v8';
+import { crc32, deflateSync } from 'node:zlib';
 import * as printerNode from '@makersbrain/printer-sdk/node';
 import * as studioNode from '@makersbrain/studio-sdk/node';
 import { PDFDocument } from 'pdf-lib';
@@ -18,6 +20,7 @@ import {
   type PrinterSdkWasm,
   type StudioSdkWasm,
 } from '../src/engine/printer-sdk-adapter.js';
+import { createResourceRetainer } from '../src/engine/resource-retainer.js';
 import { createResourceSender, createResourceStore } from '../src/engine/resource-store.js';
 import { fromSdkDocument } from '../src/engine/sdk-document.js';
 import { createWorkerSdk, serveEngine, type EngineWorkerEndpoint, type PageSdk } from '../src/engine/worker-sdk.js';
@@ -876,4 +879,252 @@ describe('cancelled calls and resources (E2-30)', () => {
     expect(error).toBeInstanceOf(DOMException);
     expect(error).toMatchObject({ name: 'AbortError', message: 'The call was cancelled.' });
   });
+});
+
+describe('a worker without crypto.subtle (E2-46)', () => {
+  const resource = (sha: string, data: string) => ({
+    version: 4,
+    resources: [{ id: sha, name: 'a.png', mimeType: 'image/png', sha256: sha, data }],
+  });
+  for (const mode of ['absent', 'rejects'] as const)
+    it(`puts a re-put into the module when subtle is ${mode}, and the call reads the store`, async () => {
+      const sender = createResourceSender(4_000);
+      const module = spied();
+      const store = createResourceStore(module, 4_000);
+      const pattern = (seed: number) => new Uint8Array(1_501).map((_, index) => (index * seed + 1) % 251);
+      const [a, b] = [encoded(pattern(23)), encoded(pattern(29))];
+      const send = async (value: unknown) => {
+        const args = structuredClone(value);
+        const { resources } = sender.share(args, new Map());
+        await store.receive(args, resources);
+        return { args, keys: resources.puts.map(({ key }) => key) };
+      };
+      await send([resource(a.sha256, a.data)]);
+      // B pushes A out of the page's set.
+      await send([resource(b.sha256, b.data)]);
+      if (mode === 'absent') vi.stubGlobal('crypto', {});
+      else vi.spyOn(globalThis.crypto.subtle, 'digest').mockRejectedValue(new Error('refused'));
+      try {
+        // Without a SHA-256 of its own, the worker puts A again; the module accepts the bytes it holds.
+        const again = await send([resource(a.sha256, a.data)]);
+        expect(again.keys).toEqual([`${a.sha256}.1`]);
+        expect(again.args).toEqual([resource(a.sha256, '')]);
+        expect(module.putResource.mock.calls.map(([sha256]) => sha256)).toEqual([a.sha256, b.sha256, a.sha256]);
+        // Other bytes under A's hash are refused by the module and written back into the call.
+        const damaged = Buffer.from(pattern(31)).toString('base64');
+        await send([resource(b.sha256, b.data)]);
+        const refused = await send([resource(a.sha256, damaged)]);
+        expect(refused.args).toEqual([resource(a.sha256, damaged)]);
+      } finally {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+      }
+    });
+});
+
+// Story E2-47: the stores keep only what the open documents use, under a ceiling.
+
+/** A 1x1 PNG of `grey`, padded to `size` bytes with a text chunk, and its SHA-256: a resource that renders. */
+function smallPng(grey: number, size: number) {
+  const chunk = (type: string, body: Buffer) => {
+    const head = Buffer.alloc(4);
+    head.writeUInt32BE(body.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type, 'latin1'), body])));
+    return Buffer.concat([head, Buffer.from(type, 'latin1'), body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(1, 0);
+  header.writeUInt32BE(1, 4);
+  header.set([8, 0, 0, 0, 0], 8);
+  const parts = [
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.from([0, grey]))),
+  ];
+  const end = chunk('IEND', Buffer.alloc(0));
+  const used = parts.reduce((total, part) => total + part.length, 0) + end.length + 12;
+  parts.push(chunk('tEXt', Buffer.from(`pad\0${'x'.repeat(Math.max(0, size - used - 4))}`, 'latin1')), end);
+  return encoded(Buffer.concat(parts));
+}
+
+/** The product label with its one image replaced by `image`. */
+function labelWith(image: { data: string; sha256: string }): LabelDocument {
+  const document = label();
+  document.resources = [{ ...document.resources[0], data: image.data, sha256: image.sha256 }];
+  return document;
+}
+
+const STORE_FULL = {
+  version: 1,
+  code: 'resource.store_full',
+  message: 'The label engine has no room for more images or fonts.',
+};
+/**
+ * The Studio module with a store of `ceiling` bytes, as the SDK's `small-store` build has (1 KiB): the shipped module,
+ * whose own store holds 256 MiB, refusing a put past the ceiling with the module's own wire error.
+ */
+function ceilingModule(ceiling: number): StudioSdkWasm {
+  const sizes = new Map<string, number>();
+  const total = () => [...sizes.values()].reduce((sum, size) => sum + size, 0);
+  return {
+    ...wasm,
+    putResource(sha256, mediaType, bytes) {
+      if (!sizes.has(sha256) && bytes.byteLength > ceiling - total()) throw { ...STORE_FULL };
+      wasm.putResource(sha256, mediaType, bytes);
+      sizes.set(sha256, bytes.byteLength);
+    },
+    retainResources(keepJson) {
+      wasm.retainResources(keepJson);
+      const keep = new Set(JSON.parse(keepJson) as string[]);
+      for (const sha256 of [...sizes.keys()]) if (!keep.has(sha256)) sizes.delete(sha256);
+    },
+  };
+}
+
+/** The SDK's Studio module built with `small-store`, where `MB_STUDIO_SDK_SMALL_STORE` names its Node bindings. */
+const smallStoreBuild = process.env.MB_STUDIO_SDK_SMALL_STORE;
+
+describe('retaining only the open documents resources (E2-47)', () => {
+  const resource = (sha: string, data: string) => ({
+    resources: [{ id: sha, name: 'a.png', mimeType: 'image/png', sha256: sha, data }],
+  });
+
+  it('forgets on both sides what a retain drops, so the next call puts it again, and keeps the rest', async () => {
+    const sender = createResourceSender();
+    const module = spied();
+    const store = createResourceStore(module);
+    const [a, b] = [smallPng(10, 2_000), smallPng(20, 2_000)];
+    const send = async (value: unknown) => {
+      const args = structuredClone(value);
+      const { resources } = sender.share(args, new Map());
+      await store.receive(args, resources);
+      return { args, keys: resources.puts.map(({ key }) => key) };
+    };
+    await send([resource(a.sha256, a.data), resource(b.sha256, b.data)]);
+    // The module keeps A alone; the worker then forgets B, and the page with it.
+    module.retainResources(JSON.stringify([a.sha256]));
+    const keep = new Set([a.sha256]);
+    const dropped = store.retain(keep);
+    expect(dropped).toEqual([b.sha256]);
+    sender.retain(keep, dropped, 1);
+    const next = await send([resource(a.sha256, a.data), resource(b.sha256, b.data)]);
+    expect(next.keys).toEqual([`${b.sha256}.1`]);
+    expect(next.args).toEqual([resource(a.sha256, ''), resource(b.sha256, '')]);
+    expect(module.putResource.mock.calls.map(([sha256]) => sha256)).toEqual([a.sha256, b.sha256, b.sha256]);
+  });
+
+  it('keeps on the page a key a later share put, as the worker runs the retain before it', () => {
+    const sender = createResourceSender();
+    const [a, b] = ['a'.repeat(64), 'b'.repeat(64)];
+    const first = sender.share([resource(a, 'x'.repeat(600))], new Map());
+    const later = sender.share([resource(b, 'y'.repeat(600))], new Map());
+    expect(later.serial).toBeGreaterThan(first.serial);
+    // A retain of serial between the two, which lists neither: A goes, B stays.
+    sender.retain(new Set(), [], first.serial);
+    expect(sender.share([resource(a, 'x'.repeat(600))], new Map()).resources.puts.map(({ key }) => key)).toEqual([
+      `${a}.1`,
+    ]);
+    expect(sender.share([resource(b, 'y'.repeat(600))], new Map()).resources.puts).toEqual([]);
+  });
+
+  it('retains through the engine worker, and leaves both sides as they were on a refused list', async () => {
+    const module = spied();
+    const { sdk, traffic } = connect(module);
+    const document = label();
+    const [artwork] = document.resources;
+    await sdk.validate(document);
+    expect(module.putResource).toHaveBeenCalledOnce();
+    // Not a list of SHA-256s: the module's error, as `Engine.retainResources` types it, and nothing is forgotten.
+    await expect(sdk.retainResources(['e2-47'])).rejects.toEqual(
+      expect.objectContaining({ version: 1, code: 'request.invalid_json' }),
+    );
+    traffic.sent.length = 0;
+    await sdk.validate(document);
+    expect(traffic.sent[0]).toBeLessThanOrEqual(4_096);
+    // Kept: the next call still names it.
+    await sdk.retainResources([artwork.sha256]);
+    traffic.sent.length = 0;
+    await sdk.validate(document);
+    expect(traffic.sent[0]).toBeLessThanOrEqual(4_096);
+    expect(module.putResource).toHaveBeenCalledOnce();
+    // Dropped: the next call puts it again, with no retry.
+    await sdk.retainResources([]);
+    traffic.sent.length = 0;
+    expect(await sdk.validate(document)).toEqual(await createPrinterSdk(wasm, printerModule).validate(document));
+    expect(traffic.sent).toHaveLength(1);
+    expect(traffic.sent[0]).toBeGreaterThan(178_304);
+    expect(module.putResource).toHaveBeenCalledTimes(2);
+    expect(module.retainResources.mock.calls).toEqual([['["e2-47"]'], [JSON.stringify([artwork.sha256])], ['[]']]);
+  });
+
+  it("frees the replaced document's resources in the module before the next document's are put", async () => {
+    const module = spied();
+    const { sdk: worker } = connect(module);
+    const retainer = createResourceRetainer({ retain: (keep) => worker.retainResources(keep) });
+    const sdk = retainer.wrap(worker);
+    const [a, b] = [smallPng(40, 3_000), smallPng(200, 3_000)];
+    const open = { session: 1, document: labelWith(a) };
+    retainer.open(() => open);
+    await sdk.validate(open.document);
+    open.session = 2;
+    open.document = labelWith(b);
+    await sdk.validate(open.document);
+    const order = (name: 'putResource' | 'retainResources', index: number) =>
+      module[name].mock.invocationCallOrder[index];
+    // The list of the open document went first, B's alone, and only then B's put.
+    expect(module.retainResources.mock.calls.map(([json]) => json)).toEqual([
+      JSON.stringify([a.sha256]),
+      JSON.stringify([b.sha256]),
+    ]);
+    expect(module.putResource.mock.calls.map(([sha256]) => sha256)).toEqual([a.sha256, b.sha256]);
+    expect(order('retainResources', 1)).toBeLessThan(order('putResource', 1));
+    // A, opened again, is put again: no call of B named it.
+    open.session = 3;
+    open.document = labelWith(a);
+    await sdk.validate(open.document);
+    expect(module.putResource.mock.calls.map(([sha256]) => sha256)).toEqual([a.sha256, b.sha256, a.sha256]);
+    retainer.dispose();
+  });
+
+  for (const build of ['emulated', 'small-store'] as const)
+    it.skipIf(build === 'small-store' && !smallStoreBuild)(
+      `renders from inline data what a full store refuses, and puts it once a retain frees room (${build})`,
+      async () => {
+        const small =
+          build === 'emulated'
+            ? ceilingModule(1_024)
+            : (createRequire(import.meta.url)(smallStoreBuild!) as StudioSdkWasm);
+        const module = spied(small);
+        const { sdk, traffic } = connect(module);
+        const [a, b] = [smallPng(40, 600), smallPng(200, 600)];
+        const [first, second] = [labelWith(a), labelWith(b)];
+        const inline = createPrinterSdk(wasm, printerModule);
+        expect(await sdk.exportPng(first)).toEqual(await inline.exportPng(first));
+        // B does not fit beside A: refused with the module's code, and rendered from the data the worker writes back.
+        traffic.sent.length = 0;
+        expect(await sdk.exportPng(second)).toEqual(await inline.exportPng(second));
+        const withData = traffic.sent[0];
+        expect(module.putResource.mock.calls.map(([sha256]) => sha256)).toEqual([a.sha256, b.sha256]);
+        expect(module.putResource.mock.results[1]).toEqual({
+          type: 'throw',
+          value: expect.objectContaining({ code: 'resource.store_full' }) as unknown,
+        });
+        const renders = module.renderPng.mock.calls.length;
+        expect(module.renderPng.mock.calls[renders - 1][0]).toContain(b.data);
+        // Again: still from inline data, and the page posts only the key.
+        traffic.sent.length = 0;
+        expect(await sdk.exportPng(second)).toEqual(await inline.exportPng(second));
+        expect(traffic.sent[0]).toBeLessThanOrEqual(withData - b.data.length);
+        expect(module.putResource).toHaveBeenCalledTimes(2);
+        // A retain that frees A: the next call puts B, which now fits, and the module reads it from its store.
+        await sdk.retainResources([b.sha256]);
+        expect(await sdk.exportPng(second)).toEqual(await inline.exportPng(second));
+        expect(module.putResource.mock.calls.map(([sha256]) => sha256)).toEqual([a.sha256, b.sha256, b.sha256]);
+        expect(module.putResource.mock.results[2].type).toBe('return');
+        expect(module.renderPng.mock.calls.at(-1)![0]).not.toContain(b.data);
+        // Every call answered in the one worker: none stopped.
+        expect(module.buildInfo.mock.calls.length).toBeLessThanOrEqual(1);
+      },
+    );
 });
