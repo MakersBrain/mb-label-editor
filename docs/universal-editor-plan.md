@@ -301,7 +301,7 @@ interface Engine {
   putResource(sha256: Sha256, mediaType: string, bytes: Uint8Array, call?: EngineCall): Promise<void>; // once, transferred
   // Inline host: synchronous, small, for the canvas while editing
   evaluate(source: string, context: EvaluationContext): string;
-  measureText(document: StudioDocument, frame: Id): TextMetrics;
+  measureText(request: TextFrameRequest): TextMetrics; // frame, story, fonts, dpi, record (E2-41)
   // Worker host: asynchronous, heavy
   validate(json: Uint8Array, options: ValidateOptions, call?: EngineCall): Promise<ValidationResult>;
   measure(document: StudioDocument, options: MeasureOptions, call?: EngineCall): Promise<MeasureResult>;
@@ -331,17 +331,19 @@ interface PrinterClient {
 
 - [ ] **What the editor calls today.** Beyond the first draft of this API:
       `validate`, `measure` (fit-content continuous labels), the zone batches,
-      `planSheet` for the sheet preview, `importLaPoste` and `buildInfo` on
-      both clients, plus `matchMedia` on `PrinterClient`. `measureText` takes
-      the document and the frame's id, because a v6 frame shows a story and
-      reads the document's fonts. `plan` takes the printer model, which the
-      draft left out. `prepare` turns pages into the dots that print, for the
-      thermal preview, because dithering happens only in `mb-printer-core`
-      (3.2). `materialize` takes record indices or rows, because a job's rows
-      need not be saved with the design (W13). `JobOptions` carries the
-      operator's extra feed before and after each continuous label
-      (`extraFeedBefore`, `extraFeedAfter`), which the print panels send
-      today and which is not the profile's layout margins.
+      `planSheet` for the sheet preview, `importLaPoste` and `buildInfo` on both
+      clients, plus `matchMedia` on `PrinterClient`. `measureText` takes the
+      frame, the story it shows, the fonts that story names, the profile's dpi
+      for the `bitmap-8x8` face and the selected record's values, not the
+      document: reading a 200-page document alone costs about the 16 ms
+      keystroke budget at 4x ([E2-41](spikes/e2-41-measure-text.md)). `plan`
+      takes the printer model, which the draft left out. `prepare` turns pages
+      into the dots that print, for the thermal preview, because dithering
+      happens only in `mb-printer-core` (3.2). `materialize` takes record
+      indices or rows, because a job's rows need not be saved with the design
+      (W13). `JobOptions` carries the operator's extra feed before and after
+      each continuous label (`extraFeedBefore`, `extraFeedAfter`), which the
+      print panels send today and which is not the profile's layout margins.
 - [ ] **Two hosts, one module.** The same WASM module runs inline on the main
       thread for small synchronous calls, such as template previews while
       typing and text metrics, and in a worker for renders, exports, imports
@@ -366,11 +368,10 @@ interface PrinterClient {
       profile's `raster` for that image, but `prepare` and `plan` take one
       setting per call; the fuller fix is an optional list of regions, each
       with its own setting, on grey and RGBA `PrinterPage`s. `measureText`
-      runs inline and serialises the whole document on each keystroke:
-      measure it on a 200-page document against the 16 ms budget, or narrow
-      it to the story, the frame and their styles. `prepare` and `plan` run
-      on the page: measure a 1,000-record batch, and if it stalls, run the
-      printer module in the worker too and keep only `execute` on the page.
+      no longer sends the whole document: E2-41 narrowed it to one frame's
+      request (`TextFrameRequest`). `prepare` and `plan` run on the page:
+      measure a 1,000-record batch, and if it stalls, run the printer module
+      in the worker too and keep only `execute` on the page.
       Contract fixtures cover every exported error code (8.2).
       `EvaluationContext` lives in `core/template/context.ts` (E2-26), apart
       from `core/template/evaluate.ts`, which E3 deletes.
@@ -2129,6 +2130,17 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   (E2-46), and evict by a keep-list of the open documents' hashes with a
   256 MiB ceiling and `resource.store_full` (E2-47). The owner added these
   four stories to E2, which now has 48.
+- 2026-12-24 — E2-41 is done, reviewed (#91, mb-studio-sdk#11; harness on
+  the kept branch `spike/e2-41-harness`). Sending the whole document on each
+  keystroke is far over budget: for a 200-page v6 document (392 KB) the call
+  takes 168 ms at the median and 204 to 228 ms at the p95 at 4x, and even the
+  fastest whole-document read in the module has a p95 of about 14 to 15 ms,
+  which with the page's write leaves nothing of the 16 ms for layout.
+  `measureText` therefore takes a `TextFrameRequest` (frame, story, fonts,
+  optional path, the dpi for `builtin` faces, and the record, derived
+  columns, locale and date it evaluates with); `engine.ts` and plan 3.3 now
+  say so, and `docs/engine-api.md` gives its checks and errors. E4 builds it,
+  including the derived columns that only the editor computes today.
 - 2026-12-24 — E2-46 is done, reviewed (mb-studio-sdk#9, #92). `putResource`
   takes `Vec<u8>` and the store keeps that block as `Arc<Vec<u8>>`, so a put
   makes one allocation: the worker's WebAssembly memory grows 1.000 to 1.026
