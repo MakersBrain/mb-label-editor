@@ -11,6 +11,7 @@ declare global {
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const requests = (page: Page) => page.evaluate(() => window.assetTest.requests());
 const chooser = (page: Page) => page.locator('#asset-query-test');
+const clockStart = new Date('2026-01-01T00:00:00Z');
 /** Answers the requests from index `from` up to, not including, `to` with `label` and the source id. */
 async function settleFrom(page: Page, from: number, label: string, to = Infinity) {
   const open = (await requests(page)).filter((entry) => entry.index >= from && entry.index < to);
@@ -23,7 +24,11 @@ async function settleFrom(page: Page, from: number, label: string, to = Infinity
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
-  await page.clock.install();
+  // The page clock stands still, so the 200 ms typing pause and the sources' timeout pass only in the tests' runFor
+  // calls, never while the runner is slow between two steps. pauseAt jumps ahead; a minute is ample for the moment the
+  // clock runs between the two calls.
+  await page.clock.install({ time: clockStart });
+  await page.clock.pauseAt(clockStart.getTime() + 60_000);
   await page.evaluate(async (root) => {
     const { mountAssetChooser } = await import(`${root}packages/studio-editor/tests/helpers/asset-chooser.svelte.ts`);
     const target = document.createElement('div');
