@@ -12,9 +12,9 @@ export interface DocumentSessionDependencies {
   prepare(document: LabelDocument): Promise<{ document: LabelDocument }>;
   status(message: string): void;
   /**
-   * Called before a file that is to replace the editor's document is read, since reading it checks it in the engine,
-   * which puts its resources: the engine stops keeping the current document's (story E2-47). Call what it returns
-   * once the open has ended, however it ended.
+   * Called once a file that is to replace the editor's document is chosen, before it is checked, since the check runs
+   * in the engine, which puts its resources: the engine stops keeping the current document's (story E2-47). A
+   * cancelled picker calls nothing. Call what it returns once the open has ended, however it ended.
    */
   replacing?(): () => void;
 }
@@ -83,9 +83,11 @@ export function createDocumentSession({
     },
     /** Resolves true once a document has replaced the current one. */
     async open(file?: File) {
-      const leaving = replacing?.();
+      let leaving: (() => void) | undefined;
       try {
-        const opened = await files.open(file);
+        const opened = await files.open(file, () => {
+          leaving = replacing?.();
+        });
         editor.replace(opened.document);
         rememberRecent(opened.document.id);
         handle = opened.handle;

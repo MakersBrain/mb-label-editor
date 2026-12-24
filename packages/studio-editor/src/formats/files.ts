@@ -52,15 +52,21 @@ export function isStudioFileName(name: string) {
 
 // Keep the picker broad enough to import plain JSON through the same validator.
 export const labelFileTypes = [{ description: 'MakersBrain Studio', accept: { 'application/json': ['.json'] } }];
+/**
+ * Reads `file`, or the one the user picks when none is given, and checks it with `validator`. `beforeCheck` runs once
+ * a file is chosen, before the check: not when the picker is cancelled (story E2-47).
+ */
 export async function openDocument(
   file: File | undefined,
   validator: CanonicalDocumentValidator,
+  beforeCheck?: () => void,
 ): Promise<{ document: LabelDocument; handle?: FileSystemFileHandle }> {
   let handle: FileSystemFileHandle | undefined;
   if (!file && typeof window !== 'undefined' && (window as PickerWindow).showOpenFilePicker)
     [handle] = await (window as PickerWindow).showOpenFilePicker!({ types: labelFileTypes, multiple: false });
   const selected = file ?? (await handle?.getFile());
   if (!selected) throw new Error('No file selected');
+  beforeCheck?.();
   return { document: await parseDocumentStrict(await selected.text(), validator), handle };
 }
 export async function saveDocument(

@@ -37,16 +37,52 @@ function fixture() {
   };
   const prepare = vi.fn(async (document: LabelDocument) => ({ document }));
   const status = vi.fn();
-  const scope = effectScope(() => createDocumentSession({ editor, database, files, prepare, status }));
+  /** The order of the engine's `replacing` (story E2-47), its end, and what the file service did. */
+  const order: string[] = [];
+  const replacing = vi.fn(() => {
+    order.push('replacing');
+    return () => order.push('ended');
+  });
+  const scope = effectScope(() => createDocumentSession({ editor, database, files, prepare, status, replacing }));
   const dispose = async () => {
     scope.dispose();
     await scope.value.dispose();
   };
   cleanups.push(dispose);
-  return { editor, recovered, database, files, prepare, status, session: scope.value, dispose };
+  return { editor, recovered, database, files, prepare, status, order, replacing, session: scope.value, dispose };
 }
 
 describe('PWA document session', () => {
+  it('stops the engine keeping the document once a file is chosen, before its check, and ends that after', async () => {
+    const f = fixture();
+    const next = defaultDocument();
+    vi.mocked(f.files.open).mockImplementation(async (_file, beforeCheck) => {
+      f.order.push('picked');
+      beforeCheck?.();
+      f.order.push('check');
+      return { document: next };
+    });
+    expect(await f.session.open()).toBe(true);
+    expect(f.order).toEqual(['picked', 'replacing', 'check', 'ended']);
+    expect(f.editor.document.id).toBe(next.id);
+    // A file that fails its check ends it too.
+    f.order.length = 0;
+    vi.mocked(f.files.open).mockImplementation(async (_file, beforeCheck) => {
+      beforeCheck?.();
+      throw new Error('Document validation failed: bad');
+    });
+    expect(await f.session.open(new File(['{}'], 'bad.mbs.json'))).toBe(false);
+    expect(f.order).toEqual(['replacing', 'ended']);
+  });
+
+  it('leaves the engine keeping the document when the picker is cancelled', async () => {
+    const f = fixture();
+    vi.mocked(f.files.open).mockRejectedValue(new DOMException('The user aborted a request.', 'AbortError'));
+    expect(await f.session.open()).toBe(false);
+    expect(f.replacing).not.toHaveBeenCalled();
+    expect(f.order).toEqual([]);
+  });
+
   it('restores before arming autosave and flushes the last snapshot on disposal', async () => {
     vi.useFakeTimers();
     const f = fixture();

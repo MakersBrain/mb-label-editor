@@ -18,8 +18,9 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   `StudioSdkWasm.retainResources`, the code `resource.store_full` in
   `STUDIO_ERROR_CODES`, and the new `createResourceRetainer`,
   `documentHashes` and `holdResources`; in the print exports,
-  `executeHeldBatch`. A resource the engine has no room for
-  is sent with each call instead.
+  `executeHeldBatch`; `openDocument` takes an optional `beforeCheck`, run
+  once a file is chosen and before its check. A resource the engine has no
+  room for is sent with each call instead.
 - **`Engine.measureText` takes one frame's request** (story E2-41), in the
   `/engine` exports. `measureText(request: TextFrameRequest)` replaces
   `measureText(document, frame)`: the new `TextFrameRequest` type holds the

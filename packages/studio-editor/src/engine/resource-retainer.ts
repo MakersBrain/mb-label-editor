@@ -14,7 +14,8 @@
  *   The engine runs calls in the order they are posted, so calls posted before the list still find their resources.
  * - **When a document is about to be replaced by one the SDK reads first** (a file opened, which `validateCanonical`
  *   checks before the editor shows it), a session change comes too late: the next document's resources are put by
- *   that check, while the current one is still kept. The opener calls `replacing` before it reads the file, which
+ *   that check, while the current one is still kept. The opener calls `replacing` once a file is chosen (a cancelled
+ *   picker calls nothing) and before it is checked (`openDocument`'s `beforeCheck`), which
  *   sends the list at once without the outgoing document, keeping every other open document and the running jobs, and
  *   leaves it out until the returned function is called. An open that fails or is cancelled then keeps the document
  *   again, and its next call puts its resources again.

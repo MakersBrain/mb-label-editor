@@ -249,7 +249,7 @@ describe('createApp', () => {
     expect(fakes.sources).toHaveLength(0);
   });
 
-  it('stops the engine keeping the open document before a file is read, and ends that once the open ends', async () => {
+  it('stops the engine keeping the open document once a file is chosen, and ends that once the open ends', async () => {
     const { app } = fixture();
     await app.start();
     const order: string[] = [];
@@ -257,12 +257,21 @@ describe('createApp', () => {
       order.push(`replacing ${source === fakes.sources[0] ? 'original' : 'other'}`);
       return () => order.push('ended');
     });
-    vi.spyOn(app.files, 'open').mockImplementation(async () => {
+    const open = vi.spyOn(app.files, 'open').mockImplementation(async (_file, beforeCheck) => {
+      order.push('picked');
+      beforeCheck?.();
       order.push('read');
-      throw new Error('No file selected');
+      throw new Error('Document validation failed: bad');
     });
     expect(await app.session.open()).toBe(false);
-    expect(order).toEqual(['replacing original', 'read', 'ended']);
+    expect(order).toEqual(['picked', 'replacing original', 'read', 'ended']);
+    // A cancelled picker sends no list.
+    order.length = 0;
+    fakes.replacing.mockClear();
+    open.mockRejectedValue(new DOMException('The user aborted a request.', 'AbortError'));
+    expect(await app.session.open()).toBe(false);
+    expect(fakes.replacing).not.toHaveBeenCalled();
+    expect(order).toEqual([]);
   });
 
   it('stores the preferences when the view changes after start, and not after dispose', async () => {
