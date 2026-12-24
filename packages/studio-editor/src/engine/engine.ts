@@ -22,9 +22,12 @@
  *
  * mb-studio-sdk's `docs/engine-api.md` names the Rust function E2 exports for each method, describes the resource
  * store, the synchronous calls and what crosses as bytes, and maps each of today's 31 WebAssembly functions to a
- * method here. Only the envelope is implemented yet (`host.ts`), and no entry point exports these types until E2
- * (tests/layer-entry-points.test.ts lists the file as internal). Besides the model and core types, the file reuses
- * the printer, plan and sheet types of `sdk-types.ts` and `materialization.ts`, which hold no document.
+ * method here. `@makersbrain/studio-editor/engine` exports the file since story E2-40, as the contract E3 builds on;
+ * it is a target that only parts of the editor fulfil yet. The envelope is implemented (`host.ts`), `Engine.evaluate`
+ * runs on the inline host (`inline-host.ts`, E2-39) and `Engine.validate` in the engine worker, as `validateV6` of the
+ * worker SDK (`worker-sdk.ts`, E2-40); no object implements `Engine` or `PrinterClient` as a whole yet, and the
+ * printer adapter keeps today's `PrinterSdk` shape (see `PrinterClient`). Besides the model and core types, the file
+ * reuses the printer, plan and sheet types of `sdk-types.ts` and `materialization.ts`, which hold no document.
  * `EvaluationContext` comes from `core/template/context.ts`, apart from the TypeScript evaluator
  * (`core/template/evaluate.ts`) that E3 deletes once templates are evaluated by the engine, so the type outlives it.
  * Its `now` is page only: the engine takes `currentDate`.
@@ -460,6 +463,13 @@ export interface JobOptions {
  * and `prepare` run in the engine worker (`PrinterWorkerMethod`, story E2-45a): their pages cross to the worker and
  * are detached by the call, and they take an `EngineCall` as the worker methods of `Engine` do. The other methods run
  * on the page (`PrinterPageMethod`), whose instance of the printer module the worker posted.
+ *
+ * Nothing implements it in E2: the editor prints through the printer adapter's `PrinterSdk` methods
+ * (`createPrinterMethods`, and `planPrint` in the worker), whose errors are `Error`s for the call sites that show
+ * `error.message`; from story E2-37 on, the printer module's refusals there keep its `EngineError` in `wire`
+ * (`PrinterModuleError`), and a `PrinterClient` built on that adapter rejects with that `wire`, never with the
+ * `Error`. In E2 the printer module's `plan` takes mono pages only, each carrying its media, and refuses every other
+ * kind with a typed error; `prepare` and the grey, RGBA and PDF pages wait for E4.
  */
 export interface PrinterClient {
   /** The printer module's build, read when the client starts. */

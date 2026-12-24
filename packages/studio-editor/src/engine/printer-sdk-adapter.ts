@@ -29,7 +29,9 @@
 import { assertDocumentReadyForOutput } from '../core/continuous.js';
 import { defaultDocument, uuid, type LabelDocument, type Resource } from '../model/model.js';
 import { refusesBatch } from './batch-jobs.js';
-import { cancelledError, unknownError } from './host.js';
+import { boundDocument } from './document-methods.js';
+import { isEngineError, type Engine, type ValidateOptions, type ValidationResult } from './engine.js';
+import { cancelledError, isTrap, unknownError } from './host.js';
 import {
   DocumentMaterializationError,
   isZoneBatchPlanForRequest,
@@ -79,6 +81,11 @@ export interface StudioSdkWasm {
   planZoneBatch: (documentJson: string, inputJson: string) => string;
   materializeZoneBatch: (documentJson: string, recordsJson: string, optionsJson: string) => string;
   validateDocument: (input: string) => string;
+  /**
+   * A v6 document's bytes against `mb_studio_render::model::validate` (story E2-40): `optionsJson` is the JSON of
+   * `ValidateOptions`, the result the JSON of `ValidationResult`.
+   */
+  validate: (json: Uint8Array, optionsJson: string) => string;
   renderPng: (input: string) => Uint8Array;
   renderBatchPdf: (input: string) => Uint8Array;
   planSheet: (planInputJson: string, layoutJson: string, optionsJson: string) => string;
@@ -281,10 +288,27 @@ export interface PrintPlanner extends PagePlanner {
 /** The members of `BrowserSdk` that print: render with the Studio module, then plan with the printer module. */
 export type PrintMethods = Pick<BrowserSdk, 'plan' | 'planBatch' | 'planPrint'>;
 /**
- * The members of `BrowserSdk` that the Studio module alone serves, with the page render of a print: what the engine
- * worker serves (story E2-34).
+ * The v6 `Engine.validate` (story E2-40), beside the v5 methods until E3 moves the editor to the `Engine`: a v6
+ * document's bytes, a flat `.mbs.json` file or a package's `document.json`, against
+ * `mb_studio_render::model::validate`. It resolves with the document, as the model types write it, or with at most
+ * 100 `EngineError`s of the validation's `document.*` codes. It rejects only with an `EngineError`: the module's own
+ * for its options (`request.invalid_json`, `request.too_large`), and through the engine worker the host's
+ * (`engine.cancelled`, `engine.crashed`, `engine.unknown`). In one host a trap is rethrown as it is, as the inline host
+ * rethrows it. No call site uses it before E3.
+ *
+ * Provisional: `StudioValidator` and `validateV6` are a bridge on the v5 method table, and E3 replaces them with the
+ * `Engine` object, whose `validate` this is.
  */
-export type StudioMethods = Omit<BrowserSdk, keyof PrinterMethods | keyof PrintMethods> & PageRenderer;
+export interface StudioValidator {
+  validateV6: Engine['validate'];
+}
+/**
+ * The members of `BrowserSdk` that the Studio module alone serves, with the page render of a print and the v6
+ * validation: what the engine worker serves (story E2-34).
+ */
+export type StudioMethods = Omit<BrowserSdk, keyof PrinterMethods | keyof PrintMethods> &
+  PageRenderer &
+  StudioValidator;
 
 /**
  * What a document call rejects with once its `SdkCall.signal` has fired, here and through the engine worker: an
@@ -306,7 +330,7 @@ export function createPrinterSdk(
   studio: StudioSdkWasm,
   printers: PrinterSdkWasm,
   options: PrinterSdkOptions = {},
-): BrowserSdk {
+): BrowserSdk & StudioValidator {
   const documents = createStudioMethods(studio, options);
   const printer = createPrinterMethods(printers);
   return { ...documents, ...printer, ...createPrintMethods(createPrintPlanner(documents, printer)) };
@@ -484,6 +508,10 @@ export function createStudioMethods(module: StudioSdkWasm, options: PrinterSdkOp
     async validate(document) {
       const errors = JSON.parse(studio.validateDocument(JSON.stringify(toSdkDocument(document)))) as string[];
       return { valid: !errors.length, errors };
+    },
+    async validateV6(json, options, call) {
+      if (call?.signal?.aborted) throw cancelledError();
+      return validateV6(module, json, options);
     },
     async render(document, _options, call) {
       throwIfCancelled(call);
@@ -768,6 +796,22 @@ function printRequest(options: PrintOptions, batch: boolean): string {
  */
 function protocolPlan(plan: SdkProtocolPlan | SdkStatusPlan) {
   return adaptSdkProtocolPlan(plan.protocol, plan.actions, 'source_commit' in plan ? plan.source_commit : undefined);
+}
+
+/**
+ * The module's `validate` (story E2-40): the `ValidationResult` it returns, or the `EngineError` it throws, as it is; a
+ * trap is rethrown, and any other value it throws is `engine.unknown`. The options cross as `{ container }` alone, and
+ * a document over 16 MiB as its first 16 MiB and one byte (`boundDocument`).
+ */
+function validateV6(module: StudioSdkWasm, json: Uint8Array, options: ValidateOptions): ValidationResult {
+  let result: string;
+  try {
+    result = module.validate(boundDocument(json, false), JSON.stringify({ container: options.container }));
+  } catch (error) {
+    if (isTrap(error) || isEngineError(error)) throw error;
+    throw unknownError();
+  }
+  return JSON.parse(result) as ValidationResult;
 }
 
 /** Reads the SDK's `buildInfo()` JSON; a missing or empty field reads as `unknown`, a missing `dirty` as false. */

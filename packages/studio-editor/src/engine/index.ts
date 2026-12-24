@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The engine layer: the boundary to the printer SDK (document translation, materialization, plan execution, the SDK
- * types and the adapter from its WebAssembly module).
+ * types and the adapter from its WebAssembly module), and the engine contract of the universal editor plan (3.3,
+ * `engine.ts`: `Engine`, `PrinterClient`, `EngineError` and the worker message envelope), exported since story E2-40.
  *
  * Each name is exported from the layer that declares it: a name that a module re-exports from a lower layer is left
  * to that layer's entry point.
@@ -18,6 +19,7 @@ export {
   type ShapePaint,
 } from './editor-metadata.js';
 export * from './batch-jobs.js';
+export * from './engine.js';
 export * from './inline-host.js';
 export * from './materialization.js';
 export * from './printer-error.js';

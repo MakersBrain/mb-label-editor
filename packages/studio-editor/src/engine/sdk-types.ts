@@ -248,8 +248,11 @@ export interface SdkCall {
 export interface DocumentMeasurer {
   measure(document: LabelDocument, call?: SdkCall): Promise<DocumentMeasurement>;
 }
-/** The documents of one print job (story E2-45a), resolved for output: one for a single print, or a batch. */
-export interface PrintSource {
+/**
+ * The documents of one print job (story E2-45a), resolved for output: one for a single print, or a batch. The v6
+ * contract's `PrintSource` (engine.ts) also takes a template and its records.
+ */
+export interface SdkPrintSource {
   documents: LabelDocument[];
 }
 /** The options of one print job: those of `plan`, and `batch` to plan the documents as one batch job. */
@@ -302,7 +305,7 @@ export interface PrinterSdk extends Partial<DocumentMeasurer> {
    * goes in chunks, and `call.signal` stops it between two of them; the plan step runs to its end once started.
    */
   planPrint?(
-    source: PrintSource,
+    source: SdkPrintSource,
     printer: PrinterDefinition,
     options: PrintJobOptions,
     call?: SdkCall,
