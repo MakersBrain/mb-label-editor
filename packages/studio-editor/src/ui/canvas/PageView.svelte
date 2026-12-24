@@ -123,13 +123,9 @@
     z-index: calc(var(--mble-z-canvas-chrome) - 1);
   }
   .bleed-boundary {
+    /* A line only, over the tint of `.has-bleed`: a fill here would cover the artwork inside the trim edge too. */
     border: 2px dashed var(--mble-warning);
     opacity: 0.9;
-    background: repeating-linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--mble-warning) 20%, transparent) 0 5px,
-      color-mix(in srgb, var(--mble-warning) 5%, transparent) 5px 10px
-    );
   }
   .trim-boundary {
     inset: 0;
