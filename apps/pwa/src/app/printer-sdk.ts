@@ -107,17 +107,21 @@ function startEngineWorker(): EngineWorkerEndpoint {
   if (!perf) return worker;
   perf.workers++;
   latestWorker = worker;
-  worker.addEventListener('message', ({ data }: MessageEvent<{ type?: unknown; name?: unknown } | null>) => {
-    if (data?.type !== 'mb-perf-worker-call' || typeof data.name !== 'string') return;
-    perf.worker.push(data.name);
-    if (data.name !== perf.crashOn) return;
-    // Killed as the call starts there. A terminated worker tells the page nothing, so the test reports the death
-    // as the browser reports a worker that throws an error it does not catch. The event goes first: WebKit drops
-    // an event dispatched on a worker it has terminated (docs/engine-worker-browsers.md).
-    perf.crashOn = undefined;
-    worker.dispatchEvent(new Event('error'));
-    worker.terminate();
-  });
+  worker.addEventListener(
+    'message',
+    ({ data }: MessageEvent<{ type?: unknown; name?: unknown; json?: unknown } | null>) => {
+      if (data?.type !== 'mb-perf-worker-call' || typeof data.name !== 'string') return;
+      perf.worker.push(data.name);
+      perf.workerJson.push(typeof data.json === 'number' ? data.json : 0);
+      if (data.name !== perf.crashOn) return;
+      // Killed as the call starts there. A terminated worker tells the page nothing, so the test reports the death
+      // as the browser reports a worker that throws an error it does not catch. The event goes first: WebKit drops
+      // an event dispatched on a worker it has terminated (docs/engine-worker-browsers.md).
+      perf.crashOn = undefined;
+      worker.dispatchEvent(new Event('error'));
+      worker.terminate();
+    },
+  );
   return countedWorker(worker, perf);
 }
 
@@ -182,6 +186,7 @@ const perf =
         materialize: 0,
         page: [],
         worker: [],
+        workerJson: [],
         posted: [],
         received: [],
         workers: 0,
@@ -195,6 +200,7 @@ const perf =
           this.materialize = 0;
           this.page.length = 0;
           this.worker.length = 0;
+          this.workerJson.length = 0;
           this.posted.length = 0;
           this.received.length = 0;
           this.workers = 0;

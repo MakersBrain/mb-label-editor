@@ -912,7 +912,7 @@ test('a 300-record batch export reports rising progress, stops within one chunk,
   expect(result.chunksAfterAbort).toBe(1);
 });
 
-test('each resource goes to the worker once: a later call of the product label posts at most 4 KB', async ({
+test('each resource goes to the worker and its module once: a later call of the product label posts at most 4 KB', async ({
   page,
 }) => {
   test.slow();
@@ -954,11 +954,14 @@ test('each resource goes to the worker once: a later call of the product label p
       };
       perf.reset();
       const sizes: Record<string, { posted: number[]; received: number[] }> = {};
+      // Story E2-35: the module functions each call ran in the worker, with the JSON each took into WebAssembly.
+      const module: Record<string, { name: string; json: number }[]> = {};
       const identical: Record<string, boolean> = {};
       for (const [name, call] of Object.entries(calls)) {
         const [worker, page] = [await call(sdk), await call(inline)];
         identical[name] = worker === page && worker.length > 16;
         sizes[name] = { posted: [...perf.posted], received: [...perf.received] };
+        module[name] = perf.worker.map((call, index) => ({ name: call, json: perf.workerJson[index] }));
         perf.reset();
       }
 
@@ -970,11 +973,21 @@ test('each resource goes to the worker once: a later call of the product label p
         pages.push({ document: await sdk.materializeRecord(layout, record(index), options), copies: 1 });
       const restored = pages.every(({ document }) => document.resources[0].data === source.resources[0].dataBase64);
       const materialized = { posted: [...perf.posted], received: [...perf.received] };
+      const batchModule = perf.worker.map((call, index) => ({ name: call, json: perf.workerJson[index] }));
       perf.reset();
       const pdf = await output.exportBatchPdf(sdk, pages.slice(0, 100));
       const exported = { posted: [...perf.posted], received: [...perf.received] };
       const inlinePdf = await output.exportBatchPdf(inline, pages.slice(0, 100));
-      return { sizes, identical, restored, materialized, exported, pdf: hex(pdf) === hex(inlinePdf) };
+      return {
+        sizes,
+        module,
+        batchModule,
+        identical,
+        restored,
+        materialized,
+        exported,
+        pdf: hex(pdf) === hex(inlinePdf),
+      };
     },
     {
       base: `/@fs${root}`,
@@ -993,6 +1006,20 @@ test('each resource goes to the worker once: a later call of the product label p
     if (name === 'materializeRecord') expect(received[0], name).toBeLessThanOrEqual(4_096);
   }
   expect(result.identical).toEqual(Object.fromEntries(Object.keys(result.sizes).map((name) => [name, true])));
+  // Story E2-35: the first call puts the artwork into the module, which hashes it then and only then; every call's
+  // document enters WebAssembly in at most 4 KB of JSON (181,742 characters with the artwork), as the module reads the
+  // artwork from its store.
+  const puts = Object.values(result.module).map((calls) => calls.filter(({ name }) => name === 'putResource').length);
+  expect(puts).toEqual([1, ...later.map(() => 0)]);
+  for (const [name, calls] of Object.entries(result.module)) {
+    const json = calls.filter((call) => call.name !== 'putResource').map((call) => call.json);
+    expect(json.length, name).toBeGreaterThan(0);
+    expect(Math.max(...json), name).toBeLessThanOrEqual(4_096);
+  }
+  const batch = result.batchModule.filter(({ name }) => name === 'materializeRecord');
+  expect(batch).toHaveLength(1_000);
+  expect(result.batchModule.some(({ name }) => name === 'putResource')).toBe(false);
+  expect(Math.max(...batch.map(({ json }) => json))).toBeLessThanOrEqual(4_096);
   // The batch: each record in and out in at most 4 KB, and its artwork back on the page.
   expect(result.restored).toBe(true);
   expect(result.materialized.posted).toHaveLength(1_000);
