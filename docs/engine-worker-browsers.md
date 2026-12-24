@@ -2,9 +2,11 @@
 # Engine worker browser checks
 
 The editor runs the label engine in a worker (`apps/pwa/src/app/engine-worker.ts`).
-The worker compiles the WebAssembly module and posts it to the page in its
-`ready` message. Where `ready` carries no module, the page compiles the module
-itself. This page records how the worker behaves in each browser engine the
+The worker compiles the Studio WebAssembly module and posts it to the page in
+its `ready` message, and the page instantiates it as its inline host. Where
+`ready` carries no module, the page has no inline host; it never compiles the
+Studio module. The page compiles the small printer module itself. This page
+records how the worker behaves in each browser engine the
 editor supports. It also gives the manual check for Safari on iPhone and iPad.
 
 Use it when Playwright is upgraded, when the worker host changes, and before a
@@ -128,9 +130,9 @@ script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'
 
 - `script-src 'self'`: the release build loads its scripts from its own origin.
   `index.html` has no inline script.
-- `'wasm-unsafe-eval'`: the engine worker compiles the WebAssembly module.
-  Where `ready` carries no module, the page compiles it. Without this keyword
-  the worker fails to start, and the test checks that it does.
+- `'wasm-unsafe-eval'`: the engine worker compiles the Studio module, and the
+  page compiles the printer module. Without this keyword the worker fails to
+  start, and the test checks that it does.
 - `worker-src 'self'`: the engine worker and the data readers' workers are
   scripts of the build.
 
