@@ -68,6 +68,7 @@ import {
   type ResolutionStamp,
 } from '../core/continuous.js';
 import {
+  boundDocument,
   CALL_PARAMETERS,
   DOCUMENT_METHODS,
   type DocumentMethod,
@@ -733,6 +734,8 @@ function connectWorker(worker: EngineWorkerEndpoint, options: WorkerSdkOptions) 
         ? CALL_PARAMETERS[method as keyof typeof CALL_PARAMETERS]
         : undefined;
       const input = index === undefined ? args : args.slice(0, index);
+      // A v6 document over 16 MiB crosses as its first 16 MiB and one byte, which the module refuses alike.
+      if (method === 'validateV6') input[0] = boundDocument(input[0] as Uint8Array, true);
       const { signal } = (index === undefined ? undefined : (args[index] as SdkCall | undefined)) ?? {};
       const engine = ENGINE_METHODS.has(method);
       if (signal?.aborted) throw engine ? cancelledError() : callCancelled();

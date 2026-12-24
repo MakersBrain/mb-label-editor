@@ -12,6 +12,7 @@ import {
   type ValidateOptions,
   type ValidationResult,
 } from '../src/engine/engine.js';
+import { MAX_DOCUMENT_BYTES } from '../src/engine/document-methods.js';
 import { cancelledError, unknownError } from '../src/engine/host.js';
 import {
   createPrinterMethods,
@@ -118,8 +119,22 @@ describe('Engine.validate in the Studio module (E2-40)', () => {
 });
 
 describe('Engine.validate through the engine worker (E2-40)', () => {
-  const connect = (load: () => EngineModules) => {
+  /** The page and worker over a channel; `posted` gets the byte length of each buffer the page posts. */
+  const connect = (load: () => EngineModules, posted?: number[]) => {
     const { port1, port2 } = new MessageChannel();
+    if (posted) {
+      const post = port1.postMessage.bind(port1) as (message: unknown, transfer?: Transferable[]) => void;
+      const buffers = (value: unknown, depth = 0): void => {
+        if (ArrayBuffer.isView(value)) posted.push(value.buffer.byteLength);
+        else if (value instanceof ArrayBuffer) posted.push(value.byteLength);
+        else if (typeof value === 'object' && value !== null && depth < 8)
+          for (const item of Object.values(value)) buffers(item, depth + 1);
+      };
+      port1.postMessage = ((message: unknown, transfer?: Transferable[]) => {
+        buffers(message);
+        post(message, transfer);
+      }) as typeof port1.postMessage;
+    }
     const dispatcher = serveEngine(load, port2);
     const sdk = createWorkerSdk(port1, {
       ...createPrinterMethods(printerNode as unknown as PrinterSdkWasm),
@@ -231,5 +246,35 @@ describe('Engine.validate through the engine worker (E2-40)', () => {
         expect([JSON.stringify(error), String(error)].join(' ')).not.toMatch(MARKERS);
       }
     }
+  });
+
+  it('gives the module at most 16 MiB and one byte of a longer document, refused alike, and posts no more', async () => {
+    const bytes = new Uint8Array(MAX_DOCUMENT_BYTES + 4096).fill(0x20);
+    const expected = JSON.parse(studio.validate(bytes, '{"container":"flat"}')) as ValidationResult;
+    expect(expected.valid).toBe(false);
+    expect(!expected.valid && expected.errors.map((error) => error.code)).toEqual(['document.too_large']);
+    const received: number[] = [];
+    const recording = {
+      ...studio,
+      validate: (json: Uint8Array, options: string) => {
+        received.push(json.byteLength);
+        return studio.validate(json, options);
+      },
+    };
+    expect(await createStudioMethods(recording).validateV6(bytes, { container: 'flat' })).toEqual(expected);
+    const posted: number[] = [];
+    const worker = connect(() => ({ studio: recording }), posted);
+    try {
+      expect(await worker.sdk.validateV6(bytes, { container: 'flat' })).toEqual(expected);
+    } finally {
+      worker.close();
+    }
+    expect(received).toEqual([MAX_DOCUMENT_BYTES + 1, MAX_DOCUMENT_BYTES + 1]);
+    expect(posted.length).toBeGreaterThan(0);
+    expect(Math.max(...posted)).toBe(MAX_DOCUMENT_BYTES + 1);
+    // A document at the limit reaches the module whole.
+    received.length = 0;
+    await createStudioMethods(recording).validateV6(bytes.subarray(0, MAX_DOCUMENT_BYTES), { container: 'flat' });
+    expect(received).toEqual([MAX_DOCUMENT_BYTES]);
   });
 });

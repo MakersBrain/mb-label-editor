@@ -22,6 +22,7 @@
 import { assertDocumentReadyForOutput } from '../core/continuous.js';
 import { defaultDocument, uuid, type LabelDocument, type Resource } from '../model/model.js';
 import { refusesBatch } from './batch-jobs.js';
+import { boundDocument } from './document-methods.js';
 import { isEngineError, type Engine, type ValidateOptions, type ValidationResult } from './engine.js';
 import { cancelledError, isTrap, unknownError } from './host.js';
 import {
@@ -634,12 +635,13 @@ function protocolPlan(plan: SdkProtocolPlan | SdkStatusPlan) {
 
 /**
  * The module's `validate` (story E2-40): the `ValidationResult` it returns, or the `EngineError` it throws, as it is; a
- * trap is rethrown, and any other value it throws is `engine.unknown`. The options cross as `ValidateOptions` alone.
+ * trap is rethrown, and any other value it throws is `engine.unknown`. The options cross as `{ container }` alone, and
+ * a document over 16 MiB as its first 16 MiB and one byte (`boundDocument`).
  */
 function validateV6(module: StudioSdkWasm, json: Uint8Array, options: ValidateOptions): ValidationResult {
   let result: string;
   try {
-    result = module.validate(json, JSON.stringify({ container: options.container }));
+    result = module.validate(boundDocument(json, false), JSON.stringify({ container: options.container }));
   } catch (error) {
     if (isTrap(error) || isEngineError(error)) throw error;
     throw unknownError();
