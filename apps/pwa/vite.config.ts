@@ -25,14 +25,17 @@ const gitShortHash = (cwd: string): string | undefined => {
     return undefined;
   }
 };
-/** The two SDK packages whose WebAssembly modules the engine worker loads (story E2-18), with each module's name. */
+/**
+ * The two SDK packages whose WebAssembly modules the app loads (story E2-18), with each module's name: the engine
+ * worker compiles the Studio module and the page the printer module (story E2-34).
+ */
 const ENGINE_PACKAGES = [
   ['@makersbrain/studio-sdk', 'mb_studio_wasm_bg.wasm'],
   ['@makersbrain/printer-sdk', 'mb_printer_wasm_bg.wasm'],
 ] as const;
 /**
  * Each SDK's WebAssembly module, beside the glue of its web build. The packages export no path to it, and the engine
- * worker compiles it from its URL (story E2-29), so `<package>/module.wasm` names it. Left out where that SDK is not
+ * worker and the page compile each from its URL (stories E2-29 and E2-34), so `<package>/module.wasm` names it. Left out where that SDK is not
  * built, so that the commands that need no SDK still read this config.
  */
 const engineModuleAlias = ENGINE_PACKAGES.flatMap(([name, file]) => {

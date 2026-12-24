@@ -3,7 +3,9 @@
  * The v5 document methods of `BrowserSdk` as a method table of the worker envelope (`engine.ts`, story E2-25): the
  * second instance of the envelope beside the v6 `Engine`. `worker-sdk.ts` (E2-28) serves these methods in the engine
  * worker over the dispatcher of `host.ts` and calls them through its client; the printer methods (`executePlan`,
- * `statusPlan`, `parseStatus`, `mediaPresets`, `printerDefinitions`) and `buildInfo` stay on the page. Their arguments
+ * `statusPlan`, `parseStatus`, `mediaPresets`, `printerDefinitions`) and `buildInfo` stay on the page. A print renders
+ * its pages here (`renderMonoPages`) and plans them on the page (story E2-34), so `plan` and `planBatch` are not in
+ * the table: they are the page's, and each calls `renderMonoPages` once. Their arguments
  * cross as the adapter's parameters are, except the `SdkCall` that the preview's and the batches' methods take last
  * (`CALL_PARAMETERS`, story E2-30), which stays on the page as the engine's `EngineCall` does.
  *
@@ -21,18 +23,19 @@
  * `DocumentMaterializationError.details` fail the `isEngineError` guard (it allows only `item`, `page`, `action` and
  * `field`), and nothing reads them.
  */
-import type { BrowserSdk } from './printer-sdk-adapter.js';
+import type { StudioMethods } from './printer-sdk-adapter.js';
 import type { SdkCall } from './sdk-types.js';
 
-/** The `BrowserSdk` methods that take a document or a file and run in the worker, in the order the type lists them. */
+/**
+ * The methods of the Studio module that take a document or a file and run in the worker: the `BrowserSdk` methods in
+ * the order the type lists them, then the page render of a print.
+ */
 export const DOCUMENT_METHODS = [
   'validateCanonical',
   'validate',
   'render',
   'exportPng',
   'exportPdf',
-  'plan',
-  'planBatch',
   'importFirstPdfPage',
   'inspectLaPoste',
   'laPosteSlotDocument',
@@ -42,7 +45,8 @@ export const DOCUMENT_METHODS = [
   'materializeZoneBatch',
   'planSheet',
   'exportSheetPdf',
-] as const satisfies readonly (keyof BrowserSdk)[];
+  'renderMonoPages',
+] as const satisfies readonly (keyof StudioMethods)[];
 export type DocumentMethod = (typeof DOCUMENT_METHODS)[number];
 
 /**
@@ -60,15 +64,12 @@ export const CALL_PARAMETERS = {
 /** A method's parameters without its last `SdkCall`, where it takes one. */
 type WithoutCall<P extends readonly unknown[]> = P extends [...infer Args, (SdkCall | undefined)?] ? Args : P;
 /** The parameters of document method `M` on the page, its `SdkCall` included. */
-export type DocumentParameters<M extends DocumentMethod> = Parameters<NonNullable<BrowserSdk[M]>>;
+export type DocumentParameters<M extends DocumentMethod> = Parameters<NonNullable<StudioMethods[M]>>;
 
-/**
- * The table: each method's parameters, less the `SdkCall`, as its arguments, and its awaited result. `planBatch` is
- * optional on the type.
- */
+/** The table: each method's parameters, less the `SdkCall`, as its arguments, and its awaited result. */
 export type DocumentMethods = {
   [M in DocumentMethod]: {
     args: M extends keyof typeof CALL_PARAMETERS ? WithoutCall<DocumentParameters<M>> : DocumentParameters<M>;
-    result: Awaited<ReturnType<NonNullable<BrowserSdk[M]>>>;
+    result: Awaited<ReturnType<NonNullable<StudioMethods[M]>>>;
   };
 };

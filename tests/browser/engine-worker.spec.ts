@@ -10,10 +10,11 @@ import { serveRelease } from './release-server.js';
  * `BrowserSdk` that `loadPrinterSdk()` returns, and give what they gave on the page. E2-33 runs this spec in Firefox
  * and WebKit too.
  *
- * The worker loads both modules, the Studio one and the printer one (E2-18). It compiles the printer module and posts
- * it in `ready`, and the page only instantiates it (E2-29). The project `chromium-module-withheld` of
- * playwright.config.ts runs this spec again with `withholdModule`: the page receives `ready` without the module, as
- * where a browser cannot post one, and compiles the printer module itself.
+ * Each module runs in its host (E2-34): the worker loads the Studio module, compiles it and posts it in `ready`, and the
+ * page instantiates it as its inline host without compiling it (E2-29); the page compiles the printer module itself,
+ * the small printers-only build (E2-18). A print renders its pages in the worker and plans them on the page. The
+ * project `chromium-module-withheld` of playwright.config.ts runs this spec again with `withholdModule`: the page
+ * receives `ready` without the module, as where a browser cannot post one, and then has no inline host.
  */
 const test = base.extend<{ withholdModule: boolean }>({
   withholdModule: [false, { option: true }],
@@ -51,16 +52,14 @@ function withholdEngineModule() {
   } as typeof removeEventListener;
 }
 
-/**
- * The module functions the page may call itself: the printer module's catalogue, media, status and execution, and
- * each module's build (the Studio module's only where the worker could not report it).
- */
+/** The module functions the page may call itself: the printer module's build, catalogue, media, status and plan. */
 const PRINTER_FUNCTIONS = [
   'buildInfo',
   'printerCapabilities',
   'mediaPresets',
   'statusPlan',
   'parseStatus',
+  'plan',
   'executePlan',
 ];
 const root = new URL('../../', import.meta.url).pathname;
@@ -68,33 +67,59 @@ const root = new URL('../../', import.meta.url).pathname;
 const glue = (name: string) => `/@fs${fileURLToPath(import.meta.resolve(`${name}/web`))}`;
 const GLUE = { studioGlue: glue('@makersbrain/studio-sdk'), printerGlue: glue('@makersbrain/printer-sdk') };
 
-test('the page instantiates the module the worker compiled, and compiles none itself', async ({
+test('the page compiles only the printer module, and instantiates the Studio module the worker posts', async ({
   page,
   withholdModule,
 }) => {
-  // Every way the page could compile a module, and each instantiation of a compiled one.
+  // Every way the page could compile a module, by URL where it streams one, and each instantiation of a compiled one:
+  // of a module the page compiled itself (`own`), or of another (`posted`). The constructors count too: wasm-bindgen's
+  // `initSync` compiles with `new WebAssembly.Module(bytes)` and instantiates with `new WebAssembly.Instance`.
   await page.addInitScript(() => {
-    const seen = ((window as unknown as { __mbWasm: { compiled: string[]; instantiated: number } }).__mbWasm = {
-      compiled: [],
-      instantiated: 0,
-    });
+    const seen = ((
+      window as unknown as { __mbWasm: { compiled: string[]; instantiated: { own: number; posted: number } } }
+    ).__mbWasm = { compiled: [], instantiated: { own: 0, posted: 0 } });
+    const own = new WeakSet<WebAssembly.Module>();
     const wasm = WebAssembly as unknown as Record<string, (...args: unknown[]) => unknown>;
-    for (const name of ['compile', 'compileStreaming', 'instantiateStreaming']) {
+    const keep = (result: unknown) => {
+      Promise.resolve(result).then(
+        (module) => module instanceof WebAssembly.Module && own.add(module),
+        () => undefined,
+      );
+      return result;
+    };
+    for (const name of ['compileStreaming', 'instantiateStreaming']) {
       const original = wasm[name];
-      wasm[name] = function (this: unknown, ...args: unknown[]) {
-        seen.compiled.push(name);
-        return original.apply(this, args);
+      wasm[name] = function (this: unknown, source: unknown, ...rest: unknown[]) {
+        const entry = seen.compiled.push(name) - 1;
+        Promise.resolve(source).then(
+          (response) => (seen.compiled[entry] = `${name} ${new URL((response as Response).url).pathname}`),
+          () => undefined,
+        );
+        return keep(original.call(this, source, ...rest));
       };
     }
+    const compile = wasm.compile;
+    wasm.compile = function (this: unknown, ...args: unknown[]) {
+      seen.compiled.push('compile');
+      return keep(compile.apply(this, args));
+    };
     const instantiate = wasm.instantiate;
     wasm.instantiate = function (this: unknown, source: unknown, ...rest: unknown[]) {
-      if (source instanceof WebAssembly.Module) seen.instantiated++;
+      if (source instanceof WebAssembly.Module) seen.instantiated[own.has(source) ? 'own' : 'posted']++;
       else seen.compiled.push('instantiate');
       return instantiate.call(this, source, ...rest);
     };
     WebAssembly.Module = new Proxy(WebAssembly.Module, {
       construct(target, args: [BufferSource]) {
         seen.compiled.push('Module');
+        const module = new target(...args);
+        own.add(module);
+        return module;
+      },
+    });
+    WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
+      construct(target, args: [WebAssembly.Module, WebAssembly.Imports?]) {
+        seen.instantiated[own.has(args[0]) ? 'own' : 'posted']++;
         return new target(...args);
       },
     });
@@ -104,13 +129,14 @@ test('the page instantiates the module the worker compiled, and compiles none it
   // The printer catalogue comes from the page's own instance.
   await expect.poll(() => page.evaluate(() => window.__mbPerf?.page ?? [])).toContain('printerCapabilities');
   const seen = await page.evaluate(
-    () => (window as unknown as { __mbWasm: { compiled: string[]; instantiated: number } }).__mbWasm,
+    () =>
+      (window as unknown as { __mbWasm: { compiled: string[]; instantiated: { own: number; posted: number } } })
+        .__mbWasm,
   );
-  if (withholdModule) {
-    // The fallback: no module in `ready`, so the page compiles the module itself, as it did before E2-29.
-    expect(seen.compiled).toHaveLength(1);
-    expect(seen.instantiated).toBe(0);
-  } else expect(seen).toEqual({ compiled: [], instantiated: 1 });
+  // One compile on the page, of the printer module, while it downloads; the Studio module, posted or not, never.
+  expect(seen.compiled).toHaveLength(1);
+  expect(seen.compiled[0]).toMatch(/^compileStreaming \/.*mb_printer_wasm_bg\.wasm$/);
+  expect(seen.instantiated).toEqual({ own: 1, posted: withholdModule ? 0 : 1 });
 });
 
 test("the footer shows the Studio SDK's version and names both builds in its tooltip", async ({ page }) => {
@@ -181,6 +207,67 @@ test('no document call runs on the main thread', async ({ page }) => {
   expect(results.printers).toBeGreaterThan(0);
   expect(results.pageCalls).toContain('printerCapabilities');
   expect(results.pageCalls.filter((name) => !PRINTER_FUNCTIONS.includes(name))).toEqual([]);
+});
+
+test('a print renders in the worker and plans on the page, as in one host, and the inline store holds nothing', async ({
+  page,
+  withholdModule,
+}) => {
+  const fixture = await readFile(new URL('../fixtures/product-label.mbs.json', import.meta.url));
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  const result = await page.evaluate(
+    async ({ base, studioGlue, printerGlue, source }) => {
+      // The module as the app loaded it (the dev server may add a query to its URL), for its inline host.
+      const url = performance
+        .getEntriesByType('resource')
+        .map((entry) => entry.name)
+        .find((name) => new URL(name).pathname === '/src/app/printer-sdk.ts')!;
+      const { inlineHost, loadPrinterSdk } = (await import(
+        url
+      )) as typeof import('../../apps/pwa/src/app/printer-sdk.js');
+      const engine = await import(`${base}packages/studio-editor/dist/engine/index.js`);
+      const [studio, printers] = await Promise.all([import(studioGlue), import(printerGlue)]);
+      await Promise.all([studio.default(), printers.default()]);
+      const inline = engine.createPrinterSdk(studio, printers);
+      const sdk = await loadPrinterSdk();
+      const perf = window.__mbPerf!;
+      const label = engine.fromSdkDocument(source);
+      const definitions = await sdk.printerDefinitions();
+      // A printer whose head is wide enough for the label, and a Brother one for the batch.
+      const settled = await Promise.allSettled(
+        definitions.map((printer) => inline.plan(label, printer, { copies: 1 })),
+      );
+      const printer = definitions[settled.findIndex(({ status }) => status === 'fulfilled')];
+      const brother = definitions.find(
+        (item, index) => item.protocols.includes('brother') && settled[index].status === 'fulfilled',
+      )!;
+      perf.reset();
+      const single = await sdk.plan(label, printer, { copies: 2 });
+      const batch = await sdk.planBatch!([label, label], brother, { copies: 1 });
+      const calls = { page: [...perf.page], worker: [...perf.worker] };
+      const host = inlineHost();
+      return {
+        single: JSON.stringify(single) === JSON.stringify(await inline.plan(label, printer, { copies: 2 })),
+        batch:
+          JSON.stringify(batch) === JSON.stringify(await inline.planBatch!([label, label], brother, { copies: 1 })),
+        actions: single.actions.length,
+        calls,
+        inline: host && { resources: host.resources.size, build: host.buildInfo.commit === sdk.buildInfo.commit },
+      };
+    },
+    { base: `/@fs${root}`, ...GLUE, source: JSON.parse(fixture.toString('utf8')) as unknown },
+  );
+  expect(result.actions).toBeGreaterThan(0);
+  expect(result.single).toBe(true);
+  expect(result.batch).toBe(true);
+  // Three pages rendered in the worker, planned in two calls on the page.
+  expect(result.calls.worker.filter((name) => name === 'renderMonoPage')).toHaveLength(3);
+  expect(result.calls.worker).not.toContain('plan');
+  expect(result.calls.page.filter((name) => name === 'plan')).toHaveLength(2);
+  expect(result.calls.page).not.toContain('renderMonoPage');
+  // The page's instance of the posted Studio module, with an empty store (E2 keeps no resource inline).
+  expect(result.inline).toEqual(withholdModule ? undefined : { resources: 0, build: true });
 });
 
 test('the equivalence fixture renders to the same bytes through the worker as on the page', async ({ page }) => {

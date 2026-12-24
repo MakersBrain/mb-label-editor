@@ -240,7 +240,7 @@ pub enum PrinterPage { Mono(MonoRaster), Grey(GrayRaster), Rgba(RgbaRaster), Pdf
 pub trait PageLanguage {
     fn id(&self) -> LanguageId;
     fn accepts(&self) -> PageKinds; // which PrinterPage variants it can plan
-    fn plan(&self, pages: &[PrinterPage], media: &MediaSpec, options: &JobOptions) -> Result<Plan, PlanError>;
+    fn plan(&self, pages: &[PrinterPage], options: &JobOptions) -> Result<Plan, PlanError>; // each page carries its media
     fn status_plan(&self) -> Option<Plan>;
     fn parse_status(&self, frames: &[&[u8]]) -> Result<PrinterStatus, StatusError>;
 }
@@ -321,7 +321,8 @@ interface PrinterClient {
   mediaPresets(model: string): Promise<MediaPreset[]>;
   matchMedia(model: string, reported: { widthMm: number; lengthMm: number }): Promise<MediaPreset | undefined>;
   prepare(pages: PrinterPage[], raster: RasterSettings): Promise<PrinterPage[]>;
-  plan(model: string, pages: PrinterPage[], media: MediaSpec, options: JobOptions): Promise<ProtocolPlan>;
+  // Each PrinterPage carries its media, which plan checks against the model's.
+  plan(model: string, pages: PrinterPage[], options: JobOptions): Promise<ProtocolPlan>;
   statusPlan(model: string): Promise<ProtocolPlan | undefined>;
   parseStatus(model: string, frames: Uint8Array[]): Promise<PrinterStatus>;
   execute: ProtocolPlanExecutor;
@@ -2032,3 +2033,14 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   browser job builds the CLI at `85aab57` beside both SDKs, and
   `check:workflows` enforces both CLI pins. The manual Bluetooth emulator
   check is deferred by the owner; the root gitlinks move after this merge.
+- 2026-12-24 — E2-34 is done, reviewed (#80). The worker loads only the
+  Studio module and the page compiles only the printers-only printer module
+  (stall 10.6 to 12.8 ms at 4x, at most 16 ms), then warms its calls up in
+  tasks of their own; the SDK is ready about 21 ms later than before, which
+  no story limits. A print renders its mono pages in the worker
+  (`renderMonoPages`), moves their pixels to the page, and plans there; the
+  batch refusal and jobs of E2-10 are unchanged. The page instantiates the
+  posted Studio module as the inline host with an empty store, which nothing
+  calls yet. `PrinterClient.plan` is now `(model, pages, options)`, each page
+  carrying its media. mb-printer-sdk's and mb-studio-sdk's `engine-api.md`
+  still list `media_json` at row 100.

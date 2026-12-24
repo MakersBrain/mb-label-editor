@@ -18,6 +18,8 @@ import {
   type HostOf,
   type InlineMethod,
   type IsStructuredClone,
+  type JobOptions,
+  type PageMedia,
   type PageToWorker,
   type PrinterClient,
   type PrinterPage,
@@ -133,6 +135,14 @@ describe('worker message envelope types', () => {
     expectTypeOf<IsStructuredClone<{ value: string | (() => string) }>>().toEqualTypeOf<false>();
     expectTypeOf<IsStructuredClone<{ items: { close(): void }[] }>>().toEqualTypeOf<false>();
     expectTypeOf<IsStructuredClone<PrinterClient>>().toEqualTypeOf<false>();
+  });
+
+  it("plans pages that carry their own media, as the printer module's plan does (E2-34)", () => {
+    expectTypeOf<Parameters<PrinterClient['plan']>>().toEqualTypeOf<
+      [model: string, pages: PrinterPage[], options: JobOptions]
+    >();
+    expectTypeOf<PrinterPage['media']>().toEqualTypeOf<PageMedia>();
+    expectTypeOf<PageMedia>().toEqualTypeOf<{ width: number; height: number; continuous: boolean }>();
   });
 
   it('routes the synchronous calls inline and every other method to the worker', () => {

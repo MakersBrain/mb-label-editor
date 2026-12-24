@@ -1,30 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The engine worker (story E2-28): it loads the WebAssembly modules of both SDKs, the Studio SDK's and the printer
- * SDK's printers-only build (story E2-18), and serves today's adapter's document methods to the page
- * (`loadPrinterSdk` in printer-sdk.ts). The worker lives in the app because the editor package imports neither SDK;
- * it passes the modules to the package's `serveEngine`.
+ * The engine worker (story E2-28): it loads the Studio SDK's WebAssembly module and serves today's adapter's document
+ * methods to the page (`loadPrinterSdk` in printer-sdk.ts); the page loads the printer SDK's module itself (story
+ * E2-34). The worker lives in the app because the editor package imports neither SDK; it passes the module to the
+ * package's `serveEngine`.
  *
- * The worker compiles the modules, not the page (story E2-29): it compiles each while it downloads (`compileModule`,
- * from its bytes where the browser cannot) and instantiates it, and gives `serveEngine` the compiled printer
- * `WebAssembly.Module` too, which makes the page's calls once and posts it in `ready` for the page to instantiate.
+ * The worker compiles the Studio module, not the page (stories E2-29 and E2-34): it compiles it while it downloads
+ * (`compileModule`, from its bytes where the browser cannot) and instantiates it, and gives `serveEngine` the compiled
+ * `WebAssembly.Module` too, which makes the inline host's calls once and posts it in `ready` for the page to
+ * instantiate as its inline host.
  */
-import initPrinters, * as printers from '@makersbrain/printer-sdk/web';
 import initStudio, * as studio from '@makersbrain/studio-sdk/web';
-// The modules the glue would fetch itself; vite.config.ts names them, since the packages export no path to them.
-import printerModuleUrl from '@makersbrain/printer-sdk/module.wasm?url';
+// The module the glue would fetch itself; vite.config.ts names it, since the package exports no path to it.
 import studioModuleUrl from '@makersbrain/studio-sdk/module.wasm?url';
 import { compileModule, serveEngine } from '@makersbrain/studio-editor/engine';
 
 serveEngine(async () => {
-  const [module, studioModule] = await Promise.all([
-    compileModule(fetch(printerModuleUrl)),
-    compileModule(fetch(studioModuleUrl)),
-  ]);
-  await Promise.all([initPrinters({ module_or_path: module }), initStudio({ module_or_path: studioModule })]);
+  const module = await compileModule(fetch(studioModuleUrl));
+  await initStudio({ module_or_path: module });
   // The warm-up's calls are reported too, before `ready`.
-  const test = import.meta.env.MODE === 'test';
-  return { studio: test ? reported(studio) : studio, printers: test ? reported(printers) : printers, module };
+  return { studio: import.meta.env.MODE === 'test' ? reported(studio) : studio, module };
 });
 
 /** The module function that traps the next time it is called (test mode only): `mb-test-trap` names it. */

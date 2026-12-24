@@ -29,7 +29,8 @@ export default defineConfig<{ withholdModule: boolean }>({
   },
   projects: [
     { name: 'chromium' },
-    // The page's fallback where `ready` carries no module (E2-29): it compiles the module itself.
+    // `ready` carries no module (E2-29): since E2-34 the page then starts no inline host and never compiles the
+    // Studio module.
     { name: 'chromium-module-withheld', testMatch: 'engine-worker.spec.ts', use: { withholdModule: true } },
     // The Chromium launch options above (CHROMIUM_PATH, --no-sandbox) do not apply to these browsers.
     ...(allEngines
