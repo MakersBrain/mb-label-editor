@@ -2068,3 +2068,29 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   start window still blocks 16 to 26 ms on main and here, from the app's
   first render, the printer compile and the printer warm-up, which no story
   owns yet. The UI keeps the TypeScript evaluator until E3.
+- 2026-12-24 — E2-37 is done, reviewed (mb-printer-sdk#57, #81). Every
+  export of the printer module rejects with the 8.2 object: 29 codes in
+  `fixtures/printer-errors.json`, each with a fixed sentence and a
+  triggering request, and a marker rule that no message holds request data;
+  wrongly typed arguments, a missing transport and a throwing payload limit
+  reject instead of trapping or hanging. `plan` and `statusPlan` return
+  objects whose writes are `Uint8Array`s; `executePlan` takes plan JSON or
+  either object. The editor rebuilds the plan JSON from the bytes, and the
+  plan test still matches all 397 records byte for byte; printer errors reach
+  the UI as `PrinterModuleError` with each code's sentence. The printer
+  module is 127 KB brotli. Still open from E2-10: `plan` refuses more than
+  50 MB of packed pixels per call, which batch jobs work around.
+||||||| 89fbb1e
+- 2026-12-24 — E2-35 is done, reviewed (mb-studio-sdk#6, #84). The Studio
+  module keeps resources by SHA-256 in its own store: `putResource` checks
+  the size (50 MiB, `resource.too_large`), hashes once
+  (`resource.hash_mismatch`) and accepts a second put of the same bytes; a
+  version 5 resource with empty `dataBase64` reads from the store or rejects
+  with `resource.missing` and its field. Limits count a stored resource as
+  its base64 length, so verdicts and outputs match the inline document
+  (exceptions in `engine-api.md`). The worker puts each resource once and
+  sends documents with empty data: a product-label render now passes 3,794
+  characters into WebAssembly (182,098 before), and `MIN_SHARED_TEXT` is 1.
+  The module's store never evicts and WebAssembly memory never shrinks, so
+  E2-31's 128 MiB cap no longer bounds module-held bytes until E2-42.
+  Version 4 documents are unchanged.

@@ -12,7 +12,7 @@ const MAX_PLAN_PAGES = 1_000;
 const MAX_JOB_LABELS = 255;
 /**
  * The most packed page bytes one `plan` call takes. It mirrors the printer SDK's `PlanLimits::max_total_pixels` / 8
- * (400,000,000 dots at 8 a byte), which `plan` refuses beyond with "pages exceed processing limit"; keep the two in step.
+ * (400,000,000 dots at 8 a byte), which `plan` refuses beyond with `plan.pages_too_large`; keep the two in step.
  */
 export const MAX_PLAN_BYTES = 50_000_000;
 

@@ -5,6 +5,20 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 ## Unreleased
 
+- **Printer module errors and byte plans** (story E2-37), in the `/engine`
+  exports. The printer SDK's `plan` and `statusPlan` return the plan as an
+  object whose writes hold their bytes as `Uint8Array`s, and every export it
+  refuses a call with throws the wire error `{ version: 1, code, message,
+  details? }`. `PrinterSdkWasm.plan` and `statusPlan` now return
+  `SdkProtocolPlan` and `SdkStatusPlan` objects (new types) instead of plan
+  JSON text, and `SdkPlanAction.bytes` is `number[] | Uint8Array`;
+  `toSdkPlanJson` writes the bytes back as arrays of numbers, so
+  `executePlan` gets the same plan JSON. The printer methods and
+  `sdkPlanExecutor` throw the module's wire error as the new
+  `PrinterModuleError`, an `Error` with the code's fixed English message,
+  `code`, `details` and the wire error as `wire`; the new
+  `PRINTER_ERROR_CODES` lists the codes. Where the editor showed the
+  module's text, it shows that message.
 - **Print shop** on Home starts a design at a VistaPrint size for France, the
   United Kingdom or the United States, with its bleed and safe area: business
   cards, flyers, postcards, stickers, product labels, hang tags and thank-you

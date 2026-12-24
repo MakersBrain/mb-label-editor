@@ -58,6 +58,7 @@ type FakeWasm = StudioSdkWasm &
 function fakeWasm(): FakeWasm {
   return {
     buildInfo: vi.fn(() => JSON.stringify(BUILD)),
+    putResource: vi.fn(),
     evaluate: vi.fn(() => ''),
     measureDocument: vi.fn(() => JSON.stringify(MEASUREMENT)),
     materializeRecord: vi.fn((document: string) => document),
@@ -76,10 +77,10 @@ function fakeWasm(): FakeWasm {
       pixels: new Uint8Array(1),
       media: { widthUm: 1_000, heightUm: 125, continuous: false },
     })),
-    plan: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
+    plan: vi.fn(() => ({ protocol: 'brother', actions: [] })),
     executePlan: vi.fn(),
     mediaPresets: vi.fn(() => '[]'),
-    statusPlan: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
+    statusPlan: vi.fn(() => ({ actions: [], protocol: 'brother' })),
     parseStatus: vi.fn(() => '{}'),
     printerCapabilities: vi.fn(() => JSON.stringify(PRINTERS)),
     normalizePdf: vi.fn(() => '[]'),
@@ -169,7 +170,7 @@ describe('createWorkerSdk and serveEngine', () => {
     const planned: SdkMonoPage[][] = [];
     page.plan.mockImplementation((_: string, pages: SdkMonoPage[]) => {
       planned.push(pages);
-      return JSON.stringify({ protocol: 'brother', actions: [] });
+      return { protocol: 'brother', actions: [] };
     });
     const document = defaultDocument();
     expect(await sdk.plan(document, printer, { copies: 1 })).toMatchObject({ protocol: 'brother' });
@@ -898,6 +899,32 @@ describe('a worker that stops (E2-32)', () => {
     await expect(client.call('measure', args(defaultDocument()))).rejects.toEqual(crashed);
     await expect(client.call('validate', args(defaultDocument()))).rejects.toEqual(crashed);
     expect(wasm.validateDocument).not.toHaveBeenCalled();
+  });
+
+  it('answers engine.crashed when the module traps as the worker puts a resource into it (story E2-35)', async () => {
+    const wasm = fakeWasm();
+    wasm.putResource.mockImplementation(trap);
+    const { port1, port2 } = new MessageChannel();
+    const dispatcher = serveEngine(async () => both(wasm), port2);
+    const client = createHostClient(port1, { transferArguments: false });
+    cleanups.push(() => {
+      dispatcher.close();
+      client.close({ version: 1, code: 'test.closed', message: 'Closed.' });
+      port1.close();
+      port2.close();
+    });
+    const key = 'a'.repeat(64);
+    const document = {
+      ...defaultDocument(),
+      resources: [{ id: 'art', name: 'a.png', mimeType: 'image/png', sha256: key, data: '' }],
+    };
+    const path = [0, 'resources', 0, 'data'];
+    const call = [[document], [], { puts: [{ key, data: 'AAAA' }], shared: [{ path, key }] }];
+    const crashed = { version: 1, code: 'engine.crashed', message: STOPPED };
+    await expect(client.call('validate', call)).rejects.toEqual(crashed);
+    expect(wasm.putResource).toHaveBeenCalledOnce();
+    expect(wasm.validateDocument).not.toHaveBeenCalled();
+    await expect(client.call('measure', [[defaultDocument()], [], { puts: [], shared: [] }])).rejects.toEqual(crashed);
   });
 
   it('fails the calls of a worker that could not start with engine.unknown, and starts another for the next', async () => {

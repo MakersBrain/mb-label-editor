@@ -53,7 +53,7 @@ describe('isEngineError', () => {
       'request.invalid_json',
       'sheet.invalid_first_slot',
       'materialize.limit_exceeded',
-      'invalid-plan-json',
+      'execute.invalid_plan',
       'package.resource_hash',
     ])
       expect(isEngineError({ ...error, code }), code).toBe(true);

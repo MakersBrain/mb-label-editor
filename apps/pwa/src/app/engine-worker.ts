@@ -32,6 +32,7 @@ if (import.meta.env.MODE === 'test')
 /**
  * The module, with each function the worker calls posted to the page by name as the call starts (test mode only),
  * for tests/browser/engine-worker.spec.ts to read in `window.__mbPerf.worker`: which calls ran here, and in what order.
+ * Each post also gives the characters of the call's text arguments, the JSON that enters WebAssembly (story E2-35).
  * The function `trapOn` names throws the error a trap throws instead of running, once.
  */
 function reported<T extends object>(module: T): T {
@@ -39,7 +40,8 @@ function reported<T extends object>(module: T): T {
     name,
     typeof value === 'function'
       ? (...args: unknown[]) => {
-          self.postMessage({ type: 'mb-perf-worker-call', name });
+          const json = args.reduce((total: number, arg) => total + (typeof arg === 'string' ? arg.length : 0), 0);
+          self.postMessage({ type: 'mb-perf-worker-call', name, json });
           if (name === trapOn) {
             trapOn = undefined;
             throw new WebAssembly.RuntimeError('unreachable');
