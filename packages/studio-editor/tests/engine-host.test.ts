@@ -32,7 +32,7 @@ import {
   type HostHandlers,
   type HostService,
 } from '../src/engine/host.js';
-import type { BrowserSdk, SdkBuildInfo } from '../src/engine/printer-sdk-adapter.js';
+import type { BrowserSdk, SdkBuildInfo, SdkMonoPage } from '../src/engine/printer-sdk-adapter.js';
 import type { SdkCall } from '../src/engine/sdk-types.js';
 import type { LabelDocument } from '../src/model/model.js';
 import type { StudioDocument } from '../src/model/generated.js';
@@ -472,9 +472,15 @@ describe('engine host types', () => {
     type Methods<T> = {
       [K in keyof T]-?: NonNullable<T[K]> extends (...args: never[]) => unknown ? K : never;
     }[keyof T];
+    // A print is both (E2-34): the worker renders its pages, and the page plans them.
     expectTypeOf<Exclude<Methods<BrowserSdk>, DocumentMethod>>().toEqualTypeOf<
-      'executePlan' | 'statusPlan' | 'parseStatus' | 'mediaPresets' | 'printerDefinitions'
+      'executePlan' | 'statusPlan' | 'parseStatus' | 'mediaPresets' | 'printerDefinitions' | 'plan' | 'planBatch'
     >();
+    expectTypeOf<Exclude<DocumentMethod, Methods<BrowserSdk>>>().toEqualTypeOf<'renderMonoPages'>();
+    expectTypeOf<DocumentMethods['renderMonoPages']>().toEqualTypeOf<{
+      args: [documents: LabelDocument[]];
+      result: SdkMonoPage[];
+    }>();
     expect(new Set(DOCUMENT_METHODS).size).toBe(DOCUMENT_METHODS.length);
     expectTypeOf<DocumentMethods['exportPdf']>().toEqualTypeOf<{
       args: [documents: LabelDocument[]];

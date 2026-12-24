@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createPrinterMethods,
   createPrinterSdk,
+  createPrintMethods,
+  createStudioMethods,
   decodePng,
   imageDocument,
   parseBuildInfo,
@@ -12,6 +14,7 @@ import {
   sdkBuildTitle,
   type PrinterSdkCall,
   type PrinterSdkWasm,
+  type SdkMonoPage,
   type StudioSdkWasm,
 } from '../src/engine/printer-sdk-adapter.js';
 import { toSdkDocument } from '../src/engine/sdk-document.js';
@@ -70,6 +73,15 @@ const BUILD = {
   protocolSourceCommit: 'c1',
 };
 const STUDIO_BUILD = { name: 'mb-studio-wasm', version: '0.2.0', commit: 'f2a99304', dirty: true };
+/** A page as the Studio module's `renderMonoPage` returns it. */
+const studioPage = (): SdkMonoPage => ({
+  kind: 'mono',
+  width: 8,
+  height: 1,
+  dpi: 203,
+  pixels: new Uint8Array(1),
+  media: { widthUm: 1_000, heightUm: 125, continuous: false },
+});
 const PRINTER: PrinterDefinition = {
   id: 'ql-820nwb',
   displayName: 'QL-820NWB',
@@ -338,6 +350,7 @@ describe('createPrinterSdk', () => {
       'executePlan',
       'mediaPresets',
       'parseStatus',
+      'planPages',
       'printerBuildInfo',
       'printerDefinitions',
       'statusPlan',
@@ -346,9 +359,68 @@ describe('createPrinterSdk', () => {
     await methods.mediaPresets!(PRINTER);
     await methods.statusPlan!(PRINTER);
     await methods.printerDefinitions();
+    const page = studioPage();
+    await methods.planPages(PRINTER, [page], { copies: 1 }, false);
     expect(printers.mediaPresets).toHaveBeenCalledWith('ql-820nwb');
     expect(printers.statusPlan).toHaveBeenCalledWith('ql-820nwb');
     expect(printers.printerCapabilities).toHaveBeenCalledTimes(1);
+    expect(printers.plan).toHaveBeenCalledWith('ql-820nwb', [page], '{"copies":1,"streaming":false,"lzo":false}');
+    for (const name of ['renderMonoPage', 'renderPng', 'validateDocument', 'measureDocument'] as const)
+      expect(printers[name], name).not.toHaveBeenCalled();
+  });
+
+  it('makes the Studio methods of the Studio module alone, with the page render of a print (E2-34)', async () => {
+    const studio = fakeWasm();
+    const methods = createStudioMethods(studio);
+    for (const name of ['plan', 'planBatch', 'planPages', 'executePlan', 'printerDefinitions', 'printerBuildInfo'])
+      expect(methods, name).not.toHaveProperty(name);
+    expect(methods.buildInfo).toEqual(BUILD);
+    const pages = await methods.renderMonoPages([
+      { ...defaultDocument(), title: 'first' },
+      { ...defaultDocument(), title: 'second' },
+    ]);
+    expect(pages).toEqual(studio.renderMonoPage.mock.results.map(({ value }) => value as unknown));
+    expect(studio.renderMonoPage.mock.calls.map(([input]) => (JSON.parse(input) as { name: string }).name)).toEqual([
+      'first',
+      'second',
+    ]);
+    // An unresolved continuous label is refused before any render.
+    const continuous = defaultDocument();
+    continuous.media.shape = 'continuous';
+    await expect(methods.renderMonoPages([defaultDocument(), continuous])).rejects.toMatchObject({
+      code: 'continuous.unresolved_document',
+    });
+    expect(studio.renderMonoPage).toHaveBeenCalledTimes(2);
+    for (const name of ['plan', 'printerCapabilities', 'mediaPresets', 'statusPlan', 'parseStatus'] as const)
+      expect(studio[name], name).not.toHaveBeenCalled();
+  });
+
+  it('prints through any renderer and planner, and refuses before it renders a batch the planner refuses', async () => {
+    const order: string[] = [];
+    const page = studioPage();
+    const print = createPrintMethods(
+      { renderMonoPages: async (documents) => (order.push(`render ${documents.length}`), documents.map(() => page)) },
+      {
+        planPages: async (_, pages, options, batch) => {
+          order.push(`plan ${pages.length}${batch ? ' batch' : ''}`);
+          if (pages[0].width === 1) throw 'printer protocol does not support native variable-raster batches';
+          return { protocol: 'brother', actions: [], totalBytes: 0 };
+        },
+      },
+    );
+    await print.plan(defaultDocument(), PRINTER, { copies: 1 });
+    await print.planBatch!(
+      [defaultDocument(), defaultDocument()],
+      { ...PRINTER, protocols: ['brother'] },
+      { copies: 1 },
+    );
+    expect(order).toEqual(['render 1', 'plan 1', 'render 2', 'plan 2 batch']);
+    order.length = 0;
+    // Not a Brother printer: refused from blank pages, before the render.
+    await expect(
+      print.planBatch!([defaultDocument(), defaultDocument()], { ...PRINTER, protocols: ['m110'] }, { copies: 1 }),
+    ).rejects.toBe('printer protocol does not support native variable-raster batches');
+    expect(order).toEqual(['plan 2 batch']);
   });
 });
 

@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Today's SDK adapter in a worker (story E2-28). `serveEngine` runs in the engine worker: it adapts the two modules
- * its host loads there, the Studio module and the printer module (`createPrinterSdk`, story E2-18), and serves the v5
- * document methods (`DOCUMENT_METHODS`) over the dispatcher of `host.ts`; a print renders in the one and plans in the
- * other until E2-34 moves the plan to the page. `createWorkerSdk` runs on the page: it returns a `BrowserSdk` whose
- * document methods call the worker through the host client, and whose printer methods (`executePlan`, `statusPlan`,
- * `parseStatus`, `mediaPresets`, `printerDefinitions`, `printerBuildInfo`) are the page's own, of the printer module
- * alone (`PrinterMethods`). Its `buildInfo` is the Studio module's, as the worker reports it in `ready`. The host
- * loads the modules, because this package depends on neither SDK (E0-16). The worker compiles the printer module once
- * (story E2-29): it makes the page's calls once and posts the `WebAssembly.Module` in `ready`, and `startWorkerSdk`
- * makes the page's printer methods from it, so the page compiles no module; where `ready` carries none, the page
- * compiles the printer module itself, and where the worker could not start, the Studio module too, for its build.
+ * Today's SDK adapter in a worker (story E2-28), each module in its host (story E2-34). `serveEngine` runs in the
+ * engine worker: it adapts the Studio module its host loads there (`createStudioMethods`) and serves the v5 document
+ * methods (`DOCUMENT_METHODS`) over the dispatcher of `host.ts`. `createWorkerSdk` runs on the page: it returns a
+ * `BrowserSdk` whose document methods call the worker through the host client, and whose printer methods
+ * (`executePlan`, `statusPlan`, `parseStatus`, `mediaPresets`, `printerDefinitions`, `printerBuildInfo`) are the
+ * page's own, of the printer module the page loads (`PrinterMethods`). A print is both (`createPrintMethods`): the
+ * worker renders each document to a page (`renderMonoPages`), whose pixels are transferred to the page, and the page
+ * plans the pages. Its `buildInfo` is the Studio module's, as the worker reports it in `ready`. The host loads the
+ * modules, because this package depends on neither SDK (E0-16).
+ *
+ * The worker compiles the Studio module once (story E2-29): it makes the inline host's calls once (`createInlineHost`)
+ * and posts the `WebAssembly.Module` in `ready`, and `startWorkerSdk` hands it to the page, which instantiates it as
+ * the inline host and never compiles it; where `ready` carries none, the page has no inline host. The page compiles
+ * the printer module itself: it is the small, printers-only build (story E2-18).
  *
  * What crosses, besides the arguments and results the method table types:
  *
@@ -76,6 +79,7 @@ import {
   type HostEndpoint,
   type HostHandlers,
 } from './host.js';
+import { createInlineHost } from './inline-host.js';
 import { DocumentMaterializationError } from './materialization.js';
 import {
   createResourceSender,
@@ -87,12 +91,12 @@ import {
 } from './resource-store.js';
 import {
   callCancelled,
-  createPrinterSdk,
+  createPrintMethods,
+  createStudioMethods,
   type BrowserSdk,
   type PrinterMethods,
   type PrinterSdkCall,
   type PrinterSdkOptions,
-  type PrinterSdkWasm,
   type SdkBuildInfo,
   type StudioSdkWasm,
 } from './printer-sdk-adapter.js';
@@ -287,14 +291,13 @@ const isDiagnostics = (value: unknown): value is DiagnosticsMessage =>
   typeof value === 'object' && value !== null && (value as { type?: unknown }).type === 'sdk-diagnostics';
 
 /**
- * What the engine worker's `load` gives (story E2-18): the functions of its instance of each module, and, where it
- * compiled the printer module itself (story E2-29), that `WebAssembly.Module`, which `ready` posts for the page to
- * instantiate.
+ * What the engine worker's `load` gives (story E2-34): the functions of its instance of the Studio module, and, where
+ * it compiled the module itself (story E2-29), that `WebAssembly.Module`, which `ready` posts for the page to
+ * instantiate as the inline host.
  */
 export interface EngineModules {
   studio: StudioSdkWasm;
-  printers: PrinterSdkWasm;
-  /** The compiled printer module. */
+  /** The compiled Studio module. */
   module?: WebAssembly.Module;
 }
 
@@ -317,36 +320,18 @@ export async function compileModule(source: Response | PromiseLike<Response>): P
   return WebAssembly.compile(await response.arrayBuffer());
 }
 
-/** A Brother status frame with a valid header and a 62 mm roll: the warm-up's status reading. */
-function warmUpStatus(): Uint8Array {
-  const frame = new Uint8Array(32);
-  frame.set([0x80, 0x20, 0x42, 0x34]);
-  frame[10] = 62;
-  return frame;
-}
-
 /**
- * Makes the calls the page makes on its own instance once, in the worker, before the module is posted: V8 compiles
- * each WebAssembly function on its first call and keeps the code in the module, so the page instantiates a module
- * whose functions are compiled already, and its first calls do not stall it (spike S3). These are `buildInfo`, which
- * `createPrinterSdk` called, the printer catalogue and, for one printer of each protocol, its media, its status plan
- * and a status reading. A call that fails has compiled what it ran all the same. `executePlan` is left out: it needs a
- * printer, and a print waits on the printer anyway.
+ * Makes the calls the inline host makes on its own instance once, in the worker, before the module is posted: V8
+ * compiles each WebAssembly function on its first call and keeps the code in the module, so the page instantiates a
+ * module whose functions are compiled already, and its first calls do not stall it (spike S3). In E2 the inline host
+ * makes one call as it starts, `buildInfo`; the calls E3 and E4 give it (`evaluate`, `measureText`) join the warm-up
+ * then. A call that fails has compiled what it ran all the same.
  */
-async function warmUp(sdk: BrowserSdk): Promise<void> {
-  const attempt = async (call: () => Promise<unknown> | undefined) => {
-    try {
-      await call();
-    } catch {
-      // What the call ran is compiled all the same.
-    }
-  };
-  const printers = await sdk.printerDefinitions().catch(() => []);
-  const byProtocol = new Map(printers.map((printer) => [printer.protocols[0], printer]));
-  for (const printer of byProtocol.values()) {
-    await attempt(() => sdk.mediaPresets?.(printer));
-    await attempt(() => sdk.statusPlan?.(printer));
-    await attempt(() => sdk.parseStatus?.(printer, [warmUpStatus()]));
+function warmUp(studio: StudioSdkWasm): void {
+  try {
+    createInlineHost(studio);
+  } catch {
+    // What the call ran is compiled all the same.
   }
 }
 
@@ -416,10 +401,10 @@ function trapGuard(): TrapGuard {
 }
 
 /**
- * Serves today's adapter in the engine worker. `load` returns the Studio and printer modules once their `init()` has
- * run, with the printer `WebAssembly.Module` where it compiled it (`EngineModules`, story E2-29): then the worker makes
- * the page's calls once (`warmUp`) and posts that module in `ready`, for the page to instantiate instead of compiling
- * it. `ready` reports the Studio module's build.
+ * Serves today's adapter in the engine worker. `load` returns the Studio module once its `init()` has run, with its
+ * `WebAssembly.Module` where it compiled it (`EngineModules`, stories E2-29 and E2-34): then the worker makes the
+ * inline host's calls once (`warmUp`) and posts that module in `ready`, for the page to instantiate as the inline host
+ * instead of compiling it. `ready` reports the Studio module's build.
  * `serveEngine` listens before it is called, so a call the page posts meanwhile waits in the queue. If `load` fails,
  * every call fails with its error. `endpoint` is the worker's global scope unless a test passes a port.
  *
@@ -448,9 +433,9 @@ export function serveEngine(
       throw adapterEngineError(error);
     }
     const module = loaded.module instanceof WebAssembly.Module ? loaded.module : undefined;
-    // One guard for both: a trap in either module stops the worker.
-    const sdk = createPrinterSdk(guard.guard(loaded.studio), guard.guard(loaded.printers), { diagnostics });
-    if (module) await warmUp(sdk);
+    const studio = guard.guard(loaded.studio);
+    const sdk = createStudioMethods(studio, { diagnostics });
+    if (module) warmUp(studio);
     if (guard.trapped) throw adapterEngineError(guard.trap);
     const handler =
       (method: DocumentMethod) =>
@@ -525,15 +510,15 @@ const COUNTED: Partial<Record<DocumentMethod, PrinterSdkCall>> = {
 };
 
 /**
- * What the page holds of its own: the printer methods of its instance of the printer module, and the Studio module's
- * build. A `BrowserSdk` is one.
+ * What the page holds of its own: the printer methods and the page plan of its instance of the printer module
+ * (`createPrinterMethods`), and the Studio module's build.
  */
 export type PageSdk = PrinterMethods & Pick<BrowserSdk, 'buildInfo'>;
 
 /**
  * The `BrowserSdk` the page uses: the document methods call `serveEngine` in the worker at `worker`, the printer
- * methods and both builds are `page`'s. `options` are what `createPrinterSdk` takes; the worker reports `diagnostics`
- * through the page.
+ * methods and both builds are `page`'s, and a print renders its pages in the worker and plans them with `page`
+ * (story E2-34). `options` are what `createPrinterSdk` takes; the worker reports `diagnostics` through the page.
  *
  * Calls need not wait for the worker to start: it queues them. A worker stops (story E2-32) when it reports an `error`
  * (it threw an error it did not catch) or answers `engine.crashed` (its module trapped, `serveEngine`): the page
@@ -556,14 +541,14 @@ export function createWorkerSdk(
 }
 
 /**
- * `createWorkerSdk` with the page's printer methods made from the printer module the worker posts in `ready` (story
- * E2-29), so the page never compiles it: `instantiate` gets that module, or `undefined` where `ready` carries none or
- * the worker could not start, and then compiles the printer module itself. It also gets the Studio module's build
- * that `ready` reports, or `undefined` where the worker could not start (the app then shows it as unknown). Resolves
- * once the worker is ready and the page's methods are made; a worker that failed to start fails the document calls as
- * `createWorkerSdk` says, and the printer calls run on the page's own module. Only the first worker's module is used:
- * a worker that replaces one that stopped (story E2-32) posts its own, which the page ignores, as it keeps its
- * instance.
+ * `createWorkerSdk` once the first worker is ready: `instantiate` makes the page's side, and gets the Studio module the
+ * worker compiled and posts in `ready` (stories E2-29 and E2-34), for the page to instantiate as its inline host
+ * without compiling it, or `undefined` where `ready` carries none or the worker could not start (the page then has no
+ * inline host). It also gets the Studio module's build that `ready` reports, or `undefined` where the worker could not
+ * start (the app then shows it as unknown). Resolves once the worker is ready and the page's methods are made; a
+ * worker that failed to start fails the document calls as `createWorkerSdk` says, and the printer calls run on the
+ * page's own module. Only the first worker's module is used: a worker that replaces one that stopped (story E2-32)
+ * posts its own, which the page ignores, as it keeps its instance.
  */
 export async function startWorkerSdk(
   worker: EngineWorkerEndpoint,
@@ -701,8 +686,11 @@ function connectWorker(worker: EngineWorkerEndpoint, options: WorkerSdkOptions) 
   const documentMethods = Object.fromEntries(DOCUMENT_METHODS.map((method) => [method, call(method)])) as {
     [M in DocumentMethod]: (...args: DocumentParameters<M>) => Promise<DocumentMethods[M]['result']>;
   };
+  const { renderMonoPages: _render, ...studioMethods } = documentMethods;
   const withPage = (page: PageSdk): BrowserSdk => ({
-    ...documentMethods,
+    ...studioMethods,
+    // The worker renders the pages, the page plans them.
+    ...createPrintMethods(documentMethods, page),
     buildInfo: page.buildInfo,
     printerBuildInfo: page.printerBuildInfo,
     // The adapter's methods read only its closure, never `this`, so they are taken as they are.

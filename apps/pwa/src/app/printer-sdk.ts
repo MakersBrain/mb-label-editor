@@ -1,38 +1,56 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import initPrinters, * as printers from '@makersbrain/printer-sdk/web';
+// The module the glue would fetch itself; vite.config.ts names it, since the package exports no path to it.
+import printerModuleUrl from '@makersbrain/printer-sdk/module.wasm?url';
 import {
+  compileModule,
+  createInlineHost,
   createPrinterMethods,
   parseBuildInfo,
   startWorkerSdk,
   type BrowserSdk,
   type EngineWorkerEndpoint,
+  type InlineHost,
   type SdkBuildInfo,
   type SheetDiagnostic,
 } from '@makersbrain/studio-editor/engine';
 
 let instance: Promise<BrowserSdk> | undefined;
+let inline: InlineHost | undefined;
 /**
- * The Studio build the footer shows where the engine worker could not start and so reported none. The page never runs
- * the Studio module (every document call goes to a worker), so it does not load the module only to read its build.
+ * The Studio build the footer shows where the engine worker could not start and so reported none. The page does not
+ * compile the Studio module (story E2-34), so it does not load the module only to read its build.
  */
 const UNKNOWN_STUDIO_BUILD: SdkBuildInfo = parseBuildInfo('{}');
 
 /**
- * Loads the two WebAssembly SDKs once, the Studio SDK and the printer SDK (story E2-18); later calls share the first
- * adapter, and so its diagnostics callback. The document calls (render, measure, materialize, export, import, plan)
- * run in the engine worker (engine-worker.ts), which loads both modules; the printer calls run on the page, on an
- * instance of its own of the printer module the worker compiled and posted (story E2-29), so the page never compiles
- * it. The worker reports the Studio module's build in `ready`. Where the worker posts no module, or could not start,
- * the page compiles the printer module itself, as it did before; where it could not start, the footer shows the Studio
- * build as unknown, and the Studio module and its glue stay out of the page's bundle. A worker that stops is replaced by a new one, started the same way, on the next
- * document call (story E2-32); the page keeps its own instance.
+ * Loads the two WebAssembly SDKs once, each in its host (story E2-34); later calls share the first adapter, and so its
+ * diagnostics callback. The document calls (render, measure, materialize, export, import, and a print's render) run in
+ * the engine worker (engine-worker.ts), which compiles the Studio module. The printer calls (status, presets,
+ * definitions, a print's plan and its execution) run on the page, which compiles the printer module itself, while the
+ * worker starts: it is the small, printers-only build (story E2-18). The worker posts the compiled Studio module in
+ * `ready`, and the page instantiates it as its inline host (`inlineHost`); where `ready` carries no module, or the
+ * worker could not start, the page has no inline host, and never compiles the Studio module. The worker reports the
+ * Studio module's build in `ready`; where it could not start, the footer shows that build as unknown. A worker that
+ * stops is replaced by a new one, started the same way, on the next document call (story E2-32); the page keeps its
+ * own instances.
+ *
+ * Both modules load when the app starts. Loading the printer module only for the first print or printer view is left
+ * to E5.
  */
 export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): Promise<BrowserSdk> {
   return (instance ??= (async () => {
     const worker = startEngineWorker();
-    const page = async (module: WebAssembly.Module | undefined, studioBuild: SdkBuildInfo | undefined) => {
+    const printerModule = compileModule(fetch(printerModuleUrl));
+    // Awaited below; a failure meanwhile is not unhandled.
+    printerModule.catch(() => undefined);
+    const page = async (studioModule: WebAssembly.Module | undefined, studioBuild: SdkBuildInfo | undefined) => {
       try {
-        await initPrinters(module && { module_or_path: module });
+        const [, host] = await Promise.all([
+          initPrinters({ module_or_path: await printerModule }),
+          studioModule && startInlineHost(studioModule),
+        ]);
+        inline = host;
       } catch (error) {
         worker.terminate?.();
         throw error;
@@ -48,6 +66,30 @@ export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): 
       startWorker: startEngineWorker,
     });
   })());
+}
+
+/**
+ * The page's inline host (story E2-34), once `loadPrinterSdk` has resolved: its own instance of the Studio module the
+ * engine worker posted, or `undefined` where `ready` carried none or the worker could not start. In E2 nothing calls
+ * it, and its resource store stays empty.
+ */
+export function inlineHost(): InlineHost | undefined {
+  return inline;
+}
+
+/**
+ * Instantiates the Studio module the engine worker compiled as the page's inline host. Its glue is loaded only then,
+ * so a page whose worker posts no module loads none of the Studio SDK. An instance that fails to start leaves the page
+ * without an inline host; the editor does not use it yet.
+ */
+async function startInlineHost(module: WebAssembly.Module): Promise<InlineHost | undefined> {
+  try {
+    const studio = await import('@makersbrain/studio-sdk/web');
+    await studio.default({ module_or_path: module });
+    return createInlineHost(studio);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Starts an engine worker: the first, and each that replaces one that stopped. */

@@ -7,6 +7,11 @@
  * execution. The host loads and initialises both and passes them in, so this package depends on neither SDK
  * (E0-16): `StudioSdkWasm` and `PrinterSdkWasm` type the functions the adapter calls.
  *
+ * The adapter comes in three parts, so that each module can run in its own host (story E2-34): the Studio module's
+ * methods (`createStudioMethods`, in the engine worker), the printer module's (`createPrinterMethods`, on the page) and
+ * the print, which renders each document to a page with the first and plans the pages with the second
+ * (`createPrintMethods`). `createPrinterSdk` puts the three together over two modules in one host.
+ *
  * PDF imports, La Poste stamps and `render` draw through `createImageBitmap` and `OffscreenCanvas`, so they need a
  * browser or a worker.
  */
@@ -33,6 +38,7 @@ import {
   type PrinterDefinition,
   type PrinterSdk,
   type PrinterStatus,
+  type ProtocolPlan,
   type RasterPreview,
   type SdkCall,
   type SdkPlanAction,
@@ -145,11 +151,43 @@ export type BrowserSdk = PrinterSdk &
   SheetExporter &
   DocumentMaterializer &
   DocumentMeasurer & { readonly buildInfo: SdkBuildInfo; readonly printerBuildInfo: SdkBuildInfo };
-/** The members of `BrowserSdk` that the printer module alone serves, which the page keeps (story E2-28). */
+/** The options of a print, single or batch. */
+type PrintOptions = Parameters<PrinterSdk['plan']>[2];
+/**
+ * The printer half of a print (story E2-34): the pages planned as one job on `printer`, by the printer module's
+ * `plan`, with `batch: true` for a batch. The pages are not read after the call.
+ */
+export interface PagePlanner {
+  planPages(
+    printer: PrinterDefinition,
+    pages: SdkMonoPage[],
+    options: PrintOptions,
+    batch: boolean,
+  ): Promise<ProtocolPlan>;
+}
+/**
+ * The Studio half of a print (story E2-34): each document rendered to a page by the Studio module's `renderMonoPage`,
+ * in order. A document not ready for output (an unresolved continuous label) is refused before any render.
+ */
+export interface PageRenderer {
+  renderMonoPages(documents: LabelDocument[]): Promise<SdkMonoPage[]>;
+}
+/**
+ * The members of `BrowserSdk` that the printer module alone serves, which the page keeps (story E2-28), with the
+ * page plan of a print.
+ */
 export type PrinterMethods = Pick<
   BrowserSdk,
   'printerBuildInfo' | 'executePlan' | 'statusPlan' | 'parseStatus' | 'mediaPresets' | 'printerDefinitions'
->;
+> &
+  PagePlanner;
+/** The members of `BrowserSdk` that print: render with the Studio module, then plan with the printer module. */
+export type PrintMethods = Pick<BrowserSdk, 'plan' | 'planBatch'>;
+/**
+ * The members of `BrowserSdk` that the Studio module alone serves, with the page render of a print: what the engine
+ * worker serves (story E2-34).
+ */
+export type StudioMethods = Omit<BrowserSdk, keyof PrinterMethods | keyof PrintMethods> & PageRenderer;
 
 /**
  * What a document call rejects with once its `SdkCall.signal` has fired, here and through the engine worker: an
@@ -164,13 +202,47 @@ const throwIfCancelled = (call: SdkCall | undefined) => {
 };
 
 /**
- * Adapts the initialised Studio and printer modules. Each adapter keeps its own cache of extracted La Poste stamps.
+ * Adapts the initialised Studio and printer modules, in one host. Each adapter keeps its own cache of extracted La
+ * Poste stamps.
  */
 export function createPrinterSdk(
   studio: StudioSdkWasm,
   printers: PrinterSdkWasm,
   options: PrinterSdkOptions = {},
 ): BrowserSdk {
+  const documents = createStudioMethods(studio, options);
+  const printer = createPrinterMethods(printers);
+  return { ...documents, ...printer, ...createPrintMethods(documents, printer) };
+}
+
+/**
+ * The print (story E2-10): each document rendered to a page by `renderer`, then the pages planned as one job by
+ * `planner`. A batch the printer module refuses whatever its pages show (`refusesBatch`) is refused before any render,
+ * with the module's own text: `planner` gets a blank page per document, which carries the document's media. In the
+ * app the renderer is the engine worker and the planner the page (story E2-34), and the pages cross between them.
+ */
+export function createPrintMethods(renderer: PageRenderer, planner: PagePlanner): PrintMethods {
+  return {
+    async plan(document, printer, options) {
+      assertDocumentReadyForOutput(document);
+      return planner.planPages(printer, await renderer.renderMonoPages([document]), options, false);
+    },
+    async planBatch(documents, printer, options) {
+      documents.forEach(assertDocumentReadyForOutput);
+      // `plan` throws its own error here, before the batch is rendered for nothing. Its answer is not used: a module
+      // that took such a batch after all would get the real pages below.
+      if (refusesBatch(documents, printer, options.copies))
+        await planner.planPages(printer, documents.map(blankPage), options, true);
+      return planner.planPages(printer, await renderer.renderMonoPages(documents), options, true);
+    },
+  };
+}
+
+/**
+ * The methods of the Studio module alone, with the page render of a print: the engine worker's (story E2-34). Each
+ * keeps its own cache of extracted La Poste stamps.
+ */
+export function createStudioMethods(studio: StudioSdkWasm, options: PrinterSdkOptions = {}): StudioMethods {
   const { diagnostics, onCall } = options;
   // Extracted stamps are kept for the slot picker; bounded and packed so repeated inspection cannot grow without limit.
   const stampCache = new Map<string, Stamp>();
@@ -195,7 +267,6 @@ export function createPrinterSdk(
   };
   return {
     buildInfo: parseBuildInfo(studio.buildInfo()),
-    ...createPrinterMethods(printers),
     async measure(document, call) {
       throwIfCancelled(call);
       onCall?.('measure');
@@ -321,21 +392,9 @@ export function createPrinterSdk(
         throw error;
       }
     },
-    // The composition stays in the adapter until story E2-34 runs the render in the worker and the plan on the page.
-    async plan(document, printer, options) {
-      assertDocumentReadyForOutput(document);
-      const page = studio.renderMonoPage(JSON.stringify(toThermalDocument(document)));
-      return protocolPlan(printers.plan(printer.id, [page], printRequest(options)));
-    },
-    async planBatch(documents, printer, options) {
+    async renderMonoPages(documents) {
       documents.forEach(assertDocumentReadyForOutput);
-      const request = printRequest(options, true);
-      // `plan` throws its own error here, before the batch is rendered for nothing. Its answer is not used: a module
-      // that took such a batch after all would get the real pages below.
-      if (refusesBatch(documents, printer, options.copies))
-        printers.plan(printer.id, documents.map(blankPage), request);
-      const pages = documents.map((document) => studio.renderMonoPage(JSON.stringify(toThermalDocument(document))));
-      return protocolPlan(printers.plan(printer.id, pages, request));
+      return documents.map((document) => studio.renderMonoPage(JSON.stringify(toThermalDocument(document))));
     },
     async importFirstPdfPage(data, dpi) {
       const [page] = JSON.parse(studio.normalizePdf(data, dpi, true)) as NormalizedPage[];
@@ -378,13 +437,16 @@ export function createPrinterSdk(
 }
 
 /**
- * The printer methods of `BrowserSdk`, from the printer module alone: the page makes them of its own instance, and
- * `createPrinterSdk` of the module it is given.
+ * The printer methods of `BrowserSdk` and the page plan of a print, from the printer module alone: the page makes them
+ * of its own instance, and `createPrinterSdk` of the module it is given.
  */
 export function createPrinterMethods(printers: PrinterSdkWasm): PrinterMethods {
   return {
     printerBuildInfo: parseBuildInfo(printers.buildInfo()),
     executePlan: sdkPlanExecutor(printers.executePlan),
+    async planPages(printer, pages, options, batch) {
+      return protocolPlan(printers.plan(printer.id, pages, printRequest(options, batch)));
+    },
     async mediaPresets(printer): Promise<MediaPreset[]> {
       return JSON.parse(printers.mediaPresets(printer.id)) as MediaPreset[];
     },
@@ -439,7 +501,7 @@ export function createPrinterMethods(printers: PrinterSdkWasm): PrinterMethods {
  * The options JSON of the printer module's `plan`: the job's options as the print calls take them, and `batch: true`
  * for a batch, which plans the pages as one Brother job of variable rasters.
  */
-function printRequest(options: Parameters<PrinterSdk['plan']>[2], batch = false): string {
+function printRequest(options: PrintOptions, batch: boolean): string {
   return JSON.stringify({
     copies: options.copies,
     ...(options.density === undefined ? {} : { density: options.density }),
