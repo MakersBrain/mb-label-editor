@@ -41,6 +41,20 @@ export function unknownError(): EngineError {
   return { version: 1, code: 'engine.unknown', message: 'The engine failed with an error it did not describe.' };
 }
 
+/**
+ * Whether the module trapped: an `unreachable` (a Rust panic), an access out of its memory and the like
+ * (`WebAssembly.RuntimeError`), or the call stack ran out (V8's `RangeError` "Maximum call stack size exceeded",
+ * Firefox's `InternalError` "too much recursion"). Its memory, its own stack and the borrows it holds may then be left
+ * half-written, so no later call may run on it. Other `RangeError`s are the adapter's own, and stay as they are. The
+ * worker (`worker-sdk.ts`) and the inline host (`inline-host.ts`) read it.
+ */
+export const isTrap = (error: unknown): boolean =>
+  (typeof WebAssembly === 'object' &&
+    typeof WebAssembly.RuntimeError === 'function' &&
+    error instanceof WebAssembly.RuntimeError) ||
+  (error instanceof RangeError && /call stack/i.test(error.message)) ||
+  (error instanceof Error && error.name === 'InternalError' && /recursion/i.test(error.message));
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   if (typeof value !== 'object' || value === null) return false;
   const prototype = Object.getPrototypeOf(value) as unknown;
