@@ -1704,8 +1704,12 @@ so that artwork crosses into WebAssembly once and is hashed once.
      hash of zero bytes (`e3b0c442...b855`) is a real empty resource and
      keeps today's behaviour. Embedded fonts go through the same store. v5
      rendering keeps its 8 MiB limit per resource (`limits.rs:44`) until E4.
+     `resource.hash_mismatch` and `resource.too_large` move, with the
+     messages `docs/engine-api.md` gives them since E2-36, into `ErrorCode`
+     and `fixtures/engine-errors.json` (its codes, with a case each).
   2. mb-studio: the worker puts each resource and font into the module once
-     and drops E2-31's store.
+     and drops E2-31's store. The two codes join `STUDIO_ERROR_CODES`
+     (`engine/studio-errors.ts`).
 - **Acceptance criteria:**
   - Per render of `product-label.mbs.json`, at most 4 KB of document JSON
     enters WebAssembly after the first put, against 181,742 bytes today.
@@ -2212,6 +2216,7 @@ format later.
 | P14 | Each repository has its own versions (3.2). | `VERSIONING.md` puts the printer crates and the npm package in one lockstep version, and the CLI's release gate requires its printer path dependencies to carry the CLI's own version (`scripts/check_release_version.sh:42-47`), which a 0.2.0 printer SDK breaks. E2-23 changes that rule. |
 | P15 | "The PWA loads each one only when it is needed" (3.2). | Today the one module loads when the app starts (`create-app.svelte.ts:76-87`, `:238`), and E2-34 keeps that for both modules: the printer module is about 0.16 MB brotli and compiles in about 15 ms (S3). Loading it on the first print or printer view is left to E5. |
 | P16 | Phase 2 extracts the Studio code (plan 8). | From E2-13 to E2-22 the code exists in both SDKs, and the consumers build from the mb-printer-sdk copy until E2-18 and E2-21. E2-13 freezes that copy with a CI check (question 13). |
+| P17 | Engine failures reach the editor as the wire error of 8.2, with a fixed message and no document data. | Since E2-36 every Studio export that can fail does, but `validateDocument` does not fail: it returns the validation's texts as its result. Those texts can quote the document, and they still reach the UI through `formats/files.ts:36` ("Document validation failed: ...") until E3 moves the editor to the v6 `Engine.validate` (E2-40). |
 
 ### D.2 The research notes
 

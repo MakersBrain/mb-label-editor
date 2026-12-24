@@ -20,6 +20,7 @@ import {
 } from '../src/engine/printer-sdk-adapter.js';
 import { toSdkPlanJson } from '../src/engine/sdk-executor.js';
 import { adaptSdkProtocolPlan, type PrinterDefinition } from '../src/engine/sdk-types.js';
+import { StudioSdkError } from '../src/engine/studio-errors.js';
 import { createWorkerSdk, serveEngine } from '../src/engine/worker-sdk.js';
 import { defaultDocument, type LabelDocument } from '../src/model/model.js';
 
@@ -39,7 +40,9 @@ import { defaultDocument, type LabelDocument } from '../src/model/model.js';
  * document and the Studio module the record's document
  * JSON in its place, so the module renders exactly the record's input; for the v5 corpus that JSON is what
  * `toThermalDocument` writes for the editor's document, which `npm run check:v5-corpus` checks byte for byte at the
- * pin. The plan must have the record's length and SHA-256, or the record's error. A batch the printer module
+ * pin. The plan must have the record's length and SHA-256, or the record's error. A document that does not render
+ * fails with the Studio module's error (story E2-36): the code the record's text stands for in the Studio SDK's
+ * `fixtures/engine-errors.json`, with that code's message, which the editor now shows in its place. A batch the printer module
  * refuses whatever its pages show is refused before any render (`refusesBatch`), and a batch over the page bytes of
  * one `plan` call is split into jobs (`batchJobs`).
  *
@@ -101,15 +104,26 @@ function printerErrorCode(text: string): string {
   if (!found) throw new Error(`No case of printer-errors.json has the text ${JSON.stringify(text)}`);
   return found.error.code;
 }
+/** The code each text the Studio module threw before story E2-36 stands for, and each code's message. */
+const engineErrors = JSON.parse(fixture('fixtures/engine-errors.json')) as {
+  codes: { code: string; message: string }[];
+  cases: { text: string; error: { code: string } }[];
+};
+const codeOfText = new Map(engineErrors.cases.map((test) => [test.text, test.error.code]));
+const messageOf = new Map(engineErrors.codes.map(({ code, message }) => [code, message]));
 /**
- * Checks that `error` is the recorded error `text`: the printer module's error of the code the text stands for, with
- * the code's fixed message, or an error of the Studio module with the text itself.
+ * Checks that `error` is the recorded error `text`, by code: the printer module's error of the code the text stands
+ * for in the printer SDK's `printer-errors.json` (story E2-37), or the Studio module's of the code it stands for in
+ * the Studio SDK's `engine-errors.json` (story E2-36), each with its code's fixed message.
  */
 function expectRecordedError(error: unknown, text: string) {
   if (error instanceof PrinterModuleError) {
     const code = printerErrorCode(text);
     expect(error.code).toBe(code);
     expect(error.message).toBe(printerErrors.codes.find((item) => item.code === code)?.message);
+  } else if (error instanceof StudioSdkError) {
+    expect(error.code).toBe(codeOfText.get(text));
+    expect(String(error)).toBe(messageOf.get(error.code));
   } else {
     expect(String(error)).toBe(text);
   }
@@ -292,6 +306,8 @@ describe.each([
     }
     if ('error' in record.plan) {
       expect('failed' in after).toBe(true);
+      // A document that does not render fails before the plan (story E2-36).
+      if ('error' in after && after.error instanceof StudioSdkError) expect(after.seen.plans).toEqual([]);
       expectRecordedError(after.error, record.plan.error);
     } else {
       expect('failed' in after).toBe(false);

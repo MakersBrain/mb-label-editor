@@ -13,15 +13,14 @@
  * to every `laPosteSlotDocument`), so a client of this table copies its arguments instead of transferring them
  * (`createHostClient(endpoint, { transferArguments: false })`).
  *
- * Errors: the v5 adapter throws `Error` instances and strings, not `EngineError`s. They are
- * `DocumentMaterializationError` (`materialization.ts:37`, with a `code` and `details`), `ContinuousMediaError`
- * (`core/continuous.ts`, from `assertDocumentReadyForOutput`), fixed English errors such as "PDF contains no page."
- * and "Selected La Poste slot is no longer available." (`printer-sdk-adapter.ts:358`, `:390`), the SDK's sheet errors
- * (an `Error` with a `code`), and the Rust error's text as a string. Through `serveHost` every one of them would become
- * `engine.unknown`, so the worker of E2-28 (`worker-sdk.ts`) maps each to an `EngineError` that names its kind and
- * carries today's message, and its page proxy throws the same kind again with that message. The keys of
- * `DocumentMaterializationError.details` fail the `isEngineError` guard (it allows only `item`, `page`, `action` and
- * `field`), and nothing reads them.
+ * Errors: the v5 adapter throws `Error` instances, not `EngineError`s. They are the Studio module's own errors as
+ * `StudioSdkError`s (`studio-errors.ts`, story E2-36: an `EngineError`'s code, fixed message and details),
+ * `DocumentMaterializationError` (`materialization.ts`, with a `code` and `details`), `ContinuousMediaError`
+ * (`core/continuous.ts`, from `assertDocumentReadyForOutput`), and fixed English errors such as "PDF contains no page."
+ * and "Selected La Poste slot is no longer available." (`printer-sdk-adapter.ts`). Through `serveHost` every one of
+ * them would become `engine.unknown`, so the worker of E2-28 (`worker-sdk.ts`) sends a `StudioSdkError` as its
+ * `EngineError` and maps each other error to an `EngineError` that names its kind and carries its message; its page
+ * proxy throws the same kind again with that message.
  */
 import type { StudioMethods } from './printer-sdk-adapter.js';
 import type { SdkCall } from './sdk-types.js';
