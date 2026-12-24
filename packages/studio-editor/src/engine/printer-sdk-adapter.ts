@@ -48,14 +48,16 @@ import {
 } from './sdk-types.js';
 
 /**
- * The functions of the Studio SDK's WebAssembly module that the adapter calls, as `@makersbrain/studio-sdk/web`
- * exports them once its `init()` has run. Documents, records, options and results cross as JSON text; a page
- * (`renderMonoPage`) as an object whose pixels are a `Uint8Array`. The members are function properties rather than
- * methods, so that checking the real module against them compares parameters strictly
+ * The functions of the Studio SDK's WebAssembly module that the adapter and the inline host (`evaluate`, story E2-39)
+ * call, as `@makersbrain/studio-sdk/web` exports them once its `init()` has run. Documents, records, options and
+ * results cross as JSON text; a page (`renderMonoPage`) as an object whose pixels are a `Uint8Array`. The members are
+ * function properties rather than methods, so that checking the real module against them compares parameters strictly
  * (tests/studio-sdk-wasm-types.ts).
  */
 export interface StudioSdkWasm {
   buildInfo: () => string;
+  /** A template against a JSON `EvaluationContext` without `now` (`evaluationContextJson`). */
+  evaluate: (source: string, contextJson: string) => string;
   measureDocument: (input: string) => string;
   materializeRecord: (documentJson: string, recordJson: string, optionsJson: string) => string;
   planZoneBatch: (documentJson: string, inputJson: string) => string;

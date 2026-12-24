@@ -67,8 +67,9 @@ export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): 
 
 /**
  * The page's inline host (story E2-34), once `loadPrinterSdk` has resolved: its own instance of the Studio module the
- * engine worker posted, or `undefined` where `ready` carried none or the worker could not start. In E2 nothing calls
- * it, and its resource store stays empty.
+ * engine worker posted, or `undefined` where `ready` carried none or the worker could not start. It makes its first
+ * `evaluate` calls as it starts (story E2-39); the editor keeps evaluating templates in TypeScript until E3, and the
+ * host's resource store stays empty.
  */
 export function inlineHost(): InlineHost | undefined {
   return inline;
@@ -88,8 +89,9 @@ async function startPrinters() {
 
 /**
  * Instantiates the Studio module the engine worker compiled as the page's inline host. Its glue is loaded only then,
- * so a page whose worker posts no module loads none of the Studio SDK. An instance that fails to start leaves the page
- * without an inline host; the editor does not use it yet.
+ * so a page whose worker posts no module loads none of the Studio SDK. An instance that fails to start, or whose
+ * first `evaluate` calls do not give their results, leaves the page without an inline host; the editor does not use
+ * it yet.
  */
 async function startInlineHost(module: WebAssembly.Module): Promise<InlineHost | undefined> {
   try {

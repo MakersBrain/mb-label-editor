@@ -2056,3 +2056,15 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   unchanged. `validateDocument` still returns texts, which reach the UI
   through `formats/files.ts` until E3 (Appendix D.1, P17). E2-35 adds the
   `putResource` codes; E2-38's PDF module must type its errors the same way.
+- 2026-12-24 — E2-39 is done, reviewed (mb-studio-sdk#7, #85). The Studio
+  module exports `evaluate(source, contextJson)` over the Rust template code,
+  with E2-36's typed errors; the inline host calls it synchronously, mapping
+  a valid `now` to its UTC date as `currentDate`, and matches the TypeScript
+  evaluator on every case of `fixtures/template/corpus.json` (also pinned
+  under America/New_York). The host's start runs two warm-up calls; if they
+  disagree there is no inline host. With the module cached at 4x the inline
+  host is ready in about 66 ms (limit 300) and its own longest block is 5.7
+  to 9.2 ms (limit 16), as S3 measured it (Appendix D.1, P18); the whole
+  start window still blocks 16 to 26 ms on main and here, from the app's
+  first render, the printer compile and the printer warm-up, which no story
+  owns yet. The UI keeps the TypeScript evaluator until E3.
