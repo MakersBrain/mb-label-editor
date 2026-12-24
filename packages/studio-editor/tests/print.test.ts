@@ -14,6 +14,7 @@ import {
   selectedDocuments,
   validateContinuousPrintOptions,
   type DirectTransport,
+  type LabelDocument,
   type PrinterDefinition,
   type PrinterSdk,
   type ProtocolPlan,
@@ -620,6 +621,74 @@ it('direct native batch asks the SDK for one plan and executes it once', async (
   expect((await route.printBatch!({ documents, printer, copies: 1 })).outcome).toBe('completed');
   expect(planBatch).toHaveBeenCalledOnce();
   expect(plannedHeights).toEqual([30, 45]);
+});
+
+describe('a direct batch of labels too large for one plan', () => {
+  // 217,304 bytes each: one `plan` call takes 230 of them.
+  const label = () => {
+    const document = defaultDocument();
+    Object.assign(document.media, { width: 62, height: 200, dpi: 300 });
+    return document;
+  };
+  const brother: PrinterDefinition = { ...printer, protocols: ['brother'] };
+  const setup = () => {
+    const transport: DirectTransport = {
+      kind: 'usb',
+      physicalWriteLimit: 64,
+      connect: async () => {},
+      disconnect: async () => {},
+      write: vi.fn(async () => {}),
+      subscribe: async () => {},
+      waitResponse: async () => new Uint8Array(),
+    };
+    const fake = sdk();
+    const planBatch = vi.fn(async (_documents: LabelDocument[]) =>
+      adaptSdkProtocolPlan('brother', [{ action: 'command-write', name: 'print', bytes: [1], atomic: true }]),
+    );
+    fake.planBatch = planBatch;
+    return { planBatch, transport, route: new DirectPrintRoute(fake, async () => transport, 'usb') };
+  };
+
+  it('prints as several jobs, every label once and in order', async () => {
+    const { planBatch, transport, route } = setup();
+    const documents = Array.from({ length: 240 }, label);
+    await expect(executeBatch({ documents, route, printer: brother, copies: 1 })).resolves.toMatchObject({
+      completed: 240,
+      result: { outcome: 'completed' },
+    });
+    expect(planBatch.mock.calls.map(([labels]) => labels.length)).toEqual([230, 10]);
+    expect(planBatch.mock.calls.flatMap(([labels]) => labels.map(({ id }) => id))).toEqual(
+      documents.map(({ id }) => id),
+    );
+    expect(transport.write).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts the labels of the first job when the second cannot be planned', async () => {
+    const { planBatch, route } = setup();
+    const plan = await planBatch([]);
+    planBatch.mockResolvedValueOnce(plan).mockRejectedValueOnce(new Error('range: brother maximum rows'));
+    const documents = Array.from({ length: 240 }, label);
+    await expect(executeBatch({ documents, route, printer: brother, copies: 1 })).resolves.toMatchObject({
+      completed: 230,
+      result: { outcome: 'failed', error: 'range: brother maximum rows' },
+    });
+  });
+
+  it('prints nothing when a label of a later job is unfit or the whole batch is refused', async () => {
+    const { planBatch, transport, route } = setup();
+    const documents = Array.from({ length: 240 }, label);
+    documents[239].media.shape = 'continuous';
+    await expect(executeBatch({ documents, route, printer: brother, copies: 1 })).rejects.toThrow();
+    expect(planBatch).not.toHaveBeenCalled();
+    planBatch.mockRejectedValueOnce(new Error('batch label count exceeds cut-every range'));
+    const many = Array.from({ length: 240 }, label);
+    await expect(executeBatch({ documents: many, route, printer: brother, copies: 2 })).resolves.toMatchObject({
+      completed: 0,
+      result: { outcome: 'failed', error: 'batch label count exceeds cut-every range' },
+    });
+    expect(planBatch.mock.calls.map(([labels]) => labels.length)).toEqual([240]);
+    expect(transport.write).not.toHaveBeenCalled();
+  });
 });
 
 it('direct native batch reports document and copy coordinates with action bytes', async () => {

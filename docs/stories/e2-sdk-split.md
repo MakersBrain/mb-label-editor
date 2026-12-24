@@ -106,9 +106,12 @@ These apply to every E2 story, in addition to its own criteria:
 3. A move is committed separately from the changes that make it build: one
    commit of `git mv` only, then the fixes, so `git log --follow` and
    `git blame -C -C` trace every moved line. One known exception: E2-11
-   moves `tests/core.rs` whole and E2-43 copies its printer tests back, so
-   in mb-printer-sdk `git log --follow crates/mb-printer-core/tests/core.rs`
-   stops at E2-43; `git blame -C -C` still traces those lines.
+   moves `tests/render.rs` whole and E2-43 copies its two raster tests back
+   into a new file, so in mb-printer-sdk
+   `git log --follow crates/mb-printer-core/tests/raster.rs` stops at
+   E2-43; `git blame -C -C` still traces those lines. (`tests/core.rs`
+   comes back at its old path, and `--follow` finds its history through
+   copy detection.)
 4. Owner actions (pushing to an empty repository, branch protection, secrets,
    org settings, tags, moving root gitlinks, landing the owner's own
    unpushed work) are manual steps in the acceptance criteria. Agents prepare
@@ -1916,8 +1919,8 @@ dependencies and every test sits on its own side.
   1. Split `crates/mb-studio-render/tests/v5_core.rs` and `v5_render.rs` by
      test function (Appendix B.3): the printer tests go back to
      `crates/mb-printer-core/tests/core.rs` and a new `tests/raster.rs` (so
-     `git log --follow` on the printer `core.rs` starts here; shared
-     criterion 3 notes the exception); the
+     `git log --follow` on `raster.rs` starts here; shared criterion 3
+     notes the exception); the
      two head raster tests (`render.rs:264`, `:274` today) stay in
      `mb-studio-render` as end-to-end tests on the core dev-dependency.
   2. Remove from `mb-printer-core`'s `Cargo.toml` every dependency only the
@@ -2165,9 +2168,11 @@ them.
   render and export tests (`:62`, `:78`, `:89`) and the font, zone,
   measurement, rotation, barcode, inversion and WOFF tests (`:105-253`,
   `:304-396`). Printer: `mirror_padding_and_offsets_are_deterministic`
-  (`:47`). Split in two: `dithers_rotation_fitting_and_packing_are_stable`
-  (`:25`), dither and pack on the Studio side, rotate and fit on the
-  printer side. End to end, on the core dev-dependency:
+  (`:47`) and `dithers_rotation_fitting_and_packing_are_stable` (`:25`),
+  whole, because core keeps its whole `raster.rs`, dither included, until
+  E2-22; the Studio side gains `dithers_and_packing_are_stable`, the dither
+  and pack half on the v5 copy of `raster.rs` (as done in E2-43, a
+  deliberate added test name). End to end, on the core dev-dependency:
   `render_to_printer_raster_is_plan_ready` (`:264`) and the Brother
   continuous roll test (`:274`).
 
