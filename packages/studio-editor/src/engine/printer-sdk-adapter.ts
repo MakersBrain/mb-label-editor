@@ -220,11 +220,14 @@ export type PrintMethods = Pick<BrowserSdk, 'plan' | 'planBatch'>;
 /**
  * The v6 `Engine.validate` (story E2-40), beside the v5 methods until E3 moves the editor to the `Engine`: a v6
  * document's bytes, a flat `.mbs.json` file or a package's `document.json`, against
- * `mb_studio_render::model::validate`. It resolves with the document, as the model types write it, or with at most 100 `EngineError`s of the validation's
- * `document.*` codes. It rejects only with an `EngineError`: the module's own for its options (`request.invalid_json`,
- * `request.too_large`), and through the engine worker the host's (`engine.cancelled`, `engine.crashed`,
- * `engine.unknown`). In one host a trap is rethrown as it is, as the inline host rethrows it. No call site uses it
- * before E3.
+ * `mb_studio_render::model::validate`. It resolves with the document, as the model types write it, or with at most
+ * 100 `EngineError`s of the validation's `document.*` codes. It rejects only with an `EngineError`: the module's own
+ * for its options (`request.invalid_json`, `request.too_large`), and through the engine worker the host's
+ * (`engine.cancelled`, `engine.crashed`, `engine.unknown`). In one host a trap is rethrown as it is, as the inline host
+ * rethrows it. No call site uses it before E3.
+ *
+ * Provisional: `StudioValidator` and `validateV6` are a bridge on the v5 method table, and E3 replaces them with the
+ * `Engine` object, whose `validate` this is.
  */
 export interface StudioValidator {
   validateV6: Engine['validate'];
