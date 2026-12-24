@@ -5,6 +5,19 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 ## Unreleased
 
+- **Print shop** on Home starts a design at a VistaPrint size for France, the
+  United Kingdom or the United States, with its bleed and safe area: business
+  cards, flyers, postcards, stickers, product labels, hang tags and thank-you
+  cards. The package exports the sizes as `PRINT_PRODUCTS`, with
+  `PRINT_PRODUCT_KINDS`, `PRINT_REGIONS`, `printProductSizes` and
+  `preferredPrintRegion`.
+- **File → Export print PNG** downloads the design in colour at 300 DPI with its
+  bleed. The package exports it as `exportPrintPng(source, { dpi })`.
+- `exportSvg` takes `bleed`, `text` and `css` options, and an inverted image is
+  now inverted in the SVG.
+- The bleed guide on the canvas is a line and no longer tints the artwork inside
+  the trim edge. Text that shrinks to fit no longer loses the edge of its last
+  letter.
 - Asset sources: This browser, My Drive, the MakersBrain library (`mbs-assets`)
   and other external connections answer the same search and insert calls,
   with keys of the form `source:account:itemId`. `searchSources` searches the
