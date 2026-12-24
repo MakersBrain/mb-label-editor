@@ -1994,3 +1994,26 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   the release check out both. Cargo does not use mb-studio-sdk yet (E2-21),
   and the Dockerfile copies it only from E2-21, after the root merge of
   E2-16. Local `cargo test` needs `../mb-studio-sdk`.
+- 2026-12-24 — E2-21 is done, reviewed (mb-printer-cli#8). The CLI builds
+  its document code from `mb-studio-render` (a path dependency on
+  `../mb-studio-sdk`) and its printer code from `mb-printer-core`, pinned at
+  mb-printer-sdk `65dc6bb` and mb-studio-sdk `fbdec94`; hayro, resvg and
+  fontdue now sit only under `mb-studio-render`, and the image copies
+  mb-studio-sdk. A record of 108 plans (the 18 corpus files on m03, pm241
+  and ql-1100, through `expand_batch` as `print` runs them) is byte-identical
+  before and after. `print` keeps its own fitting: `fit_to_head` would change
+  Brother plans, so it covers only the API's media-dependent head branch.
+- 2026-12-24 — E2-44 is done, reviewed (#76). Every build of the editor
+  (CI's three jobs, deploy-pages, release and the image) builds the Studio
+  package at its pin beside the printer package, each cached by its own pin;
+  `check:workflows` also reads the Dockerfile and `build-public-editor.sh`.
+  Nothing imported the Studio package yet.
+- 2026-12-24 — E2-18 is done, reviewed (#77). The editor takes its document
+  functions and `renderMonoPage` from `@makersbrain/studio-sdk` and its
+  printer functions from the printers-only printer package (125 KB brotli,
+  mb-printer-sdk `65dc6bb`); the built app holds one printer module. It
+  keeps E2-10's batch jobs and the refusal before any render, and its plan
+  test runs the E2-02 records through the two packages (the old-call half
+  went with the full module). When the worker cannot start the page loads no
+  Studio module and the footer shows `sdk-unknown`. The footer label is the
+  Studio build; its tooltip names both.
