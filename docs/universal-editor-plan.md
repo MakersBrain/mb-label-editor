@@ -2117,3 +2117,15 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   replaces `regress` (67 KB of Unicode tables), checked against it on more
   than 50,000 texts. 108 validation cases run natively, in Node, in Chromium
   and in the editor.
+- 2026-12-24 — E2-42 is done, reviewed (#87; harness on the kept branch
+  `spike/e2-42-harness`). Planning a 255-label print on the page blocks it
+  for 1.7 s at 4x (budget 50 ms), and starting `execute` for 0.8 s (274 ms
+  even with the plan object, since the printer module writes it out as JSON
+  and parses it). The worker store grows 1.03 to 2.03 times the 50 MB held,
+  from wasm-bindgen's copy plus `Arc::from`'s. Decisions: plan prints in the
+  engine worker with the printer module posted as soon as it is compiled
+  (E2-45a, which also takes the page's printer start-up out of D.1 P18),
+  read the plan object without JSON (E2-45b), one allocation per put
+  (E2-46), and evict by a keep-list of the open documents' hashes with a
+  256 MiB ceiling and `resource.store_full` (E2-47). The owner added these
+  four stories to E2, which now has 48.
