@@ -36,9 +36,9 @@ export default defineConfig<{ withholdModule: boolean }>({
       ? (['firefox', 'webkit'] as const).map((browserName) => ({
           name: browserName,
           testMatch: 'engine-worker.spec.ts',
-          // Playwright's Firefox renders PDFs about six times slower than Chromium: the 100-label exports of the
-          // resource test (E2-31) take about two minutes there.
-          ...(browserName === 'firefox' ? { timeout: 90000 } : {}),
+          // The engine is slower in Playwright's Firefox: the resource test (E2-31), which triples this timeout, took two
+          // minutes there on a 24-core host, and CI's 4-vCPU runner runs both engines at once.
+          ...(browserName === 'firefox' ? { timeout: 150000 } : {}),
           use: { browserName, launchOptions: {} },
         }))
       : []),
