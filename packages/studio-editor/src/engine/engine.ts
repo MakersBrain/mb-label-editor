@@ -27,7 +27,6 @@
 import type { EvaluationContext } from '../core/template/context.js';
 import type {
   Bounds,
-  Continuous,
   Element,
   Font,
   Id,
@@ -391,23 +390,29 @@ export type HostOf<M extends InlineMethod | WorkerMethod> = M extends InlineMeth
 // ---------------------------------------------------------------------------------------------------------------
 // Printer client
 
-/** A rendered page in the form a page language accepts (plan 3.2, `PrinterPage`): plain buffers, no document. */
-export type PrinterPage =
+/**
+ * The stock a page was rendered for, which `plan` checks against the model's media: the page's own, as the printer
+ * module's pages carry it (`MonoPage.media`, mb-printer-sdk E2-08), so a batch may mix pages.
+ */
+export interface PageMedia {
+  width: Um;
+  height: Um;
+  continuous: boolean;
+}
+/**
+ * A rendered page in the form a page language accepts (plan 3.2, `PrinterPage`): plain buffers and the media it was
+ * rendered for, no document.
+ */
+export type PrinterPage = { media: PageMedia } & (
   | ({ kind: 'rgba' } & RgbaImage)
   /** One byte per dot, 0 black to 255 white. */
   | { kind: 'grey'; width: number; height: number; dpi: number; pixels: Uint8Array }
   /** One bit per dot, 1 for a printed dot, most significant bit first, each row padded to whole bytes. */
   | { kind: 'mono'; width: number; height: number; dpi: number; pixels: Uint8Array }
-  | { kind: 'pdf'; bytes: Uint8Array };
+  | { kind: 'pdf'; bytes: Uint8Array }
+);
 /** How grey and colour pages become dots: the profile's `raster` default. */
 export type RasterSettings = NonNullable<OutputProfile['raster']>;
-/** The stock a job prints on, from the output profile and the page size. */
-export interface MediaSpec {
-  size: Size;
-  /** A media preset id of `mediaPresets`. */
-  preset?: string;
-  continuous?: Continuous;
-}
 export interface JobOptions {
   copies: number;
   density?: number;
@@ -443,8 +448,12 @@ export interface PrinterClient {
    * for that image (see `docs/engine-api.md`).
    */
   prepare(pages: PrinterPage[], raster: RasterSettings): Promise<PrinterPage[]>;
-  /** Plans a job on a printer model: pages prepared if needed, then the model's page language. */
-  plan(model: string, pages: PrinterPage[], media: MediaSpec, options: JobOptions): Promise<ProtocolPlan>;
+  /**
+   * Plans a job on a printer model: pages prepared if needed, then the model's page language. Each page carries the
+   * media it was rendered for (story E2-34 aligned this with the printer module's `plan`, which takes no separate
+   * media).
+   */
+  plan(model: string, pages: PrinterPage[], options: JobOptions): Promise<ProtocolPlan>;
   /** Document-free plan that only asks the printer for its status. Absent when the protocol cannot answer. */
   statusPlan(model: string): Promise<ProtocolPlan | undefined>;
   /** Decodes the captured status replies; the status names the matched media. */
