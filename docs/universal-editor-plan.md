@@ -2056,3 +2056,15 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   unchanged. `validateDocument` still returns texts, which reach the UI
   through `formats/files.ts` until E3 (Appendix D.1, P17). E2-35 adds the
   `putResource` codes; E2-38's PDF module must type its errors the same way.
+- 2026-12-24 — E2-37 is done, reviewed (mb-printer-sdk#57, #81). Every
+  export of the printer module rejects with the 8.2 object: 29 codes in
+  `fixtures/printer-errors.json`, each with a fixed sentence and a
+  triggering request, and a marker rule that no message holds request data;
+  wrongly typed arguments, a missing transport and a throwing payload limit
+  reject instead of trapping or hanging. `plan` and `statusPlan` return
+  objects whose writes are `Uint8Array`s; `executePlan` takes plan JSON or
+  either object. The editor rebuilds the plan JSON from the bytes, and the
+  plan test still matches all 397 records byte for byte; printer errors reach
+  the UI as `PrinterModuleError` with each code's sentence. The printer
+  module is 127 KB brotli. Still open from E2-10: `plan` refuses more than
+  50 MB of packed pixels per call, which batch jobs work around.
