@@ -17,6 +17,7 @@ import {
 import type { LabelDocument } from '../../model/model.js';
 import type { JobJournal } from '../jobs.js';
 import { assertDocumentReadyForOutput } from '../continuous-media.js';
+import { batchJobs } from '../../engine/batch-jobs.js';
 import { toSdkDocument } from '../../engine/sdk-document.js';
 import { printLock, sharedOutput } from './print-lock.js';
 
@@ -31,6 +32,14 @@ export interface DirectTransport {
   subscribe(channel: string, signal?: AbortSignal): Promise<void>;
   waitResponse(channel: string, timeoutMs: number, validation?: string, signal?: AbortSignal): Promise<Uint8Array>;
 }
+/** Checks every document of a batch, so that one the printer cannot take stops it before the first prints. */
+function assertPrintable(request: Parameters<NonNullable<PrintRoute['batchJobs']>>[0]) {
+  request.documents.forEach((document) => {
+    assertDocumentReadyForOutput(document);
+    validateContinuousPrintOptions(document, request.printer, request.continuous);
+  });
+}
+
 export class DirectPrintRoute implements PrintRoute {
   readonly supportsNativeBatch = true;
   readonly id: string;
@@ -131,6 +140,11 @@ export class DirectPrintRoute implements PrintRoute {
     );
   }
 
+  /** This route plans in the browser, where the pages of one job may only total so many dots. */
+  batchJobs(request: Parameters<NonNullable<PrintRoute['batchJobs']>>[0]): LabelDocument[][] {
+    assertPrintable(request);
+    return batchJobs(request.documents, request.printer, request.copies);
+  }
   printBatch(request: Parameters<NonNullable<PrintRoute['printBatch']>>[0]): Promise<PrintResult> {
     return this.exclusive(() => sharedOutput(() => this.printBatchExclusive(request)));
   }
@@ -145,10 +159,7 @@ export class DirectPrintRoute implements PrintRoute {
         lastCompletedAction: -1,
         error: 'Batch printing requires at least one document.',
       };
-    request.documents.forEach((document) => {
-      assertDocumentReadyForOutput(document);
-      validateContinuousPrintOptions(document, request.printer, request.continuous);
-    });
+    assertPrintable(request);
     if (!this.sdk.planBatch)
       return {
         outcome: 'failed',

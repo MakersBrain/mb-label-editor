@@ -8,7 +8,7 @@ import { exportBatchPdf } from '../src/output/print/batch-pdf.js';
 import { executeBatch } from '../src/output/print/batch.js';
 import { reviewQuantities } from '../src/output/print/quantities.js';
 import type { PrinterDefinition, SdkCall } from '../src/engine/sdk-types.js';
-import type { PrintRequest } from '../src/output/print-types.js';
+import type { PrintRequest, PrintResult, PrintRoute } from '../src/output/print-types.js';
 
 const records = (...values: string[]) => values.map((copies) => ({ copies }));
 
@@ -297,6 +297,71 @@ describe('printing per-record quantities', () => {
         copies: [...Array<number>(10).fill(100), 1],
       }),
     ).rejects.toThrow(/1,000/);
+    expect(route.printBatch).not.toHaveBeenCalled();
+    expect(route.print).not.toHaveBeenCalled();
+  });
+});
+
+describe('a batch too large for one native job', () => {
+  const five = Array.from({ length: 5 }, () => defaultDocument());
+  const ids = (labels: LabelDocument[]) => labels.map(({ id }) => id);
+  const makeSplit = () => {
+    const route = {
+      ...makeRoute(),
+      batchJobs: vi.fn(({ documents: labels }: { documents: LabelDocument[] }) => [
+        labels.slice(0, 3),
+        labels.slice(3),
+      ]),
+      printBatch: vi.fn(async (request: Parameters<NonNullable<PrintRoute['printBatch']>>[0]): Promise<PrintResult> => {
+        const current = { action: 1, actions: 1, bytesSent: 1, totalBytes: 1, phase: 'write' };
+        request.documents.forEach((_, item) =>
+          request.onProgress?.({ item, items: request.documents.length, copy: 0, copies: request.copies, current }),
+        );
+        return completed;
+      }),
+    };
+    return route;
+  };
+
+  it('prints one job after another and counts through the whole batch', async () => {
+    const route = makeSplit();
+    const progress: string[] = [];
+    await expect(
+      executeBatch({
+        documents: five,
+        route,
+        printer,
+        copies: 2,
+        onProgress: ({ item, items }) => progress.push(`${item + 1}/${items}`),
+      }),
+    ).resolves.toMatchObject({ completed: 5, result: { outcome: 'completed' } });
+    expect(route.printBatch.mock.calls.map(([job]) => [ids(job.documents), job.copies])).toEqual([
+      [ids(five.slice(0, 3)), 2],
+      [ids(five.slice(3)), 2],
+    ]);
+    expect(progress).toEqual(['1/5', '2/5', '3/5', '4/5', '5/5']);
+    expect(route.print).not.toHaveBeenCalled();
+  });
+
+  it('stops at a job that fails and reports the records printed before it', async () => {
+    const route = makeSplit();
+    route.printBatch.mockResolvedValueOnce(completed);
+    route.printBatch.mockResolvedValueOnce({ outcome: 'outcome-unknown', lastCompletedAction: 0, bytesSent: 2 });
+    await expect(executeBatch({ documents: five, route, printer, copies: 1 })).resolves.toMatchObject({
+      completed: 3,
+      result: { outcome: 'outcome-unknown' },
+    });
+    expect(route.printBatch).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses a single cut over several jobs before sending any bytes', async () => {
+    const route = makeSplit();
+    await expect(
+      executeBatch({ documents: five, route, printer, copies: 2, continuous: afterJob }),
+    ).rejects.toMatchObject({
+      code: 'continuous.batch_route_unsupported',
+      message: expect.stringContaining('only the first 6 of these 10 labels') as string,
+    });
     expect(route.printBatch).not.toHaveBeenCalled();
     expect(route.print).not.toHaveBeenCalled();
   });
