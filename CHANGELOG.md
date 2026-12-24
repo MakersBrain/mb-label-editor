@@ -131,8 +131,10 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 - The engine worker loads only the Studio SDK, and the page loads the
   printer SDK: a print renders its pages in the worker and plans them on the
   page, and the page instantiates the Studio module the worker compiled as
-  its inline host, which holds no resource yet. The engine exports
-  `createStudioMethods`, `createPrintMethods` and `createInlineHost`;
+  its inline host, which holds no resource yet. The page compiles the small
+  printer module itself and makes its first printer calls once, each in a
+  task of its own. The engine exports `createStudioMethods`,
+  `createPrintMethods`, `createInlineHost` and `warmUpPrinterMethods`;
   `createPrinterMethods` also plans pages (`planPages`), and the modules
   `serveEngine` takes are the Studio module alone.
 

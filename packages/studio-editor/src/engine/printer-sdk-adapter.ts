@@ -436,6 +436,53 @@ export function createStudioMethods(studio: StudioSdkWasm, options: PrinterSdkOp
   };
 }
 
+/** A Brother status frame with a valid header and a 62 mm roll: the warm-up's status reading. */
+function warmUpStatus(): Uint8Array {
+  const frame = new Uint8Array(32);
+  frame.set([0x80, 0x20, 0x42, 0x34]);
+  frame[10] = 62;
+  return frame;
+}
+
+/** Resolves in a task of its own, after the messages and events already queued: a timer would be clamped once nested. */
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(null);
+  });
+}
+
+/**
+ * Makes the page's first printer calls once, each in a task of its own (story E2-34): the page compiles the printer
+ * module itself, and V8 compiles each WebAssembly function on its first call, so the app's first calls would compile
+ * them all in the one task that also updates the page. These are the printer catalogue and, for one printer of each
+ * protocol, its media, its status plan and a status reading (the calls the worker made for the page in E2-29). A call
+ * that fails has compiled what it ran all the same. `executePlan` and `plan` are left out: they need a printer or
+ * pages, and a print waits on the printer anyway.
+ */
+export async function warmUpPrinterMethods(methods: PrinterMethods): Promise<void> {
+  const attempt = async (call: () => Promise<unknown> | undefined) => {
+    await nextTask();
+    try {
+      await call();
+    } catch {
+      // What the call ran is compiled all the same.
+    }
+  };
+  let printers: PrinterDefinition[] = [];
+  await attempt(async () => (printers = await methods.printerDefinitions()));
+  const byProtocol = new Map(printers.map((printer) => [printer.protocols[0], printer]));
+  for (const printer of byProtocol.values()) {
+    await attempt(() => methods.mediaPresets?.(printer));
+    await attempt(() => methods.statusPlan?.(printer));
+    await attempt(() => methods.parseStatus?.(printer, [warmUpStatus()]));
+  }
+}
+
 /**
  * The printer methods of `BrowserSdk` and the page plan of a print, from the printer module alone: the page makes them
  * of its own instance, and `createPrinterSdk` of the module it is given.

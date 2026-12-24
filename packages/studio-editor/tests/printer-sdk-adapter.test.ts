@@ -12,6 +12,7 @@ import {
   pngResource,
   sdkBuildLabel,
   sdkBuildTitle,
+  warmUpPrinterMethods,
   type PrinterSdkCall,
   type PrinterSdkWasm,
   type SdkMonoPage,
@@ -367,6 +368,39 @@ describe('createPrinterSdk', () => {
     expect(printers.plan).toHaveBeenCalledWith('ql-820nwb', [page], '{"copies":1,"streaming":false,"lzo":false}');
     for (const name of ['renderMonoPage', 'renderPng', 'validateDocument', 'measureDocument'] as const)
       expect(printers[name], name).not.toHaveBeenCalled();
+  });
+
+  it("warms up the page's first printer calls, each in a task of its own, and goes on past a failed call", async () => {
+    const printers = fakeWasm();
+    printers.printerCapabilities.mockReturnValue(
+      JSON.stringify([
+        { id: 'm110s', name: 'M110S', dpi: 203, protocol: 'm110', widthBytes: 48 },
+        { id: 'm220', name: 'M220', dpi: 203, protocol: 'm110', widthBytes: 72 },
+        { id: 'ql-1110nwb', name: 'QL-1110NWB', dpi: 300, protocol: 'brother' },
+      ]),
+    );
+    printers.mediaPresets.mockImplementation(() => {
+      throw new Error('unknown printer');
+    });
+    printers.parseStatus.mockImplementation(() => {
+      throw 'unexpected Brother status header';
+    });
+    const methods = createPrinterMethods(printers);
+    // Each call waits for a task of its own: none has run once the current task ends.
+    const warming = warmUpPrinterMethods(methods);
+    await Promise.resolve();
+    expect(printers.printerCapabilities).not.toHaveBeenCalled();
+    await warming;
+    // The catalogue, then for one printer of each protocol (the last listed) its media, status plan and status.
+    expect(printers.printerCapabilities).toHaveBeenCalledTimes(1);
+    expect(printers.mediaPresets.mock.calls).toEqual([['m220'], ['ql-1110nwb']]);
+    expect(printers.statusPlan.mock.calls).toEqual([['m220'], ['ql-1110nwb']]);
+    expect(printers.parseStatus.mock.calls.map((call) => call[0])).toEqual(['m220', 'ql-1110nwb']);
+    expect([...(printers.parseStatus.mock.calls[1][1] as Uint8Array[])[0].subarray(0, 4)]).toEqual([
+      0x80, 0x20, 0x42, 0x34,
+    ]);
+    expect(printers.plan).not.toHaveBeenCalled();
+    expect(printers.executePlan).not.toHaveBeenCalled();
   });
 
   it('makes the Studio methods of the Studio module alone, with the page render of a print (E2-34)', async () => {
