@@ -20,14 +20,16 @@
  * and "Selected La Poste slot is no longer available." (`printer-sdk-adapter.ts`). Through `serveHost` every one of
  * them would become `engine.unknown`, so the worker of E2-28 (`worker-sdk.ts`) sends a `StudioSdkError` as its
  * `EngineError` and maps each other error to an `EngineError` that names its kind and carries its message; its page
- * proxy throws the same kind again with that message.
+ * proxy throws the same kind again with that message. `validateV6` (story E2-40) is typed as `Engine.validate` and
+ * rejects with the `EngineError` itself, on the page as in the worker.
  */
 import type { StudioMethods } from './printer-sdk-adapter.js';
 import type { SdkCall } from './sdk-types.js';
 
 /**
  * The methods of the Studio module that take a document or a file and run in the worker: the `BrowserSdk` methods in
- * the order the type lists them, then the page render of a print.
+ * the order the type lists them, then the page render of a print, then the v6 `Engine.validate` (`validateV6`, story
+ * E2-40), which E3 moves to the `Engine`.
  */
 export const DOCUMENT_METHODS = [
   'validateCanonical',
@@ -45,6 +47,7 @@ export const DOCUMENT_METHODS = [
   'planSheet',
   'exportSheetPdf',
   'renderMonoPages',
+  'validateV6',
 ] as const satisfies readonly (keyof StudioMethods)[];
 export type DocumentMethod = (typeof DOCUMENT_METHODS)[number];
 
@@ -58,6 +61,7 @@ export const CALL_PARAMETERS = {
   measure: 1,
   materializeRecord: 3,
   materializeZoneBatch: 3,
+  validateV6: 2,
 } as const satisfies Partial<Record<DocumentMethod, number>>;
 
 /** A method's parameters without its last `SdkCall`, where it takes one. */

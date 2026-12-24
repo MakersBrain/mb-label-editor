@@ -102,6 +102,7 @@ import {
   type PrinterSdkOptions,
   type SdkBuildInfo,
   type StudioSdkWasm,
+  type StudioValidator,
 } from './printer-sdk-adapter.js';
 import type { SdkCall, SheetDiagnostic } from './sdk-types.js';
 import { STUDIO_ERROR_CODES, StudioSdkError } from './studio-errors.js';
@@ -179,6 +180,8 @@ function adapterEngineError(error: unknown): EngineError {
     const wire = error.toEngineError();
     if (isEngineError(wire) && STUDIO_CODES.has(wire.code)) return wire;
   }
+  // `validateV6` (story E2-40) rejects with the module's wire error as it is.
+  if (isEngineError(error) && STUDIO_CODES.has(error.code)) return error;
   let kind: string;
   let code: string | undefined;
   let message: string;
@@ -505,6 +508,12 @@ interface Connection {
  */
 const SHARED_BYTES = new Set<DocumentMethod>(['inspectLaPoste', 'laPosteSlotDocument']);
 
+/**
+ * The methods typed as the v6 `Engine`'s (story E2-40): they reject with the `EngineError` the worker answers with, as
+ * `engine.ts` types them, and with `engine.cancelled` for a cancelled call, rather than with the v5 adapter's errors.
+ */
+const ENGINE_METHODS: ReadonlySet<DocumentMethod> = new Set<DocumentMethod>(['validateV6']);
+
 /** The page's counter of each call `onCall` reports, by method. */
 const COUNTED: Partial<Record<DocumentMethod, PrinterSdkCall>> = {
   render: 'render',
@@ -539,7 +548,7 @@ export function createWorkerSdk(
   worker: EngineWorkerEndpoint,
   page: PageSdk,
   options: WorkerSdkOptions = {},
-): BrowserSdk {
+): BrowserSdk & StudioValidator {
   return connectWorker(worker, options).withPage(page);
 }
 
@@ -557,7 +566,7 @@ export async function startWorkerSdk(
   worker: EngineWorkerEndpoint,
   instantiate: (module: WebAssembly.Module | undefined, studioBuild: SdkBuildInfo | undefined) => Promise<PageSdk>,
   options: WorkerSdkOptions = {},
-): Promise<BrowserSdk> {
+): Promise<BrowserSdk & StudioValidator> {
   const connection = connectWorker(worker, options);
   const ready = await connection.ready.catch(() => undefined);
   const module = ready?.module instanceof WebAssembly.Module ? ready.module : undefined;
@@ -637,7 +646,8 @@ function connectWorker(worker: EngineWorkerEndpoint, options: WorkerSdkOptions) 
         : undefined;
       const input = index === undefined ? args : args.slice(0, index);
       const { signal } = (index === undefined ? undefined : (args[index] as SdkCall | undefined)) ?? {};
-      if (signal?.aborted) throw callCancelled();
+      const engine = ENGINE_METHODS.has(method);
+      if (signal?.aborted) throw engine ? cancelledError() : callCancelled();
       const counted = COUNTED[method];
       if (counted) onCall?.(counted);
       try {
@@ -683,14 +693,15 @@ function connectWorker(worker: EngineWorkerEndpoint, options: WorkerSdkOptions) 
           }
         }
       } catch (error) {
-        throw adapterThrown(isEngineError(error) ? error : unknownError());
+        const wire = isEngineError(error) ? error : unknownError();
+        throw engine ? wire : adapterThrown(wire);
       }
     };
   const documentMethods = Object.fromEntries(DOCUMENT_METHODS.map((method) => [method, call(method)])) as {
     [M in DocumentMethod]: (...args: DocumentParameters<M>) => Promise<DocumentMethods[M]['result']>;
   };
   const { renderMonoPages: _render, ...studioMethods } = documentMethods;
-  const withPage = (page: PageSdk): BrowserSdk => ({
+  const withPage = (page: PageSdk): BrowserSdk & StudioValidator => ({
     ...studioMethods,
     // The worker renders the pages, the page plans them.
     ...createPrintMethods(documentMethods, page),
