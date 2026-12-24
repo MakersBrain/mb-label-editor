@@ -71,18 +71,21 @@ try {
   if (manifest.dependencies?.['@makersbrain/ui'] || manifest.peerDependencies?.['@makersbrain/ui']) {
     throw new Error('standalone editor package must not depend on @makersbrain/ui');
   }
-  // The host passes the printer SDK's WebAssembly module to createPrinterSdk (docs/stories/e0-layers.md, E0-16).
-  const SDK = '@makersbrain/printer-sdk';
-  for (const field of ['dependencies', 'peerDependencies', 'devDependencies', 'optionalDependencies'])
-    if (manifest[field]?.[SDK]) throw new Error(`packed package lists ${SDK} in ${field}`);
-  // Comments may name the SDK; an import of it, static, dynamic or in a declaration, may not.
-  const SDK_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])@makersbrain\/printer-sdk(?:\/[^'"]*)?\1/;
+  // The host passes each SDK's WebAssembly module to createPrinterSdk: the printer SDK's
+  // (docs/stories/e0-layers.md, E0-16) and the Studio SDK's (docs/stories/e2-sdk-split.md, E2-18).
+  const SDKS = ['@makersbrain/printer-sdk', '@makersbrain/studio-sdk'];
+  for (const SDK of SDKS)
+    for (const field of ['dependencies', 'peerDependencies', 'devDependencies', 'optionalDependencies'])
+      if (manifest[field]?.[SDK]) throw new Error(`packed package lists ${SDK} in ${field}`);
+  // Comments may name an SDK; an import of one, static, dynamic or in a declaration, may not.
+  const SDK_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])(@makersbrain\/(?:printer|studio)-sdk)(?:\/[^'"]*)?\1/;
   const sdkImports = [];
   for (const file of await readdir(join(output, 'dist'), { recursive: true })) {
     if (!/\.(?:js|d\.ts|svelte)$/.test(file)) continue;
-    if (SDK_IMPORT.test(await readFile(join(output, 'dist', file), 'utf8'))) sdkImports.push(`dist/${file}`);
+    const imported = SDK_IMPORT.exec(await readFile(join(output, 'dist', file), 'utf8'))?.[2];
+    if (imported) sdkImports.push(`dist/${file} (${imported})`);
   }
-  if (sdkImports.length) throw new Error(`packed files import ${SDK}:\n  ${sdkImports.join('\n  ')}`);
+  if (sdkImports.length) throw new Error(`packed files import an SDK:\n  ${sdkImports.join('\n  ')}`);
   for (const entry of ['./core.css', './themes/standalone.css', './themes/mb-ui.css']) {
     if (!manifest.exports?.[entry]) throw new Error(`packed package is missing ${entry}`);
     await readFile(join(output, manifest.exports[entry].replace('./', '')), 'utf8');

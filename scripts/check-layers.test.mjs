@@ -185,7 +185,10 @@ test('src imports itself by relative path, never through the package name or the
   }
 });
 
-test('no file in src imports the printer SDK, whose module the host passes in', async () => {
+/** The SDK packages whose modules the host passes in: the printer SDK (E0-16) and the Studio SDK (E2-18). */
+const SDK_PACKAGES = ['@makersbrain/printer-sdk', '@makersbrain/studio-sdk'];
+
+test('no file in src imports either SDK, whose modules the host passes in', async () => {
   const files = [
     ...LAYER_FILES.map(([, , file]) => file),
     fileAt('ui', 1),
@@ -197,23 +200,18 @@ test('no file in src imports the printer SDK, whose module the host passes in', 
   ];
   for (const file of files) {
     const component = file.endsWith('.svelte');
-    for (const specifier of ['@makersbrain/printer-sdk', '@makersbrain/printer-sdk/web']) {
-      const code = valueImport(specifier);
-      await assertBlocked(file, component ? `<script lang="ts">\n  ${code}</script>\n\n<p>{copy}</p>\n` : code);
+    for (const sdk of SDK_PACKAGES) {
+      for (const specifier of [sdk, `${sdk}/web`]) {
+        const code = valueImport(specifier);
+        await assertBlocked(file, component ? `<script lang="ts">\n  ${code}</script>\n\n<p>{copy}</p>\n` : code);
+      }
+      if (component) continue;
+      await assertBlocked(file, `import type * as web from '${sdk}/web';\nexport type Web = typeof web;\n`);
+      await assertBlocked(file, `export const load = () => import('${sdk}/web');\n`, 'no-restricted-syntax');
     }
-    if (component) continue;
-    await assertBlocked(
-      file,
-      `import type * as web from '@makersbrain/printer-sdk/web';\nexport type Web = typeof web;\n`,
-    );
-    await assertBlocked(
-      file,
-      `export const load = () => import('@makersbrain/printer-sdk/web');\n`,
-      'no-restricted-syntax',
-    );
   }
-  // The PWA loads the SDK and passes it in.
-  await assertAllowed('apps/pwa/src/app/probe.ts', valueImport('@makersbrain/printer-sdk/web'));
+  // The PWA loads the SDKs and passes them in.
+  for (const sdk of SDK_PACKAGES) await assertAllowed('apps/pwa/src/app/probe.ts', valueImport(`${sdk}/web`));
 });
 
 test('only the data worker entries import a data file reader, an optional peer dependency', async () => {
