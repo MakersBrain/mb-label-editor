@@ -5,6 +5,18 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
 
 ## Unreleased
 
+- **A batch starts printing at once** (story E2-45b). The executor passes the
+  printer module the plan object, its writes still the module's
+  `Uint8Array`s, instead of writing it out as plan JSON, and the printer SDK
+  (pinned at its E2-45b commit) reads it without JSON. On a 255-label batch
+  the page no longer stalls before the first write: 35 ms at 4x CPU
+  throttling instead of 792 ms. The printer receives the same bytes. In the
+  `/engine` exports, `SdkExecutePlan` takes the new `SdkExecutionPlan`
+  (with `SdkExecutionAction` and `SdkResponseValidation`) instead of plan
+  JSON text, the new `toSdkPlan` gives the plan the executor passes, and
+  `toSdkPlanActions` gives each write its `Uint8Array` instead of an array
+  of numbers. `toSdkPlanJson` is deprecated; the root entry keeps it until
+  the v6 major release.
 - **Printer module errors and byte plans** (story E2-37), in the `/engine`
   exports. The printer SDK's `plan` and `statusPlan` return the plan as an
   object whose writes hold their bytes as `Uint8Array`s, and every export it

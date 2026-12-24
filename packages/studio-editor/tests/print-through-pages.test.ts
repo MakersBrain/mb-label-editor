@@ -18,7 +18,7 @@ import {
   type SdkProtocolPlan,
   type StudioSdkWasm,
 } from '../src/engine/printer-sdk-adapter.js';
-import { toSdkPlanJson } from '../src/engine/sdk-executor.js';
+import { toSdkPlan } from '../src/engine/sdk-executor.js';
 import { adaptSdkProtocolPlan, type PrinterDefinition } from '../src/engine/sdk-types.js';
 import { StudioSdkError } from '../src/engine/studio-errors.js';
 import { createWorkerSdk, serveEngine } from '../src/engine/worker-sdk.js';
@@ -49,7 +49,9 @@ import { defaultDocument, type LabelDocument } from '../src/model/model.js';
  * Since story E2-37 the printer module's `plan` returns the plan with each write's bytes as a `Uint8Array`, and
  * refuses with the wire error of the architecture review plan (8.2), which the adapter throws as a
  * `PrinterModuleError`. So the test writes each plan back as the plan JSON the module returned before, each write as a
- * JSON array of numbers, before it hashes it, and checks that the editor executes that very JSON (`toSdkPlanJson`).
+ * JSON array of numbers, before it hashes it. Since story E2-45b the editor executes the plan object itself
+ * (`toSdkPlan`), which the module reads without JSON: the test checks that it is the module's plan, its writes the
+ * same `Uint8Array`s, and that written out the same way it is that very JSON.
  * A recorded error text names its code through the printer SDK's `fixtures/printer-errors.json`, whose cases give
  * the text each code stands for; an error of the Studio module keeps its text. The records stay the reference.
  *
@@ -314,8 +316,11 @@ describe.each([
       const [{ plan, text }] = after.seen.plans;
       expect(outcome(text!)).toEqual(record.plan);
       expect(after.plan).toEqual(adaptSdkProtocolPlan(plan!.protocol, plan!.actions, plan!.source_commit));
-      // The editor executes the recorded plan byte for byte: `executePlan` gets this JSON.
-      expect(toSdkPlanJson(after.plan!)).toBe(text);
+      // The editor executes the recorded plan byte for byte: `executePlan` gets the module's plan object, whose JSON
+      // is this text (story E2-45b).
+      const executed = toSdkPlan(after.plan!);
+      expect(executed.actions).toBe(plan!.actions);
+      expect(planJson(executed)).toBe(text);
     }
   });
 
