@@ -292,7 +292,7 @@ The 31 JSON-string functions become a small stateful API. Artwork crosses the
 boundary once. The document structure, which is small without the artwork,
 travels with each call. The contract is
 `packages/studio-editor/src/engine/engine.ts` (types only, internal until E2),
-and mb-printer-sdk's `docs/engine-api.md` names the Rust export behind each
+and mb-studio-sdk's `docs/engine-api.md` names the Rust export behind each
 method and maps each of today's 31 functions to a method or drops it (E1-09).
 
 ```ts
@@ -605,11 +605,11 @@ design.mbs (zip)
 ```
 
 The contract is
-[`schema/studio-package.md`](https://github.com/MakersBrain/mb-printer-sdk/blob/main/schema/studio-package.md)
-in mb-printer-sdk (E1-07): the layout, rules P1 to P19, the limits from X3
+[`schema/studio-package.md`](https://github.com/MakersBrain/mb-studio-sdk/blob/main/schema/studio-package.md)
+in mb-studio-sdk (E1-07): the layout, rules P1 to P19, the limits from X3
 and X6, the reading order and the error and notice codes. The package
 fixtures in
-[`fixtures/package/`](https://github.com/MakersBrain/mb-printer-sdk/tree/main/fixtures/package)
+[`fixtures/package/`](https://github.com/MakersBrain/mb-studio-sdk/tree/main/fixtures/package)
 and the reference reader in `mb-studio-render`'s tests are the oracle E3's
 TypeScript reader must agree with.
 
