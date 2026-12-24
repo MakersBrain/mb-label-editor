@@ -86,14 +86,14 @@ const COMPILER_ACCEPTS = [
 ];
 
 /**
- * Reads the SDK fixtures at the commit in .github/sdk-ref, as the generator reads the schema, and type-checks each
- * one as an object literal that `satisfies StudioDocument`. A literal, not an imported JSON file: TypeScript widens
- * imported JSON strings to `string`, which would never match the literal unions.
+ * Reads the Studio SDK fixtures at the commit in .github/studio-sdk-ref, as the generator reads the schema, and
+ * type-checks each one as an object literal that `satisfies StudioDocument`. A literal, not an imported JSON file:
+ * TypeScript widens imported JSON strings to `string`, which would never match the literal unions.
  */
 describe('generated v6 model types against the SDK fixtures', () => {
   const root = fileURLToPath(new URL('../../../../', import.meta.url));
-  const sdk = process.env.MB_PRINTER_SDK_DIR ?? `${root}../mb-printer-sdk`;
-  const ref = readFileSync(`${root}.github/sdk-ref`, 'utf8').trim();
+  const sdk = process.env.MB_STUDIO_SDK_DIR ?? `${root}../mb-studio-sdk`;
+  const ref = readFileSync(`${root}.github/studio-sdk-ref`, 'utf8').trim();
   const git = (...args: string[]) => execFileSync('git', ['-C', sdk, ...args], { encoding: 'utf8' });
   const fixture = (path: string) => git('show', `${ref}:fixtures/v6/${path}`);
   const valid = git('ls-tree', '--name-only', `${ref}:fixtures/v6/valid`)

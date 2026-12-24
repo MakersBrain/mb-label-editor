@@ -2,7 +2,7 @@
 // Builds the v5 corpus of story E1-11 (docs/stories/e1-v6-schema.md) with today's editor code.
 //
 //   npm run generate:v5-corpus -- --out <dir>   # write the corpus into <dir>, normally
-//                                                # ../mb-printer-sdk/tools/convert-v5/fixtures/v5
+//                                                # ../mb-studio-sdk/tools/convert-v5/fixtures/v5
 //   npm run check:v5-corpus                      # fail if the SDK's committed copy is stale
 //
 // For every corpus file <name> it writes:
@@ -15,8 +15,8 @@
 //
 // Both modes first check that every file opens and saves back unchanged and that the corpus covers the
 // v5 schema and the editor state (coverage.ts, checklist.ts). The schemas are read with
-// `git show <sdk-ref>:<path>` from the sibling mb-printer-sdk checkout, where <sdk-ref> is .github/sdk-ref;
-// MB_PRINTER_SDK_DIR points at another clone and `--sdk-ref <commit>` at another commit. The check mode
+// `git show <sdk-ref>:<path>` from the sibling mb-studio-sdk checkout, where <sdk-ref> is .github/studio-sdk-ref;
+// MB_STUDIO_SDK_DIR points at another clone and `--sdk-ref <commit>` at another commit. The check mode
 // compares the files with tools/convert-v5/fixtures/v5 at that commit, byte for byte.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -81,8 +81,8 @@ if (!check && !out) {
   console.error('Usage: build.ts --out <dir> | --check [--sdk-ref <commit>]');
   process.exit(2);
 }
-const sdkDir = process.env.MB_PRINTER_SDK_DIR ?? fileURLToPath(new URL('../mb-printer-sdk/', root));
-const sdkRef = option('--sdk-ref') ?? readFileSync(new URL('.github/sdk-ref', root), 'utf8').trim();
+const sdkDir = process.env.MB_STUDIO_SDK_DIR ?? fileURLToPath(new URL('../mb-studio-sdk/', root));
+const sdkRef = option('--sdk-ref') ?? readFileSync(new URL('.github/studio-sdk-ref', root), 'utf8').trim();
 const git = (...command: string[]) =>
   execFileSync('git', ['-C', sdkDir, ...command], {
     encoding: 'utf8',
@@ -208,7 +208,7 @@ if (check) {
       `The SDK at ${sdkRef} has no ${SDK_CORPUS}: ${(error as { stderr?: string }).stderr?.trim() ?? error}\n` +
         'Write the corpus with npm run generate:v5-corpus -- --out <sdk>/' +
         SDK_CORPUS +
-        ', merge it in the SDK, then run npm run sdk:pin.',
+        ', merge it in the SDK, then run npm run sdk:pin -- studio.',
     );
     process.exit(1);
   }
@@ -220,7 +220,7 @@ if (check) {
     ...committed.filter((name) => !outputs.has(name)).map((name) => `${name} (no longer generated)`),
   ];
   if (stale.length) {
-    console.error(`The corpus in mb-printer-sdk ${SDK_CORPUS} at ${sdkRef} is stale:\n  ${stale.join('\n  ')}`);
+    console.error(`The corpus in mb-studio-sdk ${SDK_CORPUS} at ${sdkRef} is stale:\n  ${stale.join('\n  ')}`);
     console.error(
       'Regenerate it with npm run generate:v5-corpus -- --out <sdk>/' + SDK_CORPUS + ' and commit it there.',
     );

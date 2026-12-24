@@ -82,17 +82,24 @@ The reusable package is released publicly through npmjs. `release:candidate`
 performs the local, non-publishing release build and writes reproducible npm,
 PWA, source, SBOM, notice, and checksum evidence to `release-artifacts/`.
 
-## Building against the printer SDK
+## Building against the SDKs
 
-CI builds the WASM printer SDK from a sibling checkout of
-`MakersBrain/mb-printer-sdk`, pinned to the commit in `.github/sdk-ref` rather
-than to its moving `main`. A change that spans both repositories therefore
-lands in the SDK first:
+The editor follows two SDKs, each from a sibling checkout pinned to a commit
+rather than to its moving `main`:
+
+- `MakersBrain/mb-printer-sdk` at `.github/printer-sdk-ref`, from which CI
+  builds the WASM printer SDK;
+- `MakersBrain/mb-studio-sdk` at `.github/studio-sdk-ref`, which holds the
+  Studio document schemas, fixtures and v5 corpus that the model types, the
+  corpus check and the tests read.
+
+A change that spans repositories therefore lands in the SDK first:
 
 ```sh
-npm run sdk:pin            # record ../mb-printer-sdk's main
-npm run sdk:pin -- <sha>   # or an explicit commit
+npm run sdk:pin                    # record ../mb-printer-sdk's and ../mb-studio-sdk's main
+npm run sdk:pin -- printer         # or one of them: printer or studio
+npm run sdk:pin -- studio <sha>    # at an explicit commit
 ```
 
-The workflows refuse a pin that is not on the SDK's `main`, so the editor never
-builds from an unmerged branch.
+The workflows check out both SDKs at their pins and refuse a pin that is not on
+its SDK's `main`, so the editor never builds from an unmerged branch.

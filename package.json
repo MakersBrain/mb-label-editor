@@ -11,9 +11,10 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "check": "npm run check --workspaces --if-present",
-    "test": "npm run test:sheets && npm run test:layers && npm run test --workspaces --if-present",
+    "test": "npm run test:sheets && npm run test:layers && npm run test:pins && npm run test --workspaces --if-present",
     "test:sheets": "node --test scripts/google-sheets-pilot.test.mjs scripts/google-sheets-addon.test.mjs",
     "test:layers": "node --test scripts/check-layers.test.mjs",
+    "test:pins": "node --test scripts/check-workflows.test.mjs scripts/pin-sdk.test.mjs",
     "sheets:pilot": "node scripts/google-sheets-pilot.mjs",
     "sheets:addon": "node scripts/google-sheets-addon.mjs",
     "check:licenses": "node scripts/check-license-policy.mjs",

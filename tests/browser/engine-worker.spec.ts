@@ -168,7 +168,7 @@ test('no document call runs on the main thread', async ({ page }) => {
 
 test('the equivalence fixture renders to the same bytes through the worker as on the page', async ({ page }) => {
   const fixture = JSON.parse(
-    await readFile(new URL('../../../mb-printer-sdk/fixtures/wasm/equivalence.json', import.meta.url), 'utf8'),
+    await readFile(new URL('../../../mb-studio-sdk/fixtures/wasm/equivalence.json', import.meta.url), 'utf8'),
   ) as { document: Record<string, unknown>; expectedPackedHex: string };
   await page.goto('/');
   const result = await page.evaluate(

@@ -38,8 +38,10 @@ running Studio may hold the usual port 4173. Choose another free port with
 offline and policy tests serve `apps/pwa/dist` as it was last built.
 
 The script mounts the parent directory at its own path, as
-`npm run test:visual` does. Your sibling checkouts (`mb-printer-sdk`, `mb-ui`)
-must be real directories inside that parent, not links that point outside it.
+`npm run test:visual` does. Your sibling checkouts (`mb-printer-sdk`,
+`mb-studio-sdk`, `mb-ui`) must be real directories inside that parent, not
+links that point outside it. The spec reads the equivalence fixture from
+`mb-studio-sdk`.
 
 In every engine the spec checks that:
 

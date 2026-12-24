@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import corpus from '../../../../mb-printer-sdk/fixtures/template/corpus.json';
+import corpus from '../../../../mb-studio-sdk/fixtures/template/corpus.json';
 import { evaluateTemplate, mapCsvFields, parseCsv } from '../src/index.js';
 describe('shared SDK template parity', () => {
   it('parses quoted CSV and explicit field maps', () => {

@@ -32,20 +32,23 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           set -euo pipefail
-          for dep in sdk ui; do
+          for dep in printer-sdk studio-sdk ui; do repo=mb-$dep
             ref=$(cat "mb-studio/.github/$dep-ref")
             [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
-            repo=mb-ui
-            if [[ "$dep" == sdk ]]; then repo=mb-printer-sdk; fi
             gh api "repos/MakersBrain/$repo/compare/main...$ref" --jq .status | grep -Ex 'identical|behind'
             echo "$dep=$ref" >> "$GITHUB_OUTPUT"
           done
-          echo "ref=$(cat mb-studio/.github/sdk-ref)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: MakersBrain/mb-printer-sdk
-          ref: '${{ steps.sdk.outputs.ref }}'
+          ref: '${{ steps.sdk.outputs.printer-sdk }}'
           path: mb-printer-sdk
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: MakersBrain/mb-studio-sdk
+          ref: '${{ steps.sdk.outputs.studio-sdk }}'
+          path: mb-studio-sdk
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
