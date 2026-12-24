@@ -14,6 +14,10 @@
  *
  * PDF imports, La Poste stamps and `render` draw through `createImageBitmap` and `OffscreenCanvas`, so they need a
  * browser or a worker.
+ *
+ * The printer module returns each plan with its writes as bytes and refuses a call with the wire error of the
+ * architecture review plan (8.2), which the printer methods throw again as a `PrinterModuleError` with the code's
+ * fixed message (story E2-37).
  */
 import { assertDocumentReadyForOutput } from '../core/continuous.js';
 import { defaultDocument, uuid, type LabelDocument, type Resource } from '../model/model.js';
@@ -27,6 +31,7 @@ import {
   type MaterializeOptions,
   type ZoneBatchOptions,
 } from './materialization.js';
+import { printerCall } from './printer-error.js';
 import { fromSdkDocument, toSdkDocument, toThermalDocument } from './sdk-document.js';
 import { sdkPlanExecutor, type SdkExecutePlan } from './sdk-executor.js';
 import {
@@ -73,17 +78,34 @@ export interface StudioSdkWasm {
  * The functions of the printer SDK's WebAssembly module that the adapter calls, as `@makersbrain/printer-sdk/web`
  * exports them once its `init()` has run: the printers-only module holds every one of them. A print renders each
  * document to a page in the Studio module (`renderMonoPage`) and plans the pages here (`plan`); `parseStatus` reads
- * a printer's status frames and names the media it reported. Function properties, as in `StudioSdkWasm`
- * (tests/printer-sdk-wasm-types.ts).
+ * a printer's status frames and names the media it reported. `plan` and `statusPlan` return the plan with each
+ * write's bytes as a `Uint8Array` (story E2-37), and every function that fails throws the wire error of the
+ * architecture review plan (8.2). Function properties, as in `StudioSdkWasm` (tests/printer-sdk-wasm-types.ts).
  */
 export interface PrinterSdkWasm {
   buildInfo: () => string;
-  plan: (model: string, pages: SdkMonoPage[], optionsJson: string) => string;
+  plan: (model: string, pages: SdkMonoPage[], optionsJson: string) => SdkProtocolPlan;
   executePlan: SdkExecutePlan;
   mediaPresets: (model: string) => string;
-  statusPlan: (model: string) => string;
+  statusPlan: (model: string) => SdkStatusPlan;
   parseStatus: (model: string, frames: Uint8Array[]) => string;
   printerCapabilities: () => string;
+}
+
+/**
+ * A plan as the printer module's `plan` returns it (`ProtocolPlan` in its types): the keys of the plan JSON, in its
+ * order, each write's `bytes` a `Uint8Array`. Written with each `Uint8Array` as an array of numbers, it is the plan
+ * JSON the module returned before story E2-37.
+ */
+export interface SdkProtocolPlan {
+  protocol: string;
+  source_commit?: string;
+  actions: SdkPlanAction[];
+}
+/** A plan as the printer module's `statusPlan` returns it (`StatusPlan` in its types): its actions, then its protocol. */
+export interface SdkStatusPlan {
+  actions: SdkPlanAction[];
+  protocol: string;
 }
 
 /**
@@ -492,25 +514,24 @@ export function createPrinterMethods(printers: PrinterSdkWasm): PrinterMethods {
     printerBuildInfo: parseBuildInfo(printers.buildInfo()),
     executePlan: sdkPlanExecutor(printers.executePlan),
     async planPages(printer, pages, options, batch) {
-      return protocolPlan(printers.plan(printer.id, pages, printRequest(options, batch)));
+      return protocolPlan(printerCall(() => printers.plan(printer.id, pages, printRequest(options, batch))));
     },
     async mediaPresets(printer): Promise<MediaPreset[]> {
-      return JSON.parse(printers.mediaPresets(printer.id)) as MediaPreset[];
+      return JSON.parse(printerCall(() => printers.mediaPresets(printer.id))) as MediaPreset[];
     },
     async statusPlan(printer) {
-      return protocolPlan(printers.statusPlan(printer.id));
+      return protocolPlan(printerCall(() => printers.statusPlan(printer.id)));
     },
     async parseStatus(printer: PrinterDefinition, frames: Uint8Array[]): Promise<PrinterStatus> {
       // The module reads the last Brother frame and names the roll it reports, so the reading is actionable, or
       // reads every Phomemo frame.
-      const { protocol: _protocol, ...status } = JSON.parse(printers.parseStatus(printer.id, frames)) as Omit<
-        PrinterStatus,
-        'raw'
-      >;
+      const { protocol: _protocol, ...status } = JSON.parse(
+        printerCall(() => printers.parseStatus(printer.id, frames)),
+      ) as Omit<PrinterStatus, 'raw'>;
       return { protocol: printer.protocols[0] ?? 'brother', ...status, raw: frames };
     },
     async printerDefinitions() {
-      const definitions = JSON.parse(printers.printerCapabilities()) as {
+      const definitions = JSON.parse(printerCall(() => printers.printerCapabilities())) as {
         id: string;
         name: string;
         dpi: number;
@@ -567,10 +588,12 @@ function printRequest(options: PrintOptions, batch: boolean): string {
     ...(batch ? { batch: true } : {}),
   });
 }
-/** Reads the plan JSON that the printer module's `plan` and `statusPlan` return. */
-function protocolPlan(json: string) {
-  const parsed = JSON.parse(json) as { protocol: string; source_commit?: string; actions: SdkPlanAction[] };
-  return adaptSdkProtocolPlan(parsed.protocol, parsed.actions, parsed.source_commit);
+/**
+ * Reads the plan that the printer module's `plan` and `statusPlan` return (story E2-37): its writes are bytes already,
+ * which the plan keeps as its SDK actions, so that `executePlan` gets the plan the module made.
+ */
+function protocolPlan(plan: SdkProtocolPlan | SdkStatusPlan) {
+  return adaptSdkProtocolPlan(plan.protocol, plan.actions, 'source_commit' in plan ? plan.source_commit : undefined);
 }
 
 /** Reads the SDK's `buildInfo()` JSON; a missing or empty field reads as `unknown`, a missing `dirty` as false. */
