@@ -11,10 +11,23 @@ export interface DocumentSessionDependencies {
   files: DocumentFileService;
   prepare(document: LabelDocument): Promise<{ document: LabelDocument }>;
   status(message: string): void;
+  /**
+   * Called before a file that is to replace the editor's document is read, since reading it checks it in the engine,
+   * which puts its resources: the engine stops keeping the current document's (story E2-47). Call what it returns
+   * once the open has ended, however it ended.
+   */
+  replacing?(): () => void;
 }
 
 /** Owns one editor's persistence lifecycle; create inside a Svelte effect scope. */
-export function createDocumentSession({ editor, database, files, prepare, status }: DocumentSessionDependencies) {
+export function createDocumentSession({
+  editor,
+  database,
+  files,
+  prepare,
+  status,
+  replacing,
+}: DocumentSessionDependencies) {
   let handle: DocumentFileHandle | undefined;
   let handleSession = -1;
   let savedDocument = $state.raw<LabelDocument | undefined>();
@@ -70,6 +83,7 @@ export function createDocumentSession({ editor, database, files, prepare, status
     },
     /** Resolves true once a document has replaced the current one. */
     async open(file?: File) {
+      const leaving = replacing?.();
       try {
         const opened = await files.open(file);
         editor.replace(opened.document);
@@ -81,6 +95,8 @@ export function createDocumentSession({ editor, database, files, prepare, status
       } catch (error) {
         status(message(error));
         return false;
+      } finally {
+        leaving?.();
       }
     },
     async save() {

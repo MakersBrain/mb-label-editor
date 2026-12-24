@@ -30,7 +30,7 @@ import {
   type GoogleDriveService,
 } from './index.js';
 
-type Dependencies = Pick<DocumentSessionDependencies, 'editor' | 'files' | 'prepare' | 'status'>;
+type Dependencies = Pick<DocumentSessionDependencies, 'editor' | 'files' | 'prepare' | 'status' | 'replacing'>;
 type Link = {
   session: number;
   file: DriveFile;
@@ -40,7 +40,10 @@ type Link = {
   readOnly?: boolean;
 };
 
-export function createDriveSession(service: GoogleDriveService, { editor, files, prepare, status }: Dependencies) {
+export function createDriveSession(
+  service: GoogleDriveService,
+  { editor, files, prepare, status, replacing }: Dependencies,
+) {
   let connected = $state(false);
   let busy = $state(false);
   let link = $state.raw<Link>();
@@ -178,39 +181,46 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
       if (!file || !current()) return;
       const data = await service.open(file, libraryFile ? labelLimit : undefined);
       if (!current()) return;
-      const opened = await files.open(data).catch(() => {
-        throw new DriveError(
-          launch
-            ? libraryText('Invalid Studio document.', 'Document Studio invalide.')
-            : 'Étiquette invalide. Choisissez un fichier Studio (.mbs.json).',
+      // The current label leaves the engine before the file's check puts the new one's resources (story E2-47).
+      const leaving = replacing?.();
+      try {
+        const opened = await files.open(data).catch(() => {
+          throw new DriveError(
+            launch
+              ? libraryText('Invalid Studio document.', 'Document Studio invalide.')
+              : 'Étiquette invalide. Choisissez un fichier Studio (.mbs.json).',
+          );
+        });
+        if (libraryFile) await checkEmbedded(opened.document);
+        if (!current()) return;
+        if (initial !== editor.document)
+          throw new DriveError('Document modifié pendant la lecture. Ouverture annulée.');
+        // Copies made in Drive can have identical file contents. Give each open
+        // its own browser draft and preserve the portable ID on linked updates.
+        const id = reload ? initial.id : uuid();
+        editor.replace({ ...opened.document, id });
+        link = {
+          session: editor.documentSession,
+          file,
+          documentId: opened.document.id,
+          saved: editor.document,
+          libraryFile,
+          readOnly,
+        };
+        status(
+          readOnly
+            ? libraryText(
+                'Read-only file. Save a copy to keep changes.',
+                'Fichier en lecture seule. Enregistrez une copie pour conserver les modifications.',
+              )
+            : launch
+              ? libraryText('Opened from Drive.', 'Fichier ouvert depuis Drive.')
+              : 'Étiquette ouverte depuis Drive.',
         );
-      });
-      if (libraryFile) await checkEmbedded(opened.document);
-      if (!current()) return;
-      if (initial !== editor.document) throw new DriveError('Document modifié pendant la lecture. Ouverture annulée.');
-      // Copies made in Drive can have identical file contents. Give each open
-      // its own browser draft and preserve the portable ID on linked updates.
-      const id = reload ? initial.id : uuid();
-      editor.replace({ ...opened.document, id });
-      link = {
-        session: editor.documentSession,
-        file,
-        documentId: opened.document.id,
-        saved: editor.document,
-        libraryFile,
-        readOnly,
-      };
-      status(
-        readOnly
-          ? libraryText(
-              'Read-only file. Save a copy to keep changes.',
-              'Fichier en lecture seule. Enregistrez une copie pour conserver les modifications.',
-            )
-          : launch
-            ? libraryText('Opened from Drive.', 'Fichier ouvert depuis Drive.')
-            : 'Étiquette ouverte depuis Drive.',
-      );
-      return true;
+        return true;
+      } finally {
+        leaving?.();
+      }
     });
   }
   function openLibrary(file: LibraryFile, template: boolean, cancel: AbortSignal) {
@@ -219,27 +229,39 @@ export function createDriveSession(service: GoogleDriveService, { editor, files,
       const signal = AbortSignal.any([cancel, library.signal]);
       const before = editor.document;
       const data = await library.read(file, signal);
-      const { document } = await files.open(data);
-      await checkEmbedded(document);
-      if (!current() || signal.aborted || before !== editor.document) return;
-      if (
-        !confirm(
-          tr(
-            'Replace this label with ' + file.name + '? Save any changes first.',
-            'Remplacer cette étiquette par ' + file.name + ' ? Enregistrez vos modifications au préalable.',
-          ),
+      // The current label leaves the engine before the file's check puts the new one's resources (story E2-47).
+      const leaving = replacing?.();
+      try {
+        const { document } = await files.open(data);
+        await checkEmbedded(document);
+        if (!current() || signal.aborted || before !== editor.document) return;
+        if (
+          !confirm(
+            tr(
+              'Replace this label with ' + file.name + '? Save any changes first.',
+              'Remplacer cette étiquette par ' + file.name + ' ? Enregistrez vos modifications au préalable.',
+            ),
+          )
         )
-      )
-        return;
-      editor.replace(template ? emptyLayout(document) : { ...document, id: uuid() });
-      link = template
-        ? undefined
-        : { session: editor.documentSession, file, documentId: document.id, saved: editor.document, libraryFile: true };
-      status(
-        template
-          ? tr('New label from template.', 'Nouvelle étiquette à partir du modèle.')
-          : 'Étiquette ouverte depuis Drive.',
-      );
+          return;
+        editor.replace(template ? emptyLayout(document) : { ...document, id: uuid() });
+        link = template
+          ? undefined
+          : {
+              session: editor.documentSession,
+              file,
+              documentId: document.id,
+              saved: editor.document,
+              libraryFile: true,
+            };
+        status(
+          template
+            ? tr('New label from template.', 'Nouvelle étiquette à partir du modèle.')
+            : 'Étiquette ouverte depuis Drive.',
+        );
+      } finally {
+        leaving?.();
+      }
     });
   }
   function save(mode: 'save' | 'copy' | 'template', chooseFolder = false) {

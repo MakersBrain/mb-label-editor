@@ -30,8 +30,9 @@ afterEach(() => {
 function setup(retain = vi.fn((_keep: string[]): Promise<void> | undefined => Promise.resolve())) {
   const retainer = createResourceRetainer({ retain });
   const open: { session: number; document: unknown } = { session: 1, document: documentOf([a]) };
-  const close = retainer.open((): OpenDocument => open);
-  return { retainer, retain, open, close };
+  const source = (): OpenDocument => open;
+  const close = retainer.open(source);
+  return { retainer, retain, open, close, source };
 }
 
 describe('the hashes the editor keeps (E2-47)', () => {
@@ -139,6 +140,38 @@ describe('the hashes the editor keeps (E2-47)', () => {
     retainer.changed();
     vi.advanceTimersByTime(1_000);
     expect(retain).toHaveBeenCalledTimes(3);
+  });
+
+  it('sends the list without a document being replaced, keeping the other documents and the jobs', () => {
+    const { retainer, retain, open, source } = setup();
+    const other = { session: 'copy', document: documentOf([b]) };
+    retainer.open(() => other);
+    const release = retainer.hold(documentOf([c]));
+    const leaving = retainer.replacing(source);
+    expect(retain.mock.calls.at(-1)).toEqual([[b, c]]);
+    // The file's check runs through the SDK meanwhile: no session changed, so nothing more is sent.
+    const sdk = retainer.wrap({ validateCanonical: vi.fn() });
+    sdk.validateCanonical();
+    expect(retain.mock.calls.at(-1)).toEqual([[b, c]]);
+    // Replaced: the new document is kept at once, even before the opener ends.
+    open.session = 2;
+    open.document = documentOf([d]);
+    retainer.changed();
+    expect(retain.mock.calls.at(-1)).toEqual([[b, c, d]]);
+    leaving();
+    release();
+    vi.advanceTimersByTime(1_000);
+    expect(retain.mock.calls.at(-1)).toEqual([[b, d]]);
+  });
+
+  it('keeps the document again once an open that replaced nothing ends', () => {
+    const { retainer, retain, source } = setup();
+    const leaving = retainer.replacing(source);
+    expect(retain.mock.calls.at(-1)).toEqual([[]]);
+    leaving();
+    leaving();
+    vi.advanceTimersByTime(1_000);
+    expect(retain.mock.calls.at(-1)).toEqual([[a]]);
   });
 
   it('drops a closed document at once', () => {

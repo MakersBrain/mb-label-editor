@@ -28,7 +28,7 @@ import { EditorDatabase } from '@makersbrain/studio-editor/persistence';
 import { createDriveAssetSource } from '../integrations/google-drive/asset-source.js';
 import { configuredDrive } from '../integrations/google-drive/index.js';
 import { createDriveSession } from '../integrations/google-drive/session.svelte.js';
-import { engineDocumentsChanged, loadPrinterSdk, openEngineDocument } from './printer-sdk.js';
+import { engineDocumentsChanged, loadPrinterSdk, openEngineDocument, replacingEngineDocument } from './printer-sdk.js';
 import { createDocumentFileService } from './document-files.js';
 import { createDocumentSession } from './document-session.svelte.js';
 import { createPreferencePersistence } from './preference-persistence.svelte.js';
@@ -99,18 +99,15 @@ export function createApp(config: AppConfig) {
   };
   // Opened in `start`: `workingCopy` may read what the app declares after `createApp`.
   const closeDocuments: (() => void)[] = [];
+  const originalDocument = () =>
+    untrack(() => ({ session: config.editor.documentSession, document: config.editor.document }));
+  const workingDocument = () =>
+    untrack(() => {
+      const copy = config.workingCopy?.();
+      return copy && { session: `${copyId(copy)}:${copy.documentSession}`, document: copy.document };
+    });
   const openDocuments = () =>
-    closeDocuments.push(
-      openEngineDocument(() =>
-        untrack(() => ({ session: config.editor.documentSession, document: config.editor.document })),
-      ),
-      openEngineDocument(() =>
-        untrack(() => {
-          const copy = config.workingCopy?.();
-          return copy && { session: `${copyId(copy)}:${copy.documentSession}`, document: copy.document };
-        }),
-      ),
-    );
+    closeDocuments.push(openEngineDocument(originalDocument), openEngineDocument(workingDocument));
   $effect(() => {
     const copy = config.workingCopy?.();
     void [config.editor.documentSession, config.editor.document, copy, copy?.documentSession, copy?.document];
@@ -118,7 +115,15 @@ export function createApp(config: AppConfig) {
   });
 
   const files = createDocumentFileService(ensureSdk);
-  const persistence = { editor: config.editor, database, files, prepare: config.prepare, status };
+  const persistence = {
+    editor: config.editor,
+    database,
+    files,
+    prepare: config.prepare,
+    status,
+    // A file opened into the original editor is checked in the engine first (story E2-47).
+    replacing: () => replacingEngineDocument(originalDocument),
+  };
   const session = createDocumentSession(persistence);
   const driveService = configuredDrive();
   const drive = driveService && createDriveSession(driveService, persistence);

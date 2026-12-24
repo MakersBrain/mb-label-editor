@@ -5,12 +5,14 @@ import { expect, test, type Page, type Worker } from '@playwright/test';
  * Story E2-47: the engine keeps only the resources of the open documents, so a document that replaces another reuses
  * the memory the first one's images took. WebAssembly memory never shrinks: what the worker's Studio module holds is
  * read as the E2-42 harness's `store` mode reads it, the bytes of its memory (`__mbStudioMemory`, test mode only), and
- * each document's growth is counted from the memory before the first. The documents go through the app's SDK
- * (`loadPrinterSdk`), whose retainer sends the open documents' hashes before the first call made after one was
- * replaced; each is opened with `openEngineDocument`, as the app opens the editor's.
+ * each document's growth is counted from the memory before the first. Each document is opened as a user opens a file:
+ * through the File menu's Upload input, so the app checks it (`validateCanonical`, which puts its resources) before it
+ * replaces the open one. The app tells the engine to stop keeping the open document first (`replacingEngineDocument`).
  *
- * The images are the E2-42 record's: 20 of 50,000,000 bytes in all, in the mixed sizes of seed 42 (`mixedSizes`),
- * their bytes a xorshift sequence of the document and the image, so no two documents share one.
+ * The images are those of the E2-42 record scaled to what a file may hold: the module checks a file in at most 16 MiB
+ * of JSON, the base64 of its images included, so each document has 20 images of 12,000,000 bytes in all (16,000,000
+ * characters of base64) where the record had 50,000,000, in the mixed sizes of seed 42 (`mixedSizes`), their bytes a
+ * xorshift sequence of the document and the image, so no two documents share one.
  */
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -21,24 +23,14 @@ async function openApp(page: Page): Promise<Worker> {
   await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
   await page.evaluate(
     async ({ base }) => {
-      // The app's own instance of the module, as the page loaded it: another URL would start another engine worker.
-      const app = performance
-        .getEntriesByType('resource')
-        .map((entry) => entry.name)
-        .find((name) => new URL(name).pathname === '/src/app/printer-sdk.ts');
-      if (!app) throw new Error('The app has not loaded printer-sdk.ts.');
-      const { loadPrinterSdk, openEngineDocument } = (await import(
-        app
-      )) as typeof import('../../apps/pwa/src/app/printer-sdk.js');
       const { defaultDocument } = await import(`${base}packages/studio-editor/dist/model/index.js`);
-      const sdk = await loadPrinterSdk();
-      const opened = { session: 0, document: defaultDocument() as unknown };
-      openEngineDocument(() => (opened.session ? opened : undefined));
+      const { serializeDocument } = await import(`${base}packages/studio-editor/dist/formats/index.js`);
       const hex = (bytes: ArrayBuffer) =>
         [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
       /** A document of images of `sizes`, the bytes of each a sequence of `seed` and its index. */
       const make = async (sizes: number[], seed: number) => {
         const document = defaultDocument();
+        document.title = `E2-47 ${seed}`;
         for (const [index, size] of sizes.entries()) {
           const bytes = new Uint8Array(size);
           let x = (seed * 1000 + index + 1) >>> 0;
@@ -59,13 +51,21 @@ async function openApp(page: Page): Promise<Worker> {
         }
         return document;
       };
-      /** Replaces the open document with one of `sizes` and makes a call with it, as the editor's first. */
+      /** Opens a file of a document of `sizes` in the editor, as Upload does; gives the resources the worker put. */
       const open = async (sizes: number[], seed: number) => {
-        const document = await make(sizes, seed);
-        opened.session++;
-        opened.document = document;
+        const text = serializeDocument(await make(sizes, seed));
+        const input = document.querySelector<HTMLInputElement>('input[type=file][accept*=".mbs.json"]')!;
+        const files = new DataTransfer();
+        files.items.add(new File([text], `e2-47-${seed}.mbs.json`, { type: 'application/json' }));
+        input.files = files.files;
         window.__mbPerf!.reset();
-        await sdk.validate(document as never).catch(() => undefined);
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        const footer = () => document.querySelector('footer')?.textContent ?? '';
+        const started = performance.now();
+        while (!footer().includes(`Opened E2-47 ${seed}`)) {
+          if (performance.now() - started > 60_000) throw new Error(`Not opened: ${footer()}`);
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
         return window.__mbPerf!.worker.filter((name) => name === 'putResource').length;
       };
       (window as unknown as { __e247: { open: typeof open } }).__e247 = { open };
@@ -98,7 +98,11 @@ function mixedSizes(count: number, total: number, seed: number) {
   sizes[0] += total - sizes.reduce((a, b) => a + b, 0);
   return sizes;
 }
-const MIXED = mixedSizes(20, 50_000_000, 42);
+/** The bytes of a document's images: the most whose base64 and the document's structure fit in 16 MiB of JSON. */
+const TOTAL = 12_000_000;
+const MIXED = mixedSizes(20, TOTAL, 42);
+/** The most bytes of one image a file may hold: its base64 within the 8 MiB of `ProcessingLimits::max_resource_bytes`. */
+const LARGEST = 6 * 1024 * 1024;
 const percent = (value: number) => `${(value * 100).toFixed(1)} %`;
 
 test.describe('the engine keeps only the open documents resources (E2-47)', () => {
@@ -109,7 +113,7 @@ test.describe('the engine keeps only the open documents resources (E2-47)', () =
     const base = await memory(worker);
     expect(await open(page, MIXED, 1)).toBe(20);
     const first = (await memory(worker)) - base;
-    expect(first).toBeGreaterThanOrEqual(50_000_000);
+    expect(first).toBeGreaterThanOrEqual(TOTAL);
     // The same sizes in reverse order, other images: the list goes first, so the first document's are freed.
     expect(await open(page, [...MIXED].reverse(), 2)).toBe(20);
     const second = (await memory(worker)) - base;
@@ -132,7 +136,7 @@ test.describe('the engine keeps only the open documents resources (E2-47)', () =
     ];
     const growth: number[] = [];
     for (let step = 0; step < 20; step++) {
-      expect(await open(page, orders[step % 4](mixedSizes(20, 50_000_000, 42 + step)), step + 1)).toBe(20);
+      expect(await open(page, orders[step % 4](mixedSizes(20, TOTAL, 42 + step)), step + 1)).toBe(20);
       growth.push((await memory(worker)) - base);
     }
     const max = Math.max(...growth);
@@ -146,18 +150,20 @@ test.describe('the engine keeps only the open documents resources (E2-47)', () =
   test('records what one image larger than any freed block takes, without a bound', async ({ page }) => {
     const worker = await openApp(page);
     const base = await memory(worker);
+    // Small images first, 4,000,000 bytes in all, ascending: freed together, they make a block smaller than the image
+    // that replaces them, the largest a file may hold.
     await open(
       page,
-      [...MIXED].sort((a, b) => a - b),
+      mixedSizes(20, 4_000_000, 42).sort((a, b) => a - b),
       1,
     );
     const first = (await memory(worker)) - base;
-    // No freed block holds 50 MB: the memory grows by the image's size.
-    expect(await open(page, [50_000_000], 2)).toBe(1);
+    // No freed block holds the one image: the memory grows by about its size.
+    expect(await open(page, [LARGEST], 2)).toBe(1);
     const second = (await memory(worker)) - base;
     test.info().annotations.push({
       type: 'memory',
-      description: `first ${first}, after one 50 MB image ${second} (${percent(second / first - 1)} over the first)`,
+      description: `first ${first}, after one image of ${LARGEST} bytes ${second} (${percent(second / first - 1)} over the first)`,
     });
     expect(second).toBeGreaterThan(first);
   });

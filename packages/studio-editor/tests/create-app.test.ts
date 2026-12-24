@@ -41,12 +41,14 @@ const fakes = vi.hoisted(() => ({
   /** What the app gives the engine's retainer (story E2-47): each open document's source, and each change. */
   open: vi.fn(),
   changed: vi.fn(),
+  replacing: vi.fn(),
   sources: [] as (() => { session: unknown; document: unknown } | undefined)[],
 }));
 vi.mock('../../../apps/pwa/src/app/printer-sdk.js', () => ({
   loadPrinterSdk: fakes.loadSdk,
   openEngineDocument: fakes.open,
   engineDocumentsChanged: fakes.changed,
+  replacingEngineDocument: fakes.replacing,
 }));
 vi.mock('../../../apps/pwa/src/integrations/google-drive/index.js', async (original) => ({
   ...(await original<typeof import('../../../apps/pwa/src/integrations/google-drive/index.js')>()),
@@ -89,6 +91,7 @@ beforeEach(() => {
   fakes.drive = undefined;
   fakes.sources = [];
   fakes.changed.mockReset();
+  fakes.replacing.mockReset();
   fakes.open.mockReset().mockImplementation((source: (typeof fakes.sources)[number]) => {
     fakes.sources.push(source);
     return () => fakes.sources.splice(fakes.sources.indexOf(source), 1);
@@ -230,6 +233,22 @@ describe('createApp', () => {
     expect(fakes.changed).toHaveBeenCalled();
     app.dispose();
     expect(fakes.sources).toHaveLength(0);
+  });
+
+  it('stops the engine keeping the open document before a file is read, and ends that once the open ends', async () => {
+    const { app } = fixture();
+    await app.start();
+    const order: string[] = [];
+    fakes.replacing.mockImplementation((source: (typeof fakes.sources)[number]) => {
+      order.push(`replacing ${source === fakes.sources[0] ? 'original' : 'other'}`);
+      return () => order.push('ended');
+    });
+    vi.spyOn(app.files, 'open').mockImplementation(async () => {
+      order.push('read');
+      throw new Error('No file selected');
+    });
+    expect(await app.session.open()).toBe(false);
+    expect(order).toEqual(['replacing original', 'read', 'ended']);
   });
 
   it('stores the preferences when the view changes after start, and not after dispose', async () => {

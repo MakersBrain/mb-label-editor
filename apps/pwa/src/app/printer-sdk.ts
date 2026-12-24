@@ -24,15 +24,21 @@ let inline: InlineHost | undefined;
 /** The engine workers' SDK, unwrapped, once `loadPrinterSdk` has resolved. */
 let engine: (BrowserSdk & StudioValidator) | undefined;
 /**
- * The hashes the open documents and running jobs use, sent to both hosts (story E2-47): the worker's first, and once
- * it has kept them, the inline host's. `loadPrinterSdk` gives the SDK wrapped, so that a call made after a document
- * was replaced posts the list first.
+ * The hashes the open documents and running jobs use, sent to both hosts in the same turn (story E2-47).
+ * `loadPrinterSdk` gives the SDK wrapped, so that a call made after a document was replaced posts the list first.
  */
 const retainer = createResourceRetainer({
   retain(keep) {
     const sdk = engine;
     if (!sdk) return undefined;
-    return sdk.retainResources(keep).then(() => inline?.retainResources(keep));
+    const pending = sdk.retainResources(keep);
+    // The inline host's store, in the same turn: its calls are synchronous, so none is under way.
+    try {
+      inline?.retainResources(keep);
+    } catch {
+      // A trap there leaves the inline host as it is; the worker's list stands.
+    }
+    return pending;
   },
 });
 
@@ -42,6 +48,13 @@ const retainer = createResourceRetainer({
  */
 export function openEngineDocument(source: () => OpenDocument | undefined): () => void {
   return retainer.open(source);
+}
+/**
+ * The document of `source` is about to be replaced by a file the SDK checks first (story E2-47): the engine stops
+ * keeping its resources at once. Call what it returns once the open has ended, however it ended.
+ */
+export function replacingEngineDocument(source: () => OpenDocument | undefined): () => void {
+  return retainer.replacing(source);
 }
 /** An open document changed: a replaced one sends the list at once, an edit within a second. */
 export function engineDocumentsChanged(): void {

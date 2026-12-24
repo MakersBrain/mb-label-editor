@@ -5,11 +5,19 @@
  * document's images are freed and the stores stay under their ceiling.
  *
  * - **When a document is closed or replaced** (one opened, created or imported, a working copy started or ended), the
- *   list goes at once, before any call for the next document: the store frees the old document's bytes before the new
- *   one's are put, and WebAssembly memory, which never shrinks, reuses them. Each open document has a session
+ *   list goes at once, before any call made after the change: the store frees the old document's bytes before a call
+ *   for the new one puts its own, and WebAssembly memory, which never shrinks, reuses them. That holds only for the
+ *   calls made after the change; a document that calls the SDK before it replaces another needs `replacing` (next
+ *   item). Each open document has a session
  *   (`EditorStore.documentSession`), and the retainer sends the list in the same turn as it sees one change: where the
  *   app reports the change (`changed`), and before any call through the SDK it wraps (`wrap`), whichever comes first.
  *   The engine runs calls in the order they are posted, so calls posted before the list still find their resources.
+ * - **When a document is about to be replaced by one the SDK reads first** (a file opened, which `validateCanonical`
+ *   checks before the editor shows it), a session change comes too late: the next document's resources are put by
+ *   that check, while the current one is still kept. The opener calls `replacing` before it reads the file, which
+ *   sends the list at once without the outgoing document, keeping every other open document and the running jobs, and
+ *   leaves it out until the returned function is called. An open that fails or is cancelled then keeps the document
+ *   again, and its next call puts its resources again.
  * - **Edits inside an open document** (an image or font replaced or deleted) send it at most once a second.
  * - **Running jobs** hold their documents (`holdResources`) until they end, so a list sent meanwhile keeps what their
  *   next calls name. A job that holds nothing still gives the same output: a call that names a dropped hash puts its
@@ -42,6 +50,12 @@ export interface ResourceRetainer {
   open(source: () => OpenDocument | undefined): () => void;
   /** An open document changed: the list goes at once if a session changed, else within `interval`. */
   changed(): void;
+  /**
+   * The document of `source` is about to be replaced by one the SDK reads before the replace: sends the list at once
+   * without it, and leaves it out until its session changes or the returned function is called, which the opener
+   * calls once the open has ended, however it ended.
+   */
+  replacing(source: () => OpenDocument | undefined): () => void;
   /** Holds the resources of a running job's documents until the returned function is called. */
   hold(documents: unknown): () => void;
   /**
@@ -93,6 +107,8 @@ export function createResourceRetainer(options: ResourceRetainerOptions): Resour
   const sources = new Set<() => OpenDocument | undefined>();
   const held = new Map<number, Set<string>>();
   let holds = 0;
+  /** The documents being replaced, each with the session it had then: left out of the list while it lasts. */
+  const outgoing = new Set<{ source: () => OpenDocument | undefined; session: unknown }>();
   /**
    * The sessions and the list last sent; `undefined` after a list failed or found no engine. A new engine holds
    * nothing, as if it had been sent an empty list with no document open.
@@ -114,7 +130,11 @@ export function createResourceRetainer(options: ResourceRetainerOptions): Resour
   };
   const keepList = () => {
     const keep = new Set<string>();
-    for (const source of sources) documentHashes(source()?.document, keep);
+    for (const source of sources) {
+      const open = source();
+      const leaving = [...outgoing].some((entry) => entry.source === source && entry.session === open?.session);
+      if (!leaving) documentHashes(open?.document, keep);
+    }
     for (const hashes of held.values()) for (const hash of hashes) keep.add(hash);
     return keep;
   };
@@ -157,6 +177,14 @@ export function createResourceRetainer(options: ResourceRetainerOptions): Resour
     },
     changed,
     hold,
+    replacing(source) {
+      const entry = { source, session: source()?.session };
+      outgoing.add(entry);
+      send(true);
+      return () => {
+        if (outgoing.delete(entry)) changed();
+      };
+    },
     wrap<T extends object>(sdk: T): T {
       const wrapped: Record<string | symbol, unknown> = {};
       for (const [name, member] of Object.entries(sdk)) {
