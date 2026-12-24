@@ -38,7 +38,10 @@
  * for the exact text the page put under it: the page shares a resource only when its data is the text it put under
  * that key, and sends a resource whose data differs, which only a damaged document has, as it is. A key is never put
  * twice with two texts: when the page drops a key from its own capped set, it puts that hash under a new key the next
- * time. The module holds the bytes of a hash once, and accepts the same bytes under it again without hashing them.
+ * time. The module holds the bytes of a hash once, and accepts the same bytes under it again without hashing them;
+ * the worker does not put them again under the new key at all when their SHA-256, which it computes only for a hash
+ * the module already holds, is that hash (story E2-46), so a resource the page sends again takes no more WebAssembly
+ * memory.
  *
  * Every output is the one the module gives the document with its data, with two exceptions. A JSON syntax error after
  * an emptied resource reports the column of the shorter text the module was given. And the module's 16 MiB input
@@ -379,17 +382,19 @@ export interface ReceivedCall {
 export interface ResourceStore {
   /**
    * Puts `resources.puts` into the module, keeping what it refuses, and writes back into `args` the data of each shared
-   * resource the module does not hold: the others it leaves empty, for the module to read from its store. Throws
-   * `resource.missing` for a key it lacks, before anything else reads the arguments. A module that traps throws, as
-   * the module threw.
+   * resource the module does not hold: the others it leaves empty, for the module to read from its store. Rejects
+   * with `resource.missing` for a key it lacks, before anything else reads the arguments. A module that traps rejects,
+   * as the module threw. It awaits only the SHA-256 of a put whose hash the module already holds.
    */
-  receive(args: unknown, resources: WireResources): ReceivedCall;
+  receive(args: unknown, resources: WireResources): Promise<ReceivedCall>;
   /** Lists, in `value` (a result the worker owns), each resource the call shared, emptying the data written back. */
   strip(value: unknown, call: ReceivedCall): WireResource[];
   /**
    * The worker's own `resource.missing` for the resource of `sha256`, after the module answered `resource.missing`
    * for it, where `call` left that resource to the module's store: the page puts it again and retries. `undefined`
-   * where the call did not, so the module's answer is the document's own.
+   * where the call did not, so the module's answer is the document's own. Either way the worker no longer counts
+   * `sha256` as held, and where the call left it to the store no hash the call left there either: the page puts them
+   * all again, and each goes into the module.
    */
   missing(call: ReceivedCall, sha256: string | undefined): EngineError | undefined;
 }
@@ -404,7 +409,7 @@ const isResourceError = (error: unknown) =>
  * The bytes of canonical base64 text, as the module decodes it: padded, with no other character and no stray bits.
  * Anything else, `undefined`: the worker sends that text to the module as it is, which reads it as it always did.
  */
-function canonicalBytes(text: string): Uint8Array | undefined {
+function canonicalBytes(text: string): Uint8Array<ArrayBuffer> | undefined {
   if (text.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) return undefined;
   let binary: string;
   try {
@@ -416,6 +421,17 @@ function canonicalBytes(text: string): Uint8Array | undefined {
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
   return bytes;
+}
+
+/** The SHA-256 of `bytes` as 64 lower-case hex digits, or `undefined` where `crypto.subtle` is missing or refuses. */
+async function digest(bytes: Uint8Array<ArrayBuffer>): Promise<string | undefined> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return undefined;
+  try {
+    return hex(await subtle.digest('SHA-256', bytes));
+  } catch {
+    return undefined;
+  }
 }
 
 /** The media type of the resource that owns the data at `path`: `mediaType` in a canonical document, else `mimeType`. */
@@ -436,28 +452,41 @@ function sha256At(args: unknown, path: WirePath): string | undefined {
 export function createResourceStore(module: ResourceModule, budget = RESOURCE_STORE_BUDGET): ResourceStore {
   // The text keys whose bytes the module holds. A key names one text, so it never needs putting twice.
   const held = new Set<string>();
+  // The hashes whose bytes the module holds. The page puts a hash under a new key once it has dropped the first from
+  // its own set. When the SHA-256 of that put's bytes is the hash, they are the bytes the module holds, and the worker
+  // skips the put, which would copy them into WebAssembly only for the module to compare them and free the copy (story
+  // E2-46). Other bytes under a held hash, which only a damaged document has, are put, and the module refuses them as
+  // before. A first put is not hashed here: the module hashes it.
+  const hashes = new Set<string>();
   // The byte arguments, and the text the module refused, which the worker writes back itself.
   const kept = new Lru<string | Uint8Array>(budget);
-  const put = (key: string, data: string, mediaType: string) => {
+  const put = async (key: string, data: string, mediaType: string) => {
     // Bytes over the module's limit are refused there; refused here, they never grow its memory.
     const bytes = (data.length / 4) * 3 - 2 > MAX_RESOURCE_BYTES ? undefined : canonicalBytes(data);
-    if (bytes && bytes.byteLength <= MAX_RESOURCE_BYTES)
+    if (bytes && bytes.byteLength <= MAX_RESOURCE_BYTES) {
+      const sha256 = key.slice(0, 64);
+      if (hashes.has(sha256) && (await digest(bytes)) === sha256) {
+        held.add(key);
+        return;
+      }
       try {
-        module.putResource(key.slice(0, 64), mediaType, bytes);
+        module.putResource(sha256, mediaType, bytes);
+        hashes.add(sha256);
         held.add(key);
         return;
       } catch (error) {
         // A trap is not a refusal: the call fails with it.
         if (!isResourceError(error)) throw error;
       }
+    }
     kept.set(key, data, data.length);
   };
   return {
-    receive(args, { puts, shared }) {
+    async receive(args, { puts, shared }) {
       for (const { key, data } of puts) {
         if (held.has(key) || kept.has(key)) continue;
         if (typeof data !== 'string') kept.set(key, data, data.byteLength);
-        else put(key, data, mediaTypeAt(args, shared.find((entry) => entry.key === key)?.path ?? []));
+        else await put(key, data, mediaTypeAt(args, shared.find((entry) => entry.key === key)?.path ?? []));
       }
       const stored: ReceivedCall['stored'] = new Map();
       const text = new Map<string, { key: string; data: string }>();
@@ -499,8 +528,15 @@ export function createResourceStore(module: ResourceModule, budget = RESOURCE_ST
       return stripped;
     },
     missing({ stored }, sha256) {
-      const entry = sha256 === undefined ? undefined : stored.get(sha256);
-      return entry && resourceMissingError(entry.path);
+      if (sha256 === undefined) return undefined;
+      // The module does not hold the hash: a put under the page's next key goes into it again.
+      hashes.delete(sha256);
+      const entry = stored.get(sha256);
+      if (!entry) return undefined;
+      // The page puts every resource of the call again, and the module may lack more than the one it named: each goes
+      // into it again, not only that one.
+      for (const hash of stored.keys()) hashes.delete(hash);
+      return resourceMissingError(entry.path);
     },
   };
 }
