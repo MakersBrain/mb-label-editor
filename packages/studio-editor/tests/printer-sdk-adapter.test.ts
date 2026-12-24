@@ -9,6 +9,7 @@ import {
   parseBuildInfo,
   pngResource,
   sdkBuildLabel,
+  sdkBuildTitle,
   type PrinterSdkCall,
   type PrinterSdkWasm,
   type StudioSdkWasm,
@@ -173,6 +174,25 @@ describe('sdkBuildLabel', () => {
   it('marks a modified tree and leaves out an unknown commit', () => {
     expect(sdkBuildLabel({ ...BUILD, dirty: true })).toBe('0.1.0+0a5cf33f*');
     expect(sdkBuildLabel({ ...BUILD, commit: 'unknown' })).toBe('0.1.0');
+  });
+});
+
+describe('sdkBuildTitle', () => {
+  const studio = { ...STUDIO_BUILD, dirty: false, protocolSourceCommit: 'unknown' };
+
+  it('names the Studio build, then the printer build', () => {
+    expect(sdkBuildTitle(studio, BUILD)).toBe(
+      'Studio SDK mb-studio-wasm 0.2.0, commit f2a99304. Printer SDK mb-printer-wasm 0.1.0, commit 0a5cf33f9d.',
+    );
+  });
+
+  it('marks each build from a modified tree', () => {
+    expect(sdkBuildTitle({ ...studio, dirty: true }, BUILD)).toBe(
+      'Studio SDK mb-studio-wasm 0.2.0, commit f2a99304 (modified tree). Printer SDK mb-printer-wasm 0.1.0, commit 0a5cf33f9d.',
+    );
+    expect(sdkBuildTitle(studio, { ...BUILD, dirty: true })).toBe(
+      'Studio SDK mb-studio-wasm 0.2.0, commit f2a99304. Printer SDK mb-printer-wasm 0.1.0, commit 0a5cf33f9d (modified tree).',
+    );
   });
 });
 

@@ -113,6 +113,20 @@ test('the page instantiates the module the worker compiled, and compiles none it
   } else expect(seen).toEqual({ compiled: [], instantiated: 1 });
 });
 
+test("the footer shows the Studio SDK's version and names both builds in its tooltip", async ({ page }) => {
+  await page.goto('/');
+  const label = page.locator('footer .build span', { hasText: /^sdk-/ });
+  await expect(label).toHaveText(/^sdk-[0-9]/, { timeout: 20000 });
+  const build = (sdk: string, name: string) => `${sdk} ${name} [^ ,]+, commit [0-9a-f]{40}(?: \\(modified tree\\))?\\.`;
+  await expect(label).toHaveAttribute(
+    'title',
+    new RegExp(`^${build('Studio SDK', 'mb-studio-wasm')} ${build('Printer SDK', 'mb-printer-wasm')}$`),
+  );
+  // The label is the Studio SDK's version: the version its tooltip names first.
+  const [, version] = /^Studio SDK \S+ ([^ ,]+),/.exec((await label.getAttribute('title')) ?? '') ?? [];
+  await expect(label).toHaveText(new RegExp(`^sdk-${version.replaceAll('.', '\\.')}`));
+});
+
 test('no document call runs on the main thread', async ({ page }) => {
   const fixture = await readFile(new URL('../fixtures/product-label.mbs.json', import.meta.url));
   await page.goto('/');

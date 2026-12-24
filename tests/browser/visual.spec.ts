@@ -15,7 +15,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test(`${tab} tab in ${colorScheme} mode`, async ({ page }) => {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await page.goto('/');
-      // The footer names the loaded printer SDK; before that the label preview is still settling.
+      // The footer names the loaded Studio SDK; before that the label preview is still settling.
       await expect(page.locator('footer')).toContainText('sdk-', { timeout: 20000 });
       await page
         .getByRole('navigation', { name: 'Drawing tools' })

@@ -456,6 +456,15 @@ export function parseBuildInfo(json: string): SdkBuildInfo {
     protocolSourceCommit: text(raw.protocolSourceCommit),
   };
 }
+/**
+ * The footer's tooltip on its SDK label (story E2-18): the Studio SDK's build, then the printer SDK's, each followed
+ * by " (modified tree)" when its tree was dirty.
+ */
+export function sdkBuildTitle(studio: SdkBuildInfo, printer: SdkBuildInfo): string {
+  const build = (sdk: string, info: SdkBuildInfo) =>
+    `${sdk} ${info.name} ${info.version}, commit ${info.commit}${info.dirty ? ' (modified tree)' : ''}.`;
+  return `${build('Studio SDK', studio)} ${build('Printer SDK', printer)}`;
+}
 /** Short footer label such as `0.1.0+0a5cf33f`, with a trailing `*` when the SDK was built from a modified tree. */
 export function sdkBuildLabel(info: SdkBuildInfo): string {
   const commit = info.commit === 'unknown' ? '' : `+${info.commit.slice(0, 8)}`;
