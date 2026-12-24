@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 
 test('compiled sibling WASM validates and renders the shared exact PNG/PDF fixture', () => {
   // Resolve the public Node entry in place so it can load the shared WebAssembly binary.
-  const binding = fileURLToPath(import.meta.resolve('@makersbrain/printer-sdk/node'));
+  const binding = fileURLToPath(import.meta.resolve('@makersbrain/studio-sdk/node'));
   const smoke = resolve(import.meta.dirname, '../fixtures/wasm-smoke.cjs');
   const fixture = resolve(import.meta.dirname, '../../../mb-studio-sdk/fixtures/wasm/equivalence.json');
   const output = execFileSync(process.execPath, [smoke, binding, fixture], { encoding: 'utf8' });

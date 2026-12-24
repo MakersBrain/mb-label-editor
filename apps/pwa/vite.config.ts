@@ -25,20 +25,25 @@ const gitShortHash = (cwd: string): string | undefined => {
     return undefined;
   }
 };
+/** The two SDK packages whose WebAssembly modules the engine worker loads (story E2-18), with each module's name. */
+const ENGINE_PACKAGES = [
+  ['@makersbrain/studio-sdk', 'mb_studio_wasm_bg.wasm'],
+  ['@makersbrain/printer-sdk', 'mb_printer_wasm_bg.wasm'],
+] as const;
 /**
- * The printer SDK's WebAssembly module, beside the glue of its web build. The package exports no path to it, and the
- * engine worker compiles it from its URL (story E2-29), so `@makersbrain/printer-sdk/module.wasm` names it. Left out
- * where the SDK is not built, so that the commands that need no SDK still read this config.
+ * Each SDK's WebAssembly module, beside the glue of its web build. The packages export no path to it, and the engine
+ * worker compiles it from its URL (story E2-29), so `<package>/module.wasm` names it. Left out where that SDK is not
+ * built, so that the commands that need no SDK still read this config.
  */
-const engineModuleAlias = (() => {
+const engineModuleAlias = ENGINE_PACKAGES.flatMap(([name, file]) => {
   try {
-    const glue = createRequire(import.meta.url).resolve('@makersbrain/printer-sdk/web');
-    const replacement = resolve(dirname(glue), 'mb_printer_wasm_bg.wasm');
-    return [{ find: /^@makersbrain\/printer-sdk\/module\.wasm(?=\?|$)/, replacement }];
+    const glue = createRequire(import.meta.url).resolve(`${name}/web`);
+    const escaped = name.replace(/[/.]/g, '\\$&');
+    return [{ find: new RegExp(`^${escaped}/module\\.wasm(?=\\?|$)`), replacement: resolve(dirname(glue), file) }];
   } catch {
     return [];
   }
-})();
+});
 /** Give every production bundle a fresh shell cache, even when rebuilding the same commit. */
 const cacheKey = `mb-studio-${Date.now().toString(36)}`;
 export default defineConfig({
@@ -80,7 +85,7 @@ export default defineConfig({
       let root = '';
       let base = '';
       let outDir = '';
-      let engineDir = '';
+      let engineDirs: string[] = [];
       let precache: string[] = [];
       /** Replaces the one line `pattern` matches in sw.js; a reformatted sw.js fails the build instead of shipping. */
       const rewrite = (source: string, pattern: RegExp, line: string) => {
@@ -98,18 +103,24 @@ export default defineConfig({
           outDir = resolve(config.root, config.build.outDir);
         },
         async buildStart() {
-          // The engine's glue and module live in the SDK package's web build; its files are found by that directory.
-          const glue = await this.resolve('@makersbrain/printer-sdk/web');
-          if (!glue) throw new Error('Cannot resolve the printer SDK web build to precache the engine.');
-          engineDir = dirname(glue.id);
+          // The engine's glue and modules live in the SDK packages' web builds; their files are found by those
+          // directories.
+          engineDirs = [];
+          for (const [name] of ENGINE_PACKAGES) {
+            const glue = await this.resolve(`${name}/web`);
+            if (!glue) throw new Error(`Cannot resolve the ${name} web build to precache the engine.`);
+            engineDirs.push(dirname(glue.id));
+          }
         },
         generateBundle(_options, bundle) {
           // E2-38 passes leaveOut for the PDF import module, which is cached on first use (question 11).
           // The engine worker (E2-28) runs every document call, so the engine starts offline only with it.
           const workers = [resolve(root, 'src/app/engine-worker.ts')];
-          precache = precacheFiles(bundle, { root, base, engineDir, workers, warn: (message) => this.warn(message) });
-          if (!precache.some((file) => file.endsWith('.wasm'))) {
-            throw new Error(`The service worker precache found no engine module in ${engineDir}.`);
+          precache = precacheFiles(bundle, { root, base, engineDirs, workers, warn: (message) => this.warn(message) });
+          for (const [name, file] of ENGINE_PACKAGES) {
+            const pattern = new RegExp(`(?:^|/)${file.replace(/\.wasm$/, '')}-[\\w-]+\\.wasm$`);
+            if (!precache.some((listed) => pattern.test(listed)))
+              throw new Error(`The service worker precache found no ${name} module (${file}).`);
           }
           if (!precache.some((file) => /(?:^|\/)engine-worker-[\w-]+\.js$/.test(file))) {
             throw new Error('The service worker precache found no engine worker (src/app/engine-worker.ts).');

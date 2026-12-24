@@ -193,7 +193,9 @@ async function testEnginePrecache(url) {
   const entry = /<script type="module"[^>]* src="\.\/([^"]+)"/.exec(
     await readFile(join(dist, 'index.html'), 'utf8'),
   )?.[1];
-  const module = precache.find((file) => /^assets\/mb_printer_wasm_bg-[^/]+\.wasm$/.test(file));
+  // Both SDKs' modules: the engine worker loads the Studio module and the printer module (E2-18).
+  const modules = precache.filter((file) => /^assets\/mb_(?:studio|printer)_wasm_bg-[^/]+\.wasm$/.test(file));
+  const module = modules.length === 2 && modules.join(' and ');
   // The engine worker runs every document call (E2-28): without it the thermal preview cannot render offline.
   const engineWorker = precache.find((file) => /^assets\/engine-worker-[^/]+\.js$/.test(file));
   if (!cacheKey || !module || !engineWorker || !entry || !precache.includes(entry)) {

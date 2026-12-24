@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import * as nodeSdk from '@makersbrain/printer-sdk/node';
+import * as printerNode from '@makersbrain/printer-sdk/node';
+import * as studioNode from '@makersbrain/studio-sdk/node';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContinuousMediaError, RESOLVED_LABEL_DOCUMENT } from '../src/core/continuous.js';
 import { DocumentMaterializationError } from '../src/engine/materialization.js';
-import { createPrinterSdk, type PrinterSdkWasm } from '../src/engine/printer-sdk-adapter.js';
+import {
+  createPrinterMethods,
+  createPrinterSdk,
+  parseBuildInfo,
+  type PrinterSdkWasm,
+  type SdkBuildInfo,
+  type StudioSdkWasm,
+} from '../src/engine/printer-sdk-adapter.js';
 import type { SheetDiagnostic } from '../src/engine/sdk-types.js';
 import { createHostClient } from '../src/engine/host.js';
 import {
@@ -11,6 +19,7 @@ import {
   createWorkerSdk,
   serveEngine,
   startWorkerSdk,
+  type EngineModules,
   type EngineWorkerEndpoint,
 } from '../src/engine/worker-sdk.js';
 import { defaultDocument } from '../src/model/model.js';
@@ -18,8 +27,9 @@ import { exportBatchPdf } from '../src/output/print/batch-pdf.js';
 
 /**
  * Today's adapter in a worker (src/engine/worker-sdk.ts, story E2-28) over a Node `MessageChannel`: `serveEngine` on
- * one port with the worker's module, `createWorkerSdk` on the other with the page's, as the engine worker and the
- * page are in the app (apps/pwa/src/app/engine-worker.ts and printer-sdk.ts).
+ * one port with the worker's modules, `createWorkerSdk` on the other with the page's, as the engine worker and the
+ * page are in the app (apps/pwa/src/app/engine-worker.ts and printer-sdk.ts). A stand-in plays both modules, the
+ * Studio one and the printer one (story E2-18), unless a test tells them apart.
  */
 
 const BUILD = { name: 'mb-printer-wasm', version: '0.1.0', commit: 'c0ffee', dirty: false, protocolSourceCommit: 'p1' };
@@ -39,8 +49,10 @@ const SHEET_PLAN = {
 };
 const PRINTERS = [{ id: 'm110s', name: 'M110S', dpi: 203, protocol: 'm110', widthBytes: 48 }];
 
-type FakeWasm = PrinterSdkWasm & Record<keyof PrinterSdkWasm, ReturnType<typeof vi.fn>>;
-/** A stand-in for the WebAssembly module: JSON in, canned JSON or bytes out. */
+type FakeWasm = StudioSdkWasm &
+  PrinterSdkWasm &
+  Record<keyof (StudioSdkWasm & PrinterSdkWasm), ReturnType<typeof vi.fn>>;
+/** A stand-in for both WebAssembly modules: JSON in, canned JSON or bytes out. */
 function fakeWasm(): FakeWasm {
   return {
     buildInfo: vi.fn(() => JSON.stringify(BUILD)),
@@ -53,19 +65,26 @@ function fakeWasm(): FakeWasm {
     renderBatchPdf: vi.fn(() => new Uint8Array([37, 80, 68, 70])),
     planSheet: vi.fn(() => JSON.stringify(SHEET_PLAN)),
     buildSheetPdf: vi.fn(() => new Uint8Array([37, 80, 68, 70])),
-    renderProtocolPlanWithOptions: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
-    renderProtocolBatchPlanWithOptions: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
+    renderMonoPage: vi.fn(() => ({
+      kind: 'mono',
+      width: 8,
+      height: 1,
+      dpi: 203,
+      pixels: new Uint8Array(1),
+      media: { widthUm: 1_000, heightUm: 125, continuous: false },
+    })),
+    plan: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
     executePlan: vi.fn(),
     mediaPresets: vi.fn(() => '[]'),
     statusPlan: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
-    parseBrotherStatus: vi.fn(() => '{}'),
-    parsePhomemoStatus: vi.fn(() => '{}'),
-    matchMedia: vi.fn(() => 'null'),
+    parseStatus: vi.fn(() => '{}'),
     printerCapabilities: vi.fn(() => JSON.stringify(PRINTERS)),
     normalizePdf: vi.fn(() => '[]'),
     extractLaPostePdf: vi.fn(() => '[]'),
   } as unknown as FakeWasm;
 }
+/** What the worker's `load` gives: `wasm` as both modules. */
+const both = (wasm: FakeWasm): EngineModules => ({ studio: wasm, printers: wasm });
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -78,15 +97,15 @@ function connect({
   diagnostics,
   onCall,
 }: {
-  load?: () => Promise<PrinterSdkWasm>;
+  load?: () => Promise<EngineModules>;
   diagnostics?: (event: SheetDiagnostic) => void;
   onCall?: (call: string) => void;
 } = {}) {
   const worker = fakeWasm();
   const page = fakeWasm();
   const { port1, port2 } = new MessageChannel();
-  const dispatcher = serveEngine(load ?? (async () => worker), port2);
-  const sdk = createWorkerSdk(port1, createPrinterSdk(page), { diagnostics, onCall });
+  const dispatcher = serveEngine(load ?? (async () => both(worker)), port2);
+  const sdk = createWorkerSdk(port1, createPrinterSdk(page, page), { diagnostics, onCall });
   cleanups.push(() => {
     dispatcher.close();
     port1.close();
@@ -117,7 +136,7 @@ describe('createWorkerSdk and serveEngine', () => {
     expect(worker.printerCapabilities).not.toHaveBeenCalled();
     expect(sdk.buildInfo).toEqual(BUILD);
     for (const name of ['renderPng', 'renderBatchPdf', 'measureDocument', 'validateDocument', 'materializeRecord'])
-      expect(page[name as keyof PrinterSdkWasm], name).not.toHaveBeenCalled();
+      expect(page[name as keyof FakeWasm], name).not.toHaveBeenCalled();
     expect(typeof sdk.executePlan).toBe('function');
     expect(typeof sdk.statusPlan).toBe('function');
     expect(typeof sdk.parseStatus).toBe('function');
@@ -336,7 +355,7 @@ describe('arguments that cross to the worker', () => {
     expect(() => structuredClone(proxied)).toThrow();
     await sdk.exportPng(proxied);
     const inline = fakeWasm();
-    await createPrinterSdk(inline).exportPng(document);
+    await createPrinterSdk(inline, inline).exportPng(document);
     expect(worker.renderPng.mock.calls[0][0]).toBe(inline.renderPng.mock.calls[0][0]);
   });
 
@@ -355,44 +374,48 @@ describe('the module, compiled once in the worker (E2-29)', () => {
   const compiled = () => new WebAssembly.Module(Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00));
   const BROTHER = { id: 'ql-1110nwb', name: 'QL-1110NWB', dpi: 300, protocol: 'brother' };
 
-  /** The worker serves what `load` gives; the page makes its adapter of `page`'s module in `startWorkerSdk`. */
+  /**
+   * The worker serves what `load` gives; the page makes its printer methods of `page`'s module in `startWorkerSdk`,
+   * with the Studio build the worker reports, or `page`'s own where it reports none, as the app does.
+   */
   function start(load: (worker: FakeWasm) => ReturnType<Parameters<typeof serveEngine>[0]>) {
     const worker = fakeWasm();
     const page = fakeWasm();
     const { port1, port2 } = new MessageChannel();
     const dispatcher = serveEngine(() => load(worker), port2);
     const received: (WebAssembly.Module | undefined)[] = [];
-    const sdk = startWorkerSdk(port1, async (module) => {
+    const builds: (SdkBuildInfo | undefined)[] = [];
+    const sdk = startWorkerSdk(port1, async (module, studioBuild) => {
       received.push(module);
-      return createPrinterSdk(page);
+      builds.push(studioBuild);
+      return { ...createPrinterMethods(page), buildInfo: studioBuild ?? parseBuildInfo(page.buildInfo()) };
     });
     cleanups.push(() => {
       dispatcher.close();
       port1.close();
       port2.close();
     });
-    return { sdk, worker, page, received };
+    return { sdk, worker, page, received, builds };
   }
 
   it("posts the module in ready after making the page's calls, and the page instantiates that module", async () => {
     const module = compiled();
-    const { sdk, worker, page, received } = start((worker) => {
+    const { sdk, worker, page, received, builds } = start((worker) => {
       worker.printerCapabilities.mockReturnValue(JSON.stringify([...PRINTERS, BROTHER]));
-      return { wasm: worker, module };
+      return { ...both(worker), module };
     });
     const ready = await sdk;
     expect(received).toHaveLength(1);
     expect(received[0]).toBeInstanceOf(WebAssembly.Module);
     // The page's calls, once each in the worker before ready: the catalogue, then for one printer of each protocol
     // its media, its status plan and a status reading.
-    expect(worker.buildInfo).toHaveBeenCalledTimes(1);
+    // `buildInfo` once for each module, both played here by `worker`.
+    expect(worker.buildInfo).toHaveBeenCalledTimes(2);
     expect(worker.printerCapabilities).toHaveBeenCalledTimes(1);
     expect(worker.mediaPresets.mock.calls).toEqual([['m110s'], ['ql-1110nwb']]);
     expect(worker.statusPlan.mock.calls).toEqual([['m110s'], ['ql-1110nwb']]);
-    expect(worker.parsePhomemoStatus).toHaveBeenCalledTimes(1);
-    expect(worker.parseBrotherStatus).toHaveBeenCalledTimes(1);
-    expect([...worker.parseBrotherStatus.mock.calls[0][0].subarray(0, 4)]).toEqual([0x80, 0x20, 0x42, 0x34]);
-    expect(worker.matchMedia.mock.calls.map((call) => call[0])).toEqual(['ql-1110nwb']);
+    expect(worker.parseStatus.mock.calls.map((call) => call[0])).toEqual(['m110s', 'ql-1110nwb']);
+    expect([...worker.parseStatus.mock.calls[1][1][0].subarray(0, 4)]).toEqual([0x80, 0x20, 0x42, 0x34]);
     expect(worker.executePlan).not.toHaveBeenCalled();
     // Then the page serves the printer calls and the worker the document calls, as before.
     expect((await ready.printerDefinitions()).map((printer) => printer.id)).toEqual(['m110s']);
@@ -400,19 +423,23 @@ describe('the module, compiled once in the worker (E2-29)', () => {
     expect(await ready.exportPng(defaultDocument())).toEqual(new Uint8Array([137, 80, 78, 71]));
     expect(worker.renderPng).toHaveBeenCalledTimes(1);
     expect(page.renderPng).not.toHaveBeenCalled();
+    // The Studio build is the one the worker reported in ready; the page read only its printer module's.
+    expect(builds).toEqual([BUILD]);
     expect(ready.buildInfo).toEqual(BUILD);
+    expect(ready.printerBuildInfo).toEqual(BUILD);
+    expect(page.buildInfo).toHaveBeenCalledTimes(1);
   });
 
   it('is ready even when a warm-up call fails', async () => {
     const { sdk, received } = start((worker) => {
       worker.printerCapabilities.mockReturnValue(JSON.stringify([BROTHER]));
-      worker.parseBrotherStatus.mockImplementation(() => {
+      worker.parseStatus.mockImplementation(() => {
         throw 'unexpected Brother status header';
       });
       worker.mediaPresets.mockImplementation(() => {
         throw new Error('unknown printer');
       });
-      return { wasm: worker, module: compiled() };
+      return { ...both(worker), module: compiled() };
     });
     const ready = await sdk;
     expect(received[0]).toBeInstanceOf(WebAssembly.Module);
@@ -420,9 +447,10 @@ describe('the module, compiled once in the worker (E2-29)', () => {
   });
 
   it('gives the page no module, and makes no warm-up call, where the worker loads the module without it', async () => {
-    const { sdk, worker, received } = start(async (worker) => worker);
+    const { sdk, worker, received, builds } = start(async (worker) => both(worker));
     const ready = await sdk;
     expect(received).toEqual([undefined]);
+    expect(builds).toEqual([BUILD]);
     expect(worker.printerCapabilities).not.toHaveBeenCalled();
     expect(await ready.exportPdf([defaultDocument()])).toEqual(new Uint8Array([37, 80, 68, 70]));
   });
@@ -465,9 +493,15 @@ describe('the module, compiled once in the worker (E2-29)', () => {
   });
 
   it('gives the page no module where the worker could not start, and the document calls fail as before', async () => {
-    const { sdk, received } = start(async () => Promise.reject(new Error('WebAssembly.compileStreaming(): bad magic')));
+    const { sdk, page, received, builds } = start(async () =>
+      Promise.reject(new Error('WebAssembly.compileStreaming(): bad magic')),
+    );
     const ready = await sdk;
     expect(received).toEqual([undefined]);
+    // No build from the worker: the page reads the Studio build itself.
+    expect(builds).toEqual([undefined]);
+    expect(ready.buildInfo).toEqual(BUILD);
+    expect(page.buildInfo).toHaveBeenCalledTimes(2);
     expect((await ready.printerDefinitions()).map((printer) => printer.id)).toEqual(['m110s']);
     await expect(ready.exportPng(defaultDocument())).rejects.toThrow('WebAssembly.compileStreaming(): bad magic');
   });
@@ -476,8 +510,8 @@ describe('the module, compiled once in the worker (E2-29)', () => {
 describe('stale calls and long jobs (E2-30)', () => {
   /** A module the worker has not finished loading: the calls the page posts meanwhile wait in its queue. */
   function loading() {
-    let resolve!: (module: PrinterSdkWasm) => void;
-    const promise = new Promise<PrinterSdkWasm>((done) => (resolve = done));
+    let resolve!: (modules: EngineModules) => void;
+    const promise = new Promise<EngineModules>((done) => (resolve = done));
     return { load: () => promise, resolve };
   }
 
@@ -495,7 +529,7 @@ describe('stale calls and long jobs (E2-30)', () => {
       expect(error).toBeInstanceOf(DOMException);
       expect(error).toMatchObject({ name: 'AbortError', message: 'The call was cancelled.' });
     }
-    module.resolve(worker);
+    module.resolve(both(worker));
     expect((await measured).layoutVersion).toBe('layout-v1');
     expect(worker.renderPng).not.toHaveBeenCalled();
     expect(worker.materializeRecord).not.toHaveBeenCalled();
@@ -529,7 +563,7 @@ describe('stale calls and long jobs (E2-30)', () => {
     await sdk.exportPdf([document], { signal });
     await sdk.measure!(document, { signal });
     const inline = fakeWasm();
-    const page = createPrinterSdk(inline);
+    const page = createPrinterSdk(inline, inline);
     await page.materializeRecord(document, { name: 'Ada' }, options, { signal });
     await page.materializeZoneBatch(document, [{ name: 'Ada' }], { ...options, zoneIds: ['a'] }, { signal });
     expect(worker.materializeRecord.mock.calls).toEqual(inline.materializeRecord.mock.calls);
@@ -540,7 +574,7 @@ describe('stale calls and long jobs (E2-30)', () => {
 
   it("rejects in the page's own adapter too, before the module is called", async () => {
     const inline = fakeWasm();
-    const page = createPrinterSdk(inline);
+    const page = createPrinterSdk(inline, inline);
     const signal = AbortSignal.abort();
     const document = defaultDocument();
     const calls = [
@@ -553,7 +587,7 @@ describe('stale calls and long jobs (E2-30)', () => {
     for (const call of calls)
       await expect(call).rejects.toMatchObject({ name: 'AbortError', message: 'The call was cancelled.' });
     for (const name of ['renderPng', 'measureDocument', 'renderBatchPdf', 'materializeRecord', 'materializeZoneBatch'])
-      expect(inline[name as keyof PrinterSdkWasm], name).not.toHaveBeenCalled();
+      expect(inline[name as keyof FakeWasm], name).not.toHaveBeenCalled();
   });
 
   it('stops waiting for a call that runs when its signal fires, and runs the next call', async () => {
@@ -576,7 +610,7 @@ describe('stale calls and long jobs (E2-30)', () => {
     const order: string[] = [];
     let preview: Promise<Uint8Array> | undefined;
     const logged = Object.fromEntries(
-      Object.entries(nodeSdk).map(([name, value]) => [
+      Object.entries(studioNode).map(([name, value]) => [
         name,
         typeof value === 'function'
           ? (...args: unknown[]) => {
@@ -586,8 +620,9 @@ describe('stale calls and long jobs (E2-30)', () => {
             }
           : value,
       ]),
-    ) as unknown as PrinterSdkWasm;
-    const { sdk } = connect({ load: async () => logged });
+    ) as unknown as StudioSdkWasm;
+    const printers = printerNode as unknown as PrinterSdkWasm;
+    const { sdk } = connect({ load: async () => ({ studio: logged, printers }) });
     const jobs = Array.from({ length: 300 }, (_, index) => {
       const document = defaultDocument();
       document.media.width = 20 + (index % 5);
@@ -607,7 +642,7 @@ describe('stale calls and long jobs (E2-30)', () => {
     expect(progress).toEqual([100, 200, 300]);
     expect([...png.subarray(0, 4)]).toEqual([137, 80, 78, 71]);
     // The same bytes as the export on the page.
-    const inline = await exportBatchPdf(createPrinterSdk(nodeSdk as unknown as PrinterSdkWasm), jobs);
+    const inline = await exportBatchPdf(createPrinterSdk(studioNode as unknown as StudioSdkWasm, printers), jobs);
     expect(Buffer.from(pdf).equals(Buffer.from(inline))).toBe(true);
   });
 });
@@ -639,8 +674,11 @@ describe('a worker that stops (E2-32)', () => {
             ? new Promise<never>(() => undefined)
             : how === 'compiled'
               ? // The smallest valid module, as E2-29's worker gives it: the worker warms the module up first.
-                { wasm, module: new WebAssembly.Module(Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00)) }
-              : wasm,
+                {
+                  ...both(wasm),
+                  module: new WebAssembly.Module(Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00)),
+                }
+              : both(wasm),
         port2,
       );
       const worker = { wasm, port: port1, terminated: false };
@@ -657,7 +695,7 @@ describe('a worker that stops (E2-32)', () => {
         },
       });
     };
-    const sdk = createWorkerSdk(startWorker(), createPrinterSdk(fakeWasm()), { startWorker });
+    const sdk = createWorkerSdk(startWorker(), createPrinterSdk(fakeWasm(), fakeWasm()), { startWorker });
     return { sdk, workers };
   }
 
@@ -759,7 +797,7 @@ describe('a worker that stops (E2-32)', () => {
     const wasm = fakeWasm();
     wasm.measureDocument.mockImplementation(trap);
     const { port1, port2 } = new MessageChannel();
-    const dispatcher = serveEngine(async () => wasm, port2);
+    const dispatcher = serveEngine(async () => both(wasm), port2);
     const client = createHostClient(port1, { transferArguments: false });
     cleanups.push(() => {
       dispatcher.close();

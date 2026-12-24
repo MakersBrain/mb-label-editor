@@ -5,6 +5,9 @@ import { precacheFiles } from './precache.ts';
 
 const root = '/work/mb-studio/apps/pwa';
 const engineDir = '/work/mb-printer-sdk/crates/mb-printer-wasm/pkg/web';
+const studioDir = '/work/mb-studio-sdk/crates/mb-studio-wasm/pkg/web';
+/** The engine is both SDKs' web builds (story E2-18). */
+const engineDirs = [studioDir, engineDir];
 
 const chunk = (fileName, modules, extra = {}) => ({
   type: 'chunk',
@@ -18,7 +21,10 @@ const chunk = (fileName, modules, extra = {}) => ({
 const asset = (fileName, originalFileNames, source = '') => ({ type: 'asset', fileName, originalFileNames, source });
 const bundleOf = (...outputs) => Object.fromEntries(outputs.map((output) => [output.fileName, output]));
 
-/** A build shaped like today's: the glue sits in the entry chunk, the readers load on first use. */
+/**
+ * A build shaped like today's: the printer glue sits in the entry chunk, the Studio glue in the engine worker's, and
+ * the readers load on first use.
+ */
 const build = (...extra) =>
   bundleOf(
     chunk('assets/index-a.js', [`${root}/src/main.ts`, `${engineDir}/mb_printer_wasm.js`], {
@@ -38,29 +44,37 @@ const build = (...extra) =>
     asset('assets/mb_printer_wasm_bg-g.wasm', [
       '../../../mb-printer-sdk/crates/mb-printer-wasm/pkg/web/mb_printer_wasm_bg.wasm',
     ]),
+    asset('assets/mb_studio_wasm_bg-s.wasm', [
+      '../../../mb-studio-sdk/crates/mb-studio-wasm/pkg/web/mb_studio_wasm_bg.wasm',
+    ]),
     asset('assets/duckdb-eh-h.wasm', ['../../node_modules/@duckdb/duckdb-wasm/dist/duckdb-eh.wasm']),
     ...extra,
   );
 
-test('lists the entry, its imports, CSS and fonts, and the engine module, but no reader or label font', () => {
-  assert.deepEqual(precacheFiles(build(), { root, base: './', engineDir }), [
+test('lists the entry, its imports, CSS and fonts, and both engine modules, but no reader or label font', () => {
+  assert.deepEqual(precacheFiles(build(), { root, base: './', engineDirs }), [
     'assets/index-a.js',
     'assets/index-c.css',
     'assets/mb_printer_wasm_bg-g.wasm',
+    'assets/mb_studio_wasm_bg-s.wasm',
     'assets/plex-latin-e.woff2',
     'assets/shared-b.js',
   ]);
+  // Each SDK's directory counts on its own.
+  const printerOnly = precacheFiles(build(), { root, base: './', engineDirs: [engineDir] });
+  assert.ok(printerOnly.includes('assets/mb_printer_wasm_bg-g.wasm'));
+  assert.ok(!printerOnly.includes('assets/mb_studio_wasm_bg-s.wasm'));
 });
 
 test('lists a chunk that holds engine code outside the entry, with its imports', () => {
   const files = precacheFiles(
     build(
-      chunk('assets/engine-worker-i.js', [`${engineDir}/mb_printer_wasm.js`, `${root}/src/app/engine-worker.ts`], {
+      chunk('assets/engine-worker-i.js', [`${studioDir}/mb_studio_wasm.js`, `${root}/src/app/engine-worker.ts`], {
         imports: ['assets/protocol-j.js'],
       }),
       chunk('assets/protocol-j.js', [`${root}/src/protocol.ts`]),
     ),
-    { root, base: './', engineDir },
+    { root, base: './', engineDirs },
   );
   assert.ok(files.includes('assets/engine-worker-i.js'));
   assert.ok(files.includes('assets/protocol-j.js'));
@@ -74,9 +88,9 @@ test('leaves out an engine file fetched on first use, such as the PDF import mod
       '../../../mb-printer-sdk/crates/mb-printer-wasm/pkg/web/mb_pdf_import_bg.wasm',
     ]),
   );
-  const all = precacheFiles(bundle, { root, base: './', engineDir });
+  const all = precacheFiles(bundle, { root, base: './', engineDirs });
   assert.ok(all.includes('assets/pdf-import-k.js') && all.includes('assets/mb_pdf_import_bg-l.wasm'));
-  const files = precacheFiles(bundle, { root, base: './', engineDir, leaveOut: pdf });
+  const files = precacheFiles(bundle, { root, base: './', engineDirs, leaveOut: pdf });
   assert.ok(!files.includes('assets/pdf-import-k.js'));
   assert.ok(!files.includes('assets/mb_pdf_import_bg-l.wasm'));
   assert.ok(files.includes('assets/mb_printer_wasm_bg-g.wasm'));
@@ -85,7 +99,7 @@ test('leaves out an engine file fetched on first use, such as the PDF import mod
 test('a sibling directory whose name starts like the engine directory is not the engine', () => {
   const files = precacheFiles(
     build(asset('assets/other-m.wasm', ['../../../mb-printer-sdk/crates/mb-printer-wasm/pkg/web-extra/other.wasm'])),
-    { root, base: './', engineDir },
+    { root, base: './', engineDirs },
   );
   assert.ok(!files.includes('assets/other-m.wasm'));
 });
@@ -94,7 +108,7 @@ test('resolves stylesheet URLs against an absolute base, skips data: URLs and re
   const css = (source) =>
     build(asset('assets/index-c.css', [], source), asset('assets/bitter-n.woff2', ['../../fonts/bitter.woff2']));
   const warnings = [];
-  const options = { root, base: '/mb-studio/', engineDir, warn: (message) => warnings.push(message) };
+  const options = { root, base: '/mb-studio/', engineDirs, warn: (message) => warnings.push(message) };
   const files = precacheFiles(
     css(
       '@font-face{src:url(/mb-studio/assets/plex-latin-e.woff2)}@font-face{src:url( "./bitter-n.woff2?v=1#x" )}' +
@@ -120,12 +134,12 @@ test('lists the engine worker, which Vite emits as an asset naming no source, wh
   const workerAsset = asset('assets/engine-worker-Ab_9-z.js', []);
   const workers = [`${root}/src/app/engine-worker.ts`];
   const loads = 'new Worker(new URL("/assets/engine-worker-Ab_9-z.js", import.meta.url), { type: "module" })';
-  const options = { root, base: './', engineDir, workers };
+  const options = { root, base: './', engineDirs, workers };
 
   assert.ok(precacheFiles(build(loader(loads), workerAsset), options).includes('assets/engine-worker-Ab_9-z.js'));
   // Without the option, or when no listed chunk names the file, it is not listed.
   assert.ok(
-    !precacheFiles(build(loader(loads), workerAsset), { root, base: './', engineDir }).includes(
+    !precacheFiles(build(loader(loads), workerAsset), { root, base: './', engineDirs }).includes(
       'assets/engine-worker-Ab_9-z.js',
     ),
   );

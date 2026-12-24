@@ -1,35 +1,43 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import init, * as wasm from '@makersbrain/printer-sdk/web';
+import initPrinters, * as printers from '@makersbrain/printer-sdk/web';
+import initStudio, * as studio from '@makersbrain/studio-sdk/web';
 import {
-  createPrinterSdk,
+  createPrinterMethods,
+  parseBuildInfo,
   startWorkerSdk,
   type BrowserSdk,
   type EngineWorkerEndpoint,
-  type PrinterSdkWasm,
+  type SdkBuildInfo,
   type SheetDiagnostic,
 } from '@makersbrain/studio-editor/engine';
 
 let instance: Promise<BrowserSdk> | undefined;
 
 /**
- * Loads the WebAssembly printer SDK once; later calls share the first adapter, and so its diagnostics callback. The
- * document calls (render, measure, materialize, export, import, plan) run in the engine worker (engine-worker.ts);
- * the printer calls run on the page, on an instance of its own of the module the worker compiled and posted (story
- * E2-29), so the page never compiles it. Where the worker posts no module, or could not start, the page compiles the
- * module itself, as it did before. A worker that stops is replaced by a new one, started the same way, on the next
+ * Loads the two WebAssembly SDKs once, the Studio SDK and the printer SDK (story E2-18); later calls share the first
+ * adapter, and so its diagnostics callback. The document calls (render, measure, materialize, export, import, plan)
+ * run in the engine worker (engine-worker.ts), which loads both modules; the printer calls run on the page, on an
+ * instance of its own of the printer module the worker compiled and posted (story E2-29), so the page never compiles
+ * it. The worker reports the Studio module's build in `ready`. Where the worker posts no module, or could not start,
+ * the page compiles the printer module itself, as it did before; where it could not start, the page also loads the
+ * Studio module, for its build. A worker that stops is replaced by a new one, started the same way, on the next
  * document call (story E2-32); the page keeps its own instance.
  */
 export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): Promise<BrowserSdk> {
   return (instance ??= (async () => {
     const worker = startEngineWorker();
-    const page = async (module: WebAssembly.Module | undefined) => {
+    const page = async (module: WebAssembly.Module | undefined, studioBuild: SdkBuildInfo | undefined) => {
       try {
-        await init(module && { module_or_path: module });
+        await initPrinters(module && { module_or_path: module });
+        if (!studioBuild) await initStudio();
       } catch (error) {
         worker.terminate?.();
         throw error;
       }
-      return createPrinterSdk(perf ? countedOnPage(wasm, perf.page) : wasm);
+      return {
+        ...createPrinterMethods(perf ? countedOnPage(printers, perf.page) : printers),
+        buildInfo: studioBuild ?? parseBuildInfo((perf ? countedOnPage(studio, perf.page) : studio).buildInfo()),
+      };
     };
     return startWorkerSdk(worker, page, {
       diagnostics,
@@ -59,8 +67,8 @@ function startEngineWorker(): EngineWorkerEndpoint {
   return countedWorker(worker, perf);
 }
 
-/** The page's module, with each of its functions that the page calls recorded by name (test mode only). */
-function countedOnPage(module: PrinterSdkWasm, calls: string[]): PrinterSdkWasm {
+/** A module of the page, with each of its functions that the page calls recorded by name (test mode only). */
+function countedOnPage<T extends object>(module: T, calls: string[]): T {
   const entries = Object.entries(module).map(([name, value]) => [
     name,
     typeof value === 'function'
@@ -70,7 +78,7 @@ function countedOnPage(module: PrinterSdkWasm, calls: string[]): PrinterSdkWasm 
         }
       : value,
   ]);
-  return Object.fromEntries(entries) as PrinterSdkWasm;
+  return Object.fromEntries(entries) as T;
 }
 
 /**

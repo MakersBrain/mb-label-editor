@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Validate and render saved .mbs.json files with the printer SDK the editor uses (its Node build).
+// Validate and render saved .mbs.json files with the Studio SDK the editor uses (its Node build).
 // Usage: node tools/pptx-to-label/sdk-check.cjs <file.mbs.json>...
 const fs = require('fs');
-const wasm = require('@makersbrain/printer-sdk/node');
+const wasm = require('@makersbrain/studio-sdk/node');
 for (const file of process.argv.slice(2)) {
   const doc = fs.readFileSync(file, 'utf8');
   const errors = JSON.parse(wasm.validateDocument(doc));

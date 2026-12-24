@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { renderPng, validateDocument } from '@makersbrain/printer-sdk/node';
+import { renderPng, validateDocument } from '@makersbrain/studio-sdk/node';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { FontResource, LabelDocument, TextElement } from '../src/model/model.js';
 import {
