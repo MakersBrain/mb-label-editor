@@ -87,6 +87,7 @@ import {
   createResourceSender,
   createResourceStore,
   RESOURCE_MISSING,
+  resourceMissingError,
   type ReceivedCall,
   type ResourceSender,
   type WireResource,
@@ -341,12 +342,49 @@ function warmUp(studio: StudioSdkWasm): void {
   }
 }
 
+/** A `resource.missing` the module threw, and the `sha256` of the resource its field names in the call's JSON. */
+interface ModuleMissing {
+  error: EngineError;
+  sha256: string | undefined;
+}
+
+/** The `sha256` of the resource whose data `field` (a JSON pointer) names in one of the JSON texts of `args`. */
+function sha256Named(args: unknown[], field: string | undefined): string | undefined {
+  const steps = field
+    ?.split('/')
+    .slice(1, -1)
+    .map((step) => step.replaceAll('~1', '/').replaceAll('~0', '~'));
+  if (!steps) return undefined;
+  for (const arg of args) {
+    if (typeof arg !== 'string') continue;
+    let value: unknown;
+    try {
+      value = JSON.parse(arg);
+    } catch {
+      continue;
+    }
+    for (const step of steps) value = typeof value === 'object' && value !== null ? (value as never)[step] : undefined;
+    const sha256 = (value as { sha256?: unknown } | undefined)?.sha256;
+    if (typeof sha256 === 'string') return sha256;
+  }
+  return undefined;
+}
+
+/**
+ * Whether `error`, a `resource.missing`, is the worker's: it has no field (a path too long to name) or names the path
+ * of data the call shared.
+ */
+function sharedField(shared: readonly WireResource[], error: EngineError): boolean {
+  const field = error.details?.field;
+  return field === undefined || shared.some(({ path }) => resourceMissingError(path).details?.field === field);
+}
+
 /**
  * The functions of `module`, each of which keeps the `resource.missing` it throws (story E2-35), for `take`: the
  * adapter may wrap a module error in one of its own (`materialize.unknown`), and the page retries only on the code.
  */
-function missingWatch<T extends object>(module: T): { module: T; take(): EngineError | undefined } {
-  let missing: EngineError | undefined;
+function missingWatch<T extends object>(module: T): { module: T; take(): ModuleMissing | undefined } {
+  let missing: ModuleMissing | undefined;
   const entries = Object.entries(module).map(([name, value]) => [
     name,
     typeof value === 'function'
@@ -354,7 +392,8 @@ function missingWatch<T extends object>(module: T): { module: T; take(): EngineE
           try {
             return (value as (...input: unknown[]) => unknown)(...args);
           } catch (error) {
-            if (isEngineError(error) && error.code === RESOURCE_MISSING) missing ??= error;
+            if (isEngineError(error) && error.code === RESOURCE_MISSING)
+              missing ??= { error, sha256: sha256Named(args, error.details?.field) };
             throw error;
           }
         }
@@ -496,11 +535,11 @@ export function serveEngine(
           // The adapter may have wrapped the trap in an error of its own: the guard saw it first.
           guard.note(error);
           if (guard.trapped) throw crashedError();
-          // The module lacks a resource: the page puts the call's resources again, as for the worker's own.
+          // The module lacks a resource the call left to its store: the page puts the call's resources again, under
+          // new keys, as for the worker's own. Any other is the document's own error, passed on as it is.
           const missing = watch.take();
           if (!missing) throw adapterEngineError(error);
-          store.forget(received);
-          throw missing;
+          throw store.missing(received, missing.sha256) ?? missing.error;
         }
         return [value, store.strip(value, received)];
       };
@@ -719,6 +758,8 @@ function connectWorker(worker: EngineWorkerEndpoint, options: WorkerSdkOptions) 
                 serial,
               );
             if (!isEngineError(error) || error.code !== RESOURCE_MISSING) throw error;
+            // A resource.missing of the module for data the page did not empty is the document's own (story E2-35).
+            if (!sharedField(shared.shared, error)) throw error;
             // Still missing after the retry: nothing the page can do, and no message of its own to show.
             if (attempt > 0) throw unknownError();
             // The worker lacks a resource the page thought it held: put the call's resources again, once, from the

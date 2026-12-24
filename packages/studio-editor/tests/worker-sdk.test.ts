@@ -886,6 +886,32 @@ describe('a worker that stops (E2-32)', () => {
     expect(wasm.validateDocument).not.toHaveBeenCalled();
   });
 
+  it('answers engine.crashed when the module traps as the worker puts a resource into it (story E2-35)', async () => {
+    const wasm = fakeWasm();
+    wasm.putResource.mockImplementation(trap);
+    const { port1, port2 } = new MessageChannel();
+    const dispatcher = serveEngine(async () => both(wasm), port2);
+    const client = createHostClient(port1, { transferArguments: false });
+    cleanups.push(() => {
+      dispatcher.close();
+      client.close({ version: 1, code: 'test.closed', message: 'Closed.' });
+      port1.close();
+      port2.close();
+    });
+    const key = 'a'.repeat(64);
+    const document = {
+      ...defaultDocument(),
+      resources: [{ id: 'art', name: 'a.png', mimeType: 'image/png', sha256: key, data: '' }],
+    };
+    const path = [0, 'resources', 0, 'data'];
+    const call = [[document], [], { puts: [{ key, data: 'AAAA' }], shared: [{ path, key }] }];
+    const crashed = { version: 1, code: 'engine.crashed', message: STOPPED };
+    await expect(client.call('validate', call)).rejects.toEqual(crashed);
+    expect(wasm.putResource).toHaveBeenCalledOnce();
+    expect(wasm.validateDocument).not.toHaveBeenCalled();
+    await expect(client.call('measure', [[defaultDocument()], [], { puts: [], shared: [] }])).rejects.toEqual(crashed);
+  });
+
   it('fails the calls of a worker that could not start with engine.unknown, and starts another for the next', async () => {
     const { sdk, workers } = restartable((_, index) => (index === 0 ? 'never' : undefined));
     const document = defaultDocument();
