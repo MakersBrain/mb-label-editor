@@ -665,6 +665,36 @@ describe('the store on each side', () => {
     expect(again.args).toEqual(resource(a, 'z'.repeat(600)));
   });
 
+  it('puts a hash the module holds once, under each key the page gives it, and still puts other bytes under it', () => {
+    const sender = createResourceSender(4_000);
+    const module = spied();
+    const store = createResourceStore(module, 4_000);
+    const pattern = (seed: number) => new Uint8Array(1_501).map((_, index) => (index * seed) % 251);
+    const [a, b] = [encoded(pattern(7)), encoded(pattern(11))];
+    const send = (value: unknown) => {
+      const args = structuredClone(value);
+      const { resources } = sender.share(args, new Map());
+      store.receive(args, resources);
+      return { args, keys: resources.puts.map(({ key }) => key) };
+    };
+    expect(send([resource(a.sha256, a.data)]).keys).toEqual([a.sha256]);
+    // B pushes A out of the page's set: the page puts A again, under a new key, and the worker leaves the module's
+    // bytes as they are, so the call reads them from its store.
+    expect(send([resource(b.sha256, b.data)]).keys).toEqual([b.sha256]);
+    const again = send([resource(a.sha256, a.data)]);
+    expect(again.keys).toEqual([`${a.sha256}.1`]);
+    expect(again.args).toEqual([resource(a.sha256, '')]);
+    expect(module.putResource.mock.calls.map(([sha256]) => sha256)).toEqual([a.sha256, b.sha256]);
+    // Other bytes under A's hash, under the next new key: put, refused by the module, and written back into the call.
+    send([resource(b.sha256, b.data)]);
+    const damaged = Buffer.from(pattern(13)).toString('base64');
+    const refused = send([resource(a.sha256, damaged)]);
+    expect(refused.keys).toEqual([`${a.sha256}.2`]);
+    expect(refused.args).toEqual([resource(a.sha256, damaged)]);
+    expect(module.putResource).toHaveBeenCalledTimes(3);
+    expect(module.putResource.mock.calls[2][0]).toBe(a.sha256);
+  });
+
   it('leaves the data the module holds empty, and lists it where a result has it empty too', () => {
     const sender = createResourceSender();
     const module = spied();

@@ -38,7 +38,9 @@
  * for the exact text the page put under it: the page shares a resource only when its data is the text it put under
  * that key, and sends a resource whose data differs, which only a damaged document has, as it is. A key is never put
  * twice with two texts: when the page drops a key from its own capped set, it puts that hash under a new key the next
- * time. The module holds the bytes of a hash once, and accepts the same bytes under it again without hashing them.
+ * time. The module holds the bytes of a hash once, and accepts the same bytes under it again without hashing them;
+ * the worker does not put them again under the new key at all when their fingerprint is that of the bytes it put
+ * under the hash (story E2-46), so a resource the page sends again takes no more WebAssembly memory.
  *
  * Every output is the one the module gives the document with its data, with two exceptions. A JSON syntax error after
  * an emptied resource reports the column of the shorter text the module was given. And the module's 16 MiB input
@@ -389,7 +391,8 @@ export interface ResourceStore {
   /**
    * The worker's own `resource.missing` for the resource of `sha256`, after the module answered `resource.missing`
    * for it, where `call` left that resource to the module's store: the page puts it again and retries. `undefined`
-   * where the call did not, so the module's answer is the document's own.
+   * where the call did not, so the module's answer is the document's own. Either way the worker no longer counts
+   * `sha256` as held, so the next put of it goes into the module.
    */
   missing(call: ReceivedCall, sha256: string | undefined): EngineError | undefined;
 }
@@ -418,6 +421,36 @@ function canonicalBytes(text: string): Uint8Array | undefined {
   return bytes;
 }
 
+/**
+ * A fingerprint of the bytes `canonicalBytes` made: their length and two 32-bit hashes of their 32-bit words, Murmur3's
+ * mixing in one and a multiply-xorshift in the other, each finished as Murmur3 finishes. It tells whether a put under
+ * a hash the module holds carries the bytes held, without copying them into WebAssembly; 50 MB take about 20 ms.
+ */
+function fingerprint(bytes: Uint8Array): string {
+  // `canonicalBytes` makes a buffer of its own, so the words start at its first byte.
+  const words = new Uint32Array(bytes.buffer, 0, bytes.byteLength >>> 2);
+  let first = 0x9e3779b9;
+  let second = 0x85ebca6b;
+  const mix = (word: number) => {
+    let k = Math.imul(word, 0xcc9e2d51);
+    k = Math.imul((k << 15) | (k >>> 17), 0x1b873593);
+    first ^= k;
+    first = (Math.imul((first << 13) | (first >>> 19), 5) + 0xe6546b64) | 0;
+    second = Math.imul(second ^ word, 0x2c1b3c6d);
+    second ^= second >>> 15;
+  };
+  for (let index = 0; index < words.length; index++) mix(words[index]);
+  let tail = 0;
+  for (let index = words.length * 4; index < bytes.byteLength; index++) tail = (tail << 8) | bytes[index];
+  mix(tail);
+  const finish = (hash: number) => {
+    hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
+    hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+    return (hash ^ (hash >>> 16)) >>> 0;
+  };
+  return `${bytes.byteLength}:${finish(first)}:${finish(second)}`;
+}
+
 /** The media type of the resource that owns the data at `path`: `mediaType` in a canonical document, else `mimeType`. */
 function mediaTypeAt(args: unknown, path: WirePath): string {
   const owner = at(args, path.slice(0, -1));
@@ -436,6 +469,12 @@ function sha256At(args: unknown, path: WirePath): string | undefined {
 export function createResourceStore(module: ResourceModule, budget = RESOURCE_STORE_BUDGET): ResourceStore {
   // The text keys whose bytes the module holds. A key names one text, so it never needs putting twice.
   const held = new Set<string>();
+  // The hashes whose bytes the module holds, each with the fingerprint of those bytes. The page puts a hash under a
+  // new key once it has dropped the first from its own set; when the bytes are the ones the module holds, the worker
+  // skips that put, which would copy them into WebAssembly only for the module to compare them and free the copy
+  // (story E2-46). Other bytes under a held hash, which only a damaged document has, are put, and the module refuses
+  // them as before.
+  const hashes = new Map<string, string>();
   // The byte arguments, and the text the module refused, which the worker writes back itself.
   const kept = new Lru<string | Uint8Array>(budget);
   const put = (key: string, data: string, mediaType: string) => {
@@ -443,7 +482,12 @@ export function createResourceStore(module: ResourceModule, budget = RESOURCE_ST
     const bytes = (data.length / 4) * 3 - 2 > MAX_RESOURCE_BYTES ? undefined : canonicalBytes(data);
     if (bytes && bytes.byteLength <= MAX_RESOURCE_BYTES)
       try {
-        module.putResource(key.slice(0, 64), mediaType, bytes);
+        const sha256 = key.slice(0, 64);
+        const print = fingerprint(bytes);
+        if (hashes.get(sha256) !== print) {
+          module.putResource(sha256, mediaType, bytes);
+          hashes.set(sha256, print);
+        }
         held.add(key);
         return;
       } catch (error) {
@@ -499,7 +543,10 @@ export function createResourceStore(module: ResourceModule, budget = RESOURCE_ST
       return stripped;
     },
     missing({ stored }, sha256) {
-      const entry = sha256 === undefined ? undefined : stored.get(sha256);
+      if (sha256 === undefined) return undefined;
+      // The module does not hold the hash: a put under the page's next key goes into it again.
+      hashes.delete(sha256);
+      const entry = stored.get(sha256);
       return entry && resourceMissingError(entry.path);
     },
   };
