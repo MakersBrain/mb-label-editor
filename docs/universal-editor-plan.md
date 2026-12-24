@@ -240,7 +240,7 @@ pub enum PrinterPage { Mono(MonoRaster), Grey(GrayRaster), Rgba(RgbaRaster), Pdf
 pub trait PageLanguage {
     fn id(&self) -> LanguageId;
     fn accepts(&self) -> PageKinds; // which PrinterPage variants it can plan
-    fn plan(&self, pages: &[PrinterPage], media: &MediaSpec, options: &JobOptions) -> Result<Plan, PlanError>;
+    fn plan(&self, pages: &[PrinterPage], options: &JobOptions) -> Result<Plan, PlanError>; // each page carries its media
     fn status_plan(&self) -> Option<Plan>;
     fn parse_status(&self, frames: &[&[u8]]) -> Result<PrinterStatus, StatusError>;
 }
@@ -321,7 +321,8 @@ interface PrinterClient {
   mediaPresets(model: string): Promise<MediaPreset[]>;
   matchMedia(model: string, reported: { widthMm: number; lengthMm: number }): Promise<MediaPreset | undefined>;
   prepare(pages: PrinterPage[], raster: RasterSettings): Promise<PrinterPage[]>;
-  plan(model: string, pages: PrinterPage[], media: MediaSpec, options: JobOptions): Promise<ProtocolPlan>;
+  // Each PrinterPage carries its media, which plan checks against the model's.
+  plan(model: string, pages: PrinterPage[], options: JobOptions): Promise<ProtocolPlan>;
   statusPlan(model: string): Promise<ProtocolPlan | undefined>;
   parseStatus(model: string, frames: Uint8Array[]): Promise<PrinterStatus>;
   execute: ProtocolPlanExecutor;
