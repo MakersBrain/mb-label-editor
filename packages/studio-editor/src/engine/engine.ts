@@ -35,16 +35,19 @@
 import type { EvaluationContext } from '../core/template/context.js';
 import type {
   Bounds,
+  Data,
   Element,
   Font,
   Id,
   OutputProfile,
+  Path,
   Resource,
   Sha256,
   Size,
   Story,
   StudioDocument,
   Swatch,
+  TextFrame,
   Um,
 } from '../model/generated.js';
 import type { ZoneBatchPlan } from './materialization.js';
@@ -201,7 +204,10 @@ export interface MeasureResult {
   layoutVersion: string;
 }
 
-/** One laid-out line of a story. Offsets count UTF-16 code units of the story's `text`, as JavaScript strings do. */
+/**
+ * One laid-out line of a story. Offsets count UTF-16 code units, as JavaScript strings do, of the text that was laid
+ * out: the story's `text` with the record's values in place where `TextFrameRequest.record` is given, else `text`.
+ */
 export interface TextLine {
   start: number;
   end: number;
@@ -218,6 +224,41 @@ export interface TextMetrics {
   overflows: boolean;
   /** `shrink-to-fit` only: the scale in permille applied to the story's sizes. */
   scale?: number;
+}
+/**
+ * What `measureText` lays out (story E2-41): one text frame, the story it shows, the fonts that story names and the
+ * values its `{{field}}` expressions show, never the whole document. Reading a 200-page document alone costs about
+ * the 16 ms budget of a keystroke at 4x CPU throttling (`docs/spikes/e2-41-measure-text.md`).
+ */
+export interface TextFrameRequest {
+  /** The frame as the document holds it: its width, inset, overflow and vertical alignment set the layout. */
+  frame: TextFrame;
+  /** The story `frame.story` names. */
+  story: Story;
+  /**
+   * Each font that the story's defaults and runs name, once. The inline store holds their bytes by `source.resource`
+   * (`putResource`); a `builtin` face needs none.
+   */
+  fonts: Font[];
+  /** The path element `frame.path.element` names, from the frame's page; only for text set along a path. */
+  path?: Path;
+  /**
+   * The dpi of the output profile the canvas shows. Required when a font in `fonts` is `builtin`: `bitmap-8x8` lays
+   * out in whole dots, so its line breaks depend on the dpi (plan 3.2). Ignored for outline faces.
+   */
+  dpi?: number;
+  /**
+   * The selected record whose values the canvas shows. The story's `{{field}}` expressions are evaluated as
+   * `materialize` evaluates them: the record's fields, then `derived` in order, each run keeping its style. Absent:
+   * the story is laid out as written, each `{{...}}` unsubstituted, as a design printed without a record.
+   */
+  record?: DataRecord;
+  /** The document's `data.derived`, evaluated after the record's fields. Read only with `record`. */
+  derived?: NonNullable<Data['derived']>;
+  /** As `EvaluationContext.locale`: the locale of the number and date transforms, `en` when absent. */
+  locale?: string;
+  /** As `EvaluationContext.currentDate`: the `{{@date}}` value, `YYYY-MM-DD`, `1970-01-01` when absent. */
+  currentDate?: string;
 }
 
 /** Options of `renderPage`; plan 3.3 lists `dpi`, `profile` and `record`. */
@@ -356,8 +397,11 @@ export interface Engine {
   // Inline host: synchronous, small, for the canvas while editing.
   /** Evaluates a `{{field}}` template against a record. */
   evaluate(source: string, context: EvaluationContext): string;
-  /** Lays out one text frame of `document`, with the fonts already in the inline store. */
-  measureText(document: StudioDocument, frame: Id): TextMetrics;
+  /**
+   * Lays out one text frame, with the fonts already in the inline store. It takes the frame, its story, their fonts
+   * and the record's values, not the document (story E2-41).
+   */
+  measureText(request: TextFrameRequest): TextMetrics;
 
   // Worker host: asynchronous, heavy.
   /** Validates document bytes: limits, schema, model types and rules (`mb_studio_render::model::validate`). */
