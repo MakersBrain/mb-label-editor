@@ -41,14 +41,18 @@
  *   module, and the page's promise rejects at once. A long job is a loop of such calls on the page (a chunk of a batch
  *   PDF or of a zone batch each), so whatever the page asks for while a chunk runs is queued before the next chunk.
  *   A cancelled call may never have run, so the resources it put are put again by the next call that needs them.
- * - **Resources**, once each (story E2-31, `resource-store.ts`). A call posts its documents with the data of each
- *   resource and embedded font the worker already holds emptied, and a resource it does not hold yet beside them, once;
- *   a La Poste PDF of 64 KiB or more goes once too, for the inspection and every slot. A materialized record comes back
- *   without the template's artwork, which the page writes back. A call that names a resource the worker lacks (its
- *   store was full) fails with `resource.missing` before the adapter runs, and the page sends the call again once,
- *   with the resources it names; still missing, it fails with `engine.unknown`. A new worker (below) starts with an
- *   empty store and the page with an empty set of what it holds, so each resource goes to it again with the first
- *   call that needs it.
+ * - **Resources**, once each (stories E2-31 and E2-35, `resource-store.ts`). A call posts its documents with the data
+ *   of each resource and embedded font the worker already holds emptied, and a resource it does not hold yet beside
+ *   them, once; a La Poste PDF of 64 KiB or more goes once too, for the inspection and every slot. The worker puts each
+ *   resource into the Studio module's store once (`putResource`), which hashes it once, and calls the module with the
+ *   documents as they came, their data empty: the module reads it from its store. A materialized record comes back
+ *   without the template's artwork, which the page writes back. A call that names a resource the worker lacks fails
+ *   with `resource.missing` before the adapter runs, and so does a call whose module answers `resource.missing`; the
+ *   page sends the call again once, with the resources it names; still missing, it fails with `engine.unknown`. The
+ *   module's `resource.missing` for data the page did not empty is the document's own, which the page throws as the
+ *   `StudioSdkError` the inline host throws, without a retry. Its message is the same as the worker's own. A new
+ *   worker (below) starts with an empty store and the page with an empty set of what it holds, so each resource goes
+ *   to it again with the first call that needs it.
  * - **Crashes** (story E2-32). A worker that throws an error it does not catch, whose module traps, or that is
  *   terminated stops for good: the page fails every call pending there with `engine.crashed`, whose message ("The
  *   label engine stopped. Try again.") the page throws as an `Error`, and the next call starts a new worker the way
@@ -88,6 +92,8 @@ import {
   createResourceSender,
   createResourceStore,
   RESOURCE_MISSING,
+  resourceMissingError,
+  type ReceivedCall,
   type ResourceSender,
   type WireResource,
   type WireResources,
@@ -351,6 +357,75 @@ function warmUp(studio: StudioSdkWasm): void {
   }
 }
 
+/** A `resource.missing` the module threw, and the `sha256` of the resource its field names in the call's JSON. */
+interface ModuleMissing {
+  error: EngineError;
+  sha256: string | undefined;
+}
+
+/** The `sha256` of the resource whose data `field` (a JSON pointer) names in one of the JSON texts of `args`. */
+function sha256Named(args: unknown[], field: string | undefined): string | undefined {
+  const steps = field
+    ?.split('/')
+    .slice(1, -1)
+    .map((step) => step.replaceAll('~1', '/').replaceAll('~0', '~'));
+  if (!steps) return undefined;
+  for (const arg of args) {
+    if (typeof arg !== 'string') continue;
+    let value: unknown;
+    try {
+      value = JSON.parse(arg);
+    } catch {
+      continue;
+    }
+    for (const step of steps) value = typeof value === 'object' && value !== null ? (value as never)[step] : undefined;
+    const sha256 = (value as { sha256?: unknown } | undefined)?.sha256;
+    if (typeof sha256 === 'string') return sha256;
+  }
+  return undefined;
+}
+
+/**
+ * Whether `error`, a `resource.missing`, is the worker's: it has no field (a path too long to name) or names the path
+ * of data the call shared.
+ */
+function sharedField(shared: readonly WireResource[], error: EngineError): boolean {
+  const field = error.details?.field;
+  return field === undefined || shared.some(({ path }) => resourceMissingError(path).details?.field === field);
+}
+
+/**
+ * The functions of `module`, each of which keeps the `resource.missing` it throws (story E2-35), for `take`: the
+ * adapter turns a module error into a `StudioSdkError` (story E2-36) or one of its own (`materialize.unknown`), and the
+ * page retries only on the code. So the watch wraps the module itself, inside the adapter's `withStudioErrors`, where
+ * the error is still the module's plain wire error.
+ */
+function missingWatch<T extends object>(module: T): { module: T; take(): ModuleMissing | undefined } {
+  let missing: ModuleMissing | undefined;
+  const entries = Object.entries(module).map(([name, value]) => [
+    name,
+    typeof value === 'function'
+      ? (...args: unknown[]) => {
+          try {
+            return (value as (...input: unknown[]) => unknown)(...args);
+          } catch (error) {
+            if (isEngineError(error) && error.code === RESOURCE_MISSING)
+              missing ??= { error, sha256: sha256Named(args, error.details?.field) };
+            throw error;
+          }
+        }
+      : value,
+  ]);
+  return {
+    module: Object.fromEntries(entries) as T,
+    take() {
+      const taken = missing;
+      missing = undefined;
+      return taken;
+    },
+  };
+}
+
 /**
  * The trap of a module whose functions `guard` wraps: once one of them traps, the guard keeps the error, and every
  * later call of any of them throws `engine.crashed` without running. A trap is caught where the function returns,
@@ -426,7 +501,6 @@ export function serveEngine(
       // The page is gone: nobody reads the event, and the call goes on.
     }
   };
-  const store = createResourceStore();
   const guard = trapGuard();
   return serveHost<WireMethods, SdkBuildInfo>(endpoint, async () => {
     let loaded: EngineModules;
@@ -436,7 +510,9 @@ export function serveEngine(
       throw adapterEngineError(error);
     }
     const module = loaded.module instanceof WebAssembly.Module ? loaded.module : undefined;
-    const studio = guard.guard(loaded.studio);
+    const watch = missingWatch(loaded.studio);
+    const studio = guard.guard(watch.module);
+    const store = createResourceStore(studio);
     const sdk = createStudioMethods(studio, { diagnostics });
     if (module) warmUp(studio);
     if (guard.trapped) throw adapterEngineError(guard.trap);
@@ -444,9 +520,17 @@ export function serveEngine(
       (method: DocumentMethod) =>
       async ([args, stamps, resources]: [readonly unknown[], WireStamp[], WireResources]): Promise<unknown> => {
         if (guard.trapped) throw crashedError();
-        // Throws `resource.missing`, an `EngineError` the host passes on as it is.
-        const received = store.receive(args, resources);
+        let received: ReceivedCall;
+        try {
+          // Throws `resource.missing`, an `EngineError` the host passes on as it is.
+          received = store.receive(args, resources);
+        } catch (error) {
+          // The module trapped while it stored a resource.
+          if (guard.trapped) throw crashedError();
+          throw error;
+        }
         let value: unknown;
+        watch.take();
         try {
           restoreStamps(args, stamps);
           const call = sdk[method] as (...input: unknown[]) => Promise<unknown>;
@@ -455,7 +539,11 @@ export function serveEngine(
           // The adapter may have wrapped the trap in an error of its own: the guard saw it first.
           guard.note(error);
           if (guard.trapped) throw crashedError();
-          throw adapterEngineError(error);
+          // The module lacks a resource the call left to its store: the page puts the call's resources again, under
+          // new keys, as for the worker's own. Any other is the document's own error, passed on as it is.
+          const missing = watch.take();
+          if (!missing) throw adapterEngineError(error);
+          throw store.missing(received, missing.sha256) ?? missing.error;
         }
         return [value, store.strip(value, received)];
       };
@@ -674,6 +762,8 @@ function connectWorker(worker: EngineWorkerEndpoint, options: WorkerSdkOptions) 
                 serial,
               );
             if (!isEngineError(error) || error.code !== RESOURCE_MISSING) throw error;
+            // A resource.missing of the module for data the page did not empty is the document's own (story E2-35).
+            if (!sharedField(shared.shared, error)) throw error;
             // Still missing after the retry: nothing the page can do, and no message of its own to show.
             if (attempt > 0) throw unknownError();
             // The worker lacks a resource the page thought it held: put the call's resources again, once, from the

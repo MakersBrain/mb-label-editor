@@ -38,7 +38,7 @@ interface ErrorCase {
 }
 interface ErrorFixture {
   codes: { code: string; message: string }[];
-  /** The codes no export returns, which the hosts and the resource store add. */
+  /** The codes no export returns, which the hosts add. */
   hostCodes: { code: string; message: string }[];
   cases: ErrorCase[];
 }
@@ -87,11 +87,22 @@ describe('the Studio module rejects with codes and fixed messages (E2-36)', () =
     }
   });
 
-  it("gives the host codes the fixture's messages: host.ts, engine.ts and resource-store.ts", () => {
-    const made = [cancelledError(), unknownError(), crashedError(), resourceMissingError(['resources', 0])];
+  it("gives the host codes the fixture's messages: host.ts and engine.ts", () => {
+    const made = [cancelledError(), unknownError(), crashedError()];
     expect(made.map(({ code, message }) => ({ code, message }))).toEqual(fixture.hostCodes);
     for (const error of made) expect(isEngineError(error), error.code).toBe(true);
     for (const { code } of fixture.hostCodes) expect(STUDIO_ERROR_CODES as readonly string[], code).not.toContain(code);
+  });
+
+  it("gives the worker's resource.missing the module's code and message (E2-35)", () => {
+    const error = resourceMissingError(['resources', 0, 'data']);
+    expect(isEngineError(error)).toBe(true);
+    expect(error).toEqual({
+      version: 1,
+      code: 'resource.missing',
+      message: messages.get('resource.missing'),
+      details: { field: '/resources/0/data' },
+    });
   });
 
   it('rejects every case with an EngineError of the fixture, which holds no value of the request', () => {

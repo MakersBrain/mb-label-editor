@@ -63,6 +63,9 @@ export const STUDIO_ERROR_CODES = [
   'laposte.unknown_format',
   'laposte.not_a4',
   'laposte.no_stamps',
+  'resource.missing',
+  'resource.hash_mismatch',
+  'resource.too_large',
 ] as const;
 
 /**

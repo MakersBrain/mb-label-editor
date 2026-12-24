@@ -53,14 +53,17 @@ import {
 } from './sdk-types.js';
 
 /**
- * The functions of the Studio SDK's WebAssembly module that the adapter and the inline host (`evaluate`, story E2-39)
- * call, as `@makersbrain/studio-sdk/web` exports them once its `init()` has run. Documents, records, options and
- * results cross as JSON text; a page (`renderMonoPage`) as an object whose pixels are a `Uint8Array`. The members are
- * function properties rather than methods, so that checking the real module against them compares parameters strictly
- * (tests/studio-sdk-wasm-types.ts).
+ * The functions of the Studio SDK's WebAssembly module that the adapter, the inline host (`evaluate`, story E2-39) and
+ * the engine worker call, as `@makersbrain/studio-sdk/web` exports them once its `init()` has run. Documents, records,
+ * options and results cross as JSON text; a page (`renderMonoPage`) as an object whose pixels are a `Uint8Array`. The
+ * engine worker puts each resource into the module's store once (`putResource`, story E2-35), and the documents then
+ * name it with an empty `dataBase64`, which every function reads from the store; a resource the store lacks makes a
+ * function throw the wire error of `resource.missing`. The members are function properties rather than methods, so
+ * that checking the real module against them compares parameters strictly (tests/studio-sdk-wasm-types.ts).
  */
 export interface StudioSdkWasm {
   buildInfo: () => string;
+  putResource: (sha256: string, mediaType: string, bytes: Uint8Array) => void;
   /** A template against a JSON `EvaluationContext` without `now` (`evaluationContextJson`). */
   evaluate: (source: string, contextJson: string) => string;
   measureDocument: (input: string) => string;
