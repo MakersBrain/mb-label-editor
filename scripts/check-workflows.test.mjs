@@ -181,16 +181,77 @@ test('fails when the old .github/sdk-ref comes back', () => {
   );
 });
 
-test("allows the printer CLI's own SDK checkout under cli-integration/ at the CLI's pin", () => {
-  const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
-  assert.match(ci, /path: cli-integration\/mb-printer-sdk\n\s+ref: '\$\{\{ steps\.cli_sdk\.outputs\.ref \}\}'/);
+// The printer CLI builds against both SDKs at its own pins (story E2-23), each read by the browser job's cli_sdk step.
+for (const [sdk, output] of [
+  ['printer-sdk', 'ref'],
+  ['studio-sdk', 'studio-ref'],
+]) {
+  test(`allows the printer CLI's own mb-${sdk} checkout under cli-integration/ at the CLI's pin`, () => {
+    const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
+    const ref = `'\${{ steps.cli_sdk.outputs.${output} }}'`;
+    assert.ok(
+      ci.includes(`path: cli-integration/mb-${sdk}\n          ref: ${ref}`),
+      `cli-integration/mb-${sdk} at ${ref}`,
+    );
+    fails(
+      check(({ rewrite }) =>
+        rewrite('.github/workflows/ci.yml', (text) =>
+          text.replace(`path: cli-integration/mb-${sdk}`, `path: mb-${sdk}-cli`),
+        ),
+      ),
+      new RegExp(
+        `ci\\.yml:\\d+: the mb-${sdk} checkout must use .*, not \\$\\{\\{ steps\\.cli_sdk\\.outputs\\.${output} \\}\\}`,
+      ),
+    );
+  });
+
+  test(`fails when the CLI's mb-${sdk} checkout leaves the CLI's pin`, () => {
+    fails(
+      check(({ rewrite }) =>
+        rewrite('.github/workflows/ci.yml', (text) =>
+          text.replace(
+            `path: cli-integration/mb-${sdk}\n          ref: '\${{ steps.cli_sdk.outputs.${output} }}'`,
+            `path: cli-integration/mb-${sdk}\n          ref: main`,
+          ),
+        ),
+      ),
+      new RegExp(`ci\\.yml:\\d+: the CLI's mb-${sdk} checkout must use ref: `),
+    );
+  });
+
+  test(`fails when the CLI cache key does not name the CLI's mb-${sdk} pin`, () => {
+    fails(
+      check(({ rewrite }) =>
+        rewrite('.github/workflows/ci.yml', (text) =>
+          // Only the key has the output after a dash; the checkouts quote it.
+          text.replace(`-\${{ steps.cli_sdk.outputs.${output} }}`, ''),
+        ),
+      ),
+      new RegExp(`ci\\.yml:\\d+: the CLI cache key must name \\$\\{\\{ steps\\.cli_sdk\\.outputs\\.${output} \\}\\}`),
+    );
+  });
+
+  test(`fails when the cli_sdk step does not read the CLI's .github/${sdk}-ref`, () => {
+    fails(
+      check(({ rewrite }) =>
+        rewrite('.github/workflows/ci.yml', (text) => text.replace(`echo "${output}=`, `echo "other-${output}=`)),
+      ),
+      new RegExp(`its id: cli_sdk step must read the CLI's \\.github/${sdk}-ref into the ${output} output`),
+    );
+  });
+}
+
+test("fails when the browser job falls back to the CLI's old .github/sdk-ref", () => {
   fails(
     check(({ rewrite }) =>
       rewrite('.github/workflows/ci.yml', (text) =>
-        text.replace('path: cli-integration/mb-printer-sdk', 'path: mb-printer-sdk-cli'),
+        text.replace(
+          "printer=$(tr -d '[:space:]' < .github/printer-sdk-ref)",
+          'f=.github/printer-sdk-ref; [ -f "$f" ] || f=.github/sdk-ref\n          printer=$(tr -d \'[:space:]\' < "$f")',
+        ),
       ),
     ),
-    /ci\.yml:\d+: the mb-printer-sdk checkout must use .*, not \$\{\{ steps\.cli_sdk\.outputs\.ref \}\}/,
+    /reads the CLI's \.github\/sdk-ref/,
   );
 });
 

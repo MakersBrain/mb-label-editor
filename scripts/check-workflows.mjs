@@ -104,8 +104,8 @@ function names(text, sdk, pattern) {
   );
 }
 
-// The printer CLI builds against its own SDK pin (its .github/printer-sdk-ref, or .github/sdk-ref before its
-// E2-20), checked out under cli-integration/: see the cli_sdk step in ci.yml.
+// The printer CLI builds against both SDKs at its own pins (its .github/printer-sdk-ref and .github/studio-sdk-ref,
+// story E2-23), checked out under cli-integration/: see the cli_sdk step in ci.yml.
 const isCli = (path) => path?.startsWith('cli-integration/');
 
 // Building against an SDK's moving main makes an editor run fail whenever a change spans repositories and the
@@ -167,6 +167,61 @@ for (const [name, workflow] of workflows) {
   for (const sdk of used) {
     if (!compares(sdk)) {
       errors.push(`${name}: the commit in .github/${sdk}-ref must be checked against mb-${sdk} main (compare/main...)`);
+    }
+  }
+}
+
+// A job that builds the printer CLI (a checkout at cli-integration/mb-printer-cli) builds it against both SDKs at the
+// CLI's own pins (story E2-23): an `id: cli_sdk` step reads the CLI's .github/printer-sdk-ref into its `ref` output
+// and its .github/studio-sdk-ref into `studio-ref`, with no fallback to the .github/sdk-ref of CLI commits before its
+// E2-20; each SDK is checked out beside the CLI at that output; and every cache of the CLI's target names both
+// outputs in its key, so that a new pin of either SDK never restores a CLI built against the old one.
+const CLI_SDKS = new Map([
+  ['printer-sdk', 'ref'],
+  ['studio-sdk', 'studio-ref'],
+]);
+for (const [name, workflow] of workflows) {
+  for (const job of jobs(workflow)) {
+    const jobSteps = steps(job);
+    const builds = jobSteps.some(
+      ({ text }) =>
+        /^\s*(?:-\s+)?uses:\s*actions\/checkout@/m.test(text) &&
+        field(text, 'path') === 'cli-integration/mb-printer-cli',
+    );
+    if (!builds) continue;
+    const where = `${name}: job ${job.name}`;
+    if (job.lines.some((line) => line.includes('.github/sdk-ref'))) {
+      errors.push(
+        `${where} reads the CLI's .github/sdk-ref: read its .github/printer-sdk-ref and .github/studio-sdk-ref`,
+      );
+    }
+    const pinStep = jobSteps.find(({ text }) => /^\s*(?:-\s+)?id:\s*cli_sdk\s*$/m.test(text));
+    for (const [sdk, output] of CLI_SDKS) {
+      const expected = `\${{ steps.cli_sdk.outputs.${output} }}`;
+      if (!pinStep || !pinStep.text.includes(`.github/${sdk}-ref`) || !pinStep.text.includes(`"${output}=`)) {
+        errors.push(`${where}: its id: cli_sdk step must read the CLI's .github/${sdk}-ref into the ${output} output`);
+      }
+      const checkout = jobSteps.find(
+        ({ text }) =>
+          /^\s*(?:-\s+)?uses:\s*actions\/checkout@/m.test(text) &&
+          field(text, 'repository') === `MakersBrain/mb-${sdk}` &&
+          field(text, 'path') === `cli-integration/mb-${sdk}`,
+      );
+      if (!checkout) {
+        errors.push(`${where} must check out mb-${sdk} into cli-integration/mb-${sdk} for the CLI`);
+      } else if (field(checkout.text, 'ref') !== expected) {
+        errors.push(`${name}:${checkout.line}: the CLI's mb-${sdk} checkout must use ref: '${expected}'`);
+      }
+      for (const cache of jobSteps.filter(
+        ({ text }) =>
+          /^\s*(?:-\s+)?uses:\s*actions\/cache(?:\/restore|\/save)?@/m.test(text) &&
+          text.includes('cli-integration/mb-printer-cli/target') &&
+          !/key:\s*\$\{\{\s*steps\.\w+\.outputs\.cache-primary-key\s*\}\}/.test(text),
+      )) {
+        if (!(/^\s*(?:-\s+)?key:\s*(.*)$/m.exec(cache.text)?.[1] ?? '').includes(expected)) {
+          errors.push(`${name}:${cache.line}: the CLI cache key must name ${expected}, the CLI's mb-${sdk} pin`);
+        }
+      }
     }
   }
 }

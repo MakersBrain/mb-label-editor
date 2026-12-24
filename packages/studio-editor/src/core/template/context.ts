@@ -10,8 +10,8 @@ export interface EvaluationContext {
   locale?: string;
   /**
    * Page only: the TypeScript evaluator takes `{{@date}}` from it, as its UTC date, when `currentDate` is absent.
-   * The WebAssembly evaluator takes `currentDate` only (mb-printer-sdk
-   * `crates/mb-printer-wasm/src/wasm/bindings.rs`, `evaluateTemplateContext`), so a caller of the engine passes
+   * The WebAssembly evaluator takes `currentDate` only (mb-studio-sdk
+   * `crates/mb-studio-wasm/src/wasm/bindings.rs`, `evaluateTemplateContext`), so a caller of the engine passes
    * `currentDate`.
    */
   now?: Date;

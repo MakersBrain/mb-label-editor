@@ -27,7 +27,7 @@ import { defaultDocument, type LabelDocument } from '../src/model/model.js';
  * checked against the hashes that call recorded (E2-02), not against the call itself, which story E2-10 compared
  * them with while the pinned SDK still exported it.
  *
- * The cases are the plan records of story E2-02 (`fixtures/thermal-plan/records.json` in the printer SDK): what the
+ * The cases are the plan records of story E2-02 (`fixtures/thermal-plan/records.json` in the Studio SDK): what the
  * editor sends to print, with the options the adapter writes, single and batch, every protocol, every continuous cut
  * mode and the mixed batches. Each runs through the adapter's own `plan` or `planBatch` on the Node builds of both
  * packages, twice: in one host (`createPrinterSdk`), and split as the app runs it (story E2-34), with the Studio module
@@ -40,8 +40,10 @@ import { defaultDocument, type LabelDocument } from '../src/model/model.js';
  * refuses whatever its pages show is refused before any render (`refusesBatch`), and a batch over the page bytes of
  * one `plan` call is split into jobs (`batchJobs`).
  *
- * The fixtures are read from the printer SDK checkout the linked package is built from, so they always belong to the
- * build under test (in CI, the checkout at `.github/printer-sdk-ref`).
+ * Each fixture is read from the SDK checkout its linked package is built from, so it always belongs to the build under
+ * test: the plan records, the documents they name and the WASM goldens from the Studio SDK (in CI, the checkout at
+ * `.github/studio-sdk-ref`), which holds them since story E2-13, and `fixtures/protocol/page-plans.json` from the
+ * printer SDK (the checkout at `.github/printer-sdk-ref`), which keeps it after E2-22 removed its Studio fixtures.
  */
 
 interface PlanRecord {
@@ -67,11 +69,17 @@ interface PagePlanCase {
 type Outcome = { length: number; sha256: string } | { error: string };
 
 const require = createRequire(import.meta.url);
-/** `pkg/node/mb_printer_wasm.cjs` of `crates/mb-printer-wasm`, four levels below the printer SDK checkout. */
-const sdkRoot = join(dirname(realpathSync(require.resolve('@makersbrain/printer-sdk/node'))), '../../../..');
-const fixture = (path: string) => readFileSync(join(sdkRoot, path), 'utf8');
+/**
+ * The checkout an SDK package is linked from: its Node bindings are `pkg/node/<lib>.cjs` of `crates/<crate>`, four
+ * levels below the checkout.
+ */
+const checkoutOf = (specifier: string) => join(dirname(realpathSync(require.resolve(specifier))), '../../../..');
+const printerSdkRoot = checkoutOf('@makersbrain/printer-sdk/node');
+const studioSdkRoot = checkoutOf('@makersbrain/studio-sdk/node');
+const printerFixture = (path: string) => readFileSync(join(printerSdkRoot, path), 'utf8');
+const fixture = (path: string) => readFileSync(join(studioSdkRoot, path), 'utf8');
 const records = (JSON.parse(fixture('fixtures/thermal-plan/records.json')) as { records: PlanRecord[] }).records;
-const pagePlans = (JSON.parse(fixture('fixtures/protocol/page-plans.json')) as { cases: PagePlanCase[] }).cases;
+const pagePlans = (JSON.parse(printerFixture('fixtures/protocol/page-plans.json')) as { cases: PagePlanCase[] }).cases;
 const goldens = (
   JSON.parse(fixture('fixtures/wasm/render-goldens.json')) as { cases: { name: string; document: unknown }[] }
 ).cases;

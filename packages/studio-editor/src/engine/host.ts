@@ -9,7 +9,7 @@
  * - `createHostClient` gives each call an id and keeps it pending until its result or error arrives. It transfers
  *   the buffer of every `Uint8Array` argument, sends `cancel` when the call's `AbortSignal` fires, hands `progress`
  *   to the call's callback and rejects only with an `EngineError`. A value that fails `isEngineError` becomes
- *   `unknownError()`, so it is never shown or logged as it is (mb-printer-sdk `docs/engine-api.md`, "Errors").
+ *   `unknownError()`, so it is never shown or logged as it is (mb-studio-sdk `docs/engine-api.md`, "Errors").
  * - `serveHost` answers on the worker's side. It runs one call at a time, first in, first out, and yields to the
  *   event loop before each, so that a `cancel` posted while an earlier call ran drops a queued call before it starts.
  *   A running call sees the cancel on its handler's `signal`; whatever it then returns, the answer is

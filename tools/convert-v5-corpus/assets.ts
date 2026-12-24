@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Resource bytes for the corpus, built here so that every run writes the same bytes on every machine:
 // PNGs with stored (uncompressed) deflate blocks, so no zlib version can change them, a small SVG and
-// the synthetic test font of mb-printer-sdk (crates/mb-printer-core/tests/render.rs, DEMO_FONT), which
+// the synthetic test font of mb-studio-sdk (crates/mb-studio-render/tests/v5_render.rs, DEMO_FONT), which
 // has one glyph, "A".
 import { createHash } from 'node:crypto';
 import type { FontResource, Resource, ResourceOrigin } from '../../packages/studio-editor/src/model/model.js';

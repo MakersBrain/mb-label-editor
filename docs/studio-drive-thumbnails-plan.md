@@ -125,4 +125,4 @@ file, and the grid check below confirms it before E3:
 [mock]: ../tests/browser/mock-drive.ts
 [guide]: user-guide.md
 [package]: universal-editor-plan.md#51-native-file-a-zip-package
-[contract]: https://github.com/MakersBrain/mb-printer-sdk/blob/main/schema/studio-package.md
+[contract]: https://github.com/MakersBrain/mb-studio-sdk/blob/main/schema/studio-package.md

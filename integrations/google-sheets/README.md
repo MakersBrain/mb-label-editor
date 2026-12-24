@@ -437,6 +437,6 @@ They are referenced from these places, which change with them:
 - `docs/universal-editor-plan.md:796` and the E1 stories
   (`docs/stories/e1-v6-schema.md`: E1-11 at line 644, Appendix A and
   finding P14), which name the files as conversion inputs.
-- mb-printer-sdk `schema/studio-v6.md:213` and its copy in
-  `crates/mb-studio-render/schema/studio-v6.md:213`, which cite
+- mb-studio-sdk `schema/studio-v6.md:305` (decision W7) and its copy in
+  `crates/mb-studio-render/schema/studio-v6.md:305`, which cite
   `example-label.json:60` for a text element with no embedded face.
