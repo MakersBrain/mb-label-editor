@@ -11,6 +11,8 @@
  * empty until `measureText` arrives in E4.
  */
 import type { EvaluationContext } from '../core/template/context.js';
+import { isEngineError } from './engine.js';
+import { isTrap, unknownError } from './host.js';
 import { parseBuildInfo, type SdkBuildInfo, type StudioSdkWasm } from './printer-sdk-adapter.js';
 
 /** A resource the inline host holds: its bytes and media type. */
@@ -27,8 +29,9 @@ export interface InlineHost {
   /**
    * `Engine.evaluate`: evaluates a `{{field}}` template against a record in the module, synchronously, with the result
    * of the TypeScript evaluator (`evaluateTemplate`). `now` is sent as `currentDate` (`evaluationContextJson`). It
-   * throws what the module throws: the Rust error's text, as the TypeScript evaluator's message, until E2-36 gives
-   * the Studio module's errors their codes.
+   * throws an `EngineError`: the module's wire error (story E2-36), a `template.*` code where the TypeScript evaluator
+   * throws, or `engine.unknown` for any other value; a trap is rethrown as it is, and the instance may not be used
+   * again.
    */
   evaluate(source: string, context: EvaluationContext): string;
 }
@@ -36,9 +39,10 @@ export interface InlineHost {
 /**
  * The first calls the inline host makes, as it starts: in the worker's warm-up (`serveEngine`), they make V8 compile
  * the functions `evaluate` runs before the module is posted, so the page's first call does not stall it (spike S3).
- * Between them they run every transform and a failure, and each must give its result, or the host does not start.
+ * Between them they run every transform and a failure, and each must give its result, or the host does not start: the
+ * text, or `throws` and the code of the error.
  */
-const WARM_UP: readonly { source: string; context: EvaluationContext; result: string | undefined }[] = [
+const WARM_UP: readonly { source: string; context: EvaluationContext; result: string }[] = [
   {
     source:
       '{{name|trim|upper|lower|ascii|prefix:"<"|suffix:">"}} {{missing|default:"-"}} {{empty|if-empty:none:some}} ' +
@@ -47,32 +51,44 @@ const WARM_UP: readonly { source: string; context: EvaluationContext; result: st
     result: '<ada> - none yes 2,68 2,7 24/12/2026 %',
   },
   // An unknown field fails: the module builds and throws its error.
-  { source: '{{nobody}}', context: { record: {} }, result: undefined },
+  { source: '{{nobody}}', context: { record: {} }, result: 'throws template.unknown_field' },
 ];
 
 /**
  * The JSON context the Studio module's `evaluate` takes: the record, the locale and `currentDate`, which is `now`'s
  * UTC date where `currentDate` is absent, as the TypeScript evaluator reads them; the module takes no `now`. Absent
- * values stay absent, and the module then uses `en` and `1970-01-01`, as the TypeScript evaluator does.
+ * values stay absent, and the module then uses `en` and `1970-01-01`, as the TypeScript evaluator does. An invalid
+ * `now` is left out: the TypeScript evaluator reads `now` only for `{{@date}}`, so a template without it gives the
+ * same result.
  */
 export function evaluationContextJson(context: EvaluationContext): string {
-  const currentDate = context.currentDate ?? context.now?.toISOString().slice(0, 10);
+  const { now } = context;
+  const today = now && Number.isFinite(now.getTime()) ? now.toISOString().slice(0, 10) : undefined;
+  const currentDate = context.currentDate ?? today;
   return JSON.stringify({ record: context.record, locale: context.locale, currentDate });
 }
 
 /** Makes the inline host of an initialised instance of the Studio module, and makes the calls it makes as it starts. */
 export function createInlineHost(studio: Pick<StudioSdkWasm, 'buildInfo' | 'evaluate'>): InlineHost {
   const buildInfo = parseBuildInfo(studio.buildInfo());
-  const evaluate = (source: string, context: EvaluationContext) =>
-    studio.evaluate(source, evaluationContextJson(context));
+  if (typeof studio.evaluate !== 'function')
+    throw new Error('The Studio module has no evaluate: its SDK predates story E2-39.');
+  const evaluate = (source: string, context: EvaluationContext) => {
+    try {
+      return studio.evaluate(source, evaluationContextJson(context));
+    } catch (error) {
+      if (isTrap(error) || isEngineError(error)) throw error;
+      throw unknownError();
+    }
+  };
   for (const { source, context, result } of WARM_UP) {
-    let value: string | undefined;
+    let value: string;
     try {
       value = evaluate(source, context);
     } catch (error) {
       // A trap is no template error: the instance may not be used again.
-      if (error instanceof WebAssembly.RuntimeError) throw error;
-      value = undefined;
+      if (isTrap(error)) throw error;
+      value = `throws ${isEngineError(error) ? error.code : ''}`;
     }
     if (value !== result) throw new Error('The Studio module evaluates templates differently.');
   }

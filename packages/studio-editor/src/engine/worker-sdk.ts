@@ -74,6 +74,7 @@ import { crashedError, isEngineError, type EngineError } from './engine.js';
 import {
   cancelledError,
   createHostClient,
+  isTrap,
   serveHost,
   unknownError,
   type HostClient,
@@ -349,19 +350,6 @@ function warmUp(studio: StudioSdkWasm): void {
     // What the call ran is compiled all the same.
   }
 }
-
-/**
- * Whether the module trapped: an `unreachable` (a Rust panic), an access out of its memory and the like
- * (`WebAssembly.RuntimeError`), or the call stack ran out (V8's `RangeError` "Maximum call stack size exceeded",
- * Firefox's `InternalError` "too much recursion"). Its memory, its own stack and the borrows it holds may then be left
- * half-written, so no later call may run on it. Other `RangeError`s are the adapter's own, and stay as they are.
- */
-const isTrap = (error: unknown) =>
-  (typeof WebAssembly === 'object' &&
-    typeof WebAssembly.RuntimeError === 'function' &&
-    error instanceof WebAssembly.RuntimeError) ||
-  (error instanceof RangeError && /call stack/i.test(error.message)) ||
-  (error instanceof Error && error.name === 'InternalError' && /recursion/i.test(error.message));
 
 /**
  * The trap of a module whose functions `guard` wraps: once one of them traps, the guard keeps the error, and every

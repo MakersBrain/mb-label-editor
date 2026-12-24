@@ -139,10 +139,11 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   `serveEngine` takes are the Studio module alone.
 - The inline host evaluates templates in the Studio module, synchronously
   (`evaluate`, which sends `now` as `currentDate`), with the results of the
-  TypeScript evaluator, which the editor keeps using until E3. The engine
-  worker's warm-up makes the inline host's first `evaluate` calls, so the
-  page's first call does not compile the module's functions; an instance whose
-  first calls give other results is no inline host. The engine exports
+  TypeScript evaluator, which the editor keeps using until E3; where that
+  evaluator throws, it throws the Studio module's `template.*` error. The
+  engine worker's warm-up makes the inline host's first `evaluate` calls, so
+  the page's first call does not compile the module's functions; an instance
+  whose first calls give other results is no inline host. The engine exports
   `evaluationContextJson`.
 
 - Split structural and standalone editor styles so the reusable package remains
