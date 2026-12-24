@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /// <reference types="vite/client" />
 import 'fake-indexeddb/auto';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createDriveSession } from '../../../apps/pwa/src/integrations/google-drive/session.svelte.js';
 import type { DriveFile, GoogleDriveService } from '../../../apps/pwa/src/integrations/google-drive/index.js';
 import {
@@ -14,6 +14,18 @@ import {
   updateDocument,
   type LabelDocument,
 } from '../src/index.js';
+
+/** A library with a current folder whose files read as `libraryFiles` gives them (the Drive library's opens). */
+const libraryFiles = vi.hoisted(() => ({ read: undefined as undefined | (() => Promise<File>) }));
+vi.mock('../../../apps/pwa/src/integrations/google-drive/library.svelte.js', () => ({
+  personalLibrary: () => ({
+    current: { id: 'library' },
+    signal: new AbortController().signal,
+    read: async () => libraryFiles.read!(),
+    reset: () => {},
+  }),
+}));
+afterEach(() => vi.unstubAllGlobals());
 
 function fixture() {
   const original = defaultDocument();
@@ -133,4 +145,91 @@ it('ignores a late copy response after a different document opens', async () => 
   await session.save('save');
   expect(service.update).not.toHaveBeenCalled();
   expect(service.create).toHaveBeenCalledTimes(2);
+});
+
+/**
+ * Story E2-47: the engine stops keeping the open label before a Drive file's check, which puts the file's resources, and
+ * keeps it again once the open ends, however it ends.
+ */
+function engineFixture(withLibrary = false) {
+  const order: string[] = [];
+  const next = defaultDocument();
+  const service = {
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    pickFile: vi.fn(async (): Promise<DriveFile | null> => ({ id: 'next', name: 'next.mbs.json', version: '1' })),
+    inspectFile: vi.fn(),
+    openSpreadsheet: vi.fn(),
+    open: vi.fn(async () => {
+      order.push('download');
+      return new File([serializeDocument(next)], 'next.mbs.json');
+    }),
+    create: vi.fn(),
+    update: vi.fn(),
+    ...(withLibrary ? { storage: { project: 'test' } as GoogleDriveService['storage'] } : {}),
+  } satisfies GoogleDriveService;
+  libraryFiles.read = async () => {
+    order.push('download');
+    return new File([serializeDocument(next)], 'next.mbs.json');
+  };
+  const editor = createEditorStore(defaultDocument());
+  const check = vi.fn(async (source?: File) => {
+    order.push('check');
+    return { document: parseDocument(await source!.text()) };
+  });
+  const status = vi.fn();
+  const session = createDriveSession(service, {
+    editor,
+    files: { open: check, save: vi.fn() },
+    prepare: async (document: LabelDocument) => ({ document }),
+    status,
+    replacing: () => {
+      order.push('replacing');
+      return () => order.push('ended');
+    },
+  });
+  return { editor, session, order, check, next, status };
+}
+
+it("stops the engine keeping the label before a Drive file's check, and ends that once the open ends", async () => {
+  const { editor, session, order, check, next } = engineFixture();
+  expect(await session.open()).toBe(true);
+  expect(order).toEqual(['download', 'replacing', 'check', 'ended']);
+  expect(editor.document.title).toBe(next.title);
+  // A file that fails its check ends it too.
+  order.length = 0;
+  check.mockImplementationOnce(async () => {
+    order.push('check');
+    throw new Error('Document validation failed: bad');
+  });
+  await session.open();
+  expect(order).toEqual(['download', 'replacing', 'check', 'ended']);
+});
+
+it("stops the engine keeping the label before a Drive library file's check, and ends that once the open ends", async () => {
+  const { editor, session, order, check } = engineFixture(true);
+  const before = editor.documentSession;
+  vi.stubGlobal('confirm', () => {
+    order.push('confirm');
+    return true;
+  });
+  const file = { id: 'next', name: 'next.mbs.json', version: '1' } as never;
+  await session.openLibrary(file, false, new AbortController().signal);
+  expect(order).toEqual(['download', 'replacing', 'check', 'confirm', 'ended']);
+  expect(editor.documentSession).not.toBe(before);
+  // A file that fails its check ends it too, and so does a replace the user declines.
+  order.length = 0;
+  check.mockImplementationOnce(async () => {
+    order.push('check');
+    throw new Error('Document validation failed: bad');
+  });
+  await session.openLibrary(file, false, new AbortController().signal);
+  expect(order).toEqual(['download', 'replacing', 'check', 'ended']);
+  order.length = 0;
+  vi.stubGlobal('confirm', () => {
+    order.push('declined');
+    return false;
+  });
+  await session.openLibrary(file, false, new AbortController().signal);
+  expect(order).toEqual(['download', 'replacing', 'check', 'declined', 'ended']);
 });

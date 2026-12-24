@@ -7,7 +7,7 @@
   import { downloadBytes } from '../../formats/browser-files.js';
   import type { DocumentMaterializer, ZoneBatchPlacement } from '../../engine/materialization.js';
   import type { LabelDocument } from '../../model/model.js';
-  import { executeBatch } from '../../output/print/batch.js';
+  import { executeHeldBatch } from '../../output/print/batch.js';
   import { materializeBatchPages, type BatchPage } from '../../output/print/batch-documents.js';
   import { reviewQuantities } from '../../output/print/quantities.js';
   import { exportBatchPdf } from '../../output/print/batch-pdf.js';
@@ -236,7 +236,8 @@
     controller = new AbortController();
     try {
       const pages = quantities ? prepared : await resolvedDocuments(controller.signal);
-      const batch = await executeBatch({
+      // The engine keeps the batch's resources until the last job (story E2-47).
+      const batch = await executeHeldBatch(sdk, {
         documents: pages.map((page) => page.document),
         route,
         printer,

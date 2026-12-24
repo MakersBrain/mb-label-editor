@@ -28,7 +28,7 @@ import { EditorDatabase } from '@makersbrain/studio-editor/persistence';
 import { createDriveAssetSource } from '../integrations/google-drive/asset-source.js';
 import { configuredDrive } from '../integrations/google-drive/index.js';
 import { createDriveSession } from '../integrations/google-drive/session.svelte.js';
-import { loadPrinterSdk } from './printer-sdk.js';
+import { engineDocumentsChanged, loadPrinterSdk, openEngineDocument, replacingEngineDocument } from './printer-sdk.js';
 import { createDocumentFileService } from './document-files.js';
 import { createDocumentSession } from './document-session.svelte.js';
 import { createPreferencePersistence } from './preference-persistence.svelte.js';
@@ -37,6 +37,8 @@ import { createPreferencePersistence } from './preference-persistence.svelte.js'
 export interface AppConfig {
   /** The original editor store. It keeps the autosave and the linked Drive file while a working copy is open. */
   editor: EditorStore;
+  /** The working copy's editor store, while one is open: the engine keeps its resources too (story E2-47). */
+  workingCopy?(): EditorStore | undefined;
   /** The status line in the footer. */
   status: { get(): string; set(message: string): void };
   /** Prepares a document for saving to a file, with the selected printer's limits. */
@@ -86,8 +88,42 @@ export function createApp(config: AppConfig) {
     return sdk;
   }
 
+  // The engine keeps only the resources of the open documents (story E2-47): the original and any working copy. A
+  // document replaced or a copy started or ended sends the list at once; an edit within a second.
+  const copies = new WeakMap<EditorStore, number>();
+  let copyCount = 0;
+  const copyId = (store: EditorStore) => {
+    let id = copies.get(store);
+    if (id === undefined) copies.set(store, (id = ++copyCount));
+    return id;
+  };
+  // Opened in `start`: `workingCopy` may read what the app declares after `createApp`.
+  const closeDocuments: (() => void)[] = [];
+  const originalDocument = () =>
+    untrack(() => ({ session: config.editor.documentSession, document: config.editor.document }));
+  const workingDocument = () =>
+    untrack(() => {
+      const copy = config.workingCopy?.();
+      return copy && { session: `${copyId(copy)}:${copy.documentSession}`, document: copy.document };
+    });
+  const openDocuments = () =>
+    closeDocuments.push(openEngineDocument(originalDocument), openEngineDocument(workingDocument));
+  $effect(() => {
+    const copy = config.workingCopy?.();
+    void [config.editor.documentSession, config.editor.document, copy, copy?.documentSession, copy?.document];
+    untrack(engineDocumentsChanged);
+  });
+
   const files = createDocumentFileService(ensureSdk);
-  const persistence = { editor: config.editor, database, files, prepare: config.prepare, status };
+  const persistence = {
+    editor: config.editor,
+    database,
+    files,
+    prepare: config.prepare,
+    status,
+    // A file opened into the original editor is checked in the engine first (story E2-47).
+    replacing: () => replacingEngineDocument(originalDocument),
+  };
   const session = createDocumentSession(persistence);
   const driveService = configuredDrive();
   const drive = driveService && createDriveSession(driveService, persistence);
@@ -105,7 +141,16 @@ export function createApp(config: AppConfig) {
     createDriveAssetSource({
       drive,
       library: drive.library,
-      open: async (file) => (await files.open(file)).document,
+      // A template replaces the label: the current one leaves the engine before the file's check puts the
+      // template's resources (story E2-47).
+      open: async (file) => {
+        const leaving = persistence.replacing();
+        try {
+          return (await files.open(file)).document;
+        } finally {
+          leaving();
+        }
+      },
     });
   void assetLibrary.restore().catch(() => {});
   const remoteSources = () =>
@@ -233,6 +278,7 @@ export function createApp(config: AppConfig) {
     savePreferences: () => preferences.save(),
     /** Restores the preferences, then the autosave, then loads the printer SDK. */
     async start() {
+      if (!disposed && !closeDocuments.length) openDocuments();
       await preferences.restore();
       await session.start();
       void ensureSdk().catch((error) => status(message(error)));
@@ -243,6 +289,7 @@ export function createApp(config: AppConfig) {
     },
     dispose() {
       disposed = true;
+      for (const close of closeDocuments.splice(0)) close();
       drive?.disconnect();
       preferences.dispose();
       void session.dispose();

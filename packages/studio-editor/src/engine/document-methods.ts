@@ -22,8 +22,9 @@
  * and "Selected La Poste slot is no longer available." (`printer-sdk-adapter.ts`). Through `serveHost` every one of
  * them would become `engine.unknown`, so the worker of E2-28 (`worker-sdk.ts`) sends a `StudioSdkError` as its
  * `EngineError` and maps each other error to an `EngineError` that names its kind and carries its message; its page
- * proxy throws the same kind again with that message. `validateV6` (story E2-40) is typed as `Engine.validate` and
- * rejects with the `EngineError` itself, on the page as in the worker.
+ * proxy throws the same kind again with that message. `validateV6` (story E2-40) is typed as `Engine.validate`, and
+ * `retainResources` (story E2-47) as `Engine.retainResources`; each rejects with the `EngineError` itself, on the page
+ * as in the worker.
  */
 import type { PrintPlanner, StudioMethods } from './printer-sdk-adapter.js';
 import type { SdkCall } from './sdk-types.js';
@@ -34,7 +35,7 @@ type WorkerMethods = StudioMethods & PrintPlanner;
 /**
  * The methods that take a document, a file or pages and run in the worker: the `BrowserSdk` methods of the Studio
  * module in the order the type lists them, then the print's (story E2-45a), then the v6 `Engine.validate`
- * (`validateV6`, story E2-40), which E3 moves to the `Engine`.
+ * (`validateV6`, story E2-40) and `Engine.retainResources` (story E2-47), which E3 moves to the `Engine`.
  */
 export const DOCUMENT_METHODS = [
   'validateCanonical',
@@ -56,6 +57,7 @@ export const DOCUMENT_METHODS = [
   'planPrintPart',
   'dropPrint',
   'validateV6',
+  'retainResources',
 ] as const satisfies readonly (keyof WorkerMethods)[];
 export type DocumentMethod = (typeof DOCUMENT_METHODS)[number];
 
@@ -72,6 +74,7 @@ export const CALL_PARAMETERS = {
   renderPrintPart: 3,
   planPrintPart: 5,
   validateV6: 2,
+  retainResources: 1,
 } as const satisfies Partial<Record<DocumentMethod, number>>;
 
 /** The most bytes a v6 document may have: `MAX_DOCUMENT_BYTES` of `mb_studio_render::model` (16 MiB). */

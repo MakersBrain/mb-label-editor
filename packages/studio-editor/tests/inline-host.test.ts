@@ -5,7 +5,7 @@ import corpus from '../../../../mb-studio-sdk/fixtures/template/corpus.json';
 import type { EvaluationContext } from '../src/core/template/context.js';
 import { evaluateTemplate } from '../src/core/template/evaluate.js';
 import { isEngineError } from '../src/engine/engine.js';
-import { createInlineHost, evaluationContextJson } from '../src/engine/inline-host.js';
+import { createInlineHost, evaluationContextJson, type InlineResource } from '../src/engine/inline-host.js';
 import type { StudioSdkWasm } from '../src/engine/printer-sdk-adapter.js';
 
 /**
@@ -66,6 +66,7 @@ function expectSameOutcome(source: string, context: EvaluationContext): { value:
 const module = () => ({
   buildInfo: vi.fn(() => studioNode.buildInfo()),
   evaluate: vi.fn((source: string, contextJson: string) => studioNode.evaluate(source, contextJson)),
+  retainResources: vi.fn((keepJson: string) => studioNode.retainResources(keepJson)),
 });
 
 describe('the inline host evaluates templates as the TypeScript evaluator does', () => {
@@ -161,6 +162,26 @@ describe('createInlineHost', () => {
     expect(outcome(() => started.evaluate('{{nobody}}', { record: {} }))).toEqual({
       error: expect.objectContaining({ code: 'engine.unknown' }) as unknown,
     });
+  });
+
+  it("retains in the module's store and its own only the hashes listed, and keeps all on a refusal (E2-47)", () => {
+    const studio = module();
+    const started = createInlineHost(studio);
+    const [a, b] = ['a', 'b'].map((digit) => digit.repeat(64));
+    const resources = started.resources as Map<string, InlineResource>;
+    for (const sha256 of [a, b]) resources.set(sha256, { mediaType: 'font/ttf', bytes: new Uint8Array(1) });
+    started.retainResources([a]);
+    expect(studio.retainResources.mock.calls).toEqual([[JSON.stringify([a])]]);
+    expect([...started.resources.keys()]).toEqual([a]);
+    expect(outcome(() => (started.retainResources(['A'.repeat(64)]), ''))).toEqual({
+      error: expect.objectContaining({ version: 1, code: 'request.invalid_json' }) as unknown,
+    });
+    expect([...started.resources.keys()]).toEqual([a]);
+    studio.retainResources.mockImplementation(() => {
+      throw new WebAssembly.RuntimeError('unreachable');
+    });
+    expect(() => started.retainResources([])).toThrow(WebAssembly.RuntimeError);
+    expect([...started.resources.keys()]).toEqual([a]);
   });
 
   it('does not start where the module evaluates differently, has no evaluate, or traps', () => {

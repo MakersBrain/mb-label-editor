@@ -35,12 +35,38 @@ declare global {
 }
 
 /** The WebAssembly SDK and Google Drive need a browser: the tests give stand-ins. */
-const fakes = vi.hoisted(() => ({ loadSdk: vi.fn(), drive: undefined as unknown }));
-vi.mock('../../../apps/pwa/src/app/printer-sdk.js', () => ({ loadPrinterSdk: fakes.loadSdk }));
+const fakes = vi.hoisted(() => ({
+  loadSdk: vi.fn(),
+  drive: undefined as unknown,
+  /** What the app gives the engine's retainer (story E2-47): each open document's source, and each change. */
+  open: vi.fn(),
+  changed: vi.fn(),
+  replacing: vi.fn(),
+  /** What the app gives the Drive asset source, once it builds one. */
+  driveAssets: undefined as { open(file: File): Promise<unknown> } | undefined,
+  sources: [] as (() => { session: unknown; document: unknown } | undefined)[],
+}));
+vi.mock('../../../apps/pwa/src/app/printer-sdk.js', () => ({
+  loadPrinterSdk: fakes.loadSdk,
+  openEngineDocument: fakes.open,
+  engineDocumentsChanged: fakes.changed,
+  replacingEngineDocument: fakes.replacing,
+}));
 vi.mock('../../../apps/pwa/src/integrations/google-drive/index.js', async (original) => ({
   ...(await original<typeof import('../../../apps/pwa/src/integrations/google-drive/index.js')>()),
   configuredDrive: () => fakes.drive,
 }));
+
+vi.mock('../../../apps/pwa/src/integrations/google-drive/asset-source.js', async (original) => {
+  const module = await original<typeof import('../../../apps/pwa/src/integrations/google-drive/asset-source.js')>();
+  return {
+    ...module,
+    createDriveAssetSource: (options: Parameters<typeof module.createDriveAssetSource>[0]) => {
+      fakes.driveAssets = options;
+      return module.createDriveAssetSource(options);
+    },
+  };
+});
 
 const { createApp } = await import('../../../apps/pwa/src/app/create-app.svelte.js');
 type AppConfig = import('../../../apps/pwa/src/app/create-app.svelte.js').AppConfig;
@@ -76,6 +102,14 @@ beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
   fakes.loadSdk.mockReset().mockResolvedValue(sdk);
   fakes.drive = undefined;
+  fakes.driveAssets = undefined;
+  fakes.sources = [];
+  fakes.changed.mockReset();
+  fakes.replacing.mockReset();
+  fakes.open.mockReset().mockImplementation((source: (typeof fakes.sources)[number]) => {
+    fakes.sources.push(source);
+    return () => fakes.sources.splice(fakes.sources.indexOf(source), 1);
+  });
 });
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
@@ -198,6 +232,48 @@ describe('createApp', () => {
     expect(titles).toEqual(['Untitled label', 'Recovered']);
   });
 
+  it("gives the engine the original's and the working copy's documents, and reports each change (E2-47)", async () => {
+    const { app, editor } = fixture();
+    expect(fakes.sources).toHaveLength(0);
+    await app.start();
+    expect(fakes.sources).toHaveLength(2);
+    const [original, copy] = fakes.sources;
+    expect(original()).toEqual({ session: editor.documentSession, document: editor.document });
+    expect(copy()).toBeUndefined();
+    fakes.changed.mockClear();
+    editor.replace(defaultDocument());
+    flushSync();
+    expect(original()?.session).toBe(editor.documentSession);
+    expect(fakes.changed).toHaveBeenCalled();
+    app.dispose();
+    expect(fakes.sources).toHaveLength(0);
+  });
+
+  it('stops the engine keeping the open document once a file is chosen, and ends that once the open ends', async () => {
+    const { app } = fixture();
+    await app.start();
+    const order: string[] = [];
+    fakes.replacing.mockImplementation((source: (typeof fakes.sources)[number]) => {
+      order.push(`replacing ${source === fakes.sources[0] ? 'original' : 'other'}`);
+      return () => order.push('ended');
+    });
+    const open = vi.spyOn(app.files, 'open').mockImplementation(async (_file, beforeCheck) => {
+      order.push('picked');
+      beforeCheck?.();
+      order.push('read');
+      throw new Error('Document validation failed: bad');
+    });
+    expect(await app.session.open()).toBe(false);
+    expect(order).toEqual(['picked', 'replacing original', 'read', 'ended']);
+    // A cancelled picker sends no list.
+    order.length = 0;
+    fakes.replacing.mockClear();
+    open.mockRejectedValue(new DOMException('The user aborted a request.', 'AbortError'));
+    expect(await app.session.open()).toBe(false);
+    expect(fakes.replacing).not.toHaveBeenCalled();
+    expect(order).toEqual([]);
+  });
+
   it('stores the preferences when the view changes after start, and not after dispose', async () => {
     const started = fixture();
     await started.app.start();
@@ -291,5 +367,40 @@ describe('createApp', () => {
     expect(app.drive?.connected).toBe(false);
     app.dispose();
     expect(service.disconnect).toHaveBeenCalled();
+  });
+
+  it('stops the engine keeping the open document before a Drive template is read, and ends that after', async () => {
+    fakes.drive = {
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      pickFile: vi.fn(),
+      inspectFile: vi.fn(),
+      openSpreadsheet: vi.fn(),
+      open: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      storage: { project: 'test' } as GoogleDriveService['storage'],
+    } satisfies GoogleDriveService;
+    const { app } = fixture();
+    await app.start();
+    expect(fakes.driveAssets).toBeDefined();
+    const order: string[] = [];
+    fakes.replacing.mockImplementation((source: (typeof fakes.sources)[number]) => {
+      order.push(`replacing ${source === fakes.sources[0] ? 'original' : 'other'}`);
+      return () => order.push('ended');
+    });
+    const template = defaultDocument();
+    vi.spyOn(app.files, 'open').mockImplementation(async () => {
+      order.push('read');
+      return { document: template };
+    });
+    expect(await fakes.driveAssets!.open(new File(['{}'], 'template.mbs.json'))).toBe(template);
+    expect(order).toEqual(['replacing original', 'read', 'ended']);
+    // A file that fails its check ends it too.
+    order.length = 0;
+    vi.mocked(app.files.open).mockRejectedValueOnce(new Error('Invalid Studio document.'));
+    await expect(fakes.driveAssets!.open(new File(['{'], 'broken.mbs.json'))).rejects.toThrow();
+    expect(order).toEqual(['replacing original', 'ended']);
+    app.dispose();
   });
 });

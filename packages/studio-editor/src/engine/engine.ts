@@ -392,9 +392,20 @@ export interface Engine {
    * Stores a resource's bytes under their SHA-256, once per resource. Idempotent; refuses bytes whose hash is not
    * `sha256` (`resource.hash_mismatch`). `mediaType` is the resource's `mediaType`: each host keeps its own store,
    * the inline host only what its calls read (`font/*`), then the bytes are transferred to the worker, so the call
-   * detaches the caller's `bytes`.
+   * detaches the caller's `bytes`. A store keeps the bytes until `retainResources` leaves their hash out. A put that
+   * would take a store over 256 MiB is refused with `resource.store_full` (story E2-47); the editor then sends that
+   * resource's data inline with each call, as for the other `resource.*` refusals.
    */
   putResource(sha256: Sha256, mediaType: string, bytes: Uint8Array, call?: EngineCall): Promise<void>;
+  /**
+   * Keeps, in both hosts' stores, only the resources whose hash is in `keep`, and frees the others (story E2-47, the
+   * E2-42 record's D3). The editor sends the hashes of every resource and embedded font its open documents and running
+   * jobs use: at once when a document is closed or replaced, before any call for the next one, so the old document's
+   * bytes are freed before the new one's are put; and at most once a second for edits inside an open document. A hash
+   * that is not 64 lower-case hex digits rejects the whole list with `request.invalid_json`, and the stores stay as
+   * they were. A call that names a dropped hash later puts its bytes again.
+   */
+  retainResources(keep: readonly Sha256[], call?: EngineCall): Promise<void>;
 
   // Inline host: synchronous, small, for the canvas while editing.
   /** Evaluates a `{{field}}` template against a record. */
@@ -449,7 +460,10 @@ export type PrintSource =
 export type EngineHost = 'inline' | 'worker';
 /** The methods the inline host runs, synchronously. */
 export type InlineMethod = 'evaluate' | 'measureText';
-/** The methods the worker host runs: every other method. `putResource` also fills the inline store. */
+/**
+ * The methods the worker host runs: every other method. `putResource` also fills the inline store, and
+ * `retainResources` empties both stores alike.
+ */
 export type WorkerMethod = Exclude<
   { [M in keyof Engine]: Engine[M] extends (...args: never[]) => unknown ? M : never }[keyof Engine],
   InlineMethod

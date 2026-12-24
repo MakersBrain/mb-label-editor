@@ -5,6 +5,7 @@ import printerModuleUrl from '@makersbrain/printer-sdk/module.wasm?url';
 import {
   compileModule,
   createInlineHost,
+  createResourceRetainer,
   createPrinterMethods,
   parseBuildInfo,
   startWorkerSdk,
@@ -12,13 +13,54 @@ import {
   type BrowserSdk,
   type EngineWorkerEndpoint,
   type InlineHost,
+  type OpenDocument,
   type PostedModules,
   type SdkBuildInfo,
   type SheetDiagnostic,
+  type StudioValidator,
 } from '@makersbrain/studio-editor/engine';
 
 let instance: Promise<BrowserSdk> | undefined;
 let inline: InlineHost | undefined;
+/** The engine workers' SDK, unwrapped, once `loadPrinterSdk` has resolved. */
+let engine: (BrowserSdk & StudioValidator) | undefined;
+/**
+ * The hashes the open documents and running jobs use, sent to both hosts in the same turn (story E2-47).
+ * `loadPrinterSdk` gives the SDK wrapped, so that a call made after a document was replaced posts the list first.
+ */
+const retainer = createResourceRetainer({
+  retain(keep) {
+    const sdk = engine;
+    if (!sdk) return undefined;
+    const pending = sdk.retainResources(keep);
+    // The inline host's store, in the same turn: its calls are synchronous, so none is under way.
+    try {
+      inline?.retainResources(keep);
+    } catch {
+      // A trap there leaves the inline host as it is; the worker's list stands.
+    }
+    return pending;
+  },
+});
+
+/**
+ * Adds an open document to what the engine keeps (story E2-47): `source` gives its session, which changes when another
+ * document replaces it, and the document; read it without tracking. The returned function closes it.
+ */
+export function openEngineDocument(source: () => OpenDocument | undefined): () => void {
+  return retainer.open(source);
+}
+/**
+ * The document of `source` is about to be replaced by a file the SDK checks first (story E2-47): the engine stops
+ * keeping its resources at once. Call what it returns once the open has ended, however it ended.
+ */
+export function replacingEngineDocument(source: () => OpenDocument | undefined): () => void {
+  return retainer.replacing(source);
+}
+/** An open document changed: a replaced one sends the list at once, an edit within a second. */
+export function engineDocumentsChanged(): void {
+  retainer.changed();
+}
 /**
  * The Studio build the footer shows where the engine worker could not start and so reported none. The page does not
  * compile the Studio module (story E2-34), so it does not load the module only to read its build.
@@ -66,11 +108,12 @@ export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): 
       await new Promise((resolve) => setTimeout(resolve, 0));
       return { ...methods, buildInfo: studioBuild ?? UNKNOWN_STUDIO_BUILD };
     };
-    return startWorkerSdk(worker, page, {
+    engine = await startWorkerSdk(worker, page, {
       diagnostics,
       onCall: perf && ((call) => perf[call]++),
       startWorker: startEngineWorker,
     });
+    return retainer.wrap(engine);
   })());
 }
 
@@ -78,7 +121,7 @@ export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): 
  * The page's inline host (story E2-34), once `loadPrinterSdk` has resolved: its own instance of the Studio module the
  * engine worker posted, or `undefined` where `ready` carried none or the worker could not start. It makes its first
  * `evaluate` calls as it starts (story E2-39); the editor keeps evaluating templates in TypeScript until E3, and the
- * host's resource store stays empty.
+ * host's resource store stays empty, though each retain reaches it (story E2-47).
  */
 export function inlineHost(): InlineHost | undefined {
   return inline;

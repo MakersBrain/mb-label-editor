@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { LabelDocument } from '../../model/model.js';
+import { holdResources } from '../../engine/resource-retainer.js';
 import { maxBatchLabels } from './quantities.js';
 import type { ContinuousPrintOptions, PrinterDefinition } from '../../engine/sdk-types.js';
 import { ContinuousPrintError, type BatchPrintProgress, type PrintResult, type PrintRoute } from '../print-types.js';
@@ -24,6 +25,22 @@ export interface BatchPrintResult {
 /** Per-page counts follow materialization, after exclusions and zone placement. */
 export interface QuantifiedBatchPrintRequest extends Omit<BatchPrintRequest, 'copies'> {
   copies: readonly number[];
+}
+
+/**
+ * `executeBatch`, with the engine keeping the batch's resources until it ends, however it ends (story E2-47): `sdk` is
+ * the SDK whose calls render the pages, so a list of what to keep sent between two jobs keeps what the next names.
+ */
+export async function executeHeldBatch(
+  sdk: unknown,
+  request: BatchPrintRequest | QuantifiedBatchPrintRequest,
+): Promise<BatchPrintResult> {
+  const release = holdResources(sdk, request.documents);
+  try {
+    return await executeBatch(request);
+  } finally {
+    release();
+  }
 }
 
 export async function executeBatch(

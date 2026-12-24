@@ -61,7 +61,9 @@
  *   module's `resource.missing` for data the page did not empty is the document's own, which the page throws as the
  *   `StudioSdkError` the inline host throws, without a retry. Its message is the same as the worker's own. A new
  *   worker (below) starts with an empty store and the page with an empty set of what it holds, so each resource goes
- *   to it again with the first call that needs it.
+ *   to it again with the first call that needs it. `retainResources` (story E2-47) keeps in the module's store only
+ *   the hashes it lists; once the module has, the worker forgets the keys it dropped and answers them, and the page
+ *   forgets them too, so the next call that names one puts it again.
  * - **Crashes** (story E2-32). A worker that throws an error it does not catch, whose module traps, or that is
  *   terminated stops for good: the page fails every call pending there with `engine.crashed`, whose message ("The
  *   label engine stopped. Try again.") the page throws as an `Error`, and the next call starts a new worker the way
@@ -286,12 +288,12 @@ interface WireStamp {
 /**
  * What a call of the document methods posts: the arguments as plain data, and beside them the resolution stamps
  * that a structured clone would drop and the resources the arguments share with the worker's store. What it answers:
- * the result, and the resources it shares back.
+ * the result, the resources it shares back, and for `retainResources` the keys the worker dropped (story E2-47).
  */
 type WireMethods = {
   [M in DocumentMethod]: {
     args: [args: DocumentMethods[M]['args'], stamps: WireStamp[], resources: WireResources];
-    result: [result: DocumentMethods[M]['result'], shared: WireResource[]];
+    result: [result: DocumentMethods[M]['result'], shared: WireResource[], dropped?: string[]];
   };
 };
 
@@ -678,6 +680,8 @@ export function serveEngine(
           if (!missing) throw adapterEngineError(error);
           throw store.missing(received, missing.sha256) ?? missing.error;
         }
+        // The module kept only the list (story E2-47): the worker forgets what it dropped, and tells the page.
+        if (method === 'retainResources') return [value, [], store.retain(new Set(args[0] as readonly string[]))];
         return [value, store.strip(value, received)];
       };
     const handlers = Object.fromEntries(DOCUMENT_METHODS.map((method) => [method, handler(method)]));
@@ -739,7 +743,7 @@ const SHARED_BYTES = new Set<DocumentMethod>(['inspectLaPoste', 'laPosteSlotDocu
  * The methods typed as the v6 `Engine`'s (story E2-40): they reject with the `EngineError` the worker answers with, as
  * `engine.ts` types them, and with `engine.cancelled` for a cancelled call, rather than with the v5 adapter's errors.
  */
-const ENGINE_METHODS: ReadonlySet<DocumentMethod> = new Set<DocumentMethod>(['validateV6']);
+const ENGINE_METHODS: ReadonlySet<DocumentMethod> = new Set<DocumentMethod>(['validateV6', 'retainResources']);
 
 /** The page's counter of each call `onCall` reports, by method. */
 const COUNTED: Partial<Record<DocumentMethod, PrinterSdkCall>> = {
@@ -938,10 +942,13 @@ function connectWorker(worker: EngineWorkerEndpoint, options: WorkerSdkOptions) 
         // Shared and posted in one turn: a resource put here is held for every call posted after this one.
         const { resources: shared, local, serial } = resources.share(plain, digests);
         try {
-          const [value, back] = await client.call(method, [plain, stamps, shared] as WireMethods[M]['args'], {
+          const [value, back, dropped] = await client.call(method, [plain, stamps, shared] as WireMethods[M]['args'], {
             signal,
           });
           stops = 0;
+          // After the worker's retain (story E2-47), the page forgets what it no longer holds.
+          if (method === 'retainResources')
+            resources.retain(new Set(plain[0] as readonly string[]), dropped ?? [], serial);
           resources.restore(value, back, local);
           return value;
         } catch (error) {

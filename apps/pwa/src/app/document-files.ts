@@ -9,13 +9,14 @@ import {
 export type DocumentFileHandle = NonNullable<Awaited<ReturnType<typeof saveDocument>>>;
 
 export interface DocumentFileService {
-  open(file?: File): Promise<{ document: LabelDocument; handle?: DocumentFileHandle }>;
+  /** Reads `file`, or a picked one; `beforeCheck` runs once a file is chosen, before it is checked. */
+  open(file?: File, beforeCheck?: () => void): Promise<{ document: LabelDocument; handle?: DocumentFileHandle }>;
   save(document: LabelDocument, existing?: DocumentFileHandle): Promise<DocumentFileHandle | undefined>;
 }
 
 export function createDocumentFileService(validator: () => Promise<CanonicalDocumentValidator>): DocumentFileService {
   return {
-    open: async (file) => openDocument(file, await validator()),
+    open: async (file, beforeCheck) => openDocument(file, await validator(), beforeCheck),
     save: (document, existing) => saveDocument(document, undefined, existing),
   };
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { EngineCall } from '../../engine/engine.js';
 import type { DocumentMaterializer } from '../../engine/materialization.js';
+import { holdResources } from '../../engine/resource-retainer.js';
 import type { LabelDocument } from '../../model/model.js';
 import { resolveRecord } from '../../core/template/derived.js';
 import { reviewQuantities } from './quantities.js';
@@ -22,7 +23,8 @@ export interface BatchPage {
  * batch) the batch stops if `call.signal` has fired, and reports to
  * `call.onProgress` the labels done, each copy of a record counted once: a count
  * that only rises and ends at the total. The signal also cancels the call under way;
- * whenever it fires, the batch rejects with its reason.
+ * whenever it fires, the batch rejects with its reason. The engine keeps the document's resources until the batch
+ * ends (`holdResources`, story E2-47).
  */
 export async function materializeBatchPages(
   document: LabelDocument,
@@ -30,6 +32,21 @@ export async function materializeBatchPages(
   zoneIds: string[],
   quantityField?: string,
   call: EngineCall = {},
+): Promise<BatchPage[]> {
+  const release = holdResources(materializer, document);
+  try {
+    return await materializeHeld(document, materializer, zoneIds, quantityField, call);
+  } finally {
+    release();
+  }
+}
+
+async function materializeHeld(
+  document: LabelDocument,
+  materializer: DocumentMaterializer,
+  zoneIds: string[],
+  quantityField: string | undefined,
+  call: EngineCall,
 ): Promise<BatchPage[]> {
   const { signal } = call;
   signal?.throwIfAborted();

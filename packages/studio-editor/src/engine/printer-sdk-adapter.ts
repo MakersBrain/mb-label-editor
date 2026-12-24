@@ -74,6 +74,11 @@ import {
 export interface StudioSdkWasm {
   buildInfo: () => string;
   putResource: (sha256: string, mediaType: string, bytes: Uint8Array) => void;
+  /**
+   * Keeps in the store only the hashes of the JSON array `keepJson` (story E2-47); a list that is not an array of
+   * SHA-256s throws `request.invalid_json` and leaves the store as it was.
+   */
+  retainResources: (keepJson: string) => void;
   /** A template against a JSON `EvaluationContext` without `now` (`evaluationContextJson`). */
   evaluate: (source: string, contextJson: string) => string;
   measureDocument: (input: string) => string;
@@ -301,6 +306,12 @@ export type PrintMethods = Pick<BrowserSdk, 'plan' | 'planBatch' | 'planPrint'>;
  */
 export interface StudioValidator {
   validateV6: Engine['validate'];
+  /**
+   * The v6 `Engine.retainResources` (story E2-47), on the same bridge: it rejects only with an `EngineError`, the
+   * module's `request.invalid_json` for a list that is not one of SHA-256s, and through the engine worker the host's.
+   * Through the worker it also drops what the worker and the page hold of each hash it frees.
+   */
+  retainResources: Engine['retainResources'];
 }
 /**
  * The members of `BrowserSdk` that the Studio module alone serves, with the page render of a print and the v6
@@ -512,6 +523,11 @@ export function createStudioMethods(module: StudioSdkWasm, options: PrinterSdkOp
     async validateV6(json, options, call) {
       if (call?.signal?.aborted) throw cancelledError();
       return validateV6(module, json, options);
+    },
+    async retainResources(keep, call) {
+      if (call?.signal?.aborted) throw cancelledError();
+      // The module's own wire error, as `validateV6` throws it.
+      module.retainResources(JSON.stringify(keep));
     },
     async render(document, _options, call) {
       throwIfCancelled(call);

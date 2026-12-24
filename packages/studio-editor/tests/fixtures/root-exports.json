@@ -131,6 +131,7 @@
   "evaluateBatch",
   "evaluateTemplate",
   "executeBatch",
+  "executeHeldBatch",
   "expandClonedZones",
   "exportBatchPdf",
   "exportLaPostePdf",

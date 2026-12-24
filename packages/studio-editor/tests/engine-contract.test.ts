@@ -177,6 +177,7 @@ describe('worker message envelope types', () => {
     expectTypeOf<InlineMethod>().toEqualTypeOf<'evaluate' | 'measureText'>();
     expectTypeOf<WorkerMethod>().toEqualTypeOf<
       | 'putResource'
+      | 'retainResources'
       | 'validate'
       | 'measure'
       | 'renderPage'
@@ -206,6 +207,7 @@ describe('worker message envelope types', () => {
     expectTypeOf<Extract<EngineRequest, { method: 'putResource' }>['args']>().toEqualTypeOf<
       [sha256: string, mediaType: string, bytes: Uint8Array]
     >();
+    expectTypeOf<EngineArgs<'retainResources'>>().toEqualTypeOf<[keep: readonly string[]]>();
     expectTypeOf<Extract<EngineResult, { method: 'export' }>['value']>().toEqualTypeOf<Uint8Array>();
   });
 });
