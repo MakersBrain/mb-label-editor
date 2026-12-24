@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import * as printerNode from '@makersbrain/printer-sdk/node';
 import * as studioNode from '@makersbrain/studio-sdk/node';
+import * as pdfNode from '@makersbrain/studio-sdk/pdf/node';
 import { afterAll, describe, expect, it } from 'vitest';
 import { crashedError, isEngineError, type EngineError } from '../src/engine/engine.js';
 import { cancelledError, unknownError } from '../src/engine/host.js';
@@ -11,6 +12,7 @@ import { DocumentMaterializationError, structuredMaterializationError } from '..
 import {
   createPrinterMethods,
   parseBuildInfo,
+  type PdfSdkWasm,
   type PrinterSdkWasm,
   type StudioSdkWasm,
 } from '../src/engine/printer-sdk-adapter.js';
@@ -27,7 +29,8 @@ import { defaultDocument, type LabelDocument } from '../src/model/model.js';
  * The cases are mb-studio-sdk's `fixtures/engine-errors.json`, read from the checkout the linked package is built from
  * (in CI, the checkout at `.github/studio-sdk-ref`): each code with its message, and per case a request to an export,
  * with the marker `e2-36-marker` wherever a value of the request could reach a message, and the wire error it gets.
- * Each runs through the Node build, through the adapter, and some through the engine worker as the app runs it.
+ * Each runs through the Node build, through the adapter, and some through the engine worker as the app runs it. The
+ * cases of `normalizePdf` and `extractLaPostePdf` run in the PDF module (story E2-38), which throws the same errors.
  */
 
 interface ErrorCase {
@@ -51,6 +54,11 @@ const fixture = JSON.parse(readFileSync(join(studioSdkRoot, 'fixtures/engine-err
 const messages = new Map(fixture.codes.map(({ code, message }) => [code, message]));
 
 const studio = studioNode as unknown as StudioSdkWasm & Record<string, (...args: unknown[]) => unknown>;
+const pdf = pdfNode as unknown as PdfSdkWasm & Record<string, (...args: unknown[]) => unknown>;
+/** The exports of the PDF module (story E2-38); every other export of the fixture is the Studio module's. */
+const PDF_EXPORTS: readonly string[] = ['normalizePdf', 'extractLaPostePdf'];
+/** The module that exports a case's function. */
+const moduleOf = (test: ErrorCase) => (PDF_EXPORTS.includes(test.export) ? pdf : studio);
 const isPlain = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 
@@ -108,7 +116,7 @@ describe('the Studio module rejects with codes and fixed messages (E2-36)', () =
   it('rejects every case with an EngineError of the fixture, which holds no value of the request', () => {
     const codes = new Set<string>();
     for (const test of fixture.cases) {
-      const error = thrown(() => studio[test.export](...(readForms(test.args) as unknown[])));
+      const error = thrown(() => moduleOf(test)[test.export](...(readForms(test.args) as unknown[])));
       expect(isEngineError(error), test.name).toBe(true);
       expect(error, test.name).toEqual(test.error);
       const { code, message } = error as EngineError;
@@ -120,9 +128,10 @@ describe('the Studio module rejects with codes and fixed messages (E2-36)', () =
   });
 
   it("throws each from the adapter as a StudioSdkError that reads as the code's message", () => {
-    const adapted = withStudioErrors(studio);
+    const adapted = { studio: withStudioErrors(studio), pdf: withStudioErrors(pdf) };
     for (const test of fixture.cases) {
-      const error = thrown(() => adapted[test.export](...(readForms(test.args) as unknown[])));
+      const module = moduleOf(test) === pdf ? adapted.pdf : adapted.studio;
+      const error = thrown(() => module[test.export](...(readForms(test.args) as unknown[])));
       expect(error, test.name).toBeInstanceOf(StudioSdkError);
       const studioError = error as StudioSdkError;
       // What the call sites show: `error instanceof Error ? error.message : String(error)`, and `String(error)`.
@@ -170,7 +179,7 @@ describe('the Studio module rejects with codes and fixed messages (E2-36)', () =
 describe('through the engine worker (E2-36)', () => {
   const events: SheetDiagnostic[] = [];
   const { port1, port2 } = new MessageChannel();
-  const dispatcher = serveEngine(async () => ({ studio }), port2);
+  const dispatcher = serveEngine(async () => ({ studio, loadPdf: async () => pdf }), port2);
   const sdk = createWorkerSdk(
     port1,
     {

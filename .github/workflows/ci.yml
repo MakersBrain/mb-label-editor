@@ -166,6 +166,9 @@ jobs:
       - run: npm run check:v5-corpus
       - run: npm test
       - run: npm run build
+      # Loads every Playwright spec without a browser: one that cannot load (an import the SDK no longer exports, say)
+      # fails here, instead of leaving the browser jobs with no test to run. tsc does not check tests/browser.
+      - run: npm run check:browser-specs
       - run: npm run test:package
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: studio-pwa, path: mb-studio/apps/pwa/dist }

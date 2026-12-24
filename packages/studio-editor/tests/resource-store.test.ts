@@ -14,6 +14,7 @@ import {
   createPrinterSdk,
   parseBuildInfo,
   type BrowserSdk,
+  type PdfSdkWasm,
   type PrinterSdkWasm,
   type StudioSdkWasm,
 } from '../src/engine/printer-sdk-adapter.js';
@@ -81,11 +82,19 @@ function counting<E extends HostEndpoint>(port: MessagePort, sizes: number[], ed
   } as unknown as E;
 }
 
-/** The page's SDK and the worker's, counted; `module` is the Studio module the worker loads. */
-function connect(module: StudioSdkWasm = wasm, edit?: (message: unknown) => unknown) {
+/**
+ * The page's SDK and the worker's, counted; `module` is the Studio module the worker loads, and `pdf` the PDF module
+ * it loads on the first import (E2-38).
+ */
+function connect(
+  module: StudioSdkWasm = wasm,
+  edit?: (message: unknown) => unknown,
+  pdf: PdfSdkWasm = { normalizePdf: () => [], extractLaPostePdf: () => [] },
+) {
   const traffic: Traffic = { sent: [], received: [] };
   const { port1, port2 } = new MessageChannel();
-  const serve = () => serveEngine(async () => ({ studio: module }), counting(port2, traffic.received));
+  const serve = () =>
+    serveEngine(async () => ({ studio: module, loadPdf: async () => pdf }), counting(port2, traffic.received));
   let dispatcher = serve();
   const sdk = createWorkerSdk(counting<EngineWorkerEndpoint>(port1, traffic.sent, edit), pageSide());
   cleanups.push(() => {
@@ -102,12 +111,12 @@ function connect(module: StudioSdkWasm = wasm, edit?: (message: unknown) => unkn
 }
 
 /** A copy of the module whose functions record the arguments they get. */
-function spied(module: StudioSdkWasm = wasm) {
+function spied<T extends object = StudioSdkWasm>(module: T = wasm as T) {
   const entries = Object.entries(module).map(([name, value]) => [
     name,
     typeof value === 'function' ? vi.fn(value as (...args: unknown[]) => unknown) : value,
   ]);
-  return Object.fromEntries(entries) as StudioSdkWasm & Record<keyof StudioSdkWasm, ReturnType<typeof vi.fn>>;
+  return Object.fromEntries(entries) as T & Record<keyof T, ReturnType<typeof vi.fn>>;
 }
 
 const sum = (sizes: number[]) => sizes.reduce((total, size) => total + size, 0);
@@ -500,11 +509,8 @@ describe('resources sent to the engine worker once', () => {
   }, 120_000);
 
   it('sends a La Poste PDF once for its inspection and every slot', async () => {
-    const module = spied({
-      ...wasm,
-      extractLaPostePdf: () => '[]',
-    });
-    const { sdk, traffic } = connect(module);
+    const module = spied<PdfSdkWasm>({ normalizePdf: () => [], extractLaPostePdf: () => [] });
+    const { sdk, traffic } = connect(wasm, undefined, module);
     const pdf = new Uint8Array(200_000).map((_, index) => index % 251);
     await sdk.inspectLaPoste(pdf, 'L24A');
     const slot = { id: 'L24A:1:0', sourcePage: 1, slot: 0, occupied: true, widthMm: 63.5, heightMm: 33.9 };
@@ -565,8 +571,8 @@ describe('resources sent again', () => {
   });
 
   it('shares the bytes a La Poste call was made with, whatever the caller changes later', async () => {
-    const module = spied({ ...wasm, extractLaPostePdf: () => '[]' });
-    const { sdk, traffic } = connect(module);
+    const module = spied<PdfSdkWasm>({ normalizePdf: () => [], extractLaPostePdf: () => [] });
+    const { sdk, traffic } = connect(wasm, undefined, module);
     const original = new Uint8Array(200_000).map((_, index) => index % 251);
     const pdf = original.slice();
     const inspecting = sdk.inspectLaPoste(pdf, 'L24A');
@@ -581,8 +587,8 @@ describe('resources sent again', () => {
   });
 
   it('copies the bytes of a one-off PDF import instead of keeping them in the store', async () => {
-    const module = spied({ ...wasm, normalizePdf: () => '[]' });
-    const { sdk, traffic } = connect(module);
+    const module = spied<PdfSdkWasm>({ normalizePdf: () => [], extractLaPostePdf: () => [] });
+    const { sdk, traffic } = connect(wasm, undefined, module);
     const pdf = new Uint8Array(200_000).map((_, index) => index % 251);
     for (let call = 0; call < 2; call++) await sdk.importFirstPdfPage(pdf, 203).catch(() => undefined);
     expect(traffic.sent.map((size) => size > 100_000)).toEqual([true, true]);

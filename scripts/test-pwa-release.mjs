@@ -182,14 +182,45 @@ async function renderThermalPreview(page, phase) {
 }
 
 /**
+ * Imports a file that is no PDF in the La Poste panel, which only the PDF module can refuse with its own message: the
+ * engine worker loads that module for the import (E2-38). Returns to the Design workspace after.
+ */
+async function importInLaPoste(page, phase) {
+  const workspace = page.getByRole('group', { name: 'Workspace' });
+  await workspace.getByRole('button', { name: 'Review', exact: true }).click();
+  await page.getByRole('tablist', { name: 'Output' }).getByRole('tab', { name: 'La Poste sheets' }).click();
+  const laposte = page.getByRole('tabpanel', { name: 'La Poste sheets' });
+  await laposte
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF') });
+  try {
+    await laposte.getByText('The PDF is malformed or not supported.').waitFor({ timeout: 30000 });
+  } catch (error) {
+    const shown = await laposte.innerText().catch(() => '');
+    throw new Error(`${phase}: the PDF module did not read the La Poste import (${shown}): ${error.message}`);
+  }
+  await page.keyboard.press('Escape');
+  console.log(`${phase}: the PDF module read the La Poste import`);
+}
+
+/**
  * The service worker precaches the engine at install (E2-27). A first visit that opens no document installs it;
  * with the server stopped the engine starts and renders. A rebuild that keeps the module and changes one other file
  * downloads that file alone and carries the unchanged ones into the new cache.
+ *
+ * The PDF module is not precached (E2-38, question 11): install leaves it out, the first import fetches and caches
+ * it, and the rebuild keeps it without a new download, so the import works offline after.
  */
 async function testEnginePrecache(url) {
   const worker = await readFile(join(dist, 'sw.js'), 'utf8');
   const cacheKey = /const CACHE = '([^']+)';/.exec(worker)?.[1];
   const precache = JSON.parse(/const PRECACHE = (\[[^\]]*\]);/.exec(worker)?.[1] ?? '[]');
+  const lazy = JSON.parse(/const LAZY = (\[[^\]]*\]);/.exec(worker)?.[1] ?? '[]');
+  const pdfModule = (file) => /(?:^|\/)mb_studio_pdf_bg-[\w-]+\.wasm$/.test(file);
+  if (precache.some(pdfModule)) throw new Error(`the build precaches the PDF module: ${JSON.stringify(precache)}`);
+  if (lazy.length !== 1 || !lazy.every(pdfModule)) {
+    throw new Error(`the build did not list the PDF module alone as fetched on first use: ${JSON.stringify(lazy)}`);
+  }
   const entry = /<script type="module"[^>]* src="\.\/([^"]+)"/.exec(
     await readFile(join(dist, 'index.html'), 'utf8'),
   )?.[1];
@@ -218,6 +249,7 @@ async function testEnginePrecache(url) {
   // The page loaded the module itself before the worker controlled it; install must have fetched every file too.
   const notInstalled = precache.filter((file) => !servedToWorker.get(prefix + file));
   if (notInstalled.length) throw new Error(`the worker's install did not fetch ${notInstalled.join(', ')}`);
+  if (lazy.some((file) => served.has(prefix + file))) throw new Error('the first visit fetched the PDF module');
 
   serverDown = true;
   await context.setOffline(true);
@@ -228,6 +260,15 @@ async function testEnginePrecache(url) {
 
   serverDown = false;
   await context.setOffline(false);
+  // The first import fetches the PDF module once, and the service worker caches it.
+  await importInLaPoste(page, 'online, the first PDF import');
+  if (lazy.some((file) => served.get(prefix + file) !== 1)) {
+    throw new Error(`the first import did not fetch ${lazy.join(', ')} once`);
+  }
+  const imported = await cacheContents(page);
+  if (missing(imported[cacheKey], lazy).length) {
+    throw new Error(`the first import did not cache ${missing(imported[cacheKey], lazy).join(', ')}`);
+  }
   const downloads = precache.map((file) => served.get(prefix + file) ?? 0);
   // A Latin Extended font, which an English page does not load, so the stale page below still renders offline.
   const from = precache.find((file) => /latinext-[^/]+\.woff2$/.test(file));
@@ -238,16 +279,23 @@ async function testEnginePrecache(url) {
   const nextKey = `${cacheKey}-r${release}`;
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
   const deadline = Date.now() + 30000;
-  let rebuilt = await cacheContents(page);
-  while (Object.keys(rebuilt).join() !== nextKey) {
-    if (Date.now() > deadline) throw new Error(`the rebuilt worker did not replace the cache: ${Object.keys(rebuilt)}`);
+  // Wait on the cache names alone: cacheContents opens each cache it lists, and opening one that activate has just
+  // deleted creates it again, so polling it could keep the old cache alive.
+  const cacheNames = () => page.evaluate(() => caches.keys());
+  let names = await cacheNames();
+  while (names.join() !== nextKey) {
+    if (Date.now() > deadline) throw new Error(`the rebuilt worker did not replace the cache: ${names}`);
     await page.waitForTimeout(100);
-    rebuilt = await cacheContents(page);
+    names = await cacheNames();
   }
+  const rebuilt = await cacheContents(page);
   if (missing(rebuilt[nextKey], next).length) {
     throw new Error(`the rebuild dropped precached files: ${missing(rebuilt[nextKey], next).join(', ')}`);
   }
   if (rebuilt[nextKey].includes(toUrl(from))) throw new Error(`the rebuild kept the replaced file ${from}`);
+  if (missing(rebuilt[nextKey], lazy).length) {
+    throw new Error(`the rebuild dropped the cached PDF module: ${missing(rebuilt[nextKey], lazy).join(', ')}`);
+  }
   const fetchedAgain = precache.filter(
     (file, index) => file !== from && (served.get(prefix + file) ?? 0) !== downloads[index],
   );
@@ -261,6 +309,8 @@ async function testEnginePrecache(url) {
   failed.length = 0;
   await page.reload();
   await renderThermalPreview(page, 'offline after a rebuild');
+  await importInLaPoste(page, 'offline after a rebuild');
+  if (lazy.some((file) => served.get(prefix + file) !== 1)) throw new Error('the PDF module was downloaded again');
   // The served stylesheet still names the font by its old name; a real rebuild would rename it there too.
   const failedAfterRebuild = failed.filter((item) => item !== toUrl(from));
   if (failedAfterRebuild.length) {
@@ -270,7 +320,8 @@ async function testEnginePrecache(url) {
   renamed = undefined;
   await context.close();
   console.log(
-    `engine precache passed: ${module} survived the rebuild without a new download; only ${next[precache.indexOf(from)]} was fetched`,
+    `engine precache passed: ${module} survived the rebuild without a new download; only ${next[precache.indexOf(from)]} was fetched; ` +
+      'the PDF module, fetched on the first import, survived it too',
   );
 }
 
