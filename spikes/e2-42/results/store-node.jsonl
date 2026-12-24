@@ -1,0 +1,12 @@
+{"label":"shipped","name":"equal","before":2686976,"growth":[53673984],"ratio":[1.073]}
+{"label":"shipped","name":"mixed","before":2686976,"growth":[59899904],"ratio":[1.198]}
+{"label":"shipped","name":"ascending","before":2686976,"growth":[101187584],"ratio":[2.024]}
+{"label":"shipped","name":"descending","before":2686976,"growth":[51642368],"ratio":[1.033]}
+{"label":"shipped","name":"single","before":2686976,"growth":[100007936],"ratio":[2]}
+{"label":"shipped","name":"twoDocuments","before":2686976,"growth":[59899904,113508352,117440512],"ratio":[1.198,1.135,1.174]}
+{"label":"variantA","name":"equal","before":2686976,"growth":[51118080],"ratio":[1.022]}
+{"label":"variantA","name":"mixed","before":2686976,"growth":[50593792],"ratio":[1.012]}
+{"label":"variantA","name":"ascending","before":2686976,"growth":[50593792],"ratio":[1.012]}
+{"label":"variantA","name":"descending","before":2686976,"growth":[50003968],"ratio":[1]}
+{"label":"variantA","name":"single","before":2686976,"growth":[50003968],"ratio":[1]}
+{"label":"variantA","name":"twoDocuments","before":2686976,"growth":[50593792,100597760,107151360],"ratio":[1.012,1.006,1.072]}

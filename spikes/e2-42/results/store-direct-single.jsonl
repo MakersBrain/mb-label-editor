@@ -1,0 +1,4 @@
+{"mode":"store","extra":"single","runs":3,"load":"3.20 5.40 5.27","at":"2026-12-24T16:22:08.844Z"}
+{"run":0,"loadBefore":"3.20 5.40 5.27","loadAfter":"3.18 5.36 5.26","before":2686976,"url":"/@fs/tmp/claude-1000/s/009373925217/scratchpad/e2-42/mb-studio-sdk/crates/mb-studio-wasm/pkg/web/mb_studio_wasm.js","steps":[{"bytes":50000000,"memory":102694912}]}
+{"run":1,"loadBefore":"3.18 5.36 5.26","loadAfter":"3.18 5.36 5.26","before":2686976,"url":"/@fs/tmp/claude-1000/s/009373925217/scratchpad/e2-42/mb-studio-sdk/crates/mb-studio-wasm/pkg/web/mb_studio_wasm.js","steps":[{"bytes":50000000,"memory":102694912}]}
+{"run":2,"loadBefore":"3.18 5.36 5.26","loadAfter":"3.01 5.28 5.24","before":2686976,"url":"/@fs/tmp/claude-1000/s/009373925217/scratchpad/e2-42/mb-studio-sdk/crates/mb-studio-wasm/pkg/web/mb_studio_wasm.js","steps":[{"bytes":50000000,"memory":102694912}]}

@@ -1,0 +1,6 @@
+{"mode":"calls","load":"2.89 4.61 5.00"}
+{"run":0,"loadBefore":"2.89 4.61 5.00","loadAfter":"2.89 4.61 5.00","calls":{"printerCapabilities":0.7,"mediaPresets":0.6,"statusPlan":0.1,"parseStatus":0.9}}
+{"run":1,"loadBefore":"2.89 4.61 5.00","loadAfter":"2.89 4.61 5.00","calls":{"printerCapabilities":0.5,"mediaPresets":0.9,"statusPlan":0,"parseStatus":0.2}}
+{"run":2,"loadBefore":"2.89 4.61 5.00","loadAfter":"2.90 4.59 4.99","calls":{"printerCapabilities":0.7,"mediaPresets":0,"statusPlan":0.9,"parseStatus":0.1}}
+{"run":3,"loadBefore":"2.90 4.59 4.99","loadAfter":"2.90 4.59 4.99","calls":{"printerCapabilities":0.2,"mediaPresets":0.9,"statusPlan":0.1,"parseStatus":0.9}}
+{"run":4,"loadBefore":"2.90 4.59 4.99","loadAfter":"2.90 4.59 4.99","calls":{"printerCapabilities":0.4,"mediaPresets":1,"statusPlan":0.1,"parseStatus":0.5}}

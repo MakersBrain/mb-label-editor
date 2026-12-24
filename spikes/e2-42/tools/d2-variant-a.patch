@@ -1,0 +1,65 @@
+diff --git a/crates/mb-studio-render/src/store.rs b/crates/mb-studio-render/src/store.rs
+index de5d556..0e03a99 100644
+--- a/crates/mb-studio-render/src/store.rs
++++ b/crates/mb-studio-render/src/store.rs
+@@ -62,7 +62,7 @@ pub fn hash_count() -> u64 {
+ /// The bytes of a stored resource, shared by the store and every document
+ /// that reads them: cloning copies no byte.
+ #[derive(Clone, PartialEq, Eq)]
+-pub struct StoredBytes(Arc<[u8]>);
++pub struct StoredBytes(Arc<Vec<u8>>);
+ 
+ impl std::ops::Deref for StoredBytes {
+     type Target = [u8];
+@@ -153,7 +153,7 @@ impl ResourceStore {
+     /// [`StoreError::TooLarge`] for more than [`MAX_RESOURCE_BYTES`], checked
+     /// first; [`StoreError::HashMismatch`] when `sha256` is not 64
+     /// lower-case hex digits or is not the SHA-256 of `bytes`.
+-    pub fn put(&mut self, sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), StoreError> {
++    pub fn put(&mut self, sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), StoreError> {
+         if bytes.len() > MAX_RESOURCE_BYTES {
+             return Err(StoreError::TooLarge);
+         }
+@@ -167,14 +167,14 @@ impl ResourceStore {
+                 Err(StoreError::HashMismatch)
+             };
+         }
+-        if sha256_hex(bytes) != sha256 {
++        if sha256_hex(&bytes) != sha256 {
+             return Err(StoreError::HashMismatch);
+         }
+         self.entries.insert(
+             sha256.to_owned(),
+             StoredResource {
+                 media_type: media_type.to_owned(),
+-                bytes: StoredBytes(Arc::from(bytes)),
++                bytes: StoredBytes(Arc::new(bytes)),
+             },
+         );
+         Ok(())
+diff --git a/crates/mb-studio-wasm/src/lib.rs b/crates/mb-studio-wasm/src/lib.rs
+index eda0d30..dab8561 100644
+--- a/crates/mb-studio-wasm/src/lib.rs
++++ b/crates/mb-studio-wasm/src/lib.rs
+@@ -55,7 +55,7 @@ thread_local! {
+ /// `resource.too_large` for more than 50 MiB; `resource.hash_mismatch` when
+ /// `sha256` is not the SHA-256 of `bytes`, written as 64 lower-case hex
+ /// digits, or names other bytes than the store holds.
+-pub fn put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), StudioError> {
++pub fn put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), StudioError> {
+     STORE
+         .with(|store| store.borrow_mut().put(sha256, media_type, bytes))
+         .map_err(|error| {
+diff --git a/crates/mb-studio-wasm/src/wasm/bindings.rs b/crates/mb-studio-wasm/src/wasm/bindings.rs
+index 0331d5b..52f7385 100644
+--- a/crates/mb-studio-wasm/src/wasm/bindings.rs
++++ b/crates/mb-studio-wasm/src/wasm/bindings.rs
+@@ -86,7 +86,7 @@ pub fn validate_document(input: &str) -> Result<String, JsValue> {
+ /// Keeps a resource's bytes in the module's store under their SHA-256, for
+ /// documents that name it with an empty `dataBase64` (story E2-35).
+ #[wasm_bindgen(js_name=putResource)]
+-pub fn put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), JsValue> {
++pub fn put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), JsValue> {
+     super::put_resource(sha256, media_type, bytes).map_err(wire)
+ }
+ /// JSON `BuildInfo`: package name and version plus the git commit the
