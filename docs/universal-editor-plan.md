@@ -2130,3 +2130,14 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   (E2-46), and evict by a keep-list of the open documents' hashes with a
   256 MiB ceiling and `resource.store_full` (E2-47). The owner added these
   four stories to E2, which now has 48.
+- 2026-12-24 — E2-41 is done, reviewed (#91, mb-studio-sdk#11; harness on
+  the kept branch `spike/e2-41-harness`). Sending the whole document on each
+  keystroke is far over budget: for a 200-page v6 document (392 KB) the call
+  takes 168 ms at the median and 204 to 228 ms at the p95 at 4x, and even the
+  fastest whole-document read in the module has a p95 of about 14 to 15 ms,
+  which with the page's write leaves nothing of the 16 ms for layout.
+  `measureText` therefore takes a `TextFrameRequest` (frame, story, fonts,
+  optional path, the dpi for `builtin` faces, and the record, derived
+  columns, locale and date it evaluates with); `engine.ts` and plan 3.3 now
+  say so, and `docs/engine-api.md` gives its checks and errors. E4 builds it,
+  including the derived columns that only the editor computes today.
