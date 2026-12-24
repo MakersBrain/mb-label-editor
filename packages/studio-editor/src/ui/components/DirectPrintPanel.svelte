@@ -278,7 +278,8 @@
         message = `Sent ${result.bytesSent} bytes. ${message}`;
       } else {
         message = `${result.outcome}: ${result.error ?? 'Check the physical printer before retrying.'}`;
-        if (result.outcome === 'failed') connection = 'error';
+        // A printer that says why it cannot print is still connected.
+        if (result.outcome === 'failed' && !result.printerErrors) connection = 'error';
         if (result.outcome !== 'cancelled-before-send') onPrintError(message);
       }
     } catch (error) {
@@ -329,7 +330,8 @@
     if (!printerStatus) return;
     const found = printerStatus.media;
     const width = found?.widthMm ?? printerStatus.mediaWidthMm;
-    if (width === undefined) return;
+    // Without a roll the printer reports a width of 0, which is no size for the label.
+    if (!width) return;
     const continuous = found ? found.shape === 'continuous' : printerStatus.mediaType === 'continuous';
     const height = found?.heightMm || printerStatus.mediaLengthMm || document.media.height;
     onMedia?.({ width, height, shape: found?.shape === 'round' ? 'round' : continuous ? 'continuous' : 'rectangle' });
@@ -337,7 +339,7 @@
   }
   function mediaDescription(value: PrinterStatus | undefined, doc: LabelDocument) {
     const preset = value?.media;
-    const width = preset?.widthMm ?? value?.mediaWidthMm ?? doc.media.width;
+    const width = preset?.widthMm ?? (value?.mediaWidthMm || doc.media.width);
     const length = preset?.heightMm || value?.mediaLengthMm || doc.media.height;
     const kind = preset?.shape ?? value?.mediaType ?? doc.media.shape;
     return { name: preset?.name, width, length, kind };

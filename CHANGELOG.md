@@ -11,12 +11,23 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   (pinned at its E2-45b commit) reads it without JSON. On a 255-label batch
   the page no longer stalls before the first write: 35 ms at 4x CPU
   throttling instead of 792 ms. The printer receives the same bytes. In the
-  `/engine` exports, `SdkExecutePlan` takes the new `SdkExecutionPlan`
-  (with `SdkExecutionAction` and `SdkResponseValidation`) instead of plan
-  JSON text, the new `toSdkPlan` gives the plan the executor passes, and
+  `/engine` exports, a breaking change: the first parameter of
+  `SdkExecutePlan` is the new `SdkExecutionPlan` (with `SdkExecutionAction`
+  and `SdkResponseValidation`) instead of plan JSON text, so a function
+  typed with it now gets the plan object. The new `toSdkPlan` gives the
+  plan the executor passes, and
   `toSdkPlanActions` gives each write its `Uint8Array` instead of an array
   of numbers. `toSdkPlanJson` is deprecated; the root entry keeps it until
   the v6 major release.
+- **A Brother printer that cannot print stops the job.** Printing directly from
+  the browser reads the reply to the status request before each job:
+  with no roll, an open cover, a cutter jam or a similar fault, the job ends as
+  `failed` with the printer's own words, before the label is sent, where it was
+  reported as printed. The connection stays open for another try, and
+  `PrintResult` has the faults as `printerErrors`. On a connection kept open,
+  the job and **Refresh status** no longer take a report about earlier labels
+  for the reply. Connecting to a printer without a roll leaves the size of the
+  label alone, where it set the width to 0.
 - **Printer module errors and byte plans** (story E2-37), in the `/engine`
   exports. The printer SDK's `plan` and `statusPlan` return the plan as an
   object whose writes hold their bytes as `Uint8Array`s, and every export it
@@ -171,6 +182,22 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   the page's first call does not compile the module's functions; an instance
   whose first calls give other results is no inline host. The engine exports
   `evaluationContextJson`.
+- The engine worker validates v6 documents in the Studio module
+  (`validateV6` of the worker SDK, typed as `Engine.validate`): the bytes of a
+  flat `.mbs.json` file or of a package's `document.json` resolve with the
+  document or with at most 100 `EngineError`s of the validation's codes, and
+  the call rejects only with an `EngineError`. Nothing calls it before E3.
+  A document over 16 MiB reaches the worker and the module as its first
+  16 MiB and one byte, which the module refuses with the same
+  `document.too_large` result, so the module's memory does not grow with it.
+  `/engine` exports the engine contract (`engine.ts`): `Engine`,
+  `PrinterClient`, `EngineError`, `isEngineError`, `crashedError`, their
+  request and result types and the worker message types. Those types name
+  the v6 model types (`StudioDocument` and others), which no entry point
+  exports until E3. `createPrinterSdk`, `createWorkerSdk` and
+  `startWorkerSdk` return a `BrowserSdk` with `validateV6`
+  (`StudioValidator`). Both are provisional: E3 replaces them with the
+  `Engine` object, whose `validate` this is.
 
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.
