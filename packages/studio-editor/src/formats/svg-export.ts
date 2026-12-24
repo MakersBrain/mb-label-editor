@@ -11,10 +11,29 @@ import { elementRootBounds } from '../core/geometry/zones.js';
 import { shapePathData, shapeVertices } from '../core/geometry/shape-geometry.js';
 import { pathSubpaths } from '../core/geometry/canvas-geometry.js';
 import { elementRuns, resolveRun, runLines } from '../core/text/text-runs.js';
-import type { TextElement, TextRun } from '../model/model.js';
+import type { Bounds, TextElement, TextRun } from '../model/model.js';
 
 /** Builds a self-contained, physical-size SVG from an editor document. */
-export function exportSvg(document: LabelDocument, options: { templateSource?: LabelDocument } = {}): Uint8Array {
+export function exportSvg(
+  document: LabelDocument,
+  options: {
+    templateSource?: LabelDocument;
+    /** Millimetres drawn past the trim edge on every side. Absent: the page ends at the trim edge. */
+    bleed?: number;
+    /** Draws a text element in its box (label millimetres) instead of the plain `<text>`. Not asked for text on a path. */
+    text?: (element: TextElement, box: Bounds) => string;
+    /** Style sheet of the file, such as the faces its text uses. Written as is. */
+    css?: string;
+  } = {},
+): Uint8Array {
+  const bleed = Math.max(0, options.bleed ?? 0);
+  const page = {
+    x: -bleed,
+    y: -bleed,
+    width: document.media.width + bleed * 2,
+    height: document.media.height + bleed * 2,
+  };
+  const pageRect = `${bleed ? ` x="${n(page.x)}" y="${n(page.y)}"` : ''} width="${n(page.width)}" height="${n(page.height)}"`;
   const resources = new Map(document.resources.map((resource) => [resource.id, resource]));
   const sourceById = new Map((options.templateSource?.elements ?? []).map((element) => [element.id, element]));
   const visible = document.elements
@@ -24,16 +43,16 @@ export function exportSvg(document: LabelDocument, options: { templateSource?: L
     )
     .sort((a, b) => a.zIndex - b.zIndex);
   const background = document.media.background
-    ? `<rect data-mb="background" width="${n(document.media.width)}" height="${n(document.media.height)}" fill="${escapeXml(document.media.background)}"/>`
+    ? `<rect data-mb="background"${pageRect} fill="${escapeXml(document.media.background)}"/>`
     : '';
-  const body = `${background}${visible.map((element) => renderElement(document, element, resources, sourceById.get(element.id))).join('')}${document.media.registrationMarks ? registrationMarks(document.media.width, document.media.height) : ''}`;
+  const body = `${background}${visible.map((element) => renderElement(document, element, resources, sourceById.get(element.id), options.text)).join('')}${document.media.registrationMarks ? registrationMarks(document.media.width, document.media.height) : ''}`;
   const clip = document.media.shape === 'round' ? ' clip-path="url(#media-clip)"' : '';
-  const defs = `${
+  const defs = `${options.css ? `<style>${options.css}</style>` : ''}${
     document.media.shape === 'round'
-      ? `<clipPath id="media-clip"><rect width="${n(document.media.width)}" height="${n(document.media.height)}" rx="${n(Math.min(document.media.width, document.media.height) / 2)}"/></clipPath>`
+      ? `<clipPath id="media-clip"><rect${pageRect} rx="${n(Math.min(page.width, page.height) / 2)}"/></clipPath>`
       : ''
   }${visible.flatMap((element) => gradientDefinition(element)).join('')}${visible.flatMap((element) => patternDefinition(element)).join('')}${visible.flatMap((element) => textPathDefinition(document, element)).join('')}`;
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${n(document.media.width)}mm" height="${n(document.media.height)}mm" viewBox="0 0 ${n(document.media.width)} ${n(document.media.height)}">${defs}<g${clip}>${body}</g></svg>\n`;
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${n(page.width)}mm" height="${n(page.height)}mm" viewBox="${n(page.x)} ${n(page.y)} ${n(page.width)} ${n(page.height)}">${defs}<g${clip}>${body}</g></svg>\n`;
   return new TextEncoder().encode(svg);
 }
 
@@ -42,6 +61,7 @@ function renderElement(
   element: Exclude<LabelElement, { type: 'group' }>,
   resources: Map<string, Resource>,
   source?: LabelElement,
+  drawText?: (element: TextElement, box: Bounds) => string,
 ): string {
   const { x, y, width, height } = elementRootBounds(document, element);
   const transform = `transform="rotate(${n(element.transform.rotation)} ${n(x + width / 2)} ${n(y + height / 2)})" opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}"`;
@@ -102,6 +122,7 @@ function renderElement(
     if (textPath?.type === 'path') {
       return `<text ${preserveSpaces} opacity="${n(Math.max(0, Math.min(1, element.opacity ?? 1)))}" font-family="${escapeXml(element.fontFamily)}" font-size="${n(element.fontSize)}" font-weight="${n(element.fontWeight)}" letter-spacing="${n(element.letterSpacing ?? 0)}"${textDecoration(element)} fill="${escapeXml(element.color ?? 'black')}"><textPath href="#mb-text-path-${escapeXml(textPath.id)}" startOffset="${n(Math.max(0, Math.min(100, element.textPathOffset ?? 0)))}%">${runSpans(element, elementRuns(element))}</textPath></text>`;
     }
+    if (drawText) return `<g ${transform}>${drawText(element, { x, y, width, height })}</g>`;
     const anchor =
       element.horizontalAlign === 'center' ? 'middle' : element.horizontalAlign === 'right' ? 'end' : 'start';
     const tx =
@@ -130,7 +151,7 @@ function renderElement(
   if (element.type === 'image' || element.type === 'svg') {
     const resource = resources.get(element.resourceId);
     if (!resource) return '';
-    return `<image ${transform} x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" preserveAspectRatio="${element.type === 'image' && element.fit === 'stretch' ? 'none' : element.type === 'image' && element.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}" href="data:${resource.mimeType};base64,${resource.data}" xlink:href="data:${resource.mimeType};base64,${resource.data}"/>`;
+    return `<image ${transform} x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" preserveAspectRatio="${element.type === 'image' && element.fit === 'stretch' ? 'none' : element.type === 'image' && element.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}"${element.type === 'image' && element.invert ? ' style="filter:invert(1)"' : ''} href="data:${resource.mimeType};base64,${resource.data}" xlink:href="data:${resource.mimeType};base64,${resource.data}"/>`;
   }
   if (element.type === 'qr') {
     const matrix = encodeQr(element.value, element.errorCorrection);

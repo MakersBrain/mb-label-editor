@@ -131,7 +131,8 @@ describe('resources sent to the engine worker once', () => {
       // A materialized record comes back without the artwork too, and the page writes it back.
       if (name === 'materializeRecord') expect(traffic.received[0], name).toBeLessThanOrEqual(4_096);
     }
-  });
+    // Takes 3.6 to 5.2 s on CI; the default limit is 5 s.
+  }, 60_000);
 
   it('posts at most 15 MB in all for a batch of 1,000 records of the product label, exported to PDF', async () => {
     // Rendering 1,000 pages takes a minute: the module answers each export with as many blank pages.

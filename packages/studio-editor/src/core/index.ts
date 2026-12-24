@@ -12,6 +12,7 @@ export * from './editor-port.js';
 export * from './history.js';
 export * from './insert.js';
 export * from './layers.js';
+export * from './print-products.js';
 export * from './resources.js';
 export * from './selection-operations.js';
 export * from './view.js';

@@ -21,7 +21,18 @@
 
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
-  import { findStock, stockKey, stockSize, type LabelDocument, type StockGroup } from '@makersbrain/studio-editor';
+  import {
+    findStock,
+    PRINT_PRODUCT_KINDS,
+    PRINT_PRODUCTS,
+    PRINT_REGIONS,
+    preferredPrintRegion,
+    printProductSizes,
+    stockKey,
+    stockSize,
+    type LabelDocument,
+    type StockGroup,
+  } from '@makersbrain/studio-editor';
 
   interface Props {
     brand: Snippet;
@@ -67,8 +78,8 @@
     loadStock,
   }: Props = $props();
 
-  /** Label and Template expand in place; Blank design and data start straight away. */
-  let expanded = $state<'' | 'label' | 'template' | 'custom'>('');
+  /** Print shop, Label and Template expand in place; Blank design and data start straight away. */
+  let expanded = $state<'' | 'label' | 'template' | 'custom' | 'print'>('');
   let customWidth = $state(100);
   let customHeight = $state(100);
   const label = $state({ width: 103, height: 164, shape: 'rectangle', bleed: 0, safe: 0, cut: false, marks: false } as {
@@ -146,6 +157,23 @@
     event.preventDefault();
     onCreate({ title: 'Design', width: customWidth, height: customHeight });
   }
+  let printRegion = $state(preferredPrintRegion(navigator.languages));
+  const printProducts = $derived(PRINT_PRODUCTS.filter((product) => product.region === printRegion));
+  let printProductId = $state('');
+  /** Changing the country keeps no product of the previous one. */
+  const printProduct = $derived(printProducts.find((product) => product.id === printProductId) ?? printProducts[0]);
+  const millimetres = (value: number) => String(Math.round(value * 10) / 10);
+  const size = ([width, height]: readonly [number, number]) => `${millimetres(width)} × ${millimetres(height)} mm`;
+  function createPrint(event: SubmitEvent) {
+    event.preventDefault();
+    const { name, width, height, bleed, safe, shape } = printProduct;
+    onCreate({
+      title: name,
+      width,
+      height,
+      label: { dpi: 300, shape: shape ?? 'rectangle', bleed, safe, cut: true, marks: false },
+    });
+  }
   const modified = (iso: string) =>
     new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 </script>
@@ -187,6 +215,40 @@
           <form class="inline-form" onsubmit={createCustom}>
             <label>Width (mm)<input type="number" min="1" step="0.1" required bind:value={customWidth} /></label>
             <label>Height (mm)<input type="number" min="1" step="0.1" required bind:value={customHeight} /></label>
+            <button type="submit" class="primary">Create design</button>
+          </form>
+        {/if}
+      </section>
+      <section class="start-card" aria-labelledby="start-print">
+        <h2 id="start-print">Print shop</h2>
+        <p>Start at a VistaPrint size, with its bleed and safe area.</p>
+        <button type="button" class="card-action" aria-expanded={expanded === 'print'} onclick={() => toggle('print')}
+          >Choose a product</button
+        >
+        {#if expanded === 'print'}
+          <form class="inline-form" onsubmit={createPrint}>
+            <label class="wide"
+              >Country<select bind:value={printRegion}
+                >{#each PRINT_REGIONS as region (region.id)}<option value={region.id}>{region.name}</option
+                  >{/each}</select
+              ></label
+            >
+            <label class="wide"
+              >Product<select value={printProduct.id} onchange={(event) => (printProductId = event.currentTarget.value)}
+                >{#each PRINT_PRODUCT_KINDS as kind (kind.id)}{@const items = printProducts.filter(
+                    (product) => product.kind === kind.id,
+                  )}{#if items.length}<optgroup label={kind.name}
+                      >{#each items as item (item.id)}<option value={item.id}
+                          >{item.name} · {size([item.width, item.height])}</option
+                        >{/each}</optgroup
+                    >{/if}{/each}</select
+              ></label
+            >
+            <p class="hint">
+              {size(printProductSizes(printProduct).bleed)} with bleed. Keep text inside {size(
+                printProductSizes(printProduct).safe,
+              )}.
+            </p>
             <button type="submit" class="primary">Create design</button>
           </form>
         {/if}
