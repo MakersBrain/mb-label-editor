@@ -2162,3 +2162,16 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   6.5 MB for a 50 MB document put again; first puts are not hashed), and on
   `resource.missing` it forgets every hash the call left to the store, so
   the one retry puts back everything a module lost.
+- 2026-12-24 — E2-47 is done, reviewed (mb-studio-sdk#12, #94). The
+  Studio store keeps a resource until `retainResources` leaves its hash out,
+  and refuses a put past 256 MiB with `resource.store_full`, which the editor
+  answers with inline data. The editor sends the hashes of its open
+  documents and running jobs: at once when a document is replaced, before
+  the next document's first call, and before a file is read for an open
+  (its check puts the file's resources); edits at most once a second.
+  Batch exports, materializations and print batches hold their documents
+  until they end; the Google Sheets pages send no list. Memory over the
+  first document: 5.2 % for a replace and 11.1 % over twenty (50 MB each,
+  bounds 10 and 20 %); one image larger than any freed block still grows it
+  by its size. Through a real file open, which takes at most 16 MiB of JSON,
+  5.4 % and 12.0 % for documents of 12 MB.
