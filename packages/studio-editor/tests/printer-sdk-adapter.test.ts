@@ -19,8 +19,9 @@ import {
   type SdkMonoPage,
   type StudioSdkWasm,
 } from '../src/engine/printer-sdk-adapter.js';
+import { PrinterModuleError } from '../src/engine/printer-error.js';
 import { toSdkDocument } from '../src/engine/sdk-document.js';
-import type { LaPosteSlot, PrinterDefinition, SheetDiagnostic } from '../src/engine/sdk-types.js';
+import type { LaPosteSlot, PrinterDefinition, SdkPlanAction, SheetDiagnostic } from '../src/engine/sdk-types.js';
 import { defaultDocument, type ImageElement } from '../src/model/model.js';
 
 /**
@@ -146,10 +147,10 @@ function fakeWasm(): FakeWasm {
       pixels: new Uint8Array(1),
       media: { widthUm: 1_000, heightUm: 125, continuous: false },
     })),
-    plan: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
+    plan: vi.fn(() => ({ protocol: 'brother', actions: [] })),
     executePlan: vi.fn(),
     mediaPresets: vi.fn(() => '[]'),
-    statusPlan: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
+    statusPlan: vi.fn(() => ({ actions: [], protocol: 'brother' })),
     parseStatus: vi.fn(() => '{}'),
     printerCapabilities: vi.fn(() => '[]'),
     normalizePdf: vi.fn(() => []),
@@ -370,6 +371,90 @@ describe('createPrinterSdk', () => {
     expect(printers.plan).toHaveBeenCalledWith('ql-820nwb', [page], '{"copies":1,"streaming":false,"lzo":false}');
     for (const name of ['renderMonoPage', 'renderPng', 'validateDocument', 'measureDocument'] as const)
       expect(printers[name], name).not.toHaveBeenCalled();
+  });
+
+  it('keeps the bytes of a plan and writes them back as the plan JSON that executePlan reads (E2-37)', async () => {
+    const printers = fakeWasm();
+    const actions: SdkPlanAction[] = [
+      { action: 'job-boundary', kind: 'start' },
+      { action: 'command-write', name: 'init', bytes: new Uint8Array([0x1b, 0x40]), atomic: true },
+      {
+        action: 'raster-write',
+        bytes: new Uint8Array([1, 2, 3]),
+        logical_chunk: 2,
+        delay_after_each_physical_write_ms: 0,
+      },
+      { action: 'job-boundary', kind: 'end' },
+    ];
+    printers.plan.mockReturnValue({ protocol: 'm110', source_commit: 'abc', actions });
+    printers.statusPlan.mockReturnValue({ actions: actions.slice(1, 2), protocol: 'm110' });
+    printers.executePlan.mockResolvedValue({
+      status: 'completed',
+      lastCompletedAction: 3,
+      bytesWritten: 5,
+      potentiallyAcceptedWrite: false,
+    });
+    const methods = createPrinterMethods(printers);
+    const plan = await methods.planPages(PRINTER, [studioPage()], { copies: 1 }, false);
+    expect(plan).toMatchObject({ protocol: 'm110', totalBytes: 5, sdkSourceCommit: 'abc', sdkActions: actions });
+    expect(plan.actions[1]).toMatchObject({ type: 'write', data: new Uint8Array([0x1b, 0x40]) });
+    await expect(methods.statusPlan!(PRINTER)).resolves.toMatchObject({ protocol: 'm110', totalBytes: 2 });
+    const transport = {
+      payloadLimit: 20,
+      subscribeNotifications: async () => false,
+      write: async () => undefined,
+      waitForResponse: async () => ({ kind: 'timeout' as const }),
+    };
+    await methods.executePlan!(plan, transport);
+    expect(printers.executePlan.mock.calls[0][0]).toBe(
+      JSON.stringify({
+        protocol: 'm110',
+        source_commit: 'abc',
+        actions: actions.map((action) => ('bytes' in action ? { ...action, bytes: Array.from(action.bytes) } : action)),
+      }),
+    );
+  });
+
+  it("throws the printer module's wire error as a PrinterModuleError with the code's message (E2-37)", async () => {
+    const printers = fakeWasm();
+    const wire = {
+      version: 1,
+      code: 'page.invalid',
+      message: 'A page is not a packed one-bit page of its size, resolution and media.',
+      details: { page: 0, field: '/pixels' },
+    };
+    for (const name of ['plan', 'statusPlan', 'mediaPresets', 'parseStatus', 'printerCapabilities'] as const)
+      printers[name].mockImplementation(() => {
+        throw wire;
+      });
+    printers.executePlan.mockRejectedValue(wire);
+    const methods = createPrinterMethods(printers);
+    const transport = {
+      payloadLimit: 20,
+      subscribeNotifications: async () => false,
+      write: async () => undefined,
+      waitForResponse: async () => ({ kind: 'timeout' as const }),
+    };
+    for (const call of [
+      () => methods.planPages(PRINTER, [studioPage()], { copies: 1 }, false),
+      () => methods.statusPlan!(PRINTER),
+      () => methods.mediaPresets!(PRINTER),
+      () => methods.parseStatus!(PRINTER, []),
+      () => methods.printerDefinitions(),
+      () => methods.executePlan!({ protocol: 'm110', actions: [], totalBytes: 0 }, transport),
+    ]) {
+      const error = await call().then(
+        () => undefined,
+        (thrown: unknown) => thrown,
+      );
+      expect(error).toBeInstanceOf(PrinterModuleError);
+      expect(error).toMatchObject({ code: 'page.invalid', message: wire.message, details: wire.details });
+    }
+    // Anything else the module throws goes on as it was.
+    printers.plan.mockImplementation(() => {
+      throw 'unknown printer';
+    });
+    await expect(methods.planPages(PRINTER, [studioPage()], { copies: 1 }, false)).rejects.toBe('unknown printer');
   });
 
   it("warms up the page's first printer calls, each in a task of its own, and goes on past a failed call", async () => {

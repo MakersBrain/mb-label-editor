@@ -1527,11 +1527,13 @@ test('the compiled SDK builds a Brother status plan and decodes the reply', asyn
     reply[17] = 29;
     reply[8] = 1;
     const parsed = await sdk.parseStatus!(brother, [reply]);
-    let unsupported = '';
+    let unsupported = {};
     try {
       await sdk.statusPlan!(printers.find((item) => item.id === 'pm241')!);
     } catch (error) {
-      unsupported = (error as Error).message ?? String(error);
+      // The printer module's wire error, with its code's fixed message (story E2-37).
+      const { name, code, message } = error as Error & { code: string };
+      unsupported = { name, code, message };
     }
     return {
       request: [...(plan.actions.filter((action) => action.type === 'write').at(-1) as { data: Uint8Array }).data],
@@ -1552,7 +1554,11 @@ test('the compiled SDK builds a Brother status plan and decodes the reply', asyn
   expect(probe.validate).toBe('brother-status32');
   expect(probe.raster).toBe(false);
   expect(probe.status).toEqual({ width: 62, length: 29, type: 'die-cut', errors: ['no media'] });
-  expect(probe.unsupported).toMatch(/does not support/);
+  expect(probe.unsupported).toEqual({
+    name: 'PrinterModuleError',
+    code: 'printer.status_unsupported',
+    message: 'This printer cannot report its status.',
+  });
 });
 
 test('the compiled SDK queries Phomemo status and decodes notification frames', async ({ page }) => {
@@ -1827,13 +1833,15 @@ test('the compiled SDK drops the pacing when the transport streams and rejects u
     return {
       paced: await bytes({}),
       streamed: await bytes({ streaming: true }),
-      compression: await bytes({ streaming: true, lzo: true }).catch(String),
+      compression: await bytes({ streaming: true, lzo: true }).catch(
+        (error: Error & { code: string }) => `${error.code}: ${error.message}`,
+      ),
     };
   });
   expect(probe.paced.delay).toBe(20);
   expect(probe.streamed.delay).toBe(0);
   expect(probe.streamed.length).toBe(probe.paced.length);
-  expect(probe.compression).toContain('LZO compression is not qualified');
+  expect(probe.compression).toBe('plan.unsupported: The printer does not support this print setting.');
 });
 
 test('a dialog the app mounts outside the editor still carries its styling', async ({ page }) => {
