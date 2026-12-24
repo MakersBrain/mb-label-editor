@@ -168,6 +168,22 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   the page's first call does not compile the module's functions; an instance
   whose first calls give other results is no inline host. The engine exports
   `evaluationContextJson`.
+- The engine worker validates v6 documents in the Studio module
+  (`validateV6` of the worker SDK, typed as `Engine.validate`): the bytes of a
+  flat `.mbs.json` file or of a package's `document.json` resolve with the
+  document or with at most 100 `EngineError`s of the validation's codes, and
+  the call rejects only with an `EngineError`. Nothing calls it before E3.
+  A document over 16 MiB reaches the worker and the module as its first
+  16 MiB and one byte, which the module refuses with the same
+  `document.too_large` result, so the module's memory does not grow with it.
+  `/engine` exports the engine contract (`engine.ts`): `Engine`,
+  `PrinterClient`, `EngineError`, `isEngineError`, `crashedError`, their
+  request and result types and the worker message types. Those types name
+  the v6 model types (`StudioDocument` and others), which no entry point
+  exports until E3. `createPrinterSdk`, `createWorkerSdk` and
+  `startWorkerSdk` return a `BrowserSdk` with `validateV6`
+  (`StudioValidator`). Both are provisional: E3 replaces them with the
+  `Engine` object, whose `validate` this is.
 
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.
