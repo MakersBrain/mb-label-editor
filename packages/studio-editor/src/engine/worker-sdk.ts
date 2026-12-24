@@ -326,6 +326,9 @@ export async function compileModule(source: Response | PromiseLike<Response>): P
  * module whose functions are compiled already, and its first calls do not stall it (spike S3). In E2 the inline host
  * makes one call as it starts, `buildInfo`; the calls E3 and E4 give it (`evaluate`, `measureText`) join the warm-up
  * then. A call that fails has compiled what it ran all the same.
+ *
+ * Until then this is a placeholder: `createInlineHost` only calls `buildInfo` again, which the worker's start ran
+ * already. It holds the place where E2-39 and E4 add the inline host's calls, so the page never meets a cold one.
  */
 function warmUp(studio: StudioSdkWasm): void {
   try {

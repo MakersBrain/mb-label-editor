@@ -391,8 +391,9 @@ export type HostOf<M extends InlineMethod | WorkerMethod> = M extends InlineMeth
 // Printer client
 
 /**
- * The stock a page was rendered for, which `plan` checks against the model's media: the page's own, as the printer
- * module's pages carry it (`MonoPage.media`, mb-printer-sdk E2-08), so a batch may mix pages.
+ * The stock a page was rendered for, as the printer module's pages carry it (`MonoPage.media`, mb-printer-sdk E2-08):
+ * lengths in micrometres, as `JobOptions.extraFeedBefore` names them. `plan` checks each page's own media against
+ * the model's.
  */
 export interface PageMedia {
   width: Um;
