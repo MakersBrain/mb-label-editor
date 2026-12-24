@@ -5,8 +5,8 @@
 # WebKit builds do not speak its protocol. Its offline and Content-Security-Policy tests serve
 # the release build, so run `npm run build` first. Playwright starts the dev server in the
 # container on PLAYWRIGHT_PORT: 4561 by default, since a running Studio may hold 4173. The
-# workspace's sibling checkouts (mb-ui, the printer SDK) are linked relatively, so the parent
-# directory is mounted at its own path.
+# workspace's sibling checkouts (mb-ui, the printer and Studio SDKs) are linked relatively, so the
+# parent directory is mounted at its own path.
 set -eu
 cd "$(dirname "$0")/.."
 version=$(node -p "require('@playwright/test/package.json').version")

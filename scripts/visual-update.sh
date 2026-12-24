@@ -3,7 +3,8 @@
 # Renders the visual baselines inside the Playwright image pinned to the
 # installed Playwright version, so the PNGs come from the same Linux Chromium
 # CI compares against. The workspace's sibling checkouts (mb-ui, the printer
-# SDK) are linked relatively, so the parent directory is mounted at its own path.
+# and Studio SDKs) are linked relatively, so the parent directory is mounted
+# at its own path.
 set -eu
 cd "$(dirname "$0")/.."
 version=$(node -p "require('@playwright/test/package.json').version")
