@@ -72,7 +72,8 @@ test('the page compiles only the printer module, and instantiates the Studio mod
   withholdModule,
 }) => {
   // Every way the page could compile a module, by URL where it streams one, and each instantiation of a compiled one:
-  // of a module the page compiled itself (`own`), or of another (`posted`).
+  // of a module the page compiled itself (`own`), or of another (`posted`). The constructors count too: wasm-bindgen's
+  // `initSync` compiles with `new WebAssembly.Module(bytes)` and instantiates with `new WebAssembly.Instance`.
   await page.addInitScript(() => {
     const seen = ((
       window as unknown as { __mbWasm: { compiled: string[]; instantiated: { own: number; posted: number } } }
@@ -111,6 +112,14 @@ test('the page compiles only the printer module, and instantiates the Studio mod
     WebAssembly.Module = new Proxy(WebAssembly.Module, {
       construct(target, args: [BufferSource]) {
         seen.compiled.push('Module');
+        const module = new target(...args);
+        own.add(module);
+        return module;
+      },
+    });
+    WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
+      construct(target, args: [WebAssembly.Module, WebAssembly.Imports?]) {
+        seen.instantiated[own.has(args[0]) ? 'own' : 'posted']++;
         return new target(...args);
       },
     });
