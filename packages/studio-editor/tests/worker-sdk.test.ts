@@ -77,10 +77,10 @@ function fakeWasm(): FakeWasm {
       pixels: new Uint8Array(1),
       media: { widthUm: 1_000, heightUm: 125, continuous: false },
     })),
-    plan: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
+    plan: vi.fn(() => ({ protocol: 'brother', actions: [] })),
     executePlan: vi.fn(),
     mediaPresets: vi.fn(() => '[]'),
-    statusPlan: vi.fn(() => JSON.stringify({ protocol: 'brother', actions: [] })),
+    statusPlan: vi.fn(() => ({ actions: [], protocol: 'brother' })),
     parseStatus: vi.fn(() => '{}'),
     printerCapabilities: vi.fn(() => JSON.stringify(PRINTERS)),
     normalizePdf: vi.fn(() => '[]'),
@@ -170,7 +170,7 @@ describe('createWorkerSdk and serveEngine', () => {
     const planned: SdkMonoPage[][] = [];
     page.plan.mockImplementation((_: string, pages: SdkMonoPage[]) => {
       planned.push(pages);
-      return JSON.stringify({ protocol: 'brother', actions: [] });
+      return { protocol: 'brother', actions: [] };
     });
     const document = defaultDocument();
     expect(await sdk.plan(document, printer, { copies: 1 })).toMatchObject({ protocol: 'brother' });

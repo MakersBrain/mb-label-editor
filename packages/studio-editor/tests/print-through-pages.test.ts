@@ -7,6 +7,7 @@ import * as printerNode from '@makersbrain/printer-sdk/node';
 import * as studioNode from '@makersbrain/studio-sdk/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { batchJobs, MAX_PLAN_BYTES, pageBytes, refusesBatch } from '../src/engine/batch-jobs.js';
+import { PrinterModuleError } from '../src/engine/printer-error.js';
 import {
   createPrinterMethods,
   createPrinterSdk,
@@ -14,9 +15,11 @@ import {
   type BrowserSdk,
   type PrinterSdkWasm,
   type SdkMonoPage,
+  type SdkProtocolPlan,
   type StudioSdkWasm,
 } from '../src/engine/printer-sdk-adapter.js';
-import { adaptSdkProtocolPlan, type PrinterDefinition, type SdkPlanAction } from '../src/engine/sdk-types.js';
+import { toSdkPlanJson } from '../src/engine/sdk-executor.js';
+import { adaptSdkProtocolPlan, type PrinterDefinition } from '../src/engine/sdk-types.js';
 import { StudioSdkError } from '../src/engine/studio-errors.js';
 import { createWorkerSdk, serveEngine } from '../src/engine/worker-sdk.js';
 import { defaultDocument, type LabelDocument } from '../src/model/model.js';
@@ -37,16 +40,24 @@ import { defaultDocument, type LabelDocument } from '../src/model/model.js';
  * document and the Studio module the record's document
  * JSON in its place, so the module renders exactly the record's input; for the v5 corpus that JSON is what
  * `toThermalDocument` writes for the editor's document, which `npm run check:v5-corpus` checks byte for byte at the
- * pin. The plan must have the record's length and SHA-256, or the record's error text. A document that does not render
+ * pin. The plan must have the record's length and SHA-256, or the record's error. A document that does not render
  * fails with the Studio module's error (story E2-36): the code the record's text stands for in the Studio SDK's
  * `fixtures/engine-errors.json`, with that code's message, which the editor now shows in its place. A batch the printer module
  * refuses whatever its pages show is refused before any render (`refusesBatch`), and a batch over the page bytes of
  * one `plan` call is split into jobs (`batchJobs`).
  *
+ * Since story E2-37 the printer module's `plan` returns the plan with each write's bytes as a `Uint8Array`, and
+ * refuses with the wire error of the architecture review plan (8.2), which the adapter throws as a
+ * `PrinterModuleError`. So the test writes each plan back as the plan JSON the module returned before, each write as a
+ * JSON array of numbers, before it hashes it, and checks that the editor executes that very JSON (`toSdkPlanJson`).
+ * A recorded error text names its code through the printer SDK's `fixtures/printer-errors.json`, whose cases give
+ * the text each code stands for; an error of the Studio module keeps its text. The records stay the reference.
+ *
  * Each fixture is read from the SDK checkout its linked package is built from, so it always belongs to the build under
  * test: the plan records, the documents they name and the WASM goldens from the Studio SDK (in CI, the checkout at
- * `.github/studio-sdk-ref`), which holds them since story E2-13, and `fixtures/protocol/page-plans.json` from the
- * printer SDK (the checkout at `.github/printer-sdk-ref`), which keeps it after E2-22 removed its Studio fixtures.
+ * `.github/studio-sdk-ref`), which holds them since story E2-13, and `fixtures/protocol/page-plans.json` and
+ * `fixtures/printer-errors.json` from the printer SDK (the checkout at `.github/printer-sdk-ref`), which keeps the
+ * first after E2-22 removed its Studio fixtures.
  */
 
 interface PlanRecord {
@@ -83,6 +94,16 @@ const printerFixture = (path: string) => readFileSync(join(printerSdkRoot, path)
 const fixture = (path: string) => readFileSync(join(studioSdkRoot, path), 'utf8');
 const records = (JSON.parse(fixture('fixtures/thermal-plan/records.json')) as { records: PlanRecord[] }).records;
 const pagePlans = (JSON.parse(printerFixture('fixtures/protocol/page-plans.json')) as { cases: PagePlanCase[] }).cases;
+const printerErrors = JSON.parse(printerFixture('fixtures/printer-errors.json')) as {
+  codes: { code: string; message: string }[];
+  cases: { text: string; error: { code: string } }[];
+};
+/** The code of the printer module's error that a recorded error text stands for (story E2-37). */
+function printerErrorCode(text: string): string {
+  const found = printerErrors.cases.find((test) => test.text === text);
+  if (!found) throw new Error(`No case of printer-errors.json has the text ${JSON.stringify(text)}`);
+  return found.error.code;
+}
 /** The code each text the Studio module threw before story E2-36 stands for, and each code's message. */
 const engineErrors = JSON.parse(fixture('fixtures/engine-errors.json')) as {
   codes: { code: string; message: string }[];
@@ -90,6 +111,35 @@ const engineErrors = JSON.parse(fixture('fixtures/engine-errors.json')) as {
 };
 const codeOfText = new Map(engineErrors.cases.map((test) => [test.text, test.error.code]));
 const messageOf = new Map(engineErrors.codes.map(({ code, message }) => [code, message]));
+/**
+ * Checks that `error` is the recorded error `text`, by code: the printer module's error of the code the text stands
+ * for in the printer SDK's `printer-errors.json` (story E2-37), or the Studio module's of the code it stands for in
+ * the Studio SDK's `engine-errors.json` (story E2-36), each with its code's fixed message.
+ */
+function expectRecordedError(error: unknown, text: string) {
+  if (error instanceof PrinterModuleError) {
+    const code = printerErrorCode(text);
+    expect(error.code).toBe(code);
+    expect(error.message).toBe(printerErrors.codes.find((item) => item.code === code)?.message);
+  } else if (error instanceof StudioSdkError) {
+    expect(error.code).toBe(codeOfText.get(text));
+    expect(String(error)).toBe(messageOf.get(error.code));
+  } else {
+    expect(String(error)).toBe(text);
+  }
+}
+/** What `call` throws. */
+function thrown(call: () => unknown): unknown {
+  try {
+    call();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('The call did not throw.');
+}
+/** The plan JSON of a plan of the printer module: each write's bytes as a JSON array of numbers. */
+const planJson = (plan: SdkProtocolPlan) =>
+  JSON.stringify(plan, (_key, value: unknown) => (value instanceof Uint8Array ? Array.from(value) : value));
 const goldens = (
   JSON.parse(fixture('fixtures/wasm/render-goldens.json')) as { cases: { name: string; document: unknown }[] }
 ).cases;
@@ -116,7 +166,7 @@ const printerModule = printerNode as unknown as PrinterSdkWasm;
 interface Seen {
   rendered: string[];
   pages: SdkMonoPage[];
-  plans: { model: string; pages: SdkMonoPage[]; options: string; text?: string }[];
+  plans: { model: string; pages: SdkMonoPage[]; options: string; plan?: SdkProtocolPlan; text?: string }[];
 }
 let seen: Seen;
 /**
@@ -139,8 +189,10 @@ const recordingPrinters: PrinterSdkWasm = {
   plan(model, pages, options) {
     const call: Seen['plans'][number] = { model, pages, options };
     seen.plans.push(call);
-    call.text = printerModule.plan(model, pages, options);
-    return call.text;
+    call.plan = printerModule.plan(model, pages, options);
+    // Today's plan JSON, rebuilt from the bytes (story E2-37).
+    call.text = planJson(call.plan);
+    return call.plan;
   },
 };
 const sdk: BrowserSdk = createPrinterSdk(recordingStudio, recordingPrinters);
@@ -215,7 +267,7 @@ async function newPath(record: PlanRecord, sdk: BrowserSdk) {
         : await sdk.plan(standIn(record.documents[0]), printer, options);
     return { plan, seen };
   } catch (error) {
-    return { error: String(error), code: error instanceof StudioSdkError ? error.code : undefined, seen };
+    return { error: error as unknown, failed: true, seen };
   }
 }
 
@@ -252,19 +304,18 @@ describe.each([
         record.call === 'batch' ? JSON.stringify({ ...JSON.parse(record.options), batch: true }) : record.options,
       );
     }
-    if ('error' in record.plan && after.code !== undefined) {
-      // A document that does not render: the code of the text the record holds, and the code's message.
-      expect(after.seen.plans).toEqual([]);
-      expect(after.code).toBe(codeOfText.get(record.plan.error));
-      expect(after.error).toBe(messageOf.get(after.code));
-    } else if ('error' in record.plan) {
-      expect(after.error).toBe(record.plan.error);
+    if ('error' in record.plan) {
+      expect('failed' in after).toBe(true);
+      // A document that does not render fails before the plan (story E2-36).
+      if ('error' in after && after.error instanceof StudioSdkError) expect(after.seen.plans).toEqual([]);
+      expectRecordedError(after.error, record.plan.error);
     } else {
-      expect(after.error).toBeUndefined();
-      const text = after.seen.plans[0].text!;
-      expect(outcome(text)).toEqual(record.plan);
-      const parsed = JSON.parse(text) as { protocol: string; source_commit?: string; actions: SdkPlanAction[] };
-      expect(after.plan).toEqual(adaptSdkProtocolPlan(parsed.protocol, parsed.actions, parsed.source_commit));
+      expect('failed' in after).toBe(false);
+      const [{ plan, text }] = after.seen.plans;
+      expect(outcome(text!)).toEqual(record.plan);
+      expect(after.plan).toEqual(adaptSdkProtocolPlan(plan!.protocol, plan!.actions, plan!.source_commit));
+      // The editor executes the recorded plan byte for byte: `executePlan` gets this JSON.
+      expect(toSdkPlanJson(after.plan!)).toBe(text);
     }
   });
 
@@ -299,7 +350,7 @@ describe.each([
     expect(after.seen.pages.every((page) => page.kind === 'mono' && page.pixels instanceof Uint8Array)).toBe(true);
   });
 
-  it('refuses a batch of more documents than a job takes by count, with the recorded text, rendering none', async () => {
+  it('refuses a batch of more documents than a job takes by count, with the recorded error, rendering none', async () => {
     const record: PlanRecord = {
       name: 'batch of 1,001',
       call: 'batch',
@@ -309,7 +360,7 @@ describe.each([
       plan: { error: 'batch document count exceeds processing limit' },
     };
     const after = await newPath(record, sdk);
-    expect(after.error).toBe('batch document count exceeds processing limit');
+    expectRecordedError(after.error, 'batch document count exceeds processing limit');
     expect(after.seen.rendered).toEqual([]);
     expect(after.seen.plans).toHaveLength(1);
     expect(after.seen.plans[0].pages).toHaveLength(1_001);
@@ -325,7 +376,7 @@ describe.each([
       1,
       'printer protocol does not support native variable-raster batches',
     ],
-  ])('refuses %s with the recorded text, rendering none', async (_, model, count, copies, error) => {
+  ])('refuses %s with the recorded error, rendering none', async (_, model, count, copies, error) => {
     const record: PlanRecord = {
       name: 'refused',
       call: 'batch',
@@ -335,7 +386,7 @@ describe.each([
       plan: { error },
     };
     const after = await newPath(record, sdk);
-    expect(after.error).toBe(error);
+    expectRecordedError(after.error, error);
     expect(after.seen.rendered).toEqual([]);
   });
 });
@@ -389,8 +440,10 @@ describe('the pages one batch job holds', () => {
     // A printer that cannot batch is refused once the pages are read, so nothing is planned from 50 MB of them.
     const read = (count: number) => () =>
       printerModule.plan('m110', Array<SdkMonoPage>(count).fill(page), JSON.stringify({ copies: 1, batch: true }));
-    expect(read(231)).toThrow('pages exceed processing limit');
-    expect(read(230)).toThrow('printer protocol does not support native variable-raster batches');
+    expect(thrown(read(231))).toMatchObject({ code: printerErrorCode('pages exceed processing limit') });
+    expect(thrown(read(230))).toMatchObject({
+      code: printerErrorCode('printer protocol does not support native variable-raster batches'),
+    });
   });
 
   it('keeps the order, leaves a small batch whole and gives a page over the limit its own job', () => {
@@ -423,7 +476,10 @@ describe('the pages one batch job holds', () => {
       printerModule,
     );
     const small = [label(62, 29, 300), label(29, 90, 300)];
-    await expect(counting.planBatch!(small, brother(), { copies: 1 })).rejects.toThrow(/mixed|media/i);
+    await expect(counting.planBatch!(small, brother(), { copies: 1 })).rejects.toMatchObject({
+      name: 'PrinterModuleError',
+      code: 'plan.batch_mixed',
+    });
     expect(renders).toBe(0);
   });
 });
