@@ -279,12 +279,16 @@ async function testEnginePrecache(url) {
   const nextKey = `${cacheKey}-r${release}`;
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
   const deadline = Date.now() + 30000;
-  let rebuilt = await cacheContents(page);
-  while (Object.keys(rebuilt).join() !== nextKey) {
-    if (Date.now() > deadline) throw new Error(`the rebuilt worker did not replace the cache: ${Object.keys(rebuilt)}`);
+  // Wait on the cache names alone: cacheContents opens each cache it lists, and opening one that activate has just
+  // deleted creates it again, so polling it could keep the old cache alive.
+  const cacheNames = () => page.evaluate(() => caches.keys());
+  let names = await cacheNames();
+  while (names.join() !== nextKey) {
+    if (Date.now() > deadline) throw new Error(`the rebuilt worker did not replace the cache: ${names}`);
     await page.waitForTimeout(100);
-    rebuilt = await cacheContents(page);
+    names = await cacheNames();
   }
+  const rebuilt = await cacheContents(page);
   if (missing(rebuilt[nextKey], next).length) {
     throw new Error(`the rebuild dropped precached files: ${missing(rebuilt[nextKey], next).join(', ')}`);
   }
