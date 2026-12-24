@@ -28,6 +28,7 @@ import {
   type ZoneBatchOptions,
 } from './materialization.js';
 import { fromSdkDocument, toSdkDocument, toThermalDocument } from './sdk-document.js';
+import { withStudioErrors } from './studio-errors.js';
 import { sdkPlanExecutor, type SdkExecutePlan } from './sdk-executor.js';
 import {
   adaptSdkProtocolPlan,
@@ -240,10 +241,13 @@ export function createPrintMethods(renderer: PageRenderer, planner: PagePlanner)
 
 /**
  * The methods of the Studio module alone, with the page render of a print: the engine worker's (story E2-34). Each
- * keeps its own cache of extracted La Poste stamps.
+ * keeps its own cache of extracted La Poste stamps. What the module throws, its wire error, leaves as a
+ * `StudioSdkError` (story E2-36), or as a `DocumentMaterializationError` for a materialization.
  */
-export function createStudioMethods(studio: StudioSdkWasm, options: PrinterSdkOptions = {}): StudioMethods {
+export function createStudioMethods(module: StudioSdkWasm, options: PrinterSdkOptions = {}): StudioMethods {
   const { diagnostics, onCall } = options;
+  // Each function throws its wire error as a `StudioSdkError` (story E2-36).
+  const studio = withStudioErrors(module);
   // Extracted stamps are kept for the slot picker; bounded and packed so repeated inspection cannot grow without limit.
   const stampCache = new Map<string, Stamp>();
   const STAMP_CACHE_LIMIT = 8;

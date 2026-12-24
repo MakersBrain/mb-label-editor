@@ -23,17 +23,19 @@
  *   adapter on the page took both. So the page copies the arguments into plain arrays and objects, reading them as
  *   the adapter would, and sends each stamp beside them with the path of its document; the worker attaches it again
  *   under the symbol before it calls the adapter. Nothing in the arguments themselves is renamed or read as a stamp.
- * - **Errors**, with today's text until E2-36 gives them fixed messages (question 9). The adapter throws
- *   `DocumentMaterializationError`s, `ContinuousMediaError`s, other `Error`s (some with the SDK's `code`, such as the
- *   sheet errors; some built-in, such as a `TypeError` or a `DOMException` from the canvas) and the Rust error's
- *   text as a string. The worker sends each as an `EngineError` whose code names the kind (`v5.materialization.<code>`,
- *   `v5.continuous.<code>`, `v5.error.<code>`, `v5.js.<name>`, `v5.dom.<name>`, `v5.error`, `v5.text`) and whose
- *   message is the thrown message, and the page throws the same kind again: the class with its `code`, the built-in
- *   class of that name, an `Error`, or the string itself, so `String(error)` reads as it did. A string stays a string
- *   because two call sites read the difference (`LaPostePanel.svelte` shows `String(error)`, the Sheets review shows
- *   only an `Error`'s message). The host's own `engine.cancelled` becomes an `AbortError`, as on the page
- *   (`callCancelled`). Anything else, and `engine.unknown`, become an `Error` with the code's message, so no call site
- *   shows "[object Object]". `DocumentMaterializationError.details` does not cross: nothing reads it.
+ * - **Errors.** The Studio module throws the wire error of a code with its fixed message (story E2-36), which the
+ *   adapter throws as a `StudioSdkError` (`studio-errors.ts`), or as a `DocumentMaterializationError` with the
+ *   editor's own message for a materialization. The worker sends a `StudioSdkError` as the `EngineError` it was, and
+ *   the page throws a `StudioSdkError` again, whose message, and `String(error)`, is the code's message (question 9).
+ *   The adapter also throws `DocumentMaterializationError`s, `ContinuousMediaError`s, other `Error`s (some with a
+ *   `code`; some built-in, such as a `TypeError` or a `DOMException` from the canvas) and strings. The worker sends each
+ *   as an `EngineError` whose code names the kind (`v5.materialization.<code>`, `v5.continuous.<code>`,
+ *   `v5.error.<code>`, `v5.js.<name>`, `v5.dom.<name>`, `v5.error`, `v5.text`) and whose message is the thrown
+ *   message, and the page throws the same kind again: the class with its `code`, the built-in class of that name, an
+ *   `Error`, or the string itself, so `String(error)` reads as it did. The host's own `engine.cancelled` becomes an
+ *   `AbortError`, as on the page (`callCancelled`). Anything else, and `engine.unknown`, become an `Error` with the
+ *   code's message, so no call site shows "[object Object]". `DocumentMaterializationError.details` does not cross:
+ *   nothing reads it.
  * - **Cancellation** (story E2-30). The preview's and the batches' methods take a last `SdkCall` (`CALL_PARAMETERS`),
  *   which stays on the page: its `signal` cancels the host call, so a stale call still queued never reaches the
  *   module, and the page's promise rejects at once. A long job is a loop of such calls on the page (a chunk of a batch
@@ -101,6 +103,7 @@ import {
   type StudioSdkWasm,
 } from './printer-sdk-adapter.js';
 import type { SdkCall, SheetDiagnostic } from './sdk-types.js';
+import { STUDIO_ERROR_CODES, StudioSdkError } from './studio-errors.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Errors
@@ -112,6 +115,8 @@ const MATERIALIZATION = 'v5.materialization.';
 const CONTINUOUS = 'v5.continuous.';
 const JS = 'v5.js.';
 const DOM = 'v5.dom.';
+/** The codes of the Studio module's own errors, which cross as they are (story E2-36). */
+const STUDIO_CODES: ReadonlySet<string> = new Set(STUDIO_ERROR_CODES);
 /** The longest message `isEngineError` accepts. */
 const MAX_MESSAGE = 1_024;
 
@@ -163,11 +168,16 @@ const wireError = (code: string, message: string): EngineError => ({
 });
 
 /**
- * The `EngineError` the worker answers with for a value the v5 adapter threw: its kind in the code, its message as
- * it is (cut to 1,024 characters, the most the wire carries). A code the wire cannot carry falls back to the kind
- * without it; a value of no known kind becomes `engine.unknown`.
+ * The `EngineError` the worker answers with for a value the v5 adapter threw. The Studio module's own error (a
+ * `StudioSdkError`) is the wire error it was. Any other has its kind in the code and its message as it is (cut to 1,024
+ * characters, the most the wire carries). A code the wire cannot carry falls back to the kind without it; a value of no
+ * known kind becomes `engine.unknown`.
  */
 function adapterEngineError(error: unknown): EngineError {
+  if (error instanceof StudioSdkError) {
+    const wire = error.toEngineError();
+    if (isEngineError(wire) && STUDIO_CODES.has(wire.code)) return wire;
+  }
   let kind: string;
   let code: string | undefined;
   let message: string;
@@ -201,9 +211,14 @@ function builtIn(name: string, message: string): Error {
   return typeof Class === 'function' ? new Class(message) : Object.assign(new Error(message), { name });
 }
 
-/** What the page throws for an error from the worker: the kind the adapter threw there, with the same message. */
+/**
+ * What the page throws for an error from the worker: the kind the adapter threw there, with the same message, and a
+ * `StudioSdkError` for the Studio module's own error.
+ */
 function adapterThrown(error: EngineError): unknown {
   const { code, message } = error;
+  if (STUDIO_CODES.has(code)) return new StudioSdkError(error);
+  // The Studio module no longer throws strings (story E2-36): only an adapter or test that throws one reaches this.
   if (code === TEXT) return message;
   if (code === cancelledError().code) return callCancelled();
   if (code.startsWith(MATERIALIZATION)) return new DocumentMaterializationError(code.slice(MATERIALIZATION.length));
