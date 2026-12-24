@@ -28,14 +28,25 @@
  *   longest ago. A call that names a key the worker lacks fails with `resource.missing` before the adapter runs; the
  *   page forgets the keys of that call, puts them again and retries once. A key that another failed call has already
  *   put again since this call was shared is not forgotten twice, so calls that fail together put each resource again
- *   once. A new worker starts empty, and the page gives it a new sender, which holds nothing (E2-32).
+ *   once. A module that answers `resource.missing` for a resource the call left to its store fails the call the same
+ *   way, with the field of the page's data. One that answers it for data the page did not empty (a version 5 document
+ *   that names stored bytes itself) gives the document's own error: the page retries only a `resource.missing` whose
+ *   field is the path of data it shared, and passes any other on as it is. A new worker starts empty, and the page
+ *   gives it a new sender, which holds nothing (E2-32).
  *
  * A resource's `sha256` is what its document says, not checked on the page (the module checks it). So a key stands
  * for the exact text the page put under it: the page shares a resource only when its data is the text it put under
  * that key, and sends a resource whose data differs, which only a damaged document has, as it is. A key is never put
  * twice with two texts: when the page drops a key from its own capped set, it puts that hash under a new key the next
  * time. The module holds the bytes of a hash once, and accepts the same bytes under it again without hashing them.
- * Every output is the one the module gives the document with its data.
+ *
+ * Every output is the one the module gives the document with its data, with two exceptions. A JSON syntax error after
+ * an emptied resource reports the column of the shorter text the module was given. And the module's 16 MiB input
+ * limit counts the base64 of the resources it reads from its store, but not other data the page empties: the copy of
+ * each embedded font's data in the editor-state extension (`editor-metadata.ts`), whose `fonts[]` the page shares
+ * too, so a document near the limit with embedded fonts may pass where it failed. The resources the adapter makes in
+ * the worker for a thermal render (the SVG of a fitted QR code or of text runs, `thermal-svg.ts`) carry their data,
+ * so the module hashes them on every call.
  */
 import type { EngineError } from './engine.js';
 
@@ -108,17 +119,21 @@ interface TextResource {
 
 /**
  * Each resource of `resources[]` and `fonts[]` in `value`, at any depth, whose `sha256` is 64 lower-case hex digits
- * and whose data is base64 text of at least `minLength` characters.
+ * and whose data is base64 text of at least `minLength` characters. The `dataBase64` of a resource in an object whose
+ * numeric `version` is below 5 is left out: the module reads only a version 5 document's empty `dataBase64` from its
+ * store, and a version 4 one's as an empty resource. The editor's own document, version 4 too, names its data `data`.
  */
 function textResources(value: unknown, minLength: number, found: TextResource[] = [], path: WirePath = []) {
   if (Array.isArray(value)) value.forEach((item, index) => textResources(item, minLength, found, [...path, index]));
-  else if (isPlainObject(value))
+  else if (isPlainObject(value)) {
+    const readsStore = !(typeof value.version === 'number' && value.version < 5);
     for (const key of Object.keys(value)) {
       const item = value[key];
       if (RESOURCE_LISTS.has(key) && Array.isArray(item))
         item.forEach((entry, index) => {
           if (!isPlainObject(entry) || typeof entry.sha256 !== 'string' || !SHA256.test(entry.sha256)) return;
           for (const dataKey of DATA_KEYS) {
+            if (dataKey === 'dataBase64' && !readsStore) continue;
             const data = entry[dataKey];
             if (typeof data === 'string' && data.length >= minLength)
               found.push({ owner: entry, dataKey, sha256: entry.sha256, data, path: [...path, key, index, dataKey] });
@@ -126,6 +141,7 @@ function textResources(value: unknown, minLength: number, found: TextResource[] 
         });
       else textResources(item, minLength, found, [...path, key]);
     }
+  }
   return found;
 }
 
@@ -342,17 +358,20 @@ export function createResourceSender(budget = RESOURCE_STORE_BUDGET): ResourceSe
 // ---------------------------------------------------------------------------------------------------------------
 // Worker
 
+/** The most bytes the module stores for one resource; it refuses more with `resource.too_large`. */
+const MAX_RESOURCE_BYTES = 50 * 1024 * 1024;
+
 /** The function of the Studio module that the worker's store puts each resource with (story E2-35). */
 export interface ResourceModule {
   putResource(sha256: string, mediaType: string, bytes: Uint8Array): void;
 }
 
 /**
- * What a call shared, for `strip`: by `sha256`, the key of each resource left to the module's store, and the data of
- * each the worker wrote back.
+ * What a call shared, for `strip` and `missing`: by `sha256`, the key and the path of each resource left to the
+ * module's store, and the data of each the worker wrote back.
  */
 export interface ReceivedCall {
-  stored: Map<string, string>;
+  stored: Map<string, { key: string; path: WirePath }>;
   text: Map<string, { key: string; data: string }>;
 }
 /** The worker's side: the keys whose bytes the module holds, and what the worker keeps of its own. */
@@ -367,10 +386,11 @@ export interface ResourceStore {
   /** Lists, in `value` (a result the worker owns), each resource the call shared, emptying the data written back. */
   strip(value: unknown, call: ReceivedCall): WireResource[];
   /**
-   * Forgets that the module holds what `call` left to its store, after the module answered `resource.missing`, so
-   * the page's put on the retry reaches it again.
+   * The worker's own `resource.missing` for the resource of `sha256`, after the module answered `resource.missing`
+   * for it, where `call` left that resource to the module's store: the page puts it again and retries. `undefined`
+   * where the call did not, so the module's answer is the document's own.
    */
-  forget(call: ReceivedCall): void;
+  missing(call: ReceivedCall, sha256: string | undefined): EngineError | undefined;
 }
 
 const isResourceError = (error: unknown) =>
@@ -418,8 +438,9 @@ export function createResourceStore(module: ResourceModule, budget = RESOURCE_ST
   // The byte arguments, and the text the module refused, which the worker writes back itself.
   const kept = new Lru<string | Uint8Array>(budget);
   const put = (key: string, data: string, mediaType: string) => {
-    const bytes = canonicalBytes(data);
-    if (bytes)
+    // Bytes over the module's limit are refused there; refused here, they never grow its memory.
+    const bytes = (data.length / 4) * 3 - 2 > MAX_RESOURCE_BYTES ? undefined : canonicalBytes(data);
+    if (bytes && bytes.byteLength <= MAX_RESOURCE_BYTES)
       try {
         module.putResource(key.slice(0, 64), mediaType, bytes);
         held.add(key);
@@ -437,7 +458,7 @@ export function createResourceStore(module: ResourceModule, budget = RESOURCE_ST
         if (typeof data !== 'string') kept.set(key, data, data.byteLength);
         else put(key, data, mediaTypeAt(args, shared.find((entry) => entry.key === key)?.path ?? []));
       }
-      const stored = new Map<string, string>();
+      const stored: ReceivedCall['stored'] = new Map();
       const text = new Map<string, { key: string; data: string }>();
       const used = new Set<string>();
       for (const { path, key } of shared) {
@@ -447,7 +468,7 @@ export function createResourceStore(module: ResourceModule, budget = RESOURCE_ST
         if (held.has(key)) {
           // Left empty: the module reads it from its store.
           if (sha256 === undefined) throw resourceMissingError(path);
-          stored.set(sha256, key);
+          stored.set(sha256, { key, path });
           continue;
         }
         const data = kept.get(key);
@@ -465,7 +486,7 @@ export function createResourceStore(module: ResourceModule, budget = RESOURCE_ST
       if (!stored.size && !text.size) return stripped;
       for (const resource of textResources(value, 0)) {
         if (resource.data === '') {
-          const key = stored.get(resource.sha256);
+          const key = stored.get(resource.sha256)?.key;
           if (key !== undefined) stripped.push({ path: resource.path, key });
           continue;
         }
@@ -476,8 +497,9 @@ export function createResourceStore(module: ResourceModule, budget = RESOURCE_ST
       }
       return stripped;
     },
-    forget({ stored }) {
-      for (const key of stored.values()) held.delete(key);
+    missing({ stored }, sha256) {
+      const entry = sha256 === undefined ? undefined : stored.get(sha256);
+      return entry && resourceMissingError(entry.path);
     },
   };
 }

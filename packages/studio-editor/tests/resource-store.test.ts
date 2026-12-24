@@ -418,6 +418,25 @@ describe('resources sent to the engine worker once', () => {
     expect(traffic.sent[0]).toBeLessThanOrEqual(4_096);
   });
 
+  it("passes on, without a retry, a module's resource.missing for data the page did not empty", async () => {
+    const module = spied();
+    const { sdk } = connect(module);
+    // A resource without data that names bytes no one put: the page shares nothing, and the module's answer is the
+    // document's own.
+    const document = label();
+    document.resources[0].data = '';
+    document.resources[0].sha256 = '1'.repeat(64);
+    const error = await sdk.validate(document).catch((thrown: unknown) => thrown);
+    const inline = await createPrinterSdk(wasm, printerModule)
+      .validate(document)
+      .catch((thrown: unknown) => thrown);
+    expect(inline).toMatchObject({ code: 'resource.missing', details: { field: '/resources/0/dataBase64' } });
+    // Its message, as the page shows every error of the engine's, not `engine.unknown`'s, and no retry.
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe((inline as { message: string }).message);
+    expect(module.validateDocument).toHaveBeenCalledOnce();
+  });
+
   it('writes back the data the module refuses, so the module reads the document as it would with its data', async () => {
     const module = spied();
     const { sdk, traffic } = connect(module);
@@ -563,6 +582,26 @@ describe('resources sent again', () => {
 });
 
 describe('the store on each side', () => {
+  it("leaves the dataBase64 of a version 4 document in the arguments, and shares a version 5 one's", () => {
+    const sender = createResourceSender();
+    const canonical = (version: number) => ({
+      version,
+      resources: [{ id: 'a', mediaType: 'image/png', sha256: 'f'.repeat(64), dataBase64: 'AAAA' }],
+    });
+    const v4 = [canonical(4)];
+    expect(sender.share(v4, new Map()).resources).toEqual({ puts: [], shared: [] });
+    expect(v4).toEqual([canonical(4)]);
+    // The editor's own document is version 4 too, and names its data `data`: that is shared.
+    const editor = [
+      { version: 4, resources: [{ id: 'a', mimeType: 'image/png', sha256: 'f'.repeat(64), data: 'AAAA' }] },
+    ];
+    expect(sender.share(editor, new Map()).resources.puts).toHaveLength(1);
+    const v5 = [canonical(5)];
+    expect(sender.share(v5, new Map()).resources.shared).toEqual([
+      { path: [0, 'resources', 0, 'dataBase64'], key: 'f'.repeat(64) },
+    ]);
+  });
+
   const resource = (sha: string, data: string) => ({
     resources: [{ id: sha, name: 'a.png', mimeType: 'image/png', sha256: sha, data }],
   });
