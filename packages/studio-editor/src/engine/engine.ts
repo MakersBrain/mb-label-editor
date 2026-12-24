@@ -12,12 +12,14 @@
  *   (`PrinterWorkerMethod`), and every other method on the page (`PrinterPageMethod`), because `execute` drives the
  *   page's transports (Web Bluetooth, WebUSB, Web Serial, the local agent). A print is one worker call,
  *   `Engine.planPrint`, which renders the job's pages and plans them where both modules are, so the pages never
- *   cross to the page. The worker compiles the printer module and posts it to the page in a message of its own
- *   (`EnginePrinterModule`), which the page instantiates instead of compiling it.
+ *   cross to the page. Today's v5 path sends the documents in page-driven parts instead: `renderPrintPart` for each
+ *   part but the last, `planPrintPart` for the last, which also plans, and `dropPrint` where the job fails or is
+ *   cancelled (`worker-sdk.ts`). The worker compiles the printer module and posts it to the page in a message of its
+ *   own (`EnginePrinterModule`), which the page instantiates instead of compiling it.
  * - `HostMessage` is the worker message envelope, generic over a method table; `EngineMessage` is its instance for
- *   the engine's worker methods, with the printer module's message. It carries only structured-clone data and transferable buffers: `IsStructuredClone`
- *   states the rule, and tests/engine-contract.test.ts checks it for every message. `host.ts` speaks it: a page
- *   client and a worker dispatcher (story E2-25).
+ *   the engine's worker methods, with the printer module's message. It carries only structured-clone data and
+ *   transferable buffers: `IsStructuredClone` states the rule, and tests/engine-contract.test.ts checks it for every
+ *   message. `host.ts` speaks it: a page client and a worker dispatcher (story E2-25).
  * - `EngineError` is the safe wire error of the architecture review plan (8.2), with `isEngineError`.
  *
  * mb-studio-sdk's `docs/engine-api.md` names the Rust function E2 exports for each method, describes the resource
@@ -641,11 +643,11 @@ export interface HostReady<Info extends BuildInfo = BuildInfo> {
   module?: WebAssembly.Module;
 }
 /**
- * Engine worker to page, once, before `ready` (story E2-45a): the printer module, compiled and warmed up by the
- * worker, for the page to instantiate for its printer methods (`PrinterPageMethod`), so the page never compiles it.
- * The worker posts it as soon as the module is ready, without waiting for the Studio module. `module` is absent
- * where the worker could not load or post it; the page then compiles the module itself, as it does where no such
- * message comes before `ready`.
+ * Engine worker to page, once (story E2-45a): the printer module, compiled and warmed up by the worker, for the page
+ * to instantiate for its printer methods (`PrinterPageMethod`), so the page never compiles it. The worker posts it as
+ * soon as the module is ready, before or after `ready`, which waits for neither. `module` is absent where the worker
+ * could not load or post it; the page then compiles the module itself, as it does where the worker could not start
+ * or stopped before the message came.
  */
 export interface EnginePrinterModule {
   type: 'printer-module';

@@ -5,8 +5,9 @@ import { test as base } from '@playwright/test';
  * The `test` of the specs that the project `chromium-module-withheld` of playwright.config.ts runs again with
  * `withholdModule`: the engine-worker spec and the direct-print ones. The page then receives neither module the engine
  * worker posts, as where a browser cannot post one (E2-29): `ready` comes without the Studio module, so the page has
- * no inline host (E2-34), and the printer module's message of its own never comes, so the page compiles the printer
- * module itself (E2-45a).
+ * no inline host (E2-34), and the printer module's message of its own comes without the printer module, so the page
+ * compiles the printer module itself (E2-45a). The message itself is kept: since `ready` no longer waits for the
+ * printer module, the page waits for that message, and a page that never got it would never make its printer side.
  */
 export const test = base.extend<{ withholdModule: boolean }>({
   withholdModule: [false, { option: true }],
@@ -17,8 +18,8 @@ export const test = base.extend<{ withholdModule: boolean }>({
 });
 
 /**
- * Hands each listener of a worker's messages its `ready` without the module, and none of its printer-module messages
- * (an init script).
+ * Hands each listener of a worker's messages its `ready` and its printer-module message without the module (an init
+ * script).
  */
 function withholdEngineModules() {
   type Listener = (this: Worker, event: MessageEvent) => unknown;
@@ -29,8 +30,8 @@ function withholdEngineModules() {
     if (!wrapper) {
       wrapper = function (this: Worker, event: MessageEvent) {
         const data = event.data as { type?: unknown; module?: unknown } | null;
-        if (data?.type === 'printer-module') return undefined;
-        if (data?.type !== 'ready' || !('module' in data)) return listener.call(this, event);
+        const posted = data?.type === 'ready' || data?.type === 'printer-module';
+        if (!posted || !('module' in data)) return listener.call(this, event);
         const { module: _module, ...withheld } = data;
         return listener.call(this, new MessageEvent('message', { data: withheld }));
       };

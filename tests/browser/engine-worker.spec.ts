@@ -13,9 +13,9 @@ import { serveRelease } from './release-server.js';
  *
  * Each module runs in its host (E2-34): the worker loads the Studio module, compiles it and posts it in `ready`, and the
  * page instantiates it as its inline host without compiling it (E2-29). Since E2-45a the worker compiles the printer
- * module too, the small printers-only build (E2-18), warms it up and posts it in a message of its own before `ready`;
- * the page instantiates it for the catalogue, the status and `execute`. A print renders and plans in the worker. The
- * project `chromium-module-withheld` of playwright.config.ts runs this spec again with `withholdModule`
+ * module too, the small printers-only build (E2-18), warms it up and posts it in a message of its own, apart from
+ * `ready`; the page instantiates it for the catalogue, the status and `execute`. A print renders and plans in the
+ * worker. The project `chromium-module-withheld` of playwright.config.ts runs this spec again with `withholdModule`
  * (./engine-fixture.ts): the page receives neither module, as where a browser cannot post one, and then has no inline
  * host and compiles the printer module itself.
  */
@@ -521,17 +521,17 @@ test('the worker answers ready, with the compiled module where the engine posts 
   expect(starts).toEqual([
     { type: 'ready', module: !withholdModule && READY_CARRIES_MODULE[browserName], code: undefined },
   ]);
-  // The printer module, compiled and warmed up, in a message of its own before `ready` (E2-45a).
-  const printerModule = (await engineMessages(page))
+  // The printer module, compiled and warmed up, in a message of its own, which `ready` does not wait for (E2-45a).
+  const posted = (await engineMessages(page))
     .filter(({ from, type }) => from === 'worker' && ['printer-module', 'ready'].includes(String(type)))
     .map(({ type, module }) => ({ type, module }));
-  expect(printerModule).toEqual(
-    withholdModule
-      ? [{ type: 'ready', module: false }]
-      : [
-          { type: 'printer-module', module: READY_CARRIES_MODULE[browserName] },
-          { type: 'ready', module: READY_CARRIES_MODULE[browserName] },
-        ],
+  const carries = !withholdModule && READY_CARRIES_MODULE[browserName];
+  expect(posted).toHaveLength(2);
+  expect(posted).toEqual(
+    expect.arrayContaining([
+      { type: 'printer-module', module: carries },
+      { type: 'ready', module: carries },
+    ]),
   );
 });
 

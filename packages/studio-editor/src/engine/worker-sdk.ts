@@ -13,10 +13,12 @@
  *
  * The worker compiles each module once (stories E2-29 and E2-45a). It compiles the printer module beside the Studio
  * module, makes the page's printer calls and a one-page plan on it (`warmUpPrinterMethods`), and posts it in a message
- * of its own (`EnginePrinterModule`) as soon as it is warm, before `ready`. It makes the inline host's calls once on
+ * of its own (`EnginePrinterModule`) as soon as it is warm, apart from `ready`, which does not wait for it. It makes
+ * the inline host's calls once on
  * the Studio module (`createInlineHost`) and posts it in `ready`. `startWorkerSdk` hands both to the page, which
- * instantiates them, the first for its printer methods, the second as the inline host, and compiles neither. Where no
- * printer module comes before `ready`, or the worker could not start, the page compiles the printer module itself;
+ * instantiates them, the first for its printer methods, the second as the inline host, and compiles neither. Where the
+ * printer module's message comes without it, or the worker could not start or stopped before it came, the page
+ * compiles the printer module itself;
  * where `ready` carries no Studio module, the page has no inline host.
  *
  * PDF and La Poste imports run in the Studio SDK's PDF module (story E2-38), which only the worker loads, on the first
@@ -571,9 +573,9 @@ async function startPrinters(
  *
  * `loadPrinters` loads the printer module the prints plan with (story E2-45a, `PrinterModules`). `serveEngine` calls it
  * at once, beside `load`, and posts the module, warm, as soon as it is (`startPrinters`), without waiting for the
- * Studio module; `ready` follows that message, so the page knows by `ready` whether one came. Without `loadPrinters`,
- * or where it fails, the worker posts no printer module, or one without the module, and every print fails with the
- * load's error (an `engine.unknown` without `loadPrinters`); the other calls are served as before.
+ * Studio module, and `ready` does not wait for it: a print that comes first waits for the module. Without
+ * `loadPrinters`, or where it fails, the message carries no module, and every print fails with the load's error (an
+ * `engine.unknown` without `loadPrinters`); the other calls are served as before.
  *
  * A call in which the module traps fails with `engine.crashed` (story E2-32), and so does every later call, without
  * touching the module: the page then replaces the worker. A trap in the warm-up fails the start with the trap's
@@ -594,16 +596,24 @@ export function serveEngine(
     }
   };
   const guard = trapGuard();
-  // Started before the Studio module loads, so its message goes as soon as it is ready. A dispatcher closed meanwhile
-  // posts nothing.
+  // Started before the Studio module loads, and apart from it: its message goes as soon as the printer module is warm,
+  // before or after `ready`, which does not wait for it. Without a loader the message goes at once, without a module,
+  // so that the page compiles its own. A dispatcher closed meanwhile posts nothing.
   let closed = false;
+  const postPrinters = (message: EnginePrinterModule) => {
+    if (!closed) endpoint.postMessage(message, []);
+  };
   const printerSide: Promise<PrinterSdkWasm> = loadPrinters
-    ? startPrinters(loadPrinters, guard, (message) => {
-        if (!closed) endpoint.postMessage(message, []);
-      })
+    ? startPrinters(loadPrinters, guard, postPrinters)
     : Promise.reject(unknownError());
-  // Read by the prints, once `ready` has gone.
+  if (!loadPrinters) postPrinters({ type: 'printer-module' });
+  // Read by the prints.
   printerSide.catch(() => undefined);
+  // The prints' planner, once the printer module is warm: a print that comes sooner waits for it.
+  const printerPlanner: Promise<PagePlanner> = printerSide.then(createPrinterMethods, (error: unknown) => {
+    throw isEngineError(error) ? error : unknownError();
+  });
+  printerPlanner.catch(() => undefined);
   const dispatcher = serveHost<WireMethods, SdkBuildInfo>(endpoint, async () => {
     let loaded: EngineModules;
     try {
@@ -633,18 +643,8 @@ export function serveEngine(
     const sdk = createStudioMethods(studio, { diagnostics, loadPdf: pdfModule });
     if (module) warmUp(studio);
     if (guard.trapped) throw adapterEngineError(guard.trap);
-    // `ready` goes after the printer module's message, so the page knows by then whether one came.
-    let printers: PagePlanner | EngineError;
-    try {
-      printers = createPrinterMethods(await printerSide);
-    } catch (error) {
-      printers = isEngineError(error) ? error : unknownError();
-    }
     const planner: PagePlanner = {
-      planPages(...args) {
-        if ('planPages' in printers) return printers.planPages(...args);
-        throw printers;
-      },
+      planPages: async (...args) => (await printerPlanner).planPages(...args),
     };
     // The print renders with the Studio module and plans with the printer module, both here (story E2-45a).
     const methods: StudioMethodsInWorker = { ...sdk, ...createPrintPlanner(sdk, planner) };
@@ -760,8 +760,9 @@ export type PageSdk = Omit<PrinterMethods, 'planPages'> & Pick<BrowserSdk, 'buil
  */
 export interface PostedModules {
   /**
-   * The printer module the worker posts before `ready`: `undefined` where its message has none, or where `ready`, a
-   * start failure or an error came first. The page then compiles the module itself.
+   * The printer module the worker posts once it has warmed it up, apart from `ready`: `undefined` where its message
+   * has none, or where the worker could not start, stopped first, or posted a message the page could not read. The page
+   * then compiles the module itself.
    */
   printers: Promise<WebAssembly.Module | undefined>;
   /**
@@ -798,7 +799,7 @@ export function createWorkerSdk(
 
 /**
  * `createWorkerSdk` with the modules the first worker posts: `instantiate` makes the page's side from them, and is
- * called at once, so that the page can instantiate the printer module as soon as it comes, before `ready` (story
+ * called at once, so that the page can instantiate the printer module as soon as it comes, apart from `ready` (story
  * E2-45a). It gets the printer module, which the page instantiates for its printer methods and otherwise compiles
  * itself, and, once the worker is ready, the Studio module, which the page instantiates as its inline host (stories
  * E2-29 and E2-34) and otherwise goes without, with the build `ready` reports, absent where the worker could not start
@@ -842,6 +843,7 @@ function connectWorker(worker: EngineWorkerEndpoint, options: WorkerSdkOptions) 
   let startedAt = 0;
   const stop = (connection: Connection, error: EngineError) => {
     if (connection.stopped) return;
+    if (connection === first) postPrinters(undefined);
     connection.stopped = error;
     stops++;
     connection.release();
@@ -875,10 +877,13 @@ function connectWorker(worker: EngineWorkerEndpoint, options: WorkerSdkOptions) 
   };
   let current = connect(worker);
   // `startWorkerSdk` makes the page's adapter from the first worker's modules only. The worker posts its printer
-  // module before `ready`, so none has come where `ready` or a failure to start comes first.
+  // module apart from `ready`, before or after it; none comes where the worker could not start, stopped first, or
+  // posted a message the page could not read.
+  const first = current;
   const { ready } = current.client;
   const none = () => postPrinters(undefined);
-  ready.then(none, none);
+  ready.catch(none);
+  worker.addEventListener('messageerror', none);
   /** The worker a call goes to: the current one, or a new one where it stopped. Throws when none may start yet. */
   const live = (): Connection => {
     const { stopped } = current;
@@ -992,12 +997,12 @@ function connectWorker(worker: EngineWorkerEndpoint, options: WorkerSdkOptions) 
   const printPlanner: PrintPlanner = {
     planPages: documentMethods.planPages,
     renderPrintPart: (...args) => callIn('renderPrintPart', args, pinned(args[0], args[1])),
+    // The pin goes once the job is planned. A job that fails keeps it, so that `dropPrint` reaches the worker that
+    // holds its pages: the page sends `dropPrint` after every failure, a last part's included.
     async planPrintPart(...args) {
-      try {
-        return await callIn('planPrintPart', args, pinned(args[0], args[1]));
-      } finally {
-        jobs.delete(args[0]);
-      }
+      const plan = await callIn('planPrintPart', args, pinned(args[0], args[1]));
+      jobs.delete(args[0]);
+      return plan;
     },
     async dropPrint(job) {
       const pin = jobs.get(job);

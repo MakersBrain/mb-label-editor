@@ -172,7 +172,7 @@ export interface SdkMonoPage {
 }
 
 /** A page of one dot with a document's dpi and media, for the checks `plan` makes before it reads any dots. */
-export const blankPage = ({ media }: LabelDocument): SdkMonoPage => ({
+const blankPage = ({ media }: LabelDocument): SdkMonoPage => ({
   kind: 'mono',
   width: 1,
   height: 1,
@@ -340,8 +340,8 @@ export function createPrinterSdk(
  * The worker half of a print (story E2-45a): the pages of each job, rendered by `renderer` part by part and kept here
  * until `planner` plans them. A later part must start where the job's kept pages end, or it fails with
  * `engine.unknown` and drops them. The pages are dropped once planned, whether the plan succeeds or not, and when the
- * page gives the job up (`dropPrint`); a part whose render fails keeps the pages before it, so that the page may send it
- * again (a `resource.missing` retry).
+ * page gives the job up (`dropPrint`, which the page sends after every failed or cancelled part); a part whose render
+ * fails keeps the pages before it, so that the page may send it again (a `resource.missing` retry), until then.
  */
 export function createPrintPlanner(renderer: PageRenderer, planner: PagePlanner): PrintPlanner {
   const kept = new Map<number, SdkMonoPage[]>();
@@ -379,7 +379,7 @@ export function createPrintPlanner(renderer: PageRenderer, planner: PagePlanner)
  * cross to the page). The documents go in parts of `PRINT_PART_DOCUMENTS`, each one call: between two of them the
  * print stops once `call.signal` has fired, and a call made meanwhile, a preview's, runs before the next part. The
  * last part also plans the pages, in one call of the printer module that runs to its end once started; a cancelled
- * call's plan is dropped. A job given up after a part was sent drops the pages kept for it. A batch the printer module
+ * call's plan is dropped. A job that fails or is cancelled at any part drops the pages kept for it (`dropPrint`). A batch the printer module
  * refuses whatever its pages show (`refusesBatch`) is refused before any render, with the module's own error:
  * `planner` plans a blank page per document, which carries the document's media.
  */
@@ -394,17 +394,17 @@ export function createPrintMethods(planner: PrintPlanner): PrintMethods {
       await planner.planPages(printer, documents.map(blankPage), options, true);
     const job = ++jobs;
     let start = 0;
-    let parted = false;
     try {
       while (documents.length - start > PRINT_PART_DOCUMENTS) {
         throwIfCancelled(call);
-        parted = true;
         start = await planner.renderPrintPart(job, start, documents.slice(start, start + PRINT_PART_DOCUMENTS), call);
       }
       throwIfCancelled(call);
       return await planner.planPrintPart(job, start, documents.slice(start), printer, options, call);
     } catch (error) {
-      if (parted) planner.dropPrint(job).catch(() => undefined);
+      // Whichever part failed or was cancelled, the last one included, and whether it ran or not: the pages kept for
+      // the job go. Nothing waits for it.
+      planner.dropPrint(job).catch(() => undefined);
       throw error;
     }
   };

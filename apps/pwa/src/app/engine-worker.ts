@@ -35,7 +35,7 @@ serveEngine(
     return { studio: import.meta.env.MODE === 'test' ? reported(studio) : studio, module, loadPdf };
   },
   undefined,
-  // Called at once: the printer module loads beside the Studio module, and goes to the page before it.
+  // Called at once: the printer module loads beside the Studio module, and goes to the page as soon as it is warm.
   async () => {
     const module = await compileModule(fetch(printerModuleUrl));
     await initPrinters({ module_or_path: module });

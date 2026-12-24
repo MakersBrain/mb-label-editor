@@ -252,6 +252,88 @@ describe('createWorkerSdk and serveEngine', () => {
     expect((worker.plan.mock.calls[0][1] as SdkMonoPage[]).length).toBe(40);
   });
 
+  /**
+   * A print of `count` documents whose calls to the worker and their answers are recorded: `calls` holds each call's
+   * method, id and job, `answers` the type of each answer by id.
+   */
+  async function recordedPrint(count: number) {
+    const connected = connect();
+    const { sdk, worker, port } = connected;
+    const brother = { ...(await sdk.printerDefinitions())[0], protocols: ['brother'] };
+    const calls: { method: string; id: number; job: unknown }[] = [];
+    const answers = new Map<number, string>();
+    const posted = vi.spyOn(port, 'postMessage');
+    cleanups.push(() => posted.mockRestore());
+    posted.mockImplementation(function (this: MessagePort, ...args: Parameters<MessagePort['postMessage']>) {
+      const message = args[0] as { type?: string; method?: string; id?: number; args?: [unknown[]] };
+      if (message.type === 'call')
+        calls.push({ method: message.method!, id: message.id!, job: message.args?.[0]?.[0] });
+      return MessagePort.prototype.postMessage.apply(this, args as never);
+    });
+    port.addEventListener('message', ({ data }: MessageEvent<{ type?: string; id?: number }>) => {
+      if (data?.id !== undefined && data.type !== 'progress') answers.set(data.id, data.type!);
+    });
+    const page = (): SdkMonoPage => ({
+      kind: 'mono',
+      width: 8,
+      height: 1,
+      dpi: 203,
+      pixels: new Uint8Array(1),
+      media: { widthUm: 1_000, heightUm: 125, continuous: false },
+    });
+    worker.renderMonoPage.mockImplementation(page);
+    const documents = Array.from({ length: count }, () => defaultDocument());
+    return { ...connected, brother, calls, answers, posted, documents, page };
+  }
+
+  it('drops the pages of a job whose last part fails, in the worker that holds them (E2-45a)', async () => {
+    const { sdk, worker, brother, calls, answers, documents, page } = await recordedPrint(40);
+    let renders = 0;
+    worker.renderMonoPage.mockImplementation(() => {
+      if (++renders === 35) throw 'raster dimensions exceed processing limit';
+      return page();
+    });
+    worker.plan.mockClear();
+    await expect(sdk.planBatch!(documents, brother, { copies: 1 })).rejects.toBe(
+      'raster dimensions exceed processing limit',
+    );
+    expect(worker.plan).not.toHaveBeenCalled();
+    // The page sends dropPrint for the job, and the worker answers it: the 32 pages it kept are gone.
+    await vi.waitFor(() => expect(calls.map(({ method }) => method)).toContain('dropPrint'));
+    const parts = calls.filter(({ method }) => method !== 'dropPrint');
+    expect(parts.map(({ method }) => method)).toEqual(['renderPrintPart', 'renderPrintPart', 'planPrintPart']);
+    const drop = calls.find(({ method }) => method === 'dropPrint')!;
+    expect(drop.job).toBe(parts[0].job);
+    await vi.waitFor(() => expect(answers.get(drop.id)).toBe('result'));
+  });
+
+  it('drops the pages of a job cancelled once its last part is posted (E2-45a)', async () => {
+    const { sdk, worker, brother, calls, answers, posted, documents } = await recordedPrint(40);
+    const abort = new AbortController();
+    const post = posted.getMockImplementation()!;
+    posted.mockImplementation(function (this: MessagePort, ...args: Parameters<MessagePort['postMessage']>) {
+      const result = post.apply(this, args);
+      // Cancelled right after the last part is posted: it may wait, or run, in the worker.
+      if ((args[0] as { method?: string }).method === 'planPrintPart') abort.abort();
+      return result;
+    });
+    worker.plan.mockClear();
+    const error = await sdk
+      .planPrint({ documents }, brother, { copies: 1, batch: true }, { signal: abort.signal })
+      .catch((thrown: unknown) => thrown);
+    expect(error).toMatchObject({ name: 'AbortError' });
+    await vi.waitFor(() => expect(calls.map(({ method }) => method)).toContain('dropPrint'));
+    expect(calls.map(({ method }) => method)).toEqual([
+      'renderPrintPart',
+      'renderPrintPart',
+      'planPrintPart',
+      'dropPrint',
+    ]);
+    const drop = calls[3];
+    expect(drop.job).toBe(calls[0].job);
+    await vi.waitFor(() => expect(answers.get(drop.id)).toBe('result'));
+  });
+
   it('refuses a batch the printer module refuses whatever its pages show, in the worker, before it renders', async () => {
     const { sdk, worker, page } = connect();
     const [printer] = await sdk.printerDefinitions();
@@ -702,6 +784,8 @@ describe('the Studio module, compiled once in the worker (E2-29, E2-34)', () => 
 describe('the printer module, compiled and warmed up in the worker and posted to the page (E2-45a)', () => {
   const compiled = () => new WebAssembly.Module(Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00));
   const PRESET = JSON.stringify([{ id: '50x30', name: '50 x 30 mm', widthMm: 50, heightMm: 30, shape: 'rectangle' }]);
+  /** The page's ends of the channels `start` made, in order. */
+  const endpoints: MessagePort[] = [];
 
   function start(
     load: () => Promise<EngineModules>,
@@ -714,6 +798,7 @@ describe('the printer module, compiled and warmed up in the worker and posted to
     const dispatcher = serveEngine(load, port2, loadPrinters && (() => loadPrinters(worker)));
     const order: string[] = [];
     let printerModule: WebAssembly.Module | undefined;
+    endpoints.push(port1);
     const sdk = startWorkerSdk(port1, async ({ printers, studio }: PostedModules) => {
       printers.then(
         () => order.push('printers'),
@@ -804,7 +889,49 @@ describe('the printer module, compiled and warmed up in the worker and posted to
       (worker) => ({ printers: worker }),
     );
     await sdk;
-    expect(order).toEqual(['printers', 'studio']);
+    expect(order).toEqual(expect.arrayContaining(['printers', 'studio']));
+    expect(printerModule()).toBeUndefined();
+  });
+
+  it('is ready without waiting for the printer warm-up, and a print made meanwhile waits for the module', async () => {
+    let printersReady!: (modules: PrinterModules) => void;
+    const printers = fakeWasm();
+    printers.mediaPresets.mockReturnValue(PRESET);
+    const studio = fakeWasm();
+    const { port1, port2 } = new MessageChannel();
+    const dispatcher = serveEngine(
+      async () => both(studio),
+      port2,
+      () => new Promise((resolve) => (printersReady = resolve)),
+    );
+    const sdk = createWorkerSdk(port1, pageOf(fakeWasm()));
+    cleanups.push(() => {
+      dispatcher.close();
+      port1.close();
+      port2.close();
+    });
+    // The Studio module's calls are answered while the printer module still loads.
+    expect(await sdk.validate(defaultDocument())).toEqual({ valid: true, errors: [] });
+    const [printer] = await sdk.printerDefinitions();
+    const planned = sdk.plan(defaultDocument(), printer, { copies: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(printers.plan).not.toHaveBeenCalled();
+    printersReady({ printers });
+    await expect(planned).resolves.toMatchObject({ protocol: 'brother' });
+    // The warm-up's plan, then the print's.
+    expect(printers.plan).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives the page none where the worker stops before its printer module comes', async () => {
+    const { sdk, order, printerModule } = start(
+      async () => both(fakeWasm()),
+      () => new Promise<never>(() => undefined),
+    );
+    await vi.waitFor(() => expect(order).toEqual(['studio']));
+    expect(printerModule()).toBeUndefined();
+    endpoints.at(-1)!.dispatchEvent(new Event('error'));
+    await sdk;
+    expect(order).toEqual(['studio', 'printers']);
     expect(printerModule()).toBeUndefined();
   });
 });

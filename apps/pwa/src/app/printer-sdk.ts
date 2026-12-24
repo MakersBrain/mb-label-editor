@@ -30,8 +30,11 @@ const UNKNOWN_STUDIO_BUILD: SdkBuildInfo = parseBuildInfo('{}');
  * adapter, and so its diagnostics callback. The document calls (render, measure, materialize, export, import) and a
  * print's render and plan run in the engine worker (engine-worker.ts), which compiles both modules. The printer calls
  * (status, presets, definitions and a print's execution) run on the page, on its instance of the printer module the
- * worker posts as soon as it has compiled and warmed it up (`startPrinters`), before `ready`: the page neither compiles
- * it nor warms it up. Where no printer module comes, the page compiles it itself and warms it up, as before E2-45a.
+ * worker posts as soon as it has compiled and warmed it up (`startPrinters`), apart from `ready`: the page neither
+ * compiles it nor warms it up. Where the worker's message comes without the module, or none comes because the worker
+ * could not start or stopped first, the page compiles it itself and warms it up, as before E2-45a. That compile starts
+ * only then, not at the page's start, so where the module is withheld (the `chromium-module-withheld` project) it may
+ * start after `ready`.
  * The worker posts the compiled Studio module in `ready`, and the page instantiates it as its inline host
  * (`inlineHost`); where `ready` carries no module, or the worker could not start, the page has no inline host, and
  * never compiles the Studio module. The worker reports the Studio module's build in `ready`; where it could not start,
@@ -83,14 +86,21 @@ export function inlineHost(): InlineHost | undefined {
 
 /**
  * Instantiates the printer module the engine worker posted (story E2-45a), which it compiled and warmed up, so that
- * the app's first calls compile nothing on the page. Where it posted none, the page compiles the module while it
- * downloads, instantiates it, and makes its first printer calls once, each in a task of its own
- * (`warmUpPrinterMethods`), so that the app's first calls do not compile its functions in the task that also updates
- * the page.
+ * the app's first calls compile nothing on the page. Where it posted none, or the page cannot instantiate the one it
+ * posted, the page compiles the module while it downloads, instantiates it, and makes its first printer calls once,
+ * each in a task of its own (`warmUpPrinterMethods`), so that the app's first calls do not compile its functions in
+ * the task that also updates the page.
  */
 async function startPrinters(module: WebAssembly.Module | undefined) {
-  if (module) await initPrinters({ module_or_path: module });
-  else {
+  let posted = false;
+  if (module)
+    try {
+      await initPrinters({ module_or_path: module });
+      posted = true;
+    } catch {
+      // The glue keeps no half-made instance: the page's own compile below starts it afresh.
+    }
+  if (!posted) {
     await initPrinters({ module_or_path: await compileModule(fetch(printerModuleUrl)) });
     await warmUpPrinterMethods(createPrinterMethods(printers));
   }

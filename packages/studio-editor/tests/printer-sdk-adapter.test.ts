@@ -608,7 +608,7 @@ describe('createPrinterSdk', () => {
   it(`sends a job's documents in parts of ${PRINT_PART_DOCUMENTS}, the last with the plan, and stops between parts (E2-45a)`, async () => {
     const calls: string[] = [];
     let stop: (() => void) | undefined;
-    const renderer = {
+    const renderer: { renderMonoPages: (documents: LabelDocument[]) => Promise<SdkMonoPage[]> } = {
       renderMonoPages: async (documents: LabelDocument[]) => {
         calls.push(`render ${documents.map((document) => document.title).join(',')}`);
         stop?.();
@@ -660,6 +660,32 @@ describe('createPrinterSdk', () => {
     ).rejects.toMatchObject({ name: 'AbortError' });
     expect(parts).toEqual(['part 3 0 16', 'drop 3']);
     stop = undefined;
+    // A last part that fails drops the job too, a single print's included.
+    parts.length = 0;
+    const render = renderer.renderMonoPages;
+    renderer.renderMonoPages = async () => {
+      throw 'raster dimensions exceed processing limit';
+    };
+    await expect(print.plan(labels(1)[0], PRINTER, { copies: 1 })).rejects.toBe(
+      'raster dimensions exceed processing limit',
+    );
+    expect(parts).toEqual(['last 4 0 1', 'drop 4']);
+    // In the worker, a last part whose render fails keeps the pages before it, for a retry, until the job is dropped.
+    renderer.renderMonoPages = render;
+    await planner.renderPrintPart(8, 0, labels(2));
+    renderer.renderMonoPages = async () => {
+      throw 'raster dimensions exceed processing limit';
+    };
+    await expect(planner.planPrintPart(8, 2, labels(1), brother, { copies: 1 })).rejects.toBe(
+      'raster dimensions exceed processing limit',
+    );
+    renderer.renderMonoPages = render;
+    planned.length = 0;
+    await planner.planPrintPart(8, 2, labels(1), brother, { copies: 1 });
+    expect(planned).toEqual([[1, 2, 1]]);
+    await planner.renderPrintPart(8, 0, labels(2));
+    await planner.dropPrint(8);
+    await expect(planner.planPrintPart(8, 2, labels(1), brother, { copies: 1 })).rejects.toEqual(unknownError());
     // A later part that does not continue the job the planner keeps is refused, and drops what it kept.
     await planner.renderPrintPart(9, 0, labels(2));
     await expect(planner.renderPrintPart(9, 3, labels(2))).rejects.toEqual(unknownError());
