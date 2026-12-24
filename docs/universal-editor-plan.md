@@ -2141,3 +2141,14 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   columns, locale and date it evaluates with); `engine.ts` and plan 3.3 now
   say so, and `docs/engine-api.md` gives its checks and errors. E4 builds it,
   including the derived columns that only the editor computes today.
+- 2026-12-24 — E2-45b is done, reviewed (mb-printer-sdk#58, #90). The
+  printer module's `executePlan` reads a plan object's actions directly,
+  copying each `Uint8Array` write once, instead of writing the object out as
+  JSON and parsing it; plan JSON and number-array writes stay accepted and
+  execute the same bytes. A write must be a real `Uint8Array`: detached,
+  out-of-bounds and proxied views, lone surrogates and oversized sparse
+  arrays reject with `execute.invalid_plan`. The editor passes the plan
+  object (`toSdkPlan`; `toSdkPlanJson` is deprecated, kept until v6, and
+  `SdkExecutePlan` now takes the object, a breaking change in `/engine`).
+  Execute's first task for a 255-label batch at 4x is 36 ms (792 ms before).
+  The printer module is 131.8 KB brotli (127.4 before).
