@@ -204,7 +204,56 @@ for (const [sdk, output] of [
       ),
     );
   });
+
+  test(`fails when the CLI's mb-${sdk} checkout leaves the CLI's pin`, () => {
+    fails(
+      check(({ rewrite }) =>
+        rewrite('.github/workflows/ci.yml', (text) =>
+          text.replace(
+            `path: cli-integration/mb-${sdk}\n          ref: '\${{ steps.cli_sdk.outputs.${output} }}'`,
+            `path: cli-integration/mb-${sdk}\n          ref: main`,
+          ),
+        ),
+      ),
+      new RegExp(`ci\\.yml:\\d+: the CLI's mb-${sdk} checkout must use ref: `),
+    );
+  });
+
+  test(`fails when the CLI cache key does not name the CLI's mb-${sdk} pin`, () => {
+    fails(
+      check(({ rewrite }) =>
+        rewrite('.github/workflows/ci.yml', (text) =>
+          // Only the key has the output after a dash; the checkouts quote it.
+          text.replace(`-\${{ steps.cli_sdk.outputs.${output} }}`, ''),
+        ),
+      ),
+      new RegExp(`ci\\.yml:\\d+: the CLI cache key must name \\$\\{\\{ steps\\.cli_sdk\\.outputs\\.${output} \\}\\}`),
+    );
+  });
+
+  test(`fails when the cli_sdk step does not read the CLI's .github/${sdk}-ref`, () => {
+    fails(
+      check(({ rewrite }) =>
+        rewrite('.github/workflows/ci.yml', (text) => text.replace(`echo "${output}=`, `echo "other-${output}=`)),
+      ),
+      new RegExp(`its id: cli_sdk step must read the CLI's \\.github/${sdk}-ref into the ${output} output`),
+    );
+  });
 }
+
+test("fails when the browser job falls back to the CLI's old .github/sdk-ref", () => {
+  fails(
+    check(({ rewrite }) =>
+      rewrite('.github/workflows/ci.yml', (text) =>
+        text.replace(
+          "printer=$(tr -d '[:space:]' < .github/printer-sdk-ref)",
+          'f=.github/printer-sdk-ref; [ -f "$f" ] || f=.github/sdk-ref\n          printer=$(tr -d \'[:space:]\' < "$f")',
+        ),
+      ),
+    ),
+    /reads the CLI's \.github\/sdk-ref/,
+  );
+});
 
 // Story E2-44: every job that builds the printer package builds the Studio package, each cached by its own pin.
 const STUDIO_BUILD = 'working-directory: mb-studio-sdk/crates/mb-studio-wasm';
