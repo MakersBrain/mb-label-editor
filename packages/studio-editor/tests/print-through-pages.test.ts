@@ -13,6 +13,8 @@ import { defaultDocument, type LabelDocument } from '../src/model/model.js';
  * Story E2-10: the editor prints by rendering each document to a page (`renderMonoPage`) and planning the pages
  * (`plan`, with `batch: true` for a batch), and plans the same bytes as the call that rendered and planned in one go
  * (`renderProtocolPlanWithOptions`, `renderProtocolBatchPlanWithOptions`), which the pinned SDK still exports.
+ * E2-22 deletes those two calls and E2-23 switches this test to the recorded hashes alone; until E2-13 the fixtures
+ * are read from the printer SDK checkout behind the linked package.
  *
  * The cases are the plan records of story E2-02 (`fixtures/thermal-plan/records.json` in the SDK): what the editor
  * sends to print, with the options the adapter writes, single and batch, every protocol, every continuous cut mode

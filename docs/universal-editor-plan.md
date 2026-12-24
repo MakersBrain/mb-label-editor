@@ -1922,3 +1922,21 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   engine. Firefox and WebKit run in a CI job of their own, `engines`.
   `docs/engine-worker-browsers.md` records the results; the owner waived the
   Safari device check on 2026-12-24, so its steps stay as a reference.
+- 2026-12-24 — E2-10 is done, reviewed. The editor prints by rendering each
+  document to a page (`renderMonoPage`) and planning the pages (`plan`,
+  with `batch: true` for a batch), and mb-studio pins mb-printer-sdk
+  `e000903`. All 397 E2-02 records, the mixed batches included, give the
+  same plan bytes as the old call. Limits: the 16 MiB check now applies to
+  each document, a batch's pages may total at most 50 MB of packed pixels,
+  batch documents are validated as single prints are, and a batch of more
+  than 1,000 documents is still refused before any render. Still open:
+  `engine.ts`'s `PrinterClient.plan` takes a separate media argument while
+  the SDK's pages carry their own; E2-34 aligns it. A batch to a printer
+  that cannot batch natively now renders its documents before the same
+  refusal; the batch route should check first (follow-up).
+- 2026-12-24 — E2-43 is done, reviewed (mb-printer-sdk#51). The mixed test
+  files are split, the printer tests are back in `mb-printer-core`
+  (`tests/core.rs`, a new `tests/raster.rs`), and `mb-printer-core`'s normal
+  dependencies are serde, serde_json, thiserror, sha2, uuid and
+  lzokay-native only. One test was added on the Studio side,
+  `dithers_and_packing_are_stable`; no test name was lost.
