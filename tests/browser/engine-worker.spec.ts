@@ -209,6 +209,89 @@ test('no document call runs on the main thread', async ({ page }) => {
   expect(results.pageCalls.filter((name) => !PRINTER_FUNCTIONS.includes(name))).toEqual([]);
 });
 
+test('the PDF module loads in the worker on the first PDF import, and never on the page (E2-38)', async ({
+  page,
+  context,
+}) => {
+  // Every request of the page and its workers for the PDF module. Its glue is part of the engine worker, which the dev
+  // server serves as a module of its own. So is the module's URL (`?import&url`), which the release build inlines:
+  // that one holds only the URL, so it is left out.
+  const pdfModule = /mb_studio_pdf_bg/;
+  const requested: string[] = [];
+  context.on('request', (request) => {
+    const url = request.url();
+    if (pdfModule.test(url) && !url.endsWith('?import&url')) requested.push(url);
+  });
+  const fixture = await readFile(new URL('../fixtures/product-label.mbs.json', import.meta.url));
+  await page.goto('/');
+  await expect(page.locator('footer')).toContainText(/sdk-[0-9]/, { timeout: 20000 });
+  await page.locator('input[type=file][accept*=".mbs.json"]').setInputFiles({
+    name: 'fixture.mbs.json',
+    mimeType: 'application/json',
+    buffer: fixture,
+  });
+  await expect(page.locator('footer')).toContainText('Opened');
+  await page.getByRole('group', { name: 'Rendering mode' }).getByRole('button', { name: 'Thermal preview' }).click();
+  await expect.poll(() => page.evaluate(() => window.__mbPerf?.render ?? 0)).toBeGreaterThan(0);
+
+  // The document calls, the PDF exports included, never load it. The sheet PDF, the label in the middle of each cell of
+  // a 3 by 8 grid on A4, is the La Poste sheet the import reads below.
+  const exported = await page.evaluate(
+    async ({ base, source }) => {
+      const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
+      const { fromSdkDocument } = await import(`${base}packages/studio-editor/dist/engine/index.js`);
+      const sdk = await loadPrinterSdk();
+      const label = fromSdkDocument(source);
+      await sdk.validate(label);
+      await sdk.exportPng(label);
+      await sdk.exportPdf([label]);
+      const slots = Array.from({ length: 24 }, (_, index) => ({
+        xUm: (index % 3) * 70_000 + 20_000,
+        yUm: Math.floor(index / 3) * 37_125 + 8_562,
+        widthUm: 30_000,
+        heightUm: 20_000,
+      }));
+      const layout = { kind: 'explicit' as const, id: 'grid', paperWidthUm: 210_000, paperHeightUm: 297_000, slots };
+      return [...(await sdk.exportSheetPdf(Array(24).fill(label), layout, { firstSlot: 0, dpi: 150 }))];
+    },
+    { base: `/@fs${root}`, source: JSON.parse(fixture.toString('utf8')) as unknown },
+  );
+  expect(requested).toEqual([]);
+
+  // The first import loads it in the worker; the page itself fetches nothing of it.
+  const imported = await page.evaluate(async (pdf) => {
+    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
+    const sdk = await loadPrinterSdk();
+    const bytes = new Uint8Array(pdf);
+    const image = await sdk.importFirstPdfPage(bytes, 72);
+    const stamps = await sdk.inspectLaPoste(bytes, 'L24A');
+    return {
+      image: [image.mimeType, Math.round(image.widthMm), Math.round(image.heightMm), image.data.length > 8],
+      stamps: stamps.filter((stamp) => stamp.occupied).length,
+      pageEntries: performance
+        .getEntriesByType('resource')
+        .map((entry) => entry.name)
+        .filter((name) => name.includes('mb_studio_pdf_bg')),
+      worker: [...new Set(window.__mbPerf!.worker)],
+      page: [...new Set(window.__mbPerf!.page)],
+    };
+  }, exported);
+  expect(imported.image).toEqual(['image/png', 210, 297, true]);
+  expect(imported.stamps).toBeGreaterThan(0);
+  expect(imported.pageEntries).toEqual([]);
+  expect(imported.worker).toEqual(expect.arrayContaining(['normalizePdf', 'extractLaPostePdf']));
+  expect(imported.page).not.toContain('normalizePdf');
+  expect(imported.page).not.toContain('extractLaPostePdf');
+  expect(requested.some((url) => /mb_studio_pdf_bg[^/]*\.wasm/.test(url))).toBe(true);
+  // Loaded once: a second import fetches nothing more.
+  const before = requested.length;
+  await page.evaluate(async (pdf) => {
+    const { loadPrinterSdk } = await import('/src/app/printer-sdk.js');
+    await (await loadPrinterSdk()).importFirstPdfPage(new Uint8Array(pdf), 72);
+  }, exported);
+  expect(requested).toHaveLength(before);
+});
+
 test('a print renders in the worker and plans on the page, as in one host, and the inline store holds nothing', async ({
   page,
   withholdModule,
@@ -553,6 +636,50 @@ test('the worker serves offline after one online start of the release build', as
  * origin, and WebAssembly compilation. mb-studio sets none today; docs/engine-worker-browsers.md says why each part.
  */
 const POLICY = "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'";
+
+test('a PDF import that could not fetch the PDF module fails alone, and the next one loads it in the same worker', async ({
+  page,
+  context,
+}) => {
+  // E2-38: the worker fetches the PDF module on the first import, and fetches it again where that failed. WebKit keeps
+  // a failed dynamic import() for the worker's life, so the module's glue is part of the worker and only the module
+  // is fetched then. The release build, as the service worker serves it in every engine.
+  test.slow();
+  const release = await serveRelease();
+  const requested: string[] = [];
+  context.on('request', (request) => {
+    if (/mb_studio_pdf_bg/.test(request.url())) requested.push(request.url());
+  });
+  try {
+    await page.addInitScript(recordEngineMessages);
+    await openEditor(page);
+    await page.goto(release.url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => engineStarts(page), { timeout: 20000 }).toHaveLength(1);
+    await renderThermalPreview(page);
+    expect(requested).toEqual([]);
+
+    await page.getByRole('group', { name: 'Workspace' }).getByRole('button', { name: 'Review', exact: true }).click();
+    await page.getByRole('tablist', { name: 'Output' }).getByRole('tab', { name: 'La Poste sheets' }).click();
+    const laposte = page.getByRole('tabpanel', { name: 'La Poste sheets' });
+    const status = laposte.locator('p[aria-live="polite"]');
+    const broken = { name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a PDF') };
+    // The server stops: the module cannot be fetched, and the import fails with the fetch's error.
+    release.down = true;
+    await laposte.locator('input[type=file]').setInputFiles(broken);
+    await expect(status).not.toBeEmpty({ timeout: 20000 });
+    await expect(status).not.toContainText('PDF is malformed');
+    // The server runs again: the same worker fetches the module, and the module reads the file.
+    release.down = false;
+    await laposte.locator('input[type=file]').setInputFiles([]);
+    await laposte.locator('input[type=file]').setInputFiles(broken);
+    await expect(status).toHaveText('The PDF is malformed or not supported.', { timeout: 20000 });
+    expect(await engineStarts(page)).toHaveLength(1);
+    expect(requested.length).toBeGreaterThan(0);
+  } finally {
+    await release.close();
+  }
+});
 
 test('the engine runs under a strict Content-Security-Policy, which it would break without wasm-unsafe-eval', async ({
   page,

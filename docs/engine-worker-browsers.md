@@ -54,6 +54,8 @@ In every engine the spec checks that:
   answers `engine.cancelled` and never runs the call. The page rejects with
   an `AbortError` whose message is the message of `engine.cancelled`, as
   `worker-sdk.ts` maps it;
+- the worker loads the PDF module (story E2-38) on the first PDF import and not
+  before, and the page itself requests none of it;
 - the release build still renders after one online start, with its server
   stopped;
 - the release build runs its engine under the Content-Security-Policy below.
