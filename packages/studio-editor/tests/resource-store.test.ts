@@ -466,6 +466,39 @@ describe('resources sent to the engine worker once', () => {
     expect(module.validateDocument.mock.calls[1][0]).toContain(loose);
   });
 
+  it('puts no resource over 50 MiB into the module, and writes its data back into the call', async () => {
+    const module = spied();
+    const { sdk } = connect(module);
+    const MAX_RESOURCE_BYTES = 50 * 1024 * 1024;
+    // One byte over the module's limit is refused in the worker, before the module is called; at the limit it is put.
+    for (const [size, puts] of [
+      [MAX_RESOURCE_BYTES + 1, 0],
+      [MAX_RESOURCE_BYTES, 1],
+    ]) {
+      clearAll(module);
+      const { data, sha256 } = encoded(new Uint8Array(size).fill(size % 251));
+      const document = defaultDocument();
+      document.fonts = [
+        {
+          id: 'font',
+          name: 'Font.ttf',
+          mimeType: 'font/ttf',
+          sha256,
+          data,
+          family: 'Font',
+          weight: 400,
+          style: 'normal' as const,
+        },
+      ];
+      await sdk.validate(document);
+      expect(module.putResource, String(size)).toHaveBeenCalledTimes(puts);
+      const json = (module.validateDocument.mock.calls[0][0] as string).length;
+      // Refused, the data reaches the module in the call; put, the call names it with empty data.
+      if (puts) expect(json, String(size)).toBeLessThan(data.length);
+      else expect(json, String(size)).toBeGreaterThan(data.length);
+    }
+  }, 120_000);
+
   it('sends a La Poste PDF once for its inspection and every slot', async () => {
     const module = spied({
       ...wasm,
