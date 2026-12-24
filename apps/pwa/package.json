@@ -14,6 +14,7 @@
     "@duckdb/duckdb-wasm": "^1.33.1-dev57.0",
     "@makersbrain/studio-editor": "0.1.0",
     "@makersbrain/printer-sdk": "file:../../../mb-printer-sdk/crates/mb-printer-wasm",
+    "@makersbrain/studio-sdk": "file:../../../mb-studio-sdk/crates/mb-studio-wasm",
     "@makersbrain/ui": "file:../../../mb-ui",
     "fflate": "^0.8.4",
     "hyparquet": "^1.35.2",
