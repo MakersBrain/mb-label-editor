@@ -33,7 +33,9 @@ selected SDK printer capability. The Library also supports renaming and local
 deletion, and private asset collections can be exported back to `.mb-assets`.
 
 The app works offline after its first successful load. Device permission and
-local-service pairing cannot be completed offline.
+local-service pairing cannot be completed offline. PDF import, as an asset or
+a La Poste sheet, loads its PDF reader (about 1.3 MB) on first use: import one
+PDF while online, and later imports work offline.
 
 ## Open a Studio document from Google Drive
 
