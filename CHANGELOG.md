@@ -24,6 +24,20 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   profile's dpi for the `bitmap-8x8` face, and the selected record with the
   derived columns, locale and `currentDate`. Nothing implements or calls
   `measureText` yet; E4 adds it.
+- **A batch starts printing at once** (story E2-45b). The executor passes the
+  printer module the plan object, its writes still the module's
+  `Uint8Array`s, instead of writing it out as plan JSON, and the printer SDK
+  (pinned at its E2-45b commit) reads it without JSON. On a 255-label batch
+  the page no longer stalls before the first write: 35 ms at 4x CPU
+  throttling instead of 792 ms. The printer receives the same bytes. In the
+  `/engine` exports, a breaking change: the first parameter of
+  `SdkExecutePlan` is the new `SdkExecutionPlan` (with `SdkExecutionAction`
+  and `SdkResponseValidation`) instead of plan JSON text, so a function
+  typed with it now gets the plan object. The new `toSdkPlan` gives the
+  plan the executor passes, and
+  `toSdkPlanActions` gives each write its `Uint8Array` instead of an array
+  of numbers. `toSdkPlanJson` is deprecated; the root entry keeps it until
+  the v6 major release.
 - **A Brother printer that cannot print stops the job.** Printing directly from
   the browser reads the reply to the status request before each job:
   with no roll, an open cover, a cutter jam or a similar fault, the job ends as

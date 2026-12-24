@@ -290,6 +290,7 @@
   "templateDocument",
   "templateExpressions",
   "toSdkDocument",
+  "toSdkPlan",
   "toSdkPlanActions",
   "toSdkPlanJson",
   "toThermalDocument",
