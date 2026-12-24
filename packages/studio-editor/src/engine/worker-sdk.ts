@@ -39,14 +39,16 @@
  *   module, and the page's promise rejects at once. A long job is a loop of such calls on the page (a chunk of a batch
  *   PDF or of a zone batch each), so whatever the page asks for while a chunk runs is queued before the next chunk.
  *   A cancelled call may never have run, so the resources it put are put again by the next call that needs them.
- * - **Resources**, once each (story E2-31, `resource-store.ts`). A call posts its documents with the data of each
- *   resource and embedded font the worker already holds emptied, and a resource it does not hold yet beside them, once;
- *   a La Poste PDF of 64 KiB or more goes once too, for the inspection and every slot. A materialized record comes back
- *   without the template's artwork, which the page writes back. A call that names a resource the worker lacks (its
- *   store was full) fails with `resource.missing` before the adapter runs, and the page sends the call again once,
- *   with the resources it names; still missing, it fails with `engine.unknown`. A new worker (below) starts with an
- *   empty store and the page with an empty set of what it holds, so each resource goes to it again with the first
- *   call that needs it.
+ * - **Resources**, once each (stories E2-31 and E2-35, `resource-store.ts`). A call posts its documents with the data
+ *   of each resource and embedded font the worker already holds emptied, and a resource it does not hold yet beside
+ *   them, once; a La Poste PDF of 64 KiB or more goes once too, for the inspection and every slot. The worker puts each
+ *   resource into the Studio module's store once (`putResource`), which hashes it once, and calls the module with the
+ *   documents as they came, their data empty: the module reads it from its store. A materialized record comes back
+ *   without the template's artwork, which the page writes back. A call that names a resource the worker lacks fails
+ *   with `resource.missing` before the adapter runs, and so does a call whose module answers `resource.missing`; the
+ *   page sends the call again once, with the resources it names; still missing, it fails with `engine.unknown`. A new
+ *   worker (below) starts with an empty store and the page with an empty set of what it holds, so each resource goes
+ *   to it again with the first call that needs it.
  * - **Crashes** (story E2-32). A worker that throws an error it does not catch, whose module traps, or that is
  *   terminated stops for good: the page fails every call pending there with `engine.crashed`, whose message ("The
  *   label engine stopped. Try again.") the page throws as an `Error`, and the next call starts a new worker the way
@@ -85,6 +87,7 @@ import {
   createResourceSender,
   createResourceStore,
   RESOURCE_MISSING,
+  type ReceivedCall,
   type ResourceSender,
   type WireResource,
   type WireResources,
@@ -339,6 +342,35 @@ function warmUp(studio: StudioSdkWasm): void {
 }
 
 /**
+ * The functions of `module`, each of which keeps the `resource.missing` it throws (story E2-35), for `take`: the
+ * adapter may wrap a module error in one of its own (`materialize.unknown`), and the page retries only on the code.
+ */
+function missingWatch<T extends object>(module: T): { module: T; take(): EngineError | undefined } {
+  let missing: EngineError | undefined;
+  const entries = Object.entries(module).map(([name, value]) => [
+    name,
+    typeof value === 'function'
+      ? (...args: unknown[]) => {
+          try {
+            return (value as (...input: unknown[]) => unknown)(...args);
+          } catch (error) {
+            if (isEngineError(error) && error.code === RESOURCE_MISSING) missing ??= error;
+            throw error;
+          }
+        }
+      : value,
+  ]);
+  return {
+    module: Object.fromEntries(entries) as T,
+    take() {
+      const taken = missing;
+      missing = undefined;
+      return taken;
+    },
+  };
+}
+
+/**
  * Whether the module trapped: an `unreachable` (a Rust panic), an access out of its memory and the like
  * (`WebAssembly.RuntimeError`), or the call stack ran out (V8's `RangeError` "Maximum call stack size exceeded",
  * Firefox's `InternalError` "too much recursion"). Its memory, its own stack and the borrows it holds may then be left
@@ -426,7 +458,6 @@ export function serveEngine(
       // The page is gone: nobody reads the event, and the call goes on.
     }
   };
-  const store = createResourceStore();
   const guard = trapGuard();
   return serveHost<WireMethods, SdkBuildInfo>(endpoint, async () => {
     let loaded: EngineModules;
@@ -436,7 +467,9 @@ export function serveEngine(
       throw adapterEngineError(error);
     }
     const module = loaded.module instanceof WebAssembly.Module ? loaded.module : undefined;
-    const studio = guard.guard(loaded.studio);
+    const watch = missingWatch(loaded.studio);
+    const studio = guard.guard(watch.module);
+    const store = createResourceStore(studio);
     const sdk = createStudioMethods(studio, { diagnostics });
     if (module) warmUp(studio);
     if (guard.trapped) throw adapterEngineError(guard.trap);
@@ -444,9 +477,17 @@ export function serveEngine(
       (method: DocumentMethod) =>
       async ([args, stamps, resources]: [readonly unknown[], WireStamp[], WireResources]): Promise<unknown> => {
         if (guard.trapped) throw crashedError();
-        // Throws `resource.missing`, an `EngineError` the host passes on as it is.
-        const received = store.receive(args, resources);
+        let received: ReceivedCall;
+        try {
+          // Throws `resource.missing`, an `EngineError` the host passes on as it is.
+          received = store.receive(args, resources);
+        } catch (error) {
+          // The module trapped while it stored a resource.
+          if (guard.trapped) throw crashedError();
+          throw error;
+        }
         let value: unknown;
+        watch.take();
         try {
           restoreStamps(args, stamps);
           const call = sdk[method] as (...input: unknown[]) => Promise<unknown>;
@@ -455,7 +496,11 @@ export function serveEngine(
           // The adapter may have wrapped the trap in an error of its own: the guard saw it first.
           guard.note(error);
           if (guard.trapped) throw crashedError();
-          throw adapterEngineError(error);
+          // The module lacks a resource: the page puts the call's resources again, as for the worker's own.
+          const missing = watch.take();
+          if (!missing) throw adapterEngineError(error);
+          store.forget(received);
+          throw missing;
         }
         return [value, store.strip(value, received)];
       };
