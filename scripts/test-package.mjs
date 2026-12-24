@@ -307,7 +307,7 @@ if (JSON.stringify(table.rows) !== '[["0018","Mug"]]') throw new Error('the text
       throw new Error(`the consumer entry chunk ${entryChunk} does not start the worker chunk ${matches[0]}`);
   }
   console.log(
-    `dependency-free standalone, no printer SDK dependency, optional MB UI, ${LAYERS.length} layer entry point ` +
+    `dependency-free standalone, no SDK dependency, optional MB UI, ${LAYERS.length} layer entry point ` +
       `boundaries and ${Object.keys(WORKERS).length} data worker entries with optional readers passed`,
   );
 } finally {
