@@ -32,6 +32,11 @@ npm run build
 npm run test:engines
 ```
 
+Playwright starts the dev server inside the container on port 4561, because a
+running Studio may hold the usual port 4173. Choose another free port with
+`PLAYWRIGHT_PORT=4562 npm run test:engines`. Rebuild before each run: the
+offline and policy tests serve `apps/pwa/dist` as it was last built.
+
 The script mounts the parent directory at its own path, as
 `npm run test:visual` does. Your sibling checkouts (`mb-printer-sdk`, `mb-ui`)
 must be real directories inside that parent, not links that point outside it.
@@ -77,13 +82,12 @@ Chromium 156. Firefox 153.0 and WebKit 26.5 are the builds in
 With the module withheld in Chromium, the page compiles the module itself. The
 whole spec passes on that path too.
 
-In Firefox the engine is slower. With the three builds of the pinned image,
-exporting a PDF of 20 copies of the product label through the worker took
-9.1 s, against 1.4 s in Chromium and WebKit. Materializing one record took
-8.2 ms, against 2.4 ms in Chromium and 2.7 ms in WebKit. The resource test's
-two exports of 100 labels take about two minutes in Firefox, so the `firefox`
-project has a 90-second test timeout, which that slow test triples. The whole
-spec takes about two and a half minutes in Firefox, and less in WebKit.
+In Firefox the engine is slower. The resource test (E2-31) exports 100 labels
+twice; it took two minutes in Firefox on a 24-core host, and about 20 s in WebKit.
+The `firefox` project therefore has a 150-second test timeout, which that slow
+test triples, so it holds on CI's 4-vCPU runner too, where both engines run at
+once. The spec took under three minutes in Firefox and WebKit together, one
+worker each.
 
 ### When the worker stops
 
@@ -144,10 +148,12 @@ The test covers the editor and its engine. It does not cover these:
 ## Manual check: Safari on iPhone and iPad
 
 Playwright's WebKit runs on Linux. It approximates Safari, but it does not
-match Safari on iOS and iPadOS. This check needs an iPhone or iPad. The owner
-or a developer carries it out on one device. It is a manual step, not a CI
-check. Run it before the first release with the engine worker, and again when
-the worker host changes.
+match Safari on iOS and iPadOS. This check needs an iPhone or iPad, and is a
+manual step, not a CI check.
+
+The check is optional. The owner waived it for story E2-33 on 2026-12-24, so
+it is not part of that story's acceptance. The steps stay here for a later
+check, for example before a release that changes the worker host.
 
 ### Before you start
 
@@ -181,7 +187,9 @@ the worker host changes.
 9. Optional, with Web Inspector on a Mac: in the console, no message reports a
    failed worker start or a Content-Security-Policy violation.
 10. Turn Airplane Mode off. In Safari, choose **Share > Add to Home Screen**.
-    Open the app from its icon and repeat steps 1 to 8.
+    Open the app from its icon and repeat steps 1 to 8, closing the app instead
+    of the tab and reopening it from its icon. A Home Screen app has its own
+    storage and service worker.
 
 ### Record
 
