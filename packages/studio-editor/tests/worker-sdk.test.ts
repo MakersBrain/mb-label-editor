@@ -715,8 +715,14 @@ describe('the printer module, compiled and warmed up in the worker and posted to
     const order: string[] = [];
     let printerModule: WebAssembly.Module | undefined;
     const sdk = startWorkerSdk(port1, async ({ printers, studio }: PostedModules) => {
-      printers.then(() => order.push('printers'), () => undefined);
-      studio.then(() => order.push('studio'), () => undefined);
+      printers.then(
+        () => order.push('printers'),
+        () => undefined,
+      );
+      studio.then(
+        () => order.push('studio'),
+        () => undefined,
+      );
       printerModule = await printers;
       const { buildInfo } = await studio;
       return { ...createPrinterMethods(page), buildInfo: buildInfo ?? parseBuildInfo('{}') };

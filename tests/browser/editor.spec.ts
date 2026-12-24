@@ -1792,82 +1792,86 @@ test('printer-reported continuous stock sets roll width without discarding autho
   await expect(dialog.getByLabel('Cut length (mm)')).toHaveValue(String(authoredLength));
 });
 
-test('a printer without a roll stops the print, and prints once the roll is in', async ({ page }) => {
-  await page.goto('/');
-  await openPanel(page, 'Printer');
-  await page.getByLabel('Printer model').selectOption('ql-1110nwb');
-  await page.evaluate(() => {
-    const state = Object.assign(window, { rollLoaded: false, printCommands: 0 });
-    // The endpoints of a QL-1110NWB: it answers each status request and reports each label it prints.
-    const replies: Uint8Array<ArrayBuffer>[] = [];
-    const report = (type: number) => {
-      const reply = new Uint8Array(32);
-      reply.set([0x80, 0x20, 0x42]);
-      reply[8] = state.rollLoaded ? 0 : 1;
-      reply[10] = state.rollLoaded ? 62 : 0;
-      reply[11] = state.rollLoaded ? 0x0b : 0;
-      reply[17] = state.rollLoaded ? 29 : 0;
-      reply[18] = type;
-      replies.push(reply);
-    };
-    const device = {
-      opened: true,
-      configuration: {
-        interfaces: [
-          {
-            interfaceNumber: 0,
-            alternates: [
-              {
-                alternateSetting: 0,
-                endpoints: [
-                  { endpointNumber: 2, direction: 'out', type: 'bulk', packetSize: 64 },
-                  { endpointNumber: 1, direction: 'in', type: 'bulk', packetSize: 64 },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      open: async () => {},
-      close: async () => {},
-      selectConfiguration: async () => {},
-      claimInterface: async () => {},
-      selectAlternateInterface: async () => {},
-      transferOut: async (_endpoint: number, data: ArrayBuffer) => {
-        const bytes = new Uint8Array(data);
-        if (bytes.length === 3 && bytes[0] === 0x1b && bytes[1] === 0x69 && bytes[2] === 0x53) report(0);
-        if (bytes.length === 1 && bytes[0] === 0x1a) {
-          state.printCommands += 1;
-          for (const type of [6, 1, 6]) report(type);
-        }
-        return { status: 'ok', bytesWritten: bytes.length };
-      },
-      transferIn: async () => {
-        while (!replies.length) await new Promise((done) => setTimeout(done, 5));
-        return { status: 'ok', data: new DataView(replies.shift()!.buffer) };
-      },
-    };
-    Object.defineProperty(navigator, 'usb', { configurable: true, value: { requestDevice: async () => device } });
-  });
-  const printed = () => page.evaluate(() => (window as unknown as { printCommands: number }).printCommands);
-  await page.getByLabel('Connection').selectOption('usb');
-  await page.getByRole('button', { name: 'Connect' }).click();
-  // The label keeps its size: the printer has no roll to take one from.
-  await expect(page.locator('.message')).toContainText('Connected · no media');
-  await expect(page.locator('.statusbar .label-info')).toContainText('50 × 30 mm');
-  const print = page.getByRole('button', { name: 'Print label' });
-  await print.click();
-  const problem = page.getByRole('dialog', { name: 'Print problem' });
-  await expect(problem).toContainText('The printer reports: no media. This job was not printed.');
-  await problem.getByRole('button', { name: 'Close Print problem' }).click();
-  expect(await printed()).toBe(0);
-  // Still connected: no second trip through the browser's device prompt.
-  await expect(page.getByRole('button', { name: 'Disconnect' })).toBeVisible();
-  await page.evaluate(() => Object.assign(window, { rollLoaded: true }));
-  await print.click();
-  await expect(page.locator('.message')).toContainText(/Sent \d+ bytes\. Connected · printer ready/);
-  expect(await printed()).toBe(1);
-});
+test(
+  'a printer without a roll stops the print, and prints once the roll is in',
+  { tag: '@direct-print' },
+  async ({ page }) => {
+    await page.goto('/');
+    await openPanel(page, 'Printer');
+    await page.getByLabel('Printer model').selectOption('ql-1110nwb');
+    await page.evaluate(() => {
+      const state = Object.assign(window, { rollLoaded: false, printCommands: 0 });
+      // The endpoints of a QL-1110NWB: it answers each status request and reports each label it prints.
+      const replies: Uint8Array<ArrayBuffer>[] = [];
+      const report = (type: number) => {
+        const reply = new Uint8Array(32);
+        reply.set([0x80, 0x20, 0x42]);
+        reply[8] = state.rollLoaded ? 0 : 1;
+        reply[10] = state.rollLoaded ? 62 : 0;
+        reply[11] = state.rollLoaded ? 0x0b : 0;
+        reply[17] = state.rollLoaded ? 29 : 0;
+        reply[18] = type;
+        replies.push(reply);
+      };
+      const device = {
+        opened: true,
+        configuration: {
+          interfaces: [
+            {
+              interfaceNumber: 0,
+              alternates: [
+                {
+                  alternateSetting: 0,
+                  endpoints: [
+                    { endpointNumber: 2, direction: 'out', type: 'bulk', packetSize: 64 },
+                    { endpointNumber: 1, direction: 'in', type: 'bulk', packetSize: 64 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        open: async () => {},
+        close: async () => {},
+        selectConfiguration: async () => {},
+        claimInterface: async () => {},
+        selectAlternateInterface: async () => {},
+        transferOut: async (_endpoint: number, data: ArrayBuffer) => {
+          const bytes = new Uint8Array(data);
+          if (bytes.length === 3 && bytes[0] === 0x1b && bytes[1] === 0x69 && bytes[2] === 0x53) report(0);
+          if (bytes.length === 1 && bytes[0] === 0x1a) {
+            state.printCommands += 1;
+            for (const type of [6, 1, 6]) report(type);
+          }
+          return { status: 'ok', bytesWritten: bytes.length };
+        },
+        transferIn: async () => {
+          while (!replies.length) await new Promise((done) => setTimeout(done, 5));
+          return { status: 'ok', data: new DataView(replies.shift()!.buffer) };
+        },
+      };
+      Object.defineProperty(navigator, 'usb', { configurable: true, value: { requestDevice: async () => device } });
+    });
+    const printed = () => page.evaluate(() => (window as unknown as { printCommands: number }).printCommands);
+    await page.getByLabel('Connection').selectOption('usb');
+    await page.getByRole('button', { name: 'Connect' }).click();
+    // The label keeps its size: the printer has no roll to take one from.
+    await expect(page.locator('.message')).toContainText('Connected · no media');
+    await expect(page.locator('.statusbar .label-info')).toContainText('50 × 30 mm');
+    const print = page.getByRole('button', { name: 'Print label' });
+    await print.click();
+    const problem = page.getByRole('dialog', { name: 'Print problem' });
+    await expect(problem).toContainText('The printer reports: no media. This job was not printed.');
+    await problem.getByRole('button', { name: 'Close Print problem' }).click();
+    expect(await printed()).toBe(0);
+    // Still connected: no second trip through the browser's device prompt.
+    await expect(page.getByRole('button', { name: 'Disconnect' })).toBeVisible();
+    await page.evaluate(() => Object.assign(window, { rollLoaded: true }));
+    await print.click();
+    await expect(page.locator('.message')).toContainText(/Sent \d+ bytes\. Connected · printer ready/);
+    expect(await printed()).toBe(1);
+  },
+);
 
 test('the print route follows the selected printer and stays where it is put', async ({ page }) => {
   await page.goto('/');
