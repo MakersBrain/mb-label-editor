@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { LabelDocument } from '../model/model.js';
 import type { SdkCall } from './sdk-types.js';
+import { StudioSdkError } from './studio-errors.js';
 
 export interface MaterializeOptions {
   locale?: string;
@@ -87,16 +88,22 @@ export function isZoneBatchPlanForRequest(value: unknown, input: ZoneBatchInput)
     )
   );
 }
+/**
+ * The `DocumentMaterializationError` of what a materialization threw: the Studio module's error of a code the editor
+ * has a message for (a `StudioSdkError`, story E2-36, or the module's wire error itself), with the editor's own fixed
+ * message and the error's details, and `materialize.unknown` for anything else.
+ */
 export function structuredMaterializationError(error: unknown): DocumentMaterializationError {
   if (error instanceof DocumentMaterializationError) return error;
-  if (!record(error) || error.version !== 1 || typeof error.code !== 'string' || !codes.has(error.code))
+  const wire = error instanceof StudioSdkError ? error.toEngineError() : error;
+  if (!record(wire) || wire.version !== 1 || typeof wire.code !== 'string' || !codes.has(wire.code))
     return new DocumentMaterializationError('materialize.unknown');
   const details: Record<string, number> = {};
-  if (record(error.details))
-    for (const key of ['count', 'element', 'index'])
-      if (Number.isSafeInteger(error.details[key]) && Number(error.details[key]) >= 0)
-        details[key] = Number(error.details[key]);
-  return new DocumentMaterializationError(error.code, details);
+  if (record(wire.details))
+    for (const key of ['item', 'page'])
+      if (Number.isSafeInteger(wire.details[key]) && Number(wire.details[key]) >= 0)
+        details[key] = Number(wire.details[key]);
+  return new DocumentMaterializationError(wire.code, details);
 }
 const codes = new Set([
   'request.invalid_json',

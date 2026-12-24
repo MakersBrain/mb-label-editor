@@ -34,10 +34,10 @@ describe('materialization boundary', () => {
       version: 1,
       code: 'batch.unknown_zone',
       message: 'secret document value',
-      details: { index: 2, secret: 9 },
+      details: { item: 2, secret: 9 },
     });
     expect(error).toBeInstanceOf(DocumentMaterializationError);
-    expect(error).toMatchObject({ code: 'batch.unknown_zone', details: { index: 2 } });
+    expect(error).toMatchObject({ code: 'batch.unknown_zone', details: { item: 2 } });
     expect(error.message).not.toContain('secret');
     expect(structuredMaterializationError(new Error('raw printer response')).code).toBe('materialize.unknown');
   });
