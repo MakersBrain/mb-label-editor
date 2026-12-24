@@ -559,7 +559,7 @@ export function createWorkerSdk(
  * `createWorkerSdk` with the page's printer methods made from the printer module the worker posts in `ready` (story
  * E2-29), so the page never compiles it: `instantiate` gets that module, or `undefined` where `ready` carries none or
  * the worker could not start, and then compiles the printer module itself. It also gets the Studio module's build
- * that `ready` reports, or `undefined` where the worker could not start, and then reads the build itself. Resolves
+ * that `ready` reports, or `undefined` where the worker could not start (the app then shows it as unknown). Resolves
  * once the worker is ready and the page's methods are made; a worker that failed to start fails the document calls as
  * `createWorkerSdk` says, and the printer calls run on the page's own module. Only the first worker's module is used:
  * a worker that replaces one that stopped (story E2-32) posts its own, which the page ignores, as it keeps its

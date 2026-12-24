@@ -114,7 +114,8 @@ All notable changes follow Keep a Changelog and Semantic Versioning.
   `<commit>`. Printer SDK `<name>` `<version>`, commit `<commit>`.", each
   followed by "(modified tree)" when it was built from a modified tree. The
   editor loads the Studio SDK and the printer SDK without its Studio code,
-  so the app downloads one full engine.
+  so the app downloads one full engine. Where the engine worker cannot
+  start, the Studio build shows as unknown.
 
 - Split structural and standalone editor styles so the reusable package remains
   independent of MakersBrain UI and no longer injects a theme on import.

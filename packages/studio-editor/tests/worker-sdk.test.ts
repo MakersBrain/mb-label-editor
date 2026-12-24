@@ -388,7 +388,7 @@ describe('the module, compiled once in the worker (E2-29)', () => {
     const sdk = startWorkerSdk(port1, async (module, studioBuild) => {
       received.push(module);
       builds.push(studioBuild);
-      return { ...createPrinterMethods(page), buildInfo: studioBuild ?? parseBuildInfo(page.buildInfo()) };
+      return { ...createPrinterMethods(page), buildInfo: studioBuild ?? parseBuildInfo('{}') };
     });
     cleanups.push(() => {
       dispatcher.close();
@@ -498,10 +498,10 @@ describe('the module, compiled once in the worker (E2-29)', () => {
     );
     const ready = await sdk;
     expect(received).toEqual([undefined]);
-    // No build from the worker: the page reads the Studio build itself.
+    // No build from the worker: the Studio build is unknown, and the page loads no Studio module to read it.
     expect(builds).toEqual([undefined]);
-    expect(ready.buildInfo).toEqual(BUILD);
-    expect(page.buildInfo).toHaveBeenCalledTimes(2);
+    expect(ready.buildInfo).toEqual(parseBuildInfo('{}'));
+    expect(page.buildInfo).toHaveBeenCalledTimes(1);
     expect((await ready.printerDefinitions()).map((printer) => printer.id)).toEqual(['m110s']);
     await expect(ready.exportPng(defaultDocument())).rejects.toThrow('WebAssembly.compileStreaming(): bad magic');
   });

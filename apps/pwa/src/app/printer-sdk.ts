@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import initPrinters, * as printers from '@makersbrain/printer-sdk/web';
-import initStudio, * as studio from '@makersbrain/studio-sdk/web';
 import {
   createPrinterMethods,
   parseBuildInfo,
@@ -12,6 +11,11 @@ import {
 } from '@makersbrain/studio-editor/engine';
 
 let instance: Promise<BrowserSdk> | undefined;
+/**
+ * The Studio build the footer shows where the engine worker could not start and so reported none. The page never runs
+ * the Studio module (every document call goes to a worker), so it does not load the module only to read its build.
+ */
+const UNKNOWN_STUDIO_BUILD: SdkBuildInfo = parseBuildInfo('{}');
 
 /**
  * Loads the two WebAssembly SDKs once, the Studio SDK and the printer SDK (story E2-18); later calls share the first
@@ -19,8 +23,8 @@ let instance: Promise<BrowserSdk> | undefined;
  * run in the engine worker (engine-worker.ts), which loads both modules; the printer calls run on the page, on an
  * instance of its own of the printer module the worker compiled and posted (story E2-29), so the page never compiles
  * it. The worker reports the Studio module's build in `ready`. Where the worker posts no module, or could not start,
- * the page compiles the printer module itself, as it did before; where it could not start, the page also loads the
- * Studio module, for its build. A worker that stops is replaced by a new one, started the same way, on the next
+ * the page compiles the printer module itself, as it did before; where it could not start, the footer shows the Studio
+ * build as unknown, and the Studio module and its glue stay out of the page's bundle. A worker that stops is replaced by a new one, started the same way, on the next
  * document call (story E2-32); the page keeps its own instance.
  */
 export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): Promise<BrowserSdk> {
@@ -29,14 +33,13 @@ export function loadPrinterSdk(diagnostics?: (event: SheetDiagnostic) => void): 
     const page = async (module: WebAssembly.Module | undefined, studioBuild: SdkBuildInfo | undefined) => {
       try {
         await initPrinters(module && { module_or_path: module });
-        if (!studioBuild) await initStudio();
       } catch (error) {
         worker.terminate?.();
         throw error;
       }
       return {
         ...createPrinterMethods(perf ? countedOnPage(printers, perf.page) : printers),
-        buildInfo: studioBuild ?? parseBuildInfo((perf ? countedOnPage(studio, perf.page) : studio).buildInfo()),
+        buildInfo: studioBuild ?? UNKNOWN_STUDIO_BUILD,
       };
     };
     return startWorkerSdk(worker, page, {

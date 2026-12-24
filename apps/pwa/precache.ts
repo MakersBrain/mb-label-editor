@@ -20,7 +20,9 @@ export interface PrecacheOptions {
   /**
    * Module workers whose built file to precache, by absolute source path, such as the engine worker (E2-28). Vite
    * emits a worker into the page's bundle as an asset that names no source (`originalFileNames` is empty), so each is
-   * found by its file name, `<source name>-<hash>.js`, and only when a listed chunk names that file.
+   * found by its file name, `<source name>-<hash>.js`, and only when a listed chunk names that file. The assets of the
+   * worker's own build name no source either, such as the Studio SDK's module, which only the engine worker loads
+   * (story E2-18): each that a listed worker's file names is listed with it.
    */
   workers?: string[];
   /** Told about a stylesheet URL that names no file of the build, which is then not precached. */
@@ -88,8 +90,18 @@ export function precacheFiles(bundle: Rollup.OutputBundle, options: PrecacheOpti
       });
     for (const output of Object.values(bundle)) {
       const file = posix.basename(output.fileName);
-      if (output.type === 'asset' && !output.originalFileNames.length && pattern.test(file) && named(file))
+      if (output.type === 'asset' && !output.originalFileNames.length && pattern.test(file) && named(file)) {
         files.add(output.fileName);
+        const code = typeof output.source === 'string' ? output.source : new TextDecoder().decode(output.source);
+        for (const loaded of Object.values(bundle)) {
+          if (
+            loaded.type === 'asset' &&
+            !loaded.originalFileNames.length &&
+            code.includes(posix.basename(loaded.fileName))
+          )
+            files.add(loaded.fileName);
+        }
+      }
     }
   }
   return [...files].sort();

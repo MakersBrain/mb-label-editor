@@ -154,3 +154,22 @@ test('lists the engine worker, which Vite emits as an asset naming no source, wh
   const listed = precacheFiles(others, options);
   assert.ok(!listed.some((file) => /worker/.test(file)), JSON.stringify(listed));
 });
+
+test("lists the assets of the engine worker's own build that its file names, such as the Studio module", () => {
+  // The worker's build emits the Studio module, which only the worker loads, as an asset naming no source (E2-18).
+  const loader = chunk('assets/index-a.js', [`${root}/src/main.ts`, `${engineDir}/mb_printer_wasm.js`], {
+    isEntry: true,
+    code: 'new Worker(new URL("/assets/engine-worker-w.js", import.meta.url), { type: "module" })',
+    viteMetadata: { importedCss: new Set(), importedAssets: new Set() },
+  });
+  const files = precacheFiles(
+    bundleOf(
+      loader,
+      asset('assets/engine-worker-w.js', [], 'new URL("/assets/mb_studio_wasm_bg-t.wasm", import.meta.url)'),
+      asset('assets/mb_studio_wasm_bg-t.wasm', []),
+      asset('assets/text-worker-u.js', []),
+    ),
+    { root, base: './', engineDirs, workers: [`${root}/src/app/engine-worker.ts`] },
+  );
+  assert.deepEqual(files, ['assets/engine-worker-w.js', 'assets/index-a.js', 'assets/mb_studio_wasm_bg-t.wasm']);
+});
