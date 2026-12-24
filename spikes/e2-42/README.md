@@ -34,6 +34,7 @@ after it; time runs end with a summary line.
 | `./run.sh exec 5 4` | execute's start on one 255-label plan up to the first transport write, with the editor's plan JSON |
 | `EXEC_INPUT=object ./run.sh exec 5 4` | the same with the plan object passed to the module's `executePlan` |
 | `SCRIPT=calls.mjs ./run.sh 5` | the small printer calls at 4x |
+| `./sw.sh 7 results/startwin-<label>.jsonl` | story E2-45a's page-start window (Appendix D.1 P18) at 4x: each main-thread task from navigation until the SDK is ready, classed as the printer module's or the inline host's, and when the page receives the worker's `printer-module` and `ready` messages and the SDK is ready. It serves the checkout's production build (`npm run build`) itself, needs no dev server, and `DIST` names another build |
 | `./run.sh store 3 <order>` | the worker's WebAssembly memory for 50 MB put directly; `VIA=app` puts it through the app's `validate` |
 | `node store-node.mjs <pkg/web> <label>` | the same store orders in Node, against any build of the Studio glue |
 
@@ -48,4 +49,5 @@ with `tools/retain-variant.patch` (one allocation per put and a working
 | `node retain-node.mjs <pkg/web>` | two documents, the keep-list sent before or after the second's puts (the review's) |
 | `node retain-churn.mjs <pkg/web>` | twenty documents in a row, each closed by the keep-list before the next is put |
 
-`results/` holds the runs the record cites, `review-*` those of its review.
+`results/` holds the runs the record cites, `review-*` those of its review, and
+`startwin-*` the start-window runs of mb-studio PR #93 (E2-45a).
