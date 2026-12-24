@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Build the public Sheets editor from three clean Git archives.
+# Build the public Sheets editor from four clean Git archives: the editor, both SDKs and MB UI.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -29,7 +29,7 @@ fi
 
 context=$(mktemp -d)
 trap 'rm -rf -- "$context"' EXIT
-for repo in mb-studio mb-printer-sdk mb-ui; do
+for repo in mb-studio mb-printer-sdk mb-studio-sdk mb-ui; do
     source_dir="$root/../$repo"
     # This checkout may still carry its pre-rename directory name locally.
     [[ "$repo" == mb-studio ]] && source_dir=$root
@@ -40,6 +40,7 @@ for repo in mb-studio mb-printer-sdk mb-ui; do
     case "$repo" in
         mb-studio) editor_revision=$revision ;;
         mb-printer-sdk) sdk_revision=$revision ;;
+        mb-studio-sdk) studio_sdk_revision=$revision ;;
     esac
 done
 
@@ -47,6 +48,7 @@ image=${EDITOR_IMAGE:-mb-studio-public:${editor_revision:0:8}}
 docker build --target public-editor --file "$context/mb-studio/Dockerfile" \
     --build-arg "MB_BUILD_TAG=${editor_revision:0:8}" \
     --build-arg "MB_SDK_GIT_COMMIT=$sdk_revision" \
+    --build-arg "MB_STUDIO_SDK_GIT_COMMIT=$studio_sdk_revision" \
     --build-arg VITE_ASSET_CATALOG_URL= \
     --build-arg VITE_GOOGLE_CLIENT_ID \
     --build-arg VITE_GOOGLE_PICKER_API_KEY \

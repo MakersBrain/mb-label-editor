@@ -134,6 +134,7 @@ export default defineConfig({
         searchForWorkspaceRoot('.'),
         new URL('../../packages/studio-editor', import.meta.url).pathname,
         new URL(`${siblingDepth}mb-printer-sdk`, import.meta.url).pathname,
+        new URL(`${siblingDepth}mb-studio-sdk`, import.meta.url).pathname,
         new URL(`${siblingDepth}mb-ui`, import.meta.url).pathname,
       ],
     },

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Checks the workflows' policy: SPDX headers, actions pinned by commit, the SDK and UI pins, and the steps the
-// release, service release and Pages workflows must keep. scripts/check-workflows.test.mjs proves the pin rules.
+// Checks the workflows' policy: SPDX headers, actions pinned by commit, the SDK and UI pins, the SDK package builds
+// and their caches, the public editor build script and Dockerfile that the service release builds both packages
+// with, and the steps the release, service release and Pages workflows must keep.
+// scripts/check-workflows.test.mjs proves the pin and package rules.
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 
@@ -169,9 +171,131 @@ for (const [name, workflow] of workflows) {
   }
 }
 
+// Every job that builds the printer package also builds the Studio package (story E2-44), and each package has
+// its own cache entry: a cache step holds one SDK's package under a key that names that SDK's pin, and a build
+// that a cache hit skips is skipped only by the cache of its own package. Nothing imports the Studio package
+// until E2-18, so a Studio build that is skipped, or restored from the other SDK's pin, would pass every other
+// check. The service release builds both in the Dockerfile, through scripts/build-public-editor.sh: see the
+// checks of those two files below.
+const PACKAGES = new Map([
+  ['printer-sdk', 'mb-printer-sdk/crates/mb-printer-wasm'],
+  ['studio-sdk', 'mb-studio-sdk/crates/mb-studio-wasm'],
+]);
+/** The value of `key` in a step, to the end of its line. */
+const lineOf = (text, key) => new RegExp(`^\\s*(?:-\\s+)?${key}:\\s*(.*)$`, 'm').exec(text)?.[1] ?? '';
+for (const [name, workflow] of workflows) {
+  for (const job of jobs(workflow)) {
+    const jobSteps = steps(job);
+    const caches = jobSteps
+      .filter(({ text }) => /^\s*(?:-\s+)?uses:\s*actions\/cache(?:\/restore)?@/m.test(text))
+      .map(({ line: at, text }) => ({
+        line: at,
+        id: field(text, 'id'),
+        key: lineOf(text, 'key'),
+        sdks: SDKS.filter((sdk) => text.includes(`${PACKAGES.get(sdk)}/`)),
+      }));
+    for (const cache of caches) {
+      if (cache.sdks.length > 1) {
+        errors.push(
+          `${name}:${cache.line}: one cache step holds both SDK packages; give each its own, keyed by its pin`,
+        );
+      }
+      for (const sdk of cache.sdks) {
+        const own = `steps.sdk.outputs.${sdk}`;
+        const others = SDKS.filter((other) => other !== sdk).map((other) => `steps.sdk.outputs.${other}`);
+        if (!cache.key.includes(own) || others.some((other) => cache.key.includes(other))) {
+          errors.push(`${name}:${cache.line}: the mb-${sdk} package's cache key must name its pin, ${own}, alone`);
+        }
+      }
+    }
+    const builds = (sdk) =>
+      jobSteps.filter(
+        ({ text }) => field(text, 'working-directory') === PACKAGES.get(sdk) && /\bnpm run build\b/.test(text),
+      );
+    if (builds('printer-sdk').length && !builds('studio-sdk').length) {
+      errors.push(
+        `${name}: job ${job.name} builds the mb-printer-sdk package but not the mb-studio-sdk one ` +
+          `(npm run build in ${PACKAGES.get('studio-sdk')})`,
+      );
+    }
+    for (const sdk of SDKS) {
+      for (const step of builds(sdk)) {
+        for (const [, id] of lineOf(step.text, 'if').matchAll(/\bsteps\.(\w+)\.outputs\.cache-hit\b/g)) {
+          if (!caches.some((cache) => cache.id === id && cache.sdks.includes(sdk))) {
+            errors.push(
+              `${name}:${step.line}: the mb-${sdk} package build is skipped by ${id}, which does not cache it`,
+            );
+          }
+        }
+      }
+    }
+    // A Rust toolchain skipped on a cache hit must be installed when any package cache misses, or the build of
+    // the missed package runs without Rust.
+    const packageCaches = caches.filter((cache) => cache.sdks.length && cache.id);
+    for (const step of jobSteps.filter(({ text }) => /^\s*(?:-\s+)?uses:\s*dtolnay\/rust-toolchain@/m.test(text))) {
+      const condition = lineOf(step.text, 'if');
+      if (!/\.outputs\.cache-hit\b/.test(condition)) continue;
+      for (const cache of packageCaches) {
+        if (!condition.includes(`steps.${cache.id}.outputs.cache-hit`)) {
+          errors.push(
+            `${name}:${step.line}: the Rust toolchain is skipped on a cache hit, so its if: must name ${cache.id}, ` +
+              `the mb-${cache.sdks[0]} package cache, as well`,
+          );
+        }
+      }
+    }
+    // npm's cache follows every package lock the job installs from.
+    for (const step of jobSteps.filter(({ text }) => /^\s*(?:-\s+)?uses:\s*actions\/setup-node@/m.test(text))) {
+      if (!/cache-dependency-path:/.test(step.text)) continue;
+      for (const sdk of SDKS.filter((value) => builds(value).length)) {
+        const lock = `${PACKAGES.get(sdk)}/package-lock.json`;
+        if (!step.text.includes(lock)) {
+          errors.push(`${name}:${step.line}: setup-node's cache-dependency-path must list ${lock}`);
+        }
+      }
+    }
+  }
+}
+
+// The service release builds the image through scripts/build-public-editor.sh, which archives each sibling
+// checkout into the Docker context and passes each SDK's commit; the Dockerfile builds both packages from it.
+/** A file of the repository, or an error naming it when it is missing. */
+async function source(file) {
+  try {
+    return await readFile(new URL(file, root), 'utf8');
+  } catch {
+    errors.push(`${file} is missing`);
+    return '';
+  }
+}
+const publicEditor = await source('scripts/build-public-editor.sh');
+const repos = /^\s*for repo in ([\w -]+); do/m.exec(publicEditor)?.[1].trim().split(/\s+/) ?? [];
+for (const repo of ['mb-studio', 'mb-printer-sdk', 'mb-studio-sdk', 'mb-ui']) {
+  if (!repos.includes(repo)) errors.push(`scripts/build-public-editor.sh: its for repo in list must include ${repo}`);
+}
+for (const required of ['--build-arg "MB_SDK_GIT_COMMIT=', '--build-arg "MB_STUDIO_SDK_GIT_COMMIT=']) {
+  if (!publicEditor.includes(required)) errors.push(`scripts/build-public-editor.sh: missing ${required}`);
+}
+const dockerfile = await source('Dockerfile');
+for (const [sdk, directory] of PACKAGES) {
+  for (const required of [`COPY mb-${sdk} ./mb-${sdk}`, `WORKDIR /workspace/${directory}`]) {
+    if (!dockerfile.includes(required)) errors.push(`Dockerfile: missing ${required}`);
+  }
+  // The first RUN after the package's WORKDIR builds it.
+  const after = dockerfile.split(`WORKDIR /workspace/${directory}\n`)[1] ?? '';
+  const run = /^RUN\b(?:.*\\\n)*.*$/m.exec(after)?.[0] ?? '';
+  if (after && !/\bnpm run build\b/.test(run)) {
+    errors.push(`Dockerfile: the RUN after WORKDIR /workspace/${directory} must run npm run build`);
+  }
+}
+for (const required of ['ARG MB_SDK_GIT_COMMIT', 'ARG MB_STUDIO_SDK_GIT_COMMIT']) {
+  if (!dockerfile.includes(required)) errors.push(`Dockerfile: missing ${required}`);
+}
+
 const service = workflows.get('service-release.yml');
 for (const required of [
   "ref: '${{ steps.sdk.outputs.ui }}'",
+  'bash mb-studio/scripts/build-public-editor.sh',
   'bash mb-studio/scripts/smoke-public-editor.sh',
   'environment: production',
   'cosign verify',

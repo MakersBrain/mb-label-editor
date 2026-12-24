@@ -42,6 +42,26 @@ RUN --mount=type=secret,id=aws_access_key_id,env=AWS_ACCESS_KEY_ID \
            SCCACHE_BASEDIRS=/workspace:/root/.cargo/registry \
     && npm ci --no-audit --no-fund && npm run build
 
+# The Studio SDK package, after the printer one so that a Studio SDK change keeps the printer layer.
+# Each SDK's build script installs wasm-bindgen and wasm-opt into that SDK's own .tools and calls
+# them from there, so each package is built with the versions its SDK pins. Nothing imports the
+# Studio package yet (story E2-44): the app bundle does not change until E2-18.
+WORKDIR /workspace
+COPY mb-studio-sdk ./mb-studio-sdk
+# Stamped into the Studio package's buildInfo() export when no git repository is present; not the
+# printer SDK's MB_SDK_GIT_COMMIT, so each package names its own commit.
+ARG MB_STUDIO_SDK_GIT_COMMIT=
+ENV MB_STUDIO_SDK_GIT_COMMIT=$MB_STUDIO_SDK_GIT_COMMIT
+WORKDIR /workspace/mb-studio-sdk/crates/mb-studio-wasm
+RUN --mount=type=secret,id=aws_access_key_id,env=AWS_ACCESS_KEY_ID \
+    --mount=type=secret,id=aws_secret_access_key,env=AWS_SECRET_ACCESS_KEY \
+    --mount=type=cache,target=/root/.cargo/registry \
+    --mount=type=cache,target=/workspace/mb-studio-sdk/target \
+    export RUSTC_WRAPPER SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION \
+           SCCACHE_S3_USE_SSL=true SCCACHE_S3_KEY_PREFIX="$SCCACHE_PREFIX" \
+           SCCACHE_BASEDIRS=/workspace:/root/.cargo/registry \
+    && npm ci --no-audit --no-fund && npm run build
+
 WORKDIR /workspace
 COPY mb-ui ./mb-ui
 # Install from the manifests alone so source edits do not invalidate the npm layer.

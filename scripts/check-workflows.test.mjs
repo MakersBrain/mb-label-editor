@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Proves the SDK pin rules of scripts/check-workflows.mjs (story E2-17): each case copies the script, the
-// workflows and the pins into a scratch folder, breaks one thing and expects `npm run check:workflows` to fail.
+// Proves the SDK pin rules (story E2-17) and the SDK package rules (story E2-44) of scripts/check-workflows.mjs:
+// each case copies the script, the workflows, the pins, scripts/build-public-editor.sh and the Dockerfile into a
+// scratch folder, breaks one thing and expects `npm run check:workflows` to fail.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,10 +18,15 @@ const SDKS = ['printer-sdk', 'studio-sdk'];
 const WORKFLOWS = ['ci.yml', 'deploy-pages.yml', 'release.yml', 'service-release.yml'];
 let count = 0;
 
-/** A copy of the script, the workflows and the pins, changed by `edit`, and the result of checking it. */
+/**
+ * A copy of the script, the workflows, the pins, the public editor build script and the Dockerfile, changed by
+ * `edit`, and the result of checking it.
+ */
 function check(edit = () => {}) {
   const dir = join(scratch, String((count += 1)));
-  cpSync(join(root, 'scripts/check-workflows.mjs'), join(dir, 'scripts/check-workflows.mjs'));
+  for (const file of ['scripts/check-workflows.mjs', 'scripts/build-public-editor.sh', 'Dockerfile']) {
+    cpSync(join(root, file), join(dir, file));
+  }
   cpSync(join(root, '.github'), join(dir, '.github'), { recursive: true });
   edit({
     path: (name) => join(dir, name),
@@ -186,6 +192,173 @@ test("allows the printer CLI's own SDK checkout under cli-integration/ at the CL
     /ci\.yml:\d+: the mb-printer-sdk checkout must use .*, not \$\{\{ steps\.cli_sdk\.outputs\.ref \}\}/,
   );
 });
+
+// Story E2-44: every job that builds the printer package builds the Studio package, each cached by its own pin.
+const STUDIO_BUILD = 'working-directory: mb-studio-sdk/crates/mb-studio-wasm';
+const BUILDERS = {
+  'ci.yml': ['static', 'browser', 'engines'],
+  'deploy-pages.yml': ['deploy'],
+  'release.yml': ['publish'],
+};
+
+for (const [name, jobNames] of Object.entries(BUILDERS)) {
+  test(`fails when ${name} builds the printer package but not the Studio one`, () => {
+    const result = check(({ rewrite }) =>
+      rewrite(`.github/workflows/${name}`, (text) => text.replaceAll(STUDIO_BUILD, 'working-directory: mb-studio-sdk')),
+    );
+    fails(
+      result,
+      new RegExp(`${name}: job ${jobNames[0]} builds the mb-printer-sdk package but not the mb-studio-sdk`),
+    );
+    assert.equal(result.stderr.match(/builds the mb-printer-sdk package but not/g)?.length, jobNames.length);
+  });
+}
+
+for (const job of BUILDERS['ci.yml']) {
+  test(`fails when only ci.yml's ${job} job stops building the Studio package`, () => {
+    const result = check(({ rewrite }) =>
+      rewrite('.github/workflows/ci.yml', (text) => {
+        const start = text.indexOf(`\n  ${job}:\n`);
+        const end = text.indexOf('\n  # ', start + 1);
+        return (
+          text.slice(0, start) + text.slice(start, end).replace(STUDIO_BUILD, 'working-directory: .') + text.slice(end)
+        );
+      }),
+    );
+    fails(result, new RegExp(`ci\\.yml: job ${job} builds the mb-printer-sdk package but not the mb-studio-sdk`));
+    assert.equal(result.stderr.match(/builds the mb-printer-sdk package but not/g)?.length, 1, result.stderr);
+  });
+}
+
+test("fails when ci.yml caches the Studio package under the printer SDK's pin", () => {
+  fails(
+    check(({ rewrite }) =>
+      rewrite('.github/workflows/ci.yml', (text) =>
+        text.replaceAll(
+          'studio-sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.studio-sdk }}',
+          'studio-sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.printer-sdk }}',
+        ),
+      ),
+    ),
+    /ci\.yml:\d+: the mb-studio-sdk package's cache key must name its pin, steps\.sdk\.outputs\.studio-sdk, alone/,
+  );
+});
+
+test('fails when ci.yml caches both packages in one step', () => {
+  fails(
+    check(({ rewrite }) =>
+      rewrite('.github/workflows/ci.yml', (text) =>
+        text.replaceAll(
+          '            mb-printer-sdk/crates/mb-printer-wasm/LICENSE\n',
+          (line) => `${line}            mb-studio-sdk/crates/mb-studio-wasm/pkg\n`,
+        ),
+      ),
+    ),
+    /ci\.yml:\d+: one cache step holds both SDK packages/,
+  );
+});
+
+test("fails when ci.yml skips the Studio build on the printer package's cache hit", () => {
+  fails(
+    check(({ rewrite }) =>
+      rewrite('.github/workflows/ci.yml', (text) =>
+        text.replaceAll(
+          "if: steps.studio_wasm.outputs.cache-hit != 'true'\n        run:",
+          "if: steps.sdk_wasm.outputs.cache-hit != 'true'\n        run:",
+        ),
+      ),
+    ),
+    /ci\.yml:\d+: the mb-studio-sdk package build is skipped by sdk_wasm, which does not cache it/,
+  );
+});
+
+test("fails when ci.yml installs Rust on the printer package's cache miss alone", () => {
+  const result = check(({ rewrite }) =>
+    rewrite('.github/workflows/ci.yml', (text) =>
+      text.replaceAll(
+        "if: steps.sdk_wasm.outputs.cache-hit != 'true' || steps.studio_wasm.outputs.cache-hit != 'true'",
+        "if: steps.sdk_wasm.outputs.cache-hit != 'true'",
+      ),
+    ),
+  );
+  fails(result, /ci\.yml:\d+: the Rust toolchain is skipped on a cache hit, so its if: must name studio_wasm/);
+  // The static and engines jobs skip Rust on a cache hit; the browser job always installs it for the CLI.
+  assert.equal(result.stderr.match(/the Rust toolchain is skipped/g)?.length, 2, result.stderr);
+});
+
+test("fails when ci.yml's npm cache leaves out the Studio package lock", () => {
+  const result = check(({ rewrite }) =>
+    rewrite('.github/workflows/ci.yml', (text) =>
+      text.replaceAll('            mb-studio-sdk/crates/mb-studio-wasm/package-lock.json\n', ''),
+    ),
+  );
+  fails(
+    result,
+    /ci\.yml:\d+: setup-node's cache-dependency-path must list mb-studio-sdk\/crates\/mb-studio-wasm\/package-lock\.json/,
+  );
+  assert.equal(result.stderr.match(/cache-dependency-path must list/g)?.length, 3, result.stderr);
+});
+
+// The service release builds both packages in the Dockerfile, through scripts/build-public-editor.sh.
+for (const [what, file, change, message] of [
+  [
+    'the service release does not run scripts/build-public-editor.sh',
+    '.github/workflows/service-release.yml',
+    (text) => text.replace('bash mb-studio/scripts/build-public-editor.sh', 'bash mb-studio/scripts/other.sh'),
+    /service-release\.yml: missing bash mb-studio\/scripts\/build-public-editor\.sh/,
+  ],
+  [
+    'scripts/build-public-editor.sh does not archive mb-studio-sdk',
+    'scripts/build-public-editor.sh',
+    (text) =>
+      text.replace(
+        'for repo in mb-studio mb-printer-sdk mb-studio-sdk mb-ui; do',
+        'for repo in mb-studio mb-printer-sdk mb-ui; do',
+      ),
+    /scripts\/build-public-editor\.sh: its for repo in list must include mb-studio-sdk/,
+  ],
+  [
+    'scripts/build-public-editor.sh does not pass the Studio SDK commit',
+    'scripts/build-public-editor.sh',
+    (text) => text.replace(/^ *--build-arg "MB_STUDIO_SDK_GIT_COMMIT=.*\n/m, ''),
+    /scripts\/build-public-editor\.sh: missing --build-arg "MB_STUDIO_SDK_GIT_COMMIT=/,
+  ],
+  [
+    'the Dockerfile does not copy mb-studio-sdk',
+    'Dockerfile',
+    (text) => text.replace('COPY mb-studio-sdk ./mb-studio-sdk\n', ''),
+    /Dockerfile: missing COPY mb-studio-sdk \.\/mb-studio-sdk/,
+  ],
+  [
+    'the Dockerfile does not take MB_STUDIO_SDK_GIT_COMMIT',
+    'Dockerfile',
+    (text) => text.replace(/^ARG MB_STUDIO_SDK_GIT_COMMIT=\n/m, ''),
+    /Dockerfile: missing ARG MB_STUDIO_SDK_GIT_COMMIT/,
+  ],
+  [
+    'the Dockerfile has no Studio package WORKDIR',
+    'Dockerfile',
+    (text) =>
+      text.replace('WORKDIR /workspace/mb-studio-sdk/crates/mb-studio-wasm\n', 'WORKDIR /workspace/mb-studio-sdk\n'),
+    /Dockerfile: missing WORKDIR \/workspace\/mb-studio-sdk\/crates\/mb-studio-wasm/,
+  ],
+  [
+    'the Dockerfile does not build the Studio package after its WORKDIR',
+    'Dockerfile',
+    (text) => {
+      const at = text.indexOf('WORKDIR /workspace/mb-studio-sdk/crates/mb-studio-wasm\n');
+      return text.slice(0, at) + text.slice(at).replace('&& npm run build', '&& npm run lint');
+    },
+    /Dockerfile: the RUN after WORKDIR \/workspace\/mb-studio-sdk\/crates\/mb-studio-wasm must run npm run build/,
+  ],
+]) {
+  test(`fails when ${what}`, () => {
+    fails(
+      check(({ rewrite }) => rewrite(file, change)),
+      message,
+    );
+  });
+}
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

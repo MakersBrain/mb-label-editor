@@ -34,10 +34,10 @@ continues to use the default `runtime` target.
    for the production script. Verify the sidebar and dialog separately. Put
    the exact origins on one comma-separated line in the private file
    `~/.config/makersbrain/studio-addon/studio.makersbrain.app.origins`.
-2. Check out the reviewed commits of the editor, printer SDK and UI in
-   sibling directories. From the editor checkout run the build below.
+2. Check out the reviewed commits of the editor, printer SDK, Studio SDK and
+   UI in sibling directories. From the editor checkout run the build below.
    The build uses committed sources, including the Docker and nginx recipes.
-   Record the three revisions and the resulting image ID for rollback.
+   Record the four revisions and the resulting image ID for rollback.
 
    ```sh
    nix develop --no-write-lock-file "path:$HOME/projects-caddy/nix-dev-shells/makersbrain" \
@@ -68,8 +68,9 @@ The entrypoint validates the complete set and inserts it into the HTML on
 tmpfs. The browser requires an exact origin match. Leave all four unset for
 a release without Drive. Never pass an OAuth secret or operator credentials.
 
-1. Select `build-staging`. The workflow checks both dependency pins against
-   their repositories, smoke-tests the image and signs its GHCR digest.
+1. Select `build-staging`. The workflow checks the printer SDK, Studio SDK and
+   UI pins against their repositories' `main`, smoke-tests the image and signs
+   its GHCR digest.
 2. From the infrastructure repository, run
    `bash scripts/deploy-service.sh staging studio sha256:…` using the digest
    from the workflow summary. Verify the staging editor at

@@ -91,7 +91,9 @@ rather than to its moving `main`:
   builds the WASM printer SDK;
 - `MakersBrain/mb-studio-sdk` at `.github/studio-sdk-ref`, which holds the
   Studio document schemas, fixtures and v5 corpus that the model types, the
-  corpus check and the tests read.
+  corpus check and the tests read, and from which CI, the workflows and the
+  Docker image also build the WASM Studio SDK (`@makersbrain/studio-sdk`,
+  which the editor does not load yet).
 
 A change that spans repositories therefore lands in the SDK first:
 
