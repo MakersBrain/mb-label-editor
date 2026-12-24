@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Checks the workflows' policy: SPDX headers, actions pinned by commit, the SDK and UI pins, and the steps the
-// release, service release and Pages workflows must keep. scripts/check-workflows.test.mjs proves the pin rules.
+// Checks the workflows' policy: SPDX headers, actions pinned by commit, the SDK and UI pins, the SDK package builds
+// and their caches, and the steps the release, service release and Pages workflows must keep.
+// scripts/check-workflows.test.mjs proves the pin and package rules.
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 
@@ -165,6 +166,66 @@ for (const [name, workflow] of workflows) {
   for (const sdk of used) {
     if (!compares(sdk)) {
       errors.push(`${name}: the commit in .github/${sdk}-ref must be checked against mb-${sdk} main (compare/main...)`);
+    }
+  }
+}
+
+// Every job that builds the printer package also builds the Studio package (story E2-44), and each package has
+// its own cache entry: a cache step holds one SDK's package under a key that names that SDK's pin, and a build
+// that a cache hit skips is skipped only by the cache of its own package. Nothing imports the Studio package
+// until E2-18, so a Studio build that is skipped, or restored from the other SDK's pin, would pass every other
+// check. The service release builds both in the Dockerfile, through scripts/build-public-editor.sh.
+const PACKAGES = new Map([
+  ['printer-sdk', 'mb-printer-sdk/crates/mb-printer-wasm'],
+  ['studio-sdk', 'mb-studio-sdk/crates/mb-studio-wasm'],
+]);
+/** The value of `key` in a step, to the end of its line. */
+const lineOf = (text, key) => new RegExp(`^\\s*(?:-\\s+)?${key}:\\s*(.*)$`, 'm').exec(text)?.[1] ?? '';
+for (const [name, workflow] of workflows) {
+  for (const job of jobs(workflow)) {
+    const jobSteps = steps(job);
+    const caches = jobSteps
+      .filter(({ text }) => /^\s*(?:-\s+)?uses:\s*actions\/cache(?:\/restore)?@/m.test(text))
+      .map(({ line: at, text }) => ({
+        line: at,
+        id: field(text, 'id'),
+        key: lineOf(text, 'key'),
+        sdks: SDKS.filter((sdk) => text.includes(`${PACKAGES.get(sdk)}/`)),
+      }));
+    for (const cache of caches) {
+      if (cache.sdks.length > 1) {
+        errors.push(
+          `${name}:${cache.line}: one cache step holds both SDK packages; give each its own, keyed by its pin`,
+        );
+      }
+      for (const sdk of cache.sdks) {
+        const own = `steps.sdk.outputs.${sdk}`;
+        const others = SDKS.filter((other) => other !== sdk).map((other) => `steps.sdk.outputs.${other}`);
+        if (!cache.key.includes(own) || others.some((other) => cache.key.includes(other))) {
+          errors.push(`${name}:${cache.line}: the mb-${sdk} package's cache key must name its pin, ${own}, alone`);
+        }
+      }
+    }
+    const builds = (sdk) =>
+      jobSteps.filter(
+        ({ text }) => field(text, 'working-directory') === PACKAGES.get(sdk) && /\bnpm run build\b/.test(text),
+      );
+    if (builds('printer-sdk').length && !builds('studio-sdk').length) {
+      errors.push(
+        `${name}: job ${job.name} builds the mb-printer-sdk package but not the mb-studio-sdk one ` +
+          `(npm run build in ${PACKAGES.get('studio-sdk')})`,
+      );
+    }
+    for (const sdk of SDKS) {
+      for (const step of builds(sdk)) {
+        for (const [, id] of lineOf(step.text, 'if').matchAll(/\bsteps\.(\w+)\.outputs\.cache-hit\b/g)) {
+          if (!caches.some((cache) => cache.id === id && cache.sdks.includes(sdk))) {
+            errors.push(
+              `${name}:${step.line}: the mb-${sdk} package build is skipped by ${id}, which does not cache it`,
+            );
+          }
+        }
+      }
     }
   }
 }

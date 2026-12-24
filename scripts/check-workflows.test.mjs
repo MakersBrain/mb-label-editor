@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Proves the SDK pin rules of scripts/check-workflows.mjs (story E2-17): each case copies the script, the
-// workflows and the pins into a scratch folder, breaks one thing and expects `npm run check:workflows` to fail.
+// Proves the SDK pin rules (story E2-17) and the SDK package rules (story E2-44) of scripts/check-workflows.mjs:
+// each case copies the script, the workflows and the pins into a scratch folder, breaks one thing and expects
+// `npm run check:workflows` to fail.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -184,6 +185,85 @@ test("allows the printer CLI's own SDK checkout under cli-integration/ at the CL
       ),
     ),
     /ci\.yml:\d+: the mb-printer-sdk checkout must use .*, not \$\{\{ steps\.cli_sdk\.outputs\.ref \}\}/,
+  );
+});
+
+// Story E2-44: every job that builds the printer package builds the Studio package, each cached by its own pin.
+const STUDIO_BUILD = 'working-directory: mb-studio-sdk/crates/mb-studio-wasm';
+const BUILDERS = {
+  'ci.yml': ['static', 'browser', 'engines'],
+  'deploy-pages.yml': ['deploy'],
+  'release.yml': ['publish'],
+};
+
+for (const [name, jobNames] of Object.entries(BUILDERS)) {
+  test(`fails when ${name} builds the printer package but not the Studio one`, () => {
+    const result = check(({ rewrite }) =>
+      rewrite(`.github/workflows/${name}`, (text) => text.replaceAll(STUDIO_BUILD, 'working-directory: mb-studio-sdk')),
+    );
+    fails(
+      result,
+      new RegExp(`${name}: job ${jobNames[0]} builds the mb-printer-sdk package but not the mb-studio-sdk`),
+    );
+    assert.equal(result.stderr.match(/builds the mb-printer-sdk package but not/g)?.length, jobNames.length);
+  });
+}
+
+for (const job of BUILDERS['ci.yml']) {
+  test(`fails when only ci.yml's ${job} job stops building the Studio package`, () => {
+    const result = check(({ rewrite }) =>
+      rewrite('.github/workflows/ci.yml', (text) => {
+        const start = text.indexOf(`\n  ${job}:\n`);
+        const end = text.indexOf('\n  # ', start + 1);
+        return (
+          text.slice(0, start) + text.slice(start, end).replace(STUDIO_BUILD, 'working-directory: .') + text.slice(end)
+        );
+      }),
+    );
+    fails(result, new RegExp(`ci\\.yml: job ${job} builds the mb-printer-sdk package but not the mb-studio-sdk`));
+    assert.equal(result.stderr.match(/builds the mb-printer-sdk package but not/g)?.length, 1, result.stderr);
+  });
+}
+
+test("fails when ci.yml caches the Studio package under the printer SDK's pin", () => {
+  fails(
+    check(({ rewrite }) =>
+      rewrite('.github/workflows/ci.yml', (text) =>
+        text.replaceAll(
+          'studio-sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.studio-sdk }}',
+          'studio-sdk-wasm-v1-${{ runner.os }}-${{ steps.sdk.outputs.printer-sdk }}',
+        ),
+      ),
+    ),
+    /ci\.yml:\d+: the mb-studio-sdk package's cache key must name its pin, steps\.sdk\.outputs\.studio-sdk, alone/,
+  );
+});
+
+test('fails when ci.yml caches both packages in one step', () => {
+  fails(
+    check(({ rewrite }) =>
+      rewrite('.github/workflows/ci.yml', (text) =>
+        text.replaceAll(
+          '            mb-printer-sdk/crates/mb-printer-wasm/LICENSE\n',
+          (line) => `${line}            mb-studio-sdk/crates/mb-studio-wasm/pkg\n`,
+        ),
+      ),
+    ),
+    /ci\.yml:\d+: one cache step holds both SDK packages/,
+  );
+});
+
+test("fails when ci.yml skips the Studio build on the printer package's cache hit", () => {
+  fails(
+    check(({ rewrite }) =>
+      rewrite('.github/workflows/ci.yml', (text) =>
+        text.replaceAll(
+          "if: steps.studio_wasm.outputs.cache-hit != 'true'\n        run:",
+          "if: steps.sdk_wasm.outputs.cache-hit != 'true'\n        run:",
+        ),
+      ),
+    ),
+    /ci\.yml:\d+: the mb-studio-sdk package build is skipped by sdk_wasm, which does not cache it/,
   );
 });
 
