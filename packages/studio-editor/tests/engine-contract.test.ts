@@ -23,6 +23,7 @@ import {
   type PageToWorker,
   type PrinterClient,
   type PrinterPage,
+  type TextFrameRequest,
   type ValidateOptions,
   type WorkerMethod,
   type WorkerToPage,
@@ -164,6 +165,7 @@ describe('worker message envelope types', () => {
     expectTypeOf<HostOf<'export'>>().toEqualTypeOf<'worker'>();
     expectTypeOf<ReturnType<Engine['evaluate']>>().toEqualTypeOf<string>();
     expectTypeOf<ReturnType<Engine['measureText']>>().not.toMatchTypeOf<Promise<unknown>>();
+    expectTypeOf<Parameters<Engine['measureText']>>().toEqualTypeOf<[request: TextFrameRequest]>();
   });
 
   it('sends each worker method its arguments without the page-side call options', () => {
