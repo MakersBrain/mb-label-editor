@@ -70,4 +70,29 @@ rank) and first call.
 | `str` | `JSON.stringify`, then the text written into the module's memory as wasm-bindgen writes a `&str` argument (`passStringToWasm0`), what `measure_text(document_json: &str)` pays before the module runs |
 | `narrow` | the steps of `whole` on a document of one page that holds only the frame, with its story, the fonts, swatches, resource and outputs |
 
-`results/` holds the runs the record cites.
+## The parse probe
+
+The review's probe (`probe/`) builds `mb-studio-render` with its `model`
+feature for wasm32, without wasm-bindgen, and exports each read of a v6
+document as a raw function over bytes in its memory: `value` (serde_json to
+a JSON value), `ijson` (`parse_document_json`, the read `validate` starts
+with), `typed` (`serde_json::from_slice::<StudioDocument>`, the fastest
+whole-document read), `checked` (`validate`) and `full` (`validate` and the
+write-back, as the export does).
+
+1. Build it, in the `makersbrain` dev shell with Rust 1.98.0 first on
+   `PATH`: `sh tools/build-probe.sh`.
+2. Time it in a blank page, in the `web` dev shell with `CHROMIUM_PATH` set
+   as `run.sh` sets it:
+   `node probe-chromium.mjs <mb-studio> probe/target/wasm32-unknown-unknown/release/e241_probe.wasm out/leaflet-200.package.json 7 4 200`.
+   It times `typed`, `ijson` and `full`, 200 calls each, each call in its
+   own task, and prints one JSON line per run with the load average.
+3. `node probe.mjs <probe.wasm> <document.json> [iterations]` times all five
+   in Node, unthrottled.
+
+## Results
+
+`results/` holds the runs the record cites: `whole-4x.jsonl` and
+`whole-1x.jsonl` (`run.sh`), `probe-4x.jsonl` (`probe-chromium.mjs`), and
+the review's `review-rerun-4x.jsonl` (`run.sh`, 7 runs at 4x) and
+`review-probe-4x.jsonl` (`probe-chromium.mjs`, 5 runs at 4x).

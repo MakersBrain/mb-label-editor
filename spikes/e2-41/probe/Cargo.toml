@@ -1,0 +1,19 @@
+[package]
+name = "e241-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+mb-studio-render = { path = "../../../../mb-studio-sdk/crates/mb-studio-render", default-features = false, features = ["model"] }
+serde_json = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+
+[workspace]
