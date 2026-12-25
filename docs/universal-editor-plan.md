@@ -2188,3 +2188,11 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   bounds 10 and 20 %); one image larger than any freed block still grows it
   by its size. Through a real file open, which takes at most 16 MiB of JSON,
   5.4 % and 12.0 % for documents of 12 MB.
+- 2026-12-26 — E2-24 is done: the owner tagged mb-printer-sdk `v0.2.0` on
+  d7d1a3b and mb-studio-sdk `v0.1.0` on 16d268b, the commits mb-studio pins
+  (mb-printer-cli#10 moved the CLI's printer pin to d7d1a3b). Both release
+  workflows passed and each GitHub release holds the crate archives, the npm
+  tarball, `SHA256SUMS`, the SPDX SBOM and provenance for the tarball.
+  Nothing went to crates.io or npm: the printer publish job was skipped
+  (`PUBLISH_TO_REGISTRIES` unset), as questions 3 and 15 decided. E2 is
+  done.
