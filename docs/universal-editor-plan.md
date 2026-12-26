@@ -1132,7 +1132,7 @@ with another repository). Each item gives a recommended answer to start from.
 | E0 Layers and component split | 0 | 1.0 | nothing | written: [stories/e0-layers.md](stories/e0-layers.md) |
 | E1 v6 schema and contracts | 1 | 1.0 | S1 | written: [stories/e1-v6-schema.md](stories/e1-v6-schema.md); its twelve questions decided |
 | E2 SDK split and engine | 2 | 1.0 | S3, C1 | written: [stories/e2-sdk-split.md](stories/e2-sdk-split.md); its fifteen questions decided |
-| E3 Editor on v6: pages, profiles, package | 3 | 1.0 | E1, S7, C3, C4, X2 | after E1 |
+| E3 Editor on v6: pages, profiles, package | 3 | 1.0 | E1, S7, C3, C4, X2 | written: [stories/e3-editor-v6.md](stories/e3-editor-v6.md); its thirteen questions open |
 | E4 Scene and backends | 4 | 1.0 | S2, S4, X5 | after S2 and S4 |
 | E5 Registries: formats and element kinds | 5 | 1.0 | E1, X6 | after E1 |
 | E6a Outputs: system print, imposition | 6 | 1.0 | U4, U5 | after design review |
@@ -2196,3 +2196,16 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   Nothing went to crates.io or npm: the printer publish job was skipped
   (`PUBLISH_TO_REGISTRIES` unset), as questions 3 and 15 decided. E2 is
   done.
+- 2026-12-27 — The E3 stories are written
+  ([stories/e3-editor-v6.md](stories/e3-editor-v6.md)): 49 stories, 8 S,
+  20 M and 21 L, checked against mb-studio 68cbc74, mb-studio-sdk 16d268b
+  and mb-printer-sdk d7d1a3b. Until E4 the engine draws v6 by projecting a
+  page onto the v5 renderer (E3-01 to E3-06); the editor's model converges
+  on v6 on `main` while it still saves v5 (E3-07 to E3-15); the switch to
+  v6 files and packages lands in one release with the browser clear and the
+  Drive conversion window (E3-16 to E3-31); pages, Page setup, bindings,
+  units, guides and Proof follow (E3-32 to E3-44). Appendix A places every
+  item earlier documents left to E3, and Appendix D records nineteen places
+  where the plan differs from the code. S7 has not reported, so the package
+  stories mark the library's parts "per S7". Thirteen questions are open
+  for the product owner, each with a recommended answer.
