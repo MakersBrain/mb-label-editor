@@ -1134,7 +1134,7 @@ with another repository). Each item gives a recommended answer to start from.
 | E2 SDK split and engine | 2 | 1.0 | S3, C1 | written: [stories/e2-sdk-split.md](stories/e2-sdk-split.md); its fifteen questions decided |
 | E3 Editor on v6: pages, profiles, package | 3 | 1.0 | E1, S7, C3, C4, X2 | after E1 |
 | E4 Scene and backends | 4 | 1.0 | S2, S4, X5 | after S2 and S4 |
-| E5 Registries: formats and element kinds | 5 | 1.0 | E1, X6 | after E1 |
+| E5 Registries: formats and element kinds | 5 | 1.0 | E1, X6 | written: [stories/e5-registries.md](stories/e5-registries.md); its eleven questions open |
 | E6a Outputs: system print, imposition | 6 | 1.0 | U4, U5 | after design review |
 | E6b Outputs: ZPL and TSPL, print-and-cut | 6 | 1.1 | S8, S9, S10, C2, C5 | after those items |
 | E7 UI: Home, pages, swatches, export, proof | 7 | 1.0 | U1 to U6 | after design review |
@@ -2196,3 +2196,22 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   Nothing went to crates.io or npm: the printer publish job was skipped
   (`PUBLISH_TO_REGISTRIES` unset), as questions 3 and 15 decided. E2 is
   done.
+- 2026-12-26 — Wrote the E5 stories in
+  [stories/e5-registries.md](stories/e5-registries.md): 29 stories (4 S,
+  20 M, 5 L), about 34 to 59 developer days, 28 of them for release 1.0;
+  cut files (E5-28) are written for release 1.1, with E6b after S10. Five
+  stories register the element kinds and, beside them, the tools, since
+  six tools make paths. The others build the format registry, with format
+  workers of their own behind a page-side stub; move every current open,
+  import and export path into an adapter, each mapped to its story; and
+  add the U6 import notice, file drops, the SVG tree read in the engine
+  with usvg, images that keep their bytes (WebP and GIF added to v6 rule
+  2), PNG, JPEG and WebP export at a chosen resolution, reopening a Studio
+  PDF from its attached package, and the port of `tools/pptx-to-label`.
+  The registry and the worker stub can start now; the rest wait for E3's
+  v6 document and package reader and writer and for E4's backends, named
+  by deliverable. E5-29 loads the printer module on first use, which E2
+  left to E5, so that a design for no label printer never loads it. Found
+  on the way: the renderer ignores a JPEG's EXIF orientation, so a rotated
+  phone photo shows upright on the canvas and prints on its side. Next:
+  decide the eleven open questions.
