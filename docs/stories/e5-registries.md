@@ -11,7 +11,8 @@ what plan 8 lists after the move: a full SVG tree import, images that keep
 their original bytes, raster export at a chosen resolution, cut files and the
 port of the PowerPoint converter. It also builds the import notice that
 design review U6 drew, because the notice is how an adapter tells the user
-what it keeps.
+what it keeps, and it loads the label printer module only when a design
+needs it, which E2 left to E5.
 
 E5 is mostly a technical epic. Each story is written for the developer who
 does the work and names the maker workflow it serves (decision D1).
@@ -151,6 +152,7 @@ Track E, PDF and La Poste   E5-06 -> E5-19 -> E5-22;  E5-06 -> E5-20
                             E5-20 + E5-08 -> E5-21
 Track F, entry points       E5-06 -> E5-23;  E5-23 + E5-08 + E5-12 -> E5-24
 Track G, PowerPoint         E5-07 + E5-23 -> E5-25 -> E5-26
+Track H, printer module     E5-29 (after E3's output profiles)
 Closing                     E5-08 to E5-26 -> E5-27
 Release 1.1                 S10 + E6b's cut layers + E4's scene -> E5-28
 ```
@@ -166,6 +168,7 @@ What each story needs from E3 and E4, by deliverable:
 | E4's SVG backend | E5-15 |
 | E4's RGBA raster backend (`renderPage`, `export` to `png`) | E5-11, E5-13, E5-14 |
 | E4's text layout (`layout::layout_frame` behind `measureText`) | E5-18 |
+| E3's output profiles in the editor | E5-29 |
 | E4's scene | E5-28 |
 | nothing | E5-06 and E5-07 start at once |
 
@@ -182,16 +185,17 @@ What each story needs from E3 and E4, by deliverable:
   until its story lands, the old path keeps working. E5-27 removes the old
   paths once every 1.0 adapter has landed.
 - **Four agents.** One way to keep four busy: agent 1 takes track A (E5-01,
-  then E5-02 to E5-05); agent 2 takes E5-06, E5-07, then track B and E5-23,
-  E5-24; agent 3 takes tracks C and E as E4 delivers; agent 4 takes track D
-  and then track G. E5-27 is last.
+  then E5-02 to E5-05) and track H; agent 2 takes E5-06, E5-07, then track
+  B and E5-23, E5-24; agent 3 takes tracks C and E as E4 delivers; agent 4
+  takes track D and then track G. E5-27 is last.
 - **E6a and E7.** The adapters declare `optionsSchema`
   (`format-adapter.ts:206-207`), which E7's export dialog draws; until E7
   the File menu keeps today's export buttons, each routed through its
   adapter. The sheet PDF moves to the `pdf` adapter once a `label-sheet`
   profile exports (E4's backend or E6a's imposition, whichever lands first;
-  E5-19). Loading the printer module on the first print goes to E6a
-  (question 7).
+  E5-19). E5-29 loads the printer module on first use, which E2 left to E5
+  and E6a's stories leave to E5 too; E6a's print targets need nothing more
+  than any print does.
 
 ## Stories
 
@@ -1329,6 +1333,52 @@ layers exported as SVG or DXF, so that my cutter's software can read them.
 - **English copy:** the export registry text: "Paths on cut, score and
   engrave layers."
 
+### E5-29 Load the printer module when a design first needs it
+
+As a maker who designs a flyer, I want Studio to start without the label
+printer module, so that a design no label printer prints opens without
+loading it.
+
+- **Repository:** mb-studio.
+- **Serves:** workflows A and B; labels unchanged.
+- **Tasks:**
+  1. Today both modules load when the app starts (E2-34; the comment of
+     `apps/pwa/src/app/printer-sdk.ts:86-87`): `start` calls `ensureSdk`
+     (`apps/pwa/src/app/create-app.svelte.ts:284`), which loads the SDK and
+     reads `printerDefinitions()` at once (`:78-89`), and the engine worker
+     starts the printer module before the Studio module
+     (`engine/worker-sdk.ts:601-611`, `startPrinters` at `:542-566`).
+  2. The worker starts the printer module on the page's first request for
+     it, and the page asks on the first of: a document whose output profile
+     is a thermal label (E3's profiles), the printer view, a print, or the
+     printer model menu (`App.svelte:726`). A print or printer call made
+     sooner waits for the module, as a print that comes before the module is
+     warm waits today (`worker-sdk.ts:614-618`). A worker that stops and is
+     replaced (E2-32) starts the printer module again only once it has been
+     asked for.
+  3. Until the module loads, the footer's build title
+     (`App.svelte:798`) says the printer build is not loaded, and the status
+     line keeps "Loading printer SDK…" for the load when it happens.
+  4. The comment in `printer-sdk.ts` and E2's Appendix D, P15, say what
+     loads when.
+- **Acceptance criteria:**
+  - Browser: a design with a print profile opened from Home posts no
+    `printer-module` message from the worker (recorded as
+    `tests/browser/engine-worker.spec.ts:511-536` records them); opening a
+    thermal label then posts it once, and the printer model menu lists the
+    printers as before.
+  - `engine-worker.spec.ts`, the specs that print, and the
+    `chromium-module-withheld` project (`playwright.config.ts:36-40`) pass;
+    that spec's check that the worker posts the printer module at start
+    changes to a check on the first thermal label.
+  - Perf: at 4x CPU throttling, a label opened from Home is ready to print
+    within the numbers E2-34 and E2-45a recorded, and the PR records the
+    time to the printer list before and after.
+- **Test level:** browser, perf.
+- **Size:** M.
+- **Depends on:** E3's output profiles in the editor (question 7).
+- **English copy:** the footer's title: "Printer SDK: not loaded yet".
+
 ## Summary
 
 | Story | Title | Repository | Size | Depends on |
@@ -1361,18 +1411,19 @@ layers exported as SVG or DXF, so that my cutter's software can read them.
 | E5-26 | Carry PowerPoint fonts, shapes and pictures in full | mb-studio | L | E5-25 |
 | E5-27 | Remove the old paths | mb-studio | S | E5-08 to E5-26 |
 | E5-28 | Export cut files (release 1.1) | mb-studio-sdk, mb-studio | L | S10, E6b, E4 |
+| E5-29 | Load the printer module when a design first needs it | mb-studio | M | E3 |
 
 "E3" and "E4" stand for the deliverables in the table under "Order".
 
 | Size | Stories | Count |
 | --- | --- | --- |
 | S | E5-10, E5-14, E5-22, E5-27 | 4 |
-| M | E5-01, E5-02, E5-03, E5-04, E5-06, E5-07, E5-08, E5-09, E5-11, E5-12, E5-13, E5-15, E5-17, E5-18, E5-19, E5-20, E5-21, E5-23, E5-24 | 19 |
+| M | E5-01, E5-02, E5-03, E5-04, E5-06, E5-07, E5-08, E5-09, E5-11, E5-12, E5-13, E5-15, E5-17, E5-18, E5-19, E5-20, E5-21, E5-23, E5-24, E5-29 | 20 |
 | L | E5-05, E5-16, E5-25, E5-26, E5-28 | 5 |
 
-That is 28 stories, about 33 to 57 developer days, counted as in E0, E1 and
-E2 (S as one day, M as one to two, L as two to three). Release 1.0 needs 27
-of them, about 31 to 54 days; E5-28 is release 1.1. Six stories change
+That is 29 stories, about 34 to 59 developer days, counted as in E0, E1 and
+E2 (S as one day, M as one to two, L as two to three). Release 1.0 needs 28
+of them, about 32 to 56 days; E5-28 is release 1.1. Six stories change
 mb-studio-sdk and need two linked issues and two PRs (E5-11, E5-16, E5-17,
 E5-18, E5-21, E5-28), and E5-15 may need them too. The longest chain is
 E5-06, E5-23 (or E5-07), E5-25, E5-26 and E5-27 (1 S, 2 M, 2 L), about 7
@@ -1487,7 +1538,7 @@ stories and the code at `68cbc74`.
 | Today's paths moved to adapters one at a time | E1-10 (`e1-v6-schema.md:574`) | E5-08 to E5-22, mapped in Appendix A. |
 | `tools/pptx-to-label` "until the E5 port" | E1 Appendix A (`e1-v6-schema.md:1146-1148`) | E5-25, E5-26; E5-26 deletes the tool. |
 | Image clip shapes "(phase 5)" | `tools/pptx-to-label/pptx_to_label.py:414`, `:416` | E5-26 reports them as a notice. Carrying them needs a clip path or mask in v6, which no epic plans yet; recorded here for a later schema change. |
-| Loading the printer module on the first print or printer view | E2-34 (`e2-sdk-split.md:1674`); E2 Appendix D, P15; `apps/pwa/src/app/printer-sdk.ts:86-87` | E6a, which builds `PrintTarget` and the printer view where that first use happens (question 7). The comment in `printer-sdk.ts` moves with it. |
+| Loading the printer module on the first print or printer view | E2-34 (`e2-sdk-split.md:1674`); E2 Appendix D, P15; `apps/pwa/src/app/printer-sdk.ts:86-87` | E5-29 (question 7). E6a's stories, written beside these, leave it to E5 too (`docs/stories/e6a-outputs.md` on the open branch `docs/e6a-stories`, Appendix A). |
 | The fidelity notice shown before an import (U6 blocks E5 and E7) | plan 10.4 (`:1189`) | E5-23. The proof preview, U6's other half, is E7's. |
 | Phase 5's list: SVG tree, original image bytes, raster export at a chosen DPI, cut files, the PPTX port | plan 8, phase 5 | E5-16 to E5-18; E5-11 and E5-12; E5-13 and E5-14; E5-28 (1.1); E5-25 and E5-26. |
 | The element kind registry of 3.5 and 3.8 | plan 3.5, 3.8 | E5-01 to E5-05. |
@@ -1531,10 +1582,14 @@ Each question has a recommended answer.
 6. **Do cut files leave E5's 1.0 scope (E5-28)?** Plan 8 lists them in
    phase 5, but D3, plan 6.2 and U6 decision 4 put cutters in 1.1.
    Recommended: yes. E5-28 is written and scheduled with E6b after S10.
-7. **Who loads the printer module on first use (E2 P15)?** E2 left it to E5,
-   but it is about outputs, not formats or kinds. Recommended: E6a, with
-   `PrintTarget` and the printer view. If E6a's stories do not take it, E5
-   adds a small story.
+7. **When does the printer module load (E5-29)?** E2 left loading it on
+   first use to E5 (P15), and E6a's stories leave it to E5 as well.
+   Recommended: on the first thermal label, printer view or print, so that a
+   flyer or poster session never loads it; a label session loads it at
+   start as today, because its printer menu needs the printers' definitions.
+   Alternative: keep loading it at start, since it is about 0.16 MB brotli
+   and compiles in about 15 ms (S3), close P15 without a story, and E5 has
+   28 stories.
 8. **Do adapters keep whole files (E5-06)?** Recommended: keep a `File` in,
    which a reader can slice without reading it whole, and return a `Blob`
    from `export` instead of a `Uint8Array`, so that a package or a zip of

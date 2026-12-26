@@ -2197,8 +2197,8 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   (`PUBLISH_TO_REGISTRIES` unset), as questions 3 and 15 decided. E2 is
   done.
 - 2026-12-26 — Wrote the E5 stories in
-  [stories/e5-registries.md](stories/e5-registries.md): 28 stories (4 S,
-  19 M, 5 L), about 33 to 57 developer days, 27 of them for release 1.0;
+  [stories/e5-registries.md](stories/e5-registries.md): 29 stories (4 S,
+  20 M, 5 L), about 34 to 59 developer days, 28 of them for release 1.0;
   cut files (E5-28) are written for release 1.1, with E6b after S10. Five
   stories register the element kinds and, beside them, the tools, since
   six tools make paths. The others build the format registry, with format
@@ -2210,7 +2210,8 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   PDF from its attached package, and the port of `tools/pptx-to-label`.
   The registry and the worker stub can start now; the rest wait for E3's
   v6 document and package reader and writer and for E4's backends, named
-  by deliverable. Loading the printer module on first use, which E2 left
-  to E5, is proposed for E6a. Found on the way: the renderer ignores a
-  JPEG's EXIF orientation, so a rotated phone photo shows upright on the
-  canvas and prints on its side. Next: decide the eleven open questions.
+  by deliverable. E5-29 loads the printer module on first use, which E2
+  left to E5, so that a design for no label printer never loads it. Found
+  on the way: the renderer ignores a JPEG's EXIF orientation, so a rotated
+  phone photo shows upright on the canvas and prints on its side. Next:
+  decide the eleven open questions.
