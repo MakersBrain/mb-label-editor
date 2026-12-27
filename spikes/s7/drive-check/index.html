@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>S7 real Drive check</title>
+    <style>
+      body {
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+        max-width: 52rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      label {
+        display: block;
+        margin: 0.8rem 0 0.2rem;
+      }
+      input[type='text'],
+      input[type='password'] {
+        width: 100%;
+      }
+      pre {
+        background: #f4f4f4;
+        padding: 1rem;
+        overflow: auto;
+        max-height: 40rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Spike S7: Drive range reads</h1>
+    <p>
+      Paste an OAuth access token for Drive API v3, then either the ID of a <code>.mbs</code> file the token can read,
+      or pick a package to upload (scope <code>drive.file</code> is enough for a file this check uploads). The token
+      stays in this page and is sent only to <code>https://www.googleapis.com</code>. See README.md, "Real Drive".
+    </p>
+    <label for="token">Access token</label>
+    <input id="token" type="password" autocomplete="off" />
+    <label for="file-id">File ID (leave empty to upload the picked package)</label>
+    <input id="file-id" type="text" autocomplete="off" />
+    <label for="pick">Package to upload (out/package-20p.mbs)</label>
+    <input id="pick" type="file" accept=".mbs" />
+    <label><input id="whole" type="checkbox" /> Also time one download of the whole file</label>
+    <p><button id="run">Run the check</button> <button id="save">Save the result</button></p>
+    <pre id="out">Not run yet.</pre>
+    <script type="module" src="/out/bench/drive-check.js"></script>
+  </body>
+</html>

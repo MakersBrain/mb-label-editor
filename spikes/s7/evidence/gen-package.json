@@ -1,0 +1,21 @@
+{
+  "photos": [
+    2599813, 2367814, 3883623, 3053456, 3251617, 3009244, 2378701, 961681, 570780, 1248725, 1478497, 4188488, 3096825,
+    2947237, 1771130, 1366186, 781070, 3807805, 3627176, 3585698
+  ],
+  "photoBytes": 49975566,
+  "package20": {
+    "file": "/tmp/claude-1000/s/009373925217/scratchpad/s7/mb-studio/spikes/s7/out/package-20p.mbs",
+    "bytes": 50188116,
+    "entries": 27,
+    "documentJson": 108154,
+    "documentDeflated": 6366
+  },
+  "package1004": {
+    "file": "/tmp/claude-1000/s/009373925217/scratchpad/s7/mb-studio/spikes/s7/out/package-1004.mbs",
+    "bytes": 51451012,
+    "entries": 1004,
+    "documentJson": 303444,
+    "documentDeflated": 49966
+  }
+}

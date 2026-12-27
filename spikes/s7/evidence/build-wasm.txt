@@ -1,0 +1,11 @@
+# tools/rust.sh sh ../tools/build-wasm.sh base zip ref rczip (Rust 1.98.0, wasm-bindgen 0.2.127, binaryen 129), 2026-12-26
+build-base.log:    Finished `wasm-release` profile [optimized] target(s) in 37.26s
+build-base.log:base: 3226687 bytes
+build-base.log:tools/rust.sh sh ../tools/build-wasm.sh base  153.07s user 26.10s system 404% cpu 44.341 total
+build-var.log:    Finished `wasm-release` profile [optimized] target(s) in 18.69s
+build-var.log:zip: 3348162 bytes
+build-var.log:    Finished `wasm-release` profile [optimized] target(s) in 19.23s
+build-var.log:ref: 3267385 bytes
+build-var.log:    Finished `wasm-release` profile [optimized] target(s) in 21.62s
+build-var.log:rczip: 3504589 bytes
+build-var.log:tools/rust.sh sh ../tools/build-wasm.sh zip ref rczip  126.20s user 7.18s system 199% cpu 1:06.82 total

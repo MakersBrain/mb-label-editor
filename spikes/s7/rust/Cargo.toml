@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Spike S7: a cargo workspace of its own, outside the product build. It
+# depends on mb-studio-sdk by path, beside mb-studio as CI lays it out
+# (../../../../mb-studio-sdk), at the pin in .github/studio-sdk-ref.
+# Cargo.lock starts as a copy of mb-studio-sdk's, so the crates the Studio
+# module shares keep the SDK's versions.
+[workspace]
+members = ["check", "wasm-base", "wasm-zip", "wasm-ref", "wasm-rczip"]
+resolver = "2"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+mb-studio-wasm = { path = "../../../../mb-studio-sdk/crates/mb-studio-wasm" }
+mb-studio-render = { path = "../../../../mb-studio-sdk/crates/mb-studio-render", default-features = false, features = ["model"] }
+wasm-bindgen = "=0.2.127"
+serde_json = "1"
+sha2 = "0.10"
+crc32fast = "1"
+flate2 = "1"
+
+# The SDK's profile for its WebAssembly modules (mb-studio-sdk Cargo.toml),
+# then wasm-opt -Oz, as scripts/build_wasm_packages.sh does.
+[profile.wasm-release]
+inherits = "release"
+lto = true
+codegen-units = 1
+opt-level = "s"

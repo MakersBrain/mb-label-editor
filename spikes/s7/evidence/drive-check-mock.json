@@ -1,0 +1,216 @@
+{
+  "ranAt": "2026-12-26T23:36:58.476Z",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+  "origin": "http://127.0.0.1:47111",
+  "metadata": {
+    "status": 200,
+    "ms": 312,
+    "size": "50188116",
+    "version": "7",
+    "headRevisionId": "rev1",
+    "hasSha256": false
+  },
+  "rangeFirst100": {
+    "range": "bytes=0-99",
+    "cache": "no-store",
+    "status": 206,
+    "readableHeaders": {
+      "cache-control": "private, max-age=0",
+      "content-length": "100",
+      "content-type": "application/vnd.makersbrain.studio+zip",
+      "date": "Sat, 26 Dec 2026 23:36:58 GMT",
+      "vary": "Origin, X-Origin",
+      "x-guploader-uploadid": "spike"
+    },
+    "contentRangeReadable": false,
+    "bodyBytes": 100,
+    "headersMs": 166,
+    "bodyMs": 1.5
+  },
+  "rangeFirst100Again": {
+    "range": "bytes=0-99",
+    "cache": "no-store",
+    "status": 206,
+    "readableHeaders": {
+      "cache-control": "private, max-age=0",
+      "content-length": "100",
+      "content-type": "application/vnd.makersbrain.studio+zip",
+      "date": "Sat, 26 Dec 2026 23:36:59 GMT",
+      "vary": "Origin, X-Origin",
+      "x-guploader-uploadid": "spike"
+    },
+    "contentRangeReadable": false,
+    "bodyBytes": 100,
+    "headersMs": 165.9,
+    "bodyMs": 0.7
+  },
+  "rangeFirst100CacheDefault": {
+    "range": "bytes=0-99",
+    "cache": "default",
+    "status": 206,
+    "readableHeaders": {
+      "cache-control": "private, max-age=0",
+      "content-length": "100",
+      "content-type": "application/vnd.makersbrain.studio+zip",
+      "date": "Sat, 26 Dec 2026 23:36:59 GMT",
+      "vary": "Origin, X-Origin",
+      "x-guploader-uploadid": "spike"
+    },
+    "contentRangeReadable": false,
+    "bodyBytes": 100,
+    "headersMs": 165.4,
+    "bodyMs": 0.6
+  },
+  "rangeFirst100CacheDefaultAgain": {
+    "range": "bytes=0-99",
+    "cache": "default",
+    "status": 206,
+    "readableHeaders": {
+      "cache-control": "private, max-age=0",
+      "content-length": "100",
+      "content-type": "application/vnd.makersbrain.studio+zip",
+      "date": "Sat, 26 Dec 2026 23:36:59 GMT",
+      "vary": "Origin, X-Origin",
+      "x-guploader-uploadid": "spike"
+    },
+    "contentRangeReadable": false,
+    "bodyBytes": 100,
+    "headersMs": 83.2,
+    "bodyMs": 0.2
+  },
+  "rangeSuffix64k": {
+    "range": "bytes=-65536",
+    "cache": "no-store",
+    "status": 206,
+    "readableHeaders": {
+      "cache-control": "private, max-age=0",
+      "content-length": "65536",
+      "content-type": "application/vnd.makersbrain.studio+zip",
+      "date": "Sat, 26 Dec 2026 23:36:59 GMT",
+      "vary": "Origin, X-Origin",
+      "x-guploader-uploadid": "spike"
+    },
+    "contentRangeReadable": false,
+    "bodyBytes": 65536,
+    "headersMs": 165.6,
+    "bodyMs": 27.7
+  },
+  "rangeOpenEnded": {
+    "range": "bytes=50187116-",
+    "cache": "no-store",
+    "status": 206,
+    "readableHeaders": {
+      "cache-control": "private, max-age=0",
+      "content-length": "1000",
+      "content-type": "application/vnd.makersbrain.studio+zip",
+      "date": "Sat, 26 Dec 2026 23:36:59 GMT",
+      "vary": "Origin, X-Origin",
+      "x-guploader-uploadid": "spike"
+    },
+    "contentRangeReadable": false,
+    "bodyBytes": 1000,
+    "headersMs": 165.9,
+    "bodyMs": 0.5
+  },
+  "rangePastEnd": {
+    "range": "bytes=50188116-50188215",
+    "cache": "no-store",
+    "status": 416,
+    "readableHeaders": {
+      "cache-control": "private, max-age=0",
+      "content-type": "application/vnd.makersbrain.studio+zip",
+      "date": "Sat, 26 Dec 2026 23:36:59 GMT",
+      "vary": "Origin, X-Origin",
+      "x-guploader-uploadid": "spike"
+    },
+    "contentRangeReadable": false,
+    "bodyBytes": 0,
+    "headersMs": 163.6,
+    "bodyMs": 0.1
+  },
+  "rangeRevision": {
+    "range": "bytes=0-99",
+    "cache": "no-store",
+    "status": 206,
+    "readableHeaders": {
+      "cache-control": "private, max-age=0",
+      "content-length": "100",
+      "content-type": "application/vnd.makersbrain.studio+zip",
+      "date": "Sat, 26 Dec 2026 23:37:00 GMT",
+      "vary": "Origin, X-Origin",
+      "x-guploader-uploadid": "spike"
+    },
+    "contentRangeReadable": false,
+    "bodyBytes": 100,
+    "headersMs": 163.5,
+    "bodyMs": 0.3
+  },
+  "parallel8NoStore": {
+    "ms": 175.5,
+    "statuses": [206, 206, 206, 206, 206, 206, 206, 206],
+    "bytes": [1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024]
+  },
+  "parallel8CacheDefault": {
+    "ms": 656,
+    "statuses": [206, 206, 206, 206, 206, 206, 206, 206],
+    "bytes": [1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024]
+  },
+  "parallel8NoCache": {
+    "ms": 742.4,
+    "statuses": [206, 206, 206, 206, 206, 206, 206, 206],
+    "bytes": [1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024]
+  },
+  "lazyOpenNoStore1": {
+    "directoryMs": 244.60000002384186,
+    "documentMs": 11.699999928474426,
+    "validateMs": 0,
+    "resourcesMs": 1308.3999999761581,
+    "totalMs": 1564.7999999523163,
+    "reads": 28,
+    "roundTrips": 2,
+    "bytesRead": 2989510,
+    "firstPageResources": 4,
+    "firstPageBytes": 2788790,
+    "entries": 27
+  },
+  "lazyOpenNoStore2": {
+    "directoryMs": 245.29999995231628,
+    "documentMs": 4.800000071525574,
+    "validateMs": 0,
+    "resourcesMs": 1317.1000000238419,
+    "totalMs": 1567.2000000476837,
+    "reads": 28,
+    "roundTrips": 2,
+    "bytesRead": 2989510,
+    "firstPageResources": 4,
+    "firstPageBytes": 2788790,
+    "entries": 27
+  },
+  "lazyOpenNoCache1": {
+    "directoryMs": 273,
+    "documentMs": 4.800000071525574,
+    "validateMs": 0,
+    "resourcesMs": 3300.5,
+    "totalMs": 3578.3000000715256,
+    "reads": 28,
+    "roundTrips": 2,
+    "bytesRead": 2989510,
+    "firstPageResources": 4,
+    "firstPageBytes": 2788790,
+    "entries": 27
+  },
+  "lazyOpenNoCache2": {
+    "directoryMs": 273.90000009536743,
+    "documentMs": 5.5,
+    "validateMs": 0,
+    "resourcesMs": 3262.5,
+    "totalMs": 3541.9000000953674,
+    "reads": 28,
+    "roundTrips": 2,
+    "bytesRead": 2989510,
+    "firstPageResources": 4,
+    "firstPageBytes": 2788790,
+    "entries": 27
+  },
+  "done": true
+}

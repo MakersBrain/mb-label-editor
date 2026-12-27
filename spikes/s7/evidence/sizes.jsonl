@@ -1,0 +1,13 @@
+{"kind":"js","name":"ts-reader (DecompressionStream)","raw":12751,"gzip":5069,"brotli":4666}
+{"kind":"js","name":"ts-reader + fflate Inflate","raw":17805,"gzip":7354,"brotli":6728}
+{"kind":"js","name":"ts-writer (CompressionStream)","raw":3013,"gzip":1380,"brotli":1261}
+{"kind":"js","name":"ts-reader + ts-writer (native streams)","raw":15273,"gzip":5919,"brotli":5452}
+{"kind":"js","name":"fflate Inflate only","raw":4596,"gzip":2266,"brotli":2080}
+{"kind":"js","name":"fflate deflateSync only","raw":5873,"gzip":2998,"brotli":2783}
+{"kind":"js","name":"fflate unzipSync + zipSync","raw":13397,"gzip":6405,"brotli":5800}
+{"kind":"js","name":"fflate Unzip + UnzipInflate + Zip + ZipPassThrough + ZipDeflate","raw":18076,"gzip":7835,"brotli":7155}
+{"kind":"js","name":"fflate (whole module)","raw":33392,"gzip":12799,"brotli":11527}
+{"kind":"wasm","name":"Studio module (base, unchanged)","raw":3226687,"gzip":1229367,"brotli":898079}
+{"kind":"wasm","name":"Studio module + the reference reader (flate2, crc32fast, already linked)","raw":3267385,"gzip":1245722,"brotli":911540,"added":{"raw":40698,"gzip":16355,"brotli":13461}}
+{"kind":"wasm","name":"Studio module + zip 9.10 (deflate-flate2)","raw":3348162,"gzip":1283532,"brotli":939580,"added":{"raw":121475,"gzip":54165,"brotli":41501}}
+{"kind":"wasm","name":"Studio module + rc-zip 5.4 (deflate)","raw":3504589,"gzip":1404394,"brotli":1041312,"added":{"raw":277902,"gzip":175027,"brotli":143233}}

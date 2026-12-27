@@ -1,0 +1,7 @@
+{"accepted":true,"bytes":50188116,"entries":27,"notices":[],"package":"out/package-20p.mbs","readMs":49.510124000000005,"resources":23,"writerRules":"pass"}
+{"accepted":true,"bytes":51451012,"entries":1004,"notices":[],"package":"out/package-1004.mbs","readMs":82.723448,"resources":1000,"writerRules":"pass"}
+{"accepted":true,"bytes":50188094,"entries":27,"notices":[],"package":"out/node-saved-blob.mbs","readMs":36.379501000000005,"resources":23,"writerRules":"pass"}
+{"accepted":true,"bytes":50188094,"entries":27,"notices":[],"package":"out/node-saved-blob-crc.mbs","readMs":36.592926,"resources":23,"writerRules":"pass"}
+{"accepted":true,"bytes":50188198,"entries":27,"notices":[],"package":"out/node-saved-fflate-sync.mbs","readMs":36.625867,"resources":23,"writerRules":"pass"}
+{"accepted":false,"package":"out/node-saved-fflate-stream.mbs","refusal":{"code":"package.local_header_mismatch","details":{"item":0},"message":"A local header does not match the central directory.","version":1}}
+{"accepted":true,"bytes":50187726,"entries":27,"notices":[],"package":"out/node-saved-zip-crate.mbs","readMs":36.569266000000006,"resources":23,"writerRules":"pass"}

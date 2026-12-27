@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Runs mb-studio-sdk's reference package reader (the oracle of
+# schema/studio-package.md) on packages the spike writes.
+[package]
+name = "s7-check"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+mb-studio-render.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+crc32fast.workspace = true
+flate2.workspace = true

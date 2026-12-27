@@ -1,0 +1,26 @@
+{
+  "name": "s7-zip-package-spike",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "description": "Spike S7: the .mbs zip package, lazy reads from disk and from Drive. Not part of the product build.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "generate": "node tools/gen-package.mjs > out/gen.json",
+    "table": "node tools/contract-table.mjs > out/contract-table.json",
+    "conformance": "node tools/conformance-node.mjs",
+    "sizes": "node tools/sizes.mjs",
+    "memory": "node tools/node-memory.mjs",
+    "serve": "node tools/serve.mjs",
+    "open": "node tools/run-open.mjs",
+    "probes": "node tools/run-probes.mjs",
+    "save": "node tools/run-save.mjs",
+    "drive": "node tools/run-drive.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "fflate": "0.8.4",
+    "playwright-core": "1.59.1"
+  }
+}
