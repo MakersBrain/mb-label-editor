@@ -1172,7 +1172,7 @@ No success measures are defined for release 1.
 | S4 | PDF backend: krilla or pdf-writer. Check font subsetting, spot colours, embedded files (the Studio package), PDF/X readiness and WASM size. | A two-page PDF with text, a gradient, an image, a spot colour and the embedded package, checked in two PDF readers. Done: [record](spikes/s4-pdf-backend.md). | E4 |
 | S5 | PdfCraft and VectorCraft against our PDF, `.ai` and Inkscape fixtures (roadmap step 4) | A fixture report and a pinned revision, or a rejection | E8 |
 | S6 | Colour engine in WASM: moxcms, qcms or lcms2 | One RGB to FOGRA39 conversion checked against a reference | E9 only |
-| S7 | Zip package: fflate in TypeScript or the zip crate in WASM. Reading parts of a Drive file with HTTP range requests. | A 50 MB package opened lazily from disk and from Drive | E3 |
+| S7 | Zip package: fflate in TypeScript or the zip crate in WASM. Reading parts of a Drive file with HTTP range requests. | A 50 MB package opened lazily from disk and from Drive. Done from disk in Chromium, Firefox and WebKit and from a Drive-like server: a TypeScript reader and writer in the engine worker, no zip library. A run against the real Drive with the product owner's token and a phone run are still gates before E3: [record](spikes/s7-zip-package.md). | E3 |
 | S8 | ZPL and TSPL: raster commands, which printers to buy or borrow, emulator support in `mb-printer-emulator` | A plan for one model of each, and an emulator capture | E6b |
 | S9 | Security model for the agent's raw TCP and IPP printing: which hosts and ports, approval by the user, allowed origins | A decision record reviewed against the existing `allowed_origins` model | E6b |
 | S10 | Print-and-cut: which cutter families to support first. Silhouette uses its own registration marks. Cricut needs the artwork uploaded to Design Space, which adds its own marks. Roland and Mimaki read a `CutContour` spot in a PDF. Lasers take SVG or DXF. | A test print and cut on one machine of each chosen family, which the team buys or borrows (D8) | E6b |
@@ -2196,3 +2196,19 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   Nothing went to crates.io or npm: the printer publish job was skipped
   (`PUBLISH_TO_REGISTRIES` unset), as questions 3 and 15 decided. E2 is
   done.
+- 2026-12-26 — S7 is done ([record](spikes/s7-zip-package.md)): E3 reads
+  and writes the package in TypeScript in the engine worker with no zip
+  library, using the browser's `DecompressionStream` and `crypto.subtle`
+  and a writer that copies unchanged entries as slices of the opened file
+  (5.5 KB brotli, nothing added to the Studio module). The spike's reader
+  matches the reference reader on all 83 fixture rows in Chromium, Firefox
+  and WebKit; fflate, the zip crate and rc-zip make few of the contract's
+  checks themselves. First page of a 20-page, 50 MB package: 47 ms from
+  disk (250 ms at 6x), 1.8 s from a Drive-like server at 80 ms and
+  20 Mbit/s against 20.4 s for today's whole download; a save of the 50 MB
+  package about 50 ms in Chromium. For 5.1 and E3: autosave stays in
+  IndexedDB; the Drive client pins `headRevisionId`, picks the fetch cache
+  mode per engine (Chromium preflights every request with `no-store` and
+  queues same-URL requests with `default`) and saves packages with
+  resumable uploads. Gates left: the real Drive with the owner's token
+  (`spikes/s7/drive-check/` on the spike branch) and a phone.
