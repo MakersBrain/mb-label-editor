@@ -9,7 +9,8 @@ printing through the browser's print dialog with the vector PDF, and general
 imposition, which places a page n-up on sheets of any paper with crop and
 registration marks. Review's print tab lists the design's outputs (U5's
 print half), and an Output panel lets the maker add, edit and choose them
-(U4's Output panel; its meta bar and page panel parts are E7's, question 1).
+(U4's Output panel; the meta bar's output and the Output section of the
+inspector are E7's, question 1).
 These are the last pieces of workflows A and B (decision D1): a card, flyer or
 leaflet printed on an office or home printer, and price tags from inventory
 data, n-up on A4 with crop marks. Today's thermal labels, label sheets and data
@@ -116,14 +117,18 @@ delivers, not a story number; Appendix C lists them.
   non-thermal output, no cutter output, and no `silhouette` marks.
 - **What E6a takes from the epics before it** (Appendix C has the list).
   E3 gives the editor on the v6 types with `outputs`, `defaultOutput` and
-  a document id, the v6 `planSheet` (E2 decision 12) and the v6 to v5 print
-  projection (E1 decision 7). E4 gives the scene, `renderPage` and the
+  a document id, the v6 `planSheet` (E2 decision 12), the v6 to v5 print
+  projection (E1 decision 7) and the status bar's Proof mode; it keeps
+  today's single selected printer and writes `printer.model` into a
+  thermal profile as intent only, leaving bindings to E6a-07, and it
+  creates no label sheet output. E4 gives the scene, `renderPage` and the
   vector PDF backend behind `Engine.export`. E5 gives the format registry
-  and its `pdf` adapter, which takes over today's PDF exports, the sheet
-  PDF among them (plan 5.2, `:826`). E7 builds the export dialog, the
-  proof, Home's **New** with its default outputs, the meta bar's output and
-  the page panel sections that follow the output (question 1 draws the
-  line).
+  and its `pdf` adapter, which takes over today's PDF exports but not the
+  sheet PDF and its print window: plan 5.2 gives those to E5 (`:826`), and
+  E6a-11 moves them (Appendix D.1, P7). E7 builds the export dialog, U6's
+  Proof view, Home's **New** with its default outputs, the meta bar's
+  output and the Output section of the inspector that follows the output
+  (question 1 draws the line).
 - **Way of working** (plan 10.7): one agent implements each story and another
   reviews it. SDK changes merge first; mb-studio then pins with
   `npm run sdk:pin -- studio` or `-- printer`, which refuses a commit that is
@@ -766,7 +771,12 @@ click.
      (`portable`, `apps/pwa/src/integrations/google-drive/settings.ts:66-84`),
      since they name this device's printers. Export `output-binding.ts` from
      `/output`, and fix its stale lines (`direct.ts:48` is now `:57`,
-     `direct.ts:44` is now `:43`, `App.svelte:191` is now `:193`).
+     `direct.ts:44` is now `:43`, `App.svelte:191` is now `:193`). Rewrite
+     its header (`:1-33`), which says both that "Nothing stores or reads a
+     binding before E6a" (`:3-5`) and that today's settings move "when E3
+     moves the editor to v6" (`:15-16`; Appendix D.2, S10): E6a-07 stores
+     bindings and moves the settings, and E3 keeps today's single selected
+     printer.
   2. Add `model?: string` to `OutputBinding`: the printer model this device
      uses for a thermal profile that names none, as a converted label's does
      (U4, "No model"). Planning needs a model (`print()` throws "Select a
@@ -1060,25 +1070,32 @@ printer.
      binding: `label-sheet` joins the kinds of the `browser-print` target
      (E6a-09) and the `download` target (E6a-10), whose PDF is E6a-04b's.
      The "Label sheet" tab goes.
-  2. The first slot applies to this print only: it starts at the output's
+  2. This moves the sheet PDF and its print window out of
+     `SheetPanel.svelte` (`exportSheetPdf` at `:161-176`,
+     `openPdfInNewWindow` at `:198`), which plan 5.2 gave to E5's `pdf`
+     adapter (`:826`; Appendix D.1, P7): the label sheet target builds the
+     sheet through `Engine.export` with the label sheet profile (E6a-04b)
+     and prints it through `browser-print` or `download`. E6a-13 deletes
+     the panel.
+  3. The first slot applies to this print only: it starts at the output's
      `firstSlot` and travels as `ExportRequest.firstSlot`
      (`engine.ts:295-296`). "Crop marks" changes the output, an edit that
      undo reverses, as in the prototype.
-  3. The preview draws the first sheet from `planSheet`: every slot, the
+  4. The preview draws the first sheet from `planSheet`: every slot, the
      first slot and the placed records (E6a-04a), and the crop marks and
      how many were left out (E6a-05), with the number of sheets and labels.
-  4. What prints: the records chosen in Data, with the quantity column or
+  5. What prints: the records chosen in Data, with the quantity column or
      "Copies per record", or copies of the current page when the design has
      no records; at most 1,000 labels. Today the sheet uses every record and
      ignores quantities (`SheetPanel.svelte:81`, `docs/user-guide.md:356-357`).
-  5. A one-page design with no label sheet output offers "New label sheet
+  6. A one-page design with no label sheet output offers "New label sheet
      output". It opens E6a-12b's form for a new label sheet, filled from the
      `sheet` preferences (layout and fill order, `preferences.ts:18`) and
      the design's page; until E6a-12b lands it adds an output named "Label
      sheet" with those values. Its colour follows question 8.
-  6. The Print menu's "Label sheet…" (`App.svelte:703`) opens the Print tab
-     on the first label sheet output, or on the offer of task 5.
-  7. The user guide's "Printing on label sheets" (`docs/user-guide.md:347-398`)
+  7. The Print menu's "Label sheet…" (`App.svelte:703`) opens the Print tab
+     on the first label sheet output, or on the offer of task 6.
+  8. The user guide's "Printing on label sheets" (`docs/user-guide.md:347-398`)
      describes outputs, any paper, crop marks, colour and part-used sheets.
 - **Acceptance criteria:**
   - The price tags fixture lists "A4 sheet, 4 × 10", "M110 40 × 25" and
@@ -1135,16 +1152,17 @@ where I expect.
      each with its kind, a summary and a "Default" badge; "Set default"
      (`defaultOutput`); "Delete", which is disabled for the last output (the
      schema needs one, W10); and "On this device" (E6a-07). Cutter outputs
-     are not listed (shared criterion 6). "Proof" belongs to E7 and stays
-     hidden until then; "New output" and "Edit" come with E6a-12b.
+     are not listed (shared criterion 6). The panel's "Proof" entry opens
+     E7's Proof view and stays hidden until then (the status bar's Proof
+     mode is E3's); "New output" and "Edit" come with E6a-12b.
   2. The badge, "Set default" and a deleted default follow E6a-07's default
      output: `defaultOutput` when it names an output Studio shows, else the
      first output it shows.
   3. Every change is a document command on `outputs` and `defaultOutput`,
      with undo, redo and autosave, and the result validates like any edit.
   4. The panel opens from Review's "Manage outputs" (E6a-08) and from the
-     document menu ("Outputs…"). The meta bar's output and the page panel
-     sections are E7's (question 1).
+     document menu ("Outputs…"). The meta bar's output and the Output
+     section of the inspector are E7's (question 1).
   5. The user guide gets an "Outputs" section.
 - **Acceptance criteria:**
   - The sticker fixture lists only "Sticker shop PDF", marked "Default",
@@ -1255,24 +1273,19 @@ and the guides describe that path.
 - **Serves:** labels unchanged.
 - **Tasks:**
   1. Delete `ui/components/SheetPanel.svelte`, the `sheetOutput` snippet
-     (`App.svelte:520-530`), and `openPdfInNewWindow` with its test if
-     E6a-09 no longer uses it. `SheetPreferencesV1` stays, as the defaults
-     for a new label sheet output (E7, plan 6).
-  2. Remove the editor's v5 `exportSheetPdf` (`engine/printer-sdk-adapter.ts:573-598`,
-     `engine/sdk-types.ts:404`, `engine/document-methods.ts:54`, which
-     `engine/worker-sdk.ts` serves over the worker, `:687` and `:987`;
-     its export diagnostics stay, since `planSheet` sends them too), its tests
-     (`tests/worker-sdk.test.ts:403-419`, `tests/engine-errors.test.ts:233`),
-     and the sheet path's line in `formats/format-adapter.ts:64-65`. The
-     Studio module's `buildSheetPdf` stays for other consumers;
-     mb-printer-cli uses the native `pdf_rasters`, not this export.
-  3. `SheetPanel` is a public export of the editor package
+     (`App.svelte:520-530`), the sheet panel's line in
+     `formats/format-adapter.ts:64-65`, and `openPdfInNewWindow` with its
+     test if E6a-09 no longer uses it. `SheetPreferencesV1` stays, as the
+     defaults for a new label sheet output (E7, plan 6). The editor's v5
+     `exportSheetPdf` (`engine/printer-sdk-adapter.ts:573-598`) is not this
+     story's: E3 removes it with the rest of the v5 code (Appendix C).
+  2. `SheetPanel` is a public export of the editor package
      (`src/index.ts:103`). Removing it is a breaking change to the package:
      the release notes say so, and `test:package` drops it.
-  4. Rewrite the browser specs that drove the sheet panel
+  3. Rewrite the browser specs that drove the sheet panel
      (`editor.spec.ts:1332`, "classic sheet preview and PDF export use the
      compiled Rust planner") for the label sheet target.
-  5. Guides: the user guide's "Printing on label sheets" and "Artwork for a
+  4. Guides: the user guide's "Printing on label sheets" and "Artwork for a
      print shop" (`docs/user-guide.md:322-345`) point at outputs; the device
      guide; the status line of `docs/classic-printer-label-sheets-plan.md`
      says the raster sheet path is replaced and links these stories;
@@ -1342,7 +1355,8 @@ documents that leaves work to E6, E6a, phase 6 or "outputs":
 | Plan 3.7, "file engine.export -> download or Drive save" (`:513`) | the file branch of `OutputService` | the download: E6a-10. Saving an export to Drive is not a route in E6a ("Routes by output kind"): it belongs with E7's export dialog, beside today's Drive save of the design, and has no story yet |
 | Plan 3.5, output sections in the Inspector | sections for the output profile | E7 ("panels that depend on the profile", plan 7); question 1 |
 | Plan 7, batches (D5) | each record a full copy of every page; one batch to a PDF, n-up sheets or a thermal job | E6a-04a, E6a-04b, E6a-06, E6a-08, E6a-09, E6a-11 |
-| Plan 10.4, U4 and U5 block E6a | output profiles, Review's print tab | E6a-08, E6a-12a, E6a-12b; the export dialog, the meta bar's output and the page panel sections are E7's (question 1) |
+| Plan 10.4, U4 and U5 block E6a | output profiles, Review's print tab | E6a-08, E6a-12a, E6a-12b; the export dialog, the meta bar's output and the Output section of the inspector are E7's (question 1) |
+| Plan 5.2 (`:826`), "the sheet PDF and its print window" to the `pdf` adapter (E5) | moving the sheet PDF out of `SheetPanel.svelte` | E6a-11, with E6a-04b's export; E5 leaves it out (Appendix D.1, P7) |
 | Handoff 2026-12-21 (E1-08) and E1 Appendix C.4, "a sheet preset catalogue (E7, E6a)" | one catalogue and its check | E6a-03; E7 offers it in Home; question 4 |
 | Handoff 2026-12-21 (E1-08) and E1 Appendix C.4, Phomemo ids that repeat, "mb-printer-core, before E6a reads `media.preset`" | unique preset ids | E6a-02 |
 | E1-08, "E6a can bind profiles to printers"; `output-binding.ts:3-5` | storing and reading bindings; exporting the types | E6a-07 |
@@ -1385,7 +1399,9 @@ grows by that work or waits for a story that adds it.
 
 | Epic | Delivers | Needed by |
 | --- | --- | --- |
-| E3 | The editor on the v6 types: pages, `outputs` and `defaultOutput` in the document, a stable document id, and commands with undo on `outputs` | E6a-06, E6a-07, E6a-12a, E6a-12b |
+| E3 | The editor on the v6 types: pages, `outputs` and `defaultOutput` in the document, a stable document id, and commands with undo on `outputs` (Page setup's output edits are such commands) | E6a-06, E6a-07, E6a-12a, E6a-12b |
+| E3 | Today's single selected printer kept through the switch to v6, and `printer.model` written into a thermal profile as intent only; no bindings | E6a-07 |
+| E3 | The editor's v5 `exportSheetPdf` removed with the rest of the v5 code (`engine/printer-sdk-adapter.ts:573-598`) | E6a-13 |
 | E3 | Converted labels with their thermal output (E1-17), and the thermal printer settings edited on the profile | E6a-06, E6a-12b |
 | E3 | The v6 `planSheet` (E2 decision 12) | E6a-03 (task 2), E6a-04a |
 | E3 | `materialize` reading `data.quantityField` in Rust and returning each record's copy count | E6a-04a, E6a-08, E6a-09 |
@@ -1395,11 +1411,11 @@ grows by that work or waits for a story that adds it.
 | E4 | The krilla vector PDF backend for sRGB, grey and spot channels | E6a-04b, E6a-05, E6a-09 |
 | E4 | Mono output: the Studio module renders a grey raster at the profile's dpi, the printer module dithers it (mb-printer-core `raster/`, the only place dithering happens, plan 3.2), and the Studio module writes the dots into the PDF; the engine worker composes the two modules as it does for `Engine.planPrint` (`docs/engine-api.md:75-80`) | E6a-04b, E6a-09 |
 | E4 | `Engine.export` for `pdf` with pages, records and copies, progress and cancellation, and its module precached | E6a-04b, E6a-09, E6a-10 |
-| E5 | The format registry and the `pdf` export adapter, which takes over today's PDF exports, the sheet PDF and the batch PDF among them (plan 5.2, `:826`) | E6a-09, E6a-10, E6a-13 |
+| E5 | The format registry and the `pdf` export adapter, which takes over today's PDF exports, the batch PDF among them; the sheet PDF and its print window are E6a-11's (plan 5.2, `:826`; Appendix D.1, P7) | E6a-09, E6a-10, E6a-11 |
 | E5 | Open, save and the file exports out of `App.svelte` (E0 Appendix B) | E6a-06 takes the print half |
 | E7 | The export dialog, which Review's **Export** opens (group 2, decision 3) | E6a-08 keeps today's Export tab until it lands |
 | E7 | Home's **New** with its default outputs, and the `sheet` preferences as the label sheet defaults | E6a-11's "New label sheet output" until then |
-| E7 | **Proof**, the meta bar's output and the page panel sections for the active output | E6a-12a leaves "Proof" hidden until then |
+| E7 | U6's **Proof** view, the meta bar's output and the Output section of the inspector for the active output | E6a-12a leaves its "Proof" entry hidden until then |
 | E7 | Saving an export to Drive (plan 3.7) | no E6a story (Appendix A) |
 
 ## Appendix D: where the plan and other documents disagree with the code
@@ -1413,8 +1429,8 @@ grows by that work or waits for a story that adds it.
 | P3 | Section 1: "Classic A4/Letter label sheets go through PDF" (`:36`). | Through a 300 DPI bilevel raster PDF without marks (`sheet.rs:405-436`, `export.rs:59`); only the legacy raster path, which mb-printer-cli calls, draws cut ticks (`sheet.rs:78`, `:648-686`). The editor's sheets are A4 or Letter only (`normalize.ts:5-8`), while v6 grids take any paper. |
 | P4 | ZPL and TSPL arrive in 1.1 (6.2, item 3). | TSPL exists for one model: `Protocol::Tspl` (mb-printer-sdk `capabilities.rs:160`, `protocol.rs:493-530`) prints the PM-241-BT (`printers.json:337-357`), "its supported print subset, not the full TSPL command language" (`docs/protocols/README.md:21`). E6b's TSPL work is for other printers and S8's choice. |
 | P5 | `mb-printer-core` has `language/` with a `PageLanguage` trait and `plan/` (3.2). | Neither exists: the protocols are one enum (`capabilities.rs:153-162`) handled in `protocol.rs`, and `page.rs` plans pages (`plan_pages`, `:357-368`). E2 found the same (E2 Appendix D, P8). E6b. |
-| P6 | "Where today's settings go when E3 moves the editor to v6": `defaultPrinterId` and `defaultRoute` become the first binding (6, `:896-903`; `output-binding.ts:15-24` says the same). | `output-binding.ts:3-5` says nothing stores or reads a binding before E6a, and `defaultRoute` chooses no route today (set at `App.svelte:143` and `:163`, restored at `:250`, never read). Question 5 gives the move to E6a-07. |
-| P7 | 5.2 maps "the sheet PDF and its print window" to the `pdf` adapter (E5, `:826`). | The window is a print path, as `formats/format-adapter.ts:64-65` says ("a `pdf` export that the system output then shows"): E5 moves the bytes, and E6a-09 replaces the window with the `browser-print` target. |
+| P6 | "Where today's settings go when E3 moves the editor to v6": `defaultPrinterId` and `defaultRoute` become the first binding (6, `:896-903`; `output-binding.ts:15-24` says the same). | `output-binding.ts:3-5` says nothing stores or reads a binding before E6a, and `defaultRoute` chooses no route today (declared at `App.svelte:98`, set at `:143` and `:163`, restored at `:250` and saved at `:264`, never read to choose a route). The E3 and E6a stories give the move to E6a-07, and E3 keeps today's single selected printer (question 5 asks the owner to confirm). |
+| P7 | 5.2 maps "the sheet PDF and its print window" to the `pdf` adapter (E5, `:826`). | The window is a print path, as `formats/format-adapter.ts:64-65` says ("a `pdf` export that the system output then shows"), and the v6 sheet is a new export (E6a-04b). E6a-11 moves both: its label sheet target builds the sheet through `Engine.export` and prints it through the `browser-print` target (E6a-09), and E6a-13 deletes the old panel. E5 leaves the sheet PDF out of its move. |
 | P8 | X1: Safari, iPadOS and Firefox get system print (10.6). | No test can see a print dialog, and the `engines` job runs only `engine-worker.spec.ts` (`playwright.config.ts:45`, `scripts/engines-test.sh:18`). E6a-09 and E6a-11 add their specs with a stubbed dialog, and question 10 adds device checks. |
 | P9 | X3: 1,000 records per job "as today" (10.6). | The sheet path uses every record and ignores the quantity column (`SheetPanel.svelte:81`, `docs/user-guide.md:356-357`), and v5's sheet plan stops at 100 pages (`limits.rs:50`). E6a-04a and E6a-11 use the chosen records, the quantities and 1,000 labels per job. |
 | P10 | With no binding, "Studio proposes the printer last used for a profile of the same kind and printer model, then asks once" (6, `:893-895`). | Only a thermal output has a printer to choose. E6a-07 asks once for thermal outputs; a label sheet, page print or PDF output starts on its default route ("Routes by output kind": the system print dialog, or Download for PDF) without asking, and "On this device" changes it. |
@@ -1434,6 +1450,7 @@ grows by that work or waits for a story that adds it.
 | S7 | Plan 5.2 (`:826`) and `formats/format-adapter.ts:41-43` cite Export PNG and PDF at `App.svelte:391-392`. | `exportFile` is at `App.svelte:388-399`. Left to E5, whose file it is. |
 | S8 | The shape sampler fixture is valid v6 (`fixtures/v6/valid/shape-sampler-sheets.json`). | It has two pages, `front` and `back`, and its label sheet outputs `o-a4-preset` and `o-a4-explicit` (`:106-128`) name no `pages`, so they print both, against the one-page rule (D5; `studio-output-profile.md:64`). E6a-04a sets `"pages": ["front"]` on both, in both copies. |
 | S9 | `defaultOutput`: "Absent: the first profile" (`studio-v6.schema.json:36`). | The first profile can be a cutter output, which Studio hides in 1.0: the sticker fixture lists `o-silhouette` first and has no `defaultOutput` (`sticker-print-and-cut.json:84`). E6a-07 takes the first output Studio shows, here "Sticker shop PDF"; the schema's rule stays for other readers. |
+| S10 | `output-binding.ts:3-5`: "Nothing stores or reads a binding before E6a". | The same header says today's settings become bindings "when E3 moves the editor to v6" (`:15-16`), as plan 6 does (`:896-903`). E3 keeps today's single selected printer, so E6a-07 moves them and rewrites the header. |
 
 ### D.3 The prototype
 
@@ -1457,10 +1474,11 @@ Each question has a recommended answer.
    builds U4's Output panel, its list, default and On this device (E6a-12a)
    and its new and edit form (E6a-12b), and Review's Print tab (the second
    half of U5, E6a-08). E7 builds the rest of U4, the meta bar's output and
-   the page panel sections that follow it (plan 7), and also the export
-   dialog (the first half of U5), the proof (U6) and Home's **New** with
-   the default outputs it creates (U1). Plan 7's "Panels that depend on the
-   profile" (`:980-984`) then means those page panel sections, while the
+   the Output section of the inspector that follows it (plan 7), and also
+   the export dialog (the first half of U5), U6's Proof view (E3 renames
+   the status bar's preview to Proof) and Home's **New** with the default
+   outputs it creates (U1). Plan 7's "Panels that depend on the profile"
+   (`:980-984`) then means that Output section of the inspector, while the
    same rules (density only for thermal, bleed and crop marks for print and
    PDF) shape E6a-12b's form. Until E7's dialog lands, Review keeps its
    Export tab.
@@ -1496,10 +1514,14 @@ Each question has a recommended answer.
    catalogue, whose ids never change geometry. Writing the id, as the
    prototype does, is the other choice: smaller files, and a design that
    names the stock it was made for.
-5. **Who moves `defaultPrinterId` and `defaultRoute` into bindings
-   (E6a-07)?** Plan 6 gives it to E3; `output-binding.ts` says nothing stores
-   a binding before E6a, and `defaultRoute` chooses no route today.
-   Recommended: E6a-07 does it, and E3 leaves both preferences as they are.
+5. **Confirm that E6a owns output bindings (E6a-07).** Plan 6 says today's
+   settings become bindings when E3 moves the editor to v6 (`:896-903`), and
+   `output-binding.ts` says both that and that nothing stores a binding
+   before E6a (`:3-5`, `:15-16`); `defaultRoute` chooses no route today
+   (Appendix D.1, P6). The E3 and E6a stories now agree: E3 keeps today's
+   single selected printer and writes `printer.model` into a thermal
+   profile as intent only, and E6a-07 stores bindings and moves
+   `defaultPrinterId` and `defaultRoute` into them. Recommended: confirm.
 6. **What do crop and registration marks look like, and what happens when
    they do not fit (E6a-05)?** Recommended: crop marks are black lines of
    0.25 pt, 5 mm long, starting 3 mm from the trim, or at the bleed edge

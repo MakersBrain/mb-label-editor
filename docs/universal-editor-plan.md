@@ -2216,5 +2216,8 @@ the E1 stories' Appendix C.3, applied on 2026-12-23).
   label sheet outputs break the one-page rule, and Phomemo repeats `30x15`
   and `30x12` within a model. Ten questions are open, the first being where
   E6a ends and E7 begins for U4 and U5 (recommended: E6a builds U4's Output
-  panel and Review's Print tab, E7 the meta bar and page panel parts of U4,
-  the export dialog and Proof). Nothing changes for users.
+  panel and Review's Print tab, E7 the meta bar's output, the Output section
+  of the inspector, the export dialog and U6's Proof view). Across epics:
+  E6a-07 owns output bindings and E3 keeps today's selected printer; E6a-11
+  moves the sheet PDF, which plan 5.2 gave to E5; E3 removes the v5
+  `exportSheetPdf`. Nothing changes for users.
